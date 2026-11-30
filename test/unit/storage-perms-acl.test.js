@@ -89,13 +89,18 @@ test('Windows: the real ACL on the user data folder is this account and SYSTEM o
 
   const children = [existingFile, storage, path.dirname(nestedFile), nestedFile, configFile, vaultFile, path.join(dataDir, '.owner-acl-v1')]
   const { me, byPath } = readAcls([dataDir, ...children])
-  const expected = [SYSTEM, me].sort()
+  // The step cuts what the folder inherits and grants its two entries. An entry the folder already
+  // carried as its own stays: an administrator's temp folder has one for the Administrators group,
+  // where a folder under a user profile has none.
+  const ownBefore = before.byPath.get(dataDir).rules.filter((rule) => !rule.inherited).map((rule) => rule.sid)
+  t.comment(`entries of its own before the step: ${ownBefore.join(', ') || 'none'}`)
+  const expected = [...new Set([SYSTEM, me, ...ownBefore])].sort()
   t.comment(`account ${me}`)
   for (const [file, acl] of byPath) t.comment(`${path.relative(path.dirname(dataDir), file)} ${acl.sddl}`)
 
   const root = byPath.get(dataDir)
   t.ok(root.protected, 'the folder no longer inherits from its parent')
-  t.alike(sids(root), expected, 'its entries are this account and SYSTEM, nobody else')
+  t.alike(sids(root), expected, 'its entries are this account and SYSTEM, and nothing the step could have cut')
   for (const rule of root.rules) {
     t.ok(rule.allow && rule.rights === FULL_CONTROL && !rule.inherited, `${rule.sid} has full control, set on the folder itself`)
     t.ok(rule.inheritance === OBJECT_AND_CONTAINER_INHERIT && rule.propagation === 0, `${rule.sid}'s entry passes down to files and folders`)
@@ -104,7 +109,7 @@ test('Windows: the real ACL on the user data folder is this account and SYSTEM o
   for (const child of children) {
     const acl = byPath.get(child)
     const name = path.relative(dataDir, child)
-    t.alike(sids(acl), expected, `${name}: this account and SYSTEM, nobody else`)
+    t.alike(sids(acl), expected, `${name}: the same entries as the data folder`)
     t.ok(acl.rules.every((rule) => rule.inherited && rule.allow && rule.rights === FULL_CONTROL), `${name}: full control, inherited from the data folder`)
   }
 
