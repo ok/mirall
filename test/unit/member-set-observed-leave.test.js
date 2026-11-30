@@ -1,6 +1,6 @@
 import test from 'brittle'
 import { deriveMemberSet } from '../../src/shared/spaces/member-view.js'
-import { observedLeavers } from '../../src/shared/spaces/membership/fold.js'
+import { observedLeavers, departureAlreadyApplied } from '../../src/shared/spaces/membership/fold.js'
 
 const rec = (active, approvals = [], memberTs = 1) => ({ active, approvals, memberTs })
 const reader = (db) => async (k) => db.get(k) ?? null
@@ -59,4 +59,24 @@ test('observedLeavers = prev members that are now inactive (never a cascade / ne
   t.alike(observedLeavers(prev, null), [], 'missing inactive set tolerated')
   // The registry passes prior as a Map<key, lastTs> — only has/size are consumed.
   t.alike(observedLeavers(new Map([['B', 1000], ['D', 2000]]), inactive), ['B'], 'a Map prior works identically')
+})
+
+test('deriveMemberSet reports each departure with the stamp it carries', async (t) => {
+  const db = new Map([
+    ['C', rec(true, ['B', 'D'])],
+    ['B', rec(false, [], 2000)],
+    ['D', rec(false, [], 0)], // a departure recorded by deleting the key carries none
+  ])
+  const { departedTs } = await deriveMemberSet({ creatorKey: 'C', selfKey: 'C', readRecord: reader(db) })
+  t.is(departedTs.get('B'), 2000, 'the departure record\'s own stamp')
+  t.is(departedTs.get('D'), 0, 'no stamp reads as 0')
+  t.absent(departedTs.has('C'), 'a live member has none')
+})
+
+test('departureAlreadyApplied: a departure is applied once, by its own stamp', (t) => {
+  t.ok(departureAlreadyApplied(2000, 2000), 'the departure we applied')
+  t.ok(departureAlreadyApplied(2005, 2000), 'a departure older than the leave we applied')
+  t.absent(departureAlreadyApplied(2000, 4000), 'a newer departure is a new leave')
+  t.absent(departureAlreadyApplied(undefined, 2000), 'nothing applied yet')
+  t.absent(departureAlreadyApplied(2000, 0), 'a departure without a stamp is never taken as applied')
 })
