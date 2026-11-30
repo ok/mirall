@@ -16,6 +16,9 @@ changes do not appear here.
 - **On Windows, your Mirall data folder is limited to your account however
   Mirall is started.** Started from a Unix-style shell such as Git Bash,
   Mirall left the folder open to whoever its parent folder allows.
+- **Back up now runs on the folder you just chose.** Asked for right after a
+  change of backup folder, it could answer for the backup still finishing in
+  the old folder and leave the new one waiting.
 
 ## v1.14.0
 
