@@ -15,12 +15,14 @@ const flags = () => ({ identityKEK: kekHex() })
 // byte of it — which is what holds the waiting window open long enough to observe.
 const GB = 1024 * 1024 * 1024
 
-// Large enough that the owner is still hashing after the member was killed and relaunched. The
-// member's download of it must fit its download folder, or the member refuses it and never fetches:
-// the test below runs only where it does, with a margin for the stores beside it.
+// Large enough that the owner is still hashing after the member was killed and relaunched. On
+// NTFS the member's partial file takes that space for real, so on Windows the test below runs only
+// where it fits, with a margin for the stores beside it. Everywhere else it always runs: a volume
+// too small there fails it, and is never passed over.
 const REDRIVE_SIZE = 24 * GB
 const redriveRoom = roomFor(os.tmpdir(), REDRIVE_SIZE + GB)
-if (!redriveRoom.fits) console.log('# SKIP the re-driven pending row test: the member\'s download ' + redriveRoom.text)
+const skipRedrive = process.platform === 'win32' && !redriveRoom.fits
+if (skipRedrive) console.log('# SKIP the re-driven pending row test: the member\'s download ' + redriveRoom.text)
 
 const serving = (spaceId, p) => (m) => m.channel === 'serving' && m.spaceId === spaceId && m.path === p
 
@@ -122,7 +124,7 @@ test('a loose download requested mid-hash waits on the owner, and a cancel clear
 // once the member is killed and the owner shows no waiter, the waiter it shows next can only have
 // come from the relaunched member's reconnect re-drive.
 test('a pending row re-driven on reconnect announces the wait, and converts when the hash lands',
-  { skip: !redriveRoom.fits, timeout: scaled(300000) }, async (t) => {
+  { skip: skipRedrive, timeout: scaled(300000) }, async (t) => {
     const bootstrap = await localTestnet(t)
     const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage: idStore(t), flags: flags() })
     const bStore = idStore(t)

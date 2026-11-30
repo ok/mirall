@@ -42,9 +42,8 @@ export function sparseFile(dir, name, bytes) {
   return p
 }
 
-// Whether the volume holding `dir` has `bytes` free, with the numbers a skip prints. A download is
-// refused up front unless its whole size fits, on every system, and on NTFS its partial file then
-// takes that space for real.
+// Whether the volume holding `dir` has `bytes` free, with the numbers a skip prints. On NTFS a
+// download's partial file takes its whole size for real, so a Windows test of a large one asks first.
 export function roomFor(dir, bytes) {
   const { bavail, bsize } = fs.statfsSync(dir)
   const free = bavail * bsize
