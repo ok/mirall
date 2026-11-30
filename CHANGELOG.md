@@ -27,6 +27,9 @@ changes do not appear here.
   folder.** After the owner pointed Mirall at the folder's new place, a
   download in progress could stop as "File no longer shared by owner" and
   had to be started again, although the file had not changed.
+- **An update that is ready stays ready.** A later check for updates, your
+  own or one Mirall runs in the background, showed it as downloading again
+  while its files were copied a second time.
 
 ## v1.14.0
 
