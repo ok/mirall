@@ -405,7 +405,7 @@ async function handOverKey(peer, { events, flags }) {
 // side the event only fires on the joiner's post-grant re-handshake — and nothing orders that
 // against the grant itself. The persisted roster is the state every caller actually needs, and it
 // is what the approval flow has always waited on.
-async function awaitMutualMembership(A, B, spaceId) {
+export async function awaitMutualMembership(A, B, spaceId) {
   const aKey = (await A.request('profile:get')).personKey
   const bKey = (await B.request('profile:get')).personKey
   const persisted = (key) => (list) => {
