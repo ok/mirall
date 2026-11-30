@@ -6,10 +6,20 @@ import { launchPeer, connectInSpace } from '../helpers/peer.js'
 import { mkTmpDir, patternedBytes } from '../helpers/fixtures.js'
 import { scaled } from '../helpers/timing.js'
 
+// Building a large fixture holds this process for as long as the bytes take, and a worker detaches a
+// socket client that stays silent that long. The large files are therefore written before any worker
+// runs.
+function bigFiles(t, prefix, count, bytes) {
+  const dir = mkTmpDir(t)
+  for (let i = 1; i <= count; i++) fs.writeFileSync(path.join(dir, prefix + i + '.bin'), patternedBytes(bytes, i))
+  return dir
+}
+
 // REGRESSION (FIX-SCAN-1, flow): a file added while the owner was still indexing was tombstoned by
 // the scan's stale snapshot, so a browsing peer saw it appear and then disappear — and it stayed
 // gone until the 6-hourly reconcile. The listing must grow monotonically and converge to 4.
 test('a file added mid-index reaches a peer and never disappears from its listing', { timeout: scaled(300000) }, async (t) => {
+  const folder = bigFiles(t, 'big-', 3, 128 * 1024 * 1024)
   const bootstrap = await localTestnet(t)
   const A = await launchPeer(t, { bootstrap, displayName: 'Alice' })
   const B = await launchPeer(t, { bootstrap, displayName: 'Bob' })
@@ -17,8 +27,6 @@ test('a file added mid-index reaches a peer and never disappears from its listin
   const aKey = (await A.request('profile:get')).personKey
 
   const share = await A.request('share:create', { spaceId, name: 'Media' })
-  const folder = mkTmpDir(t)
-  for (let i = 1; i <= 3; i++) fs.writeFileSync(path.join(folder, 'big-' + i + '.bin'), patternedBytes(128 * 1024 * 1024, i))
   await A.request('owned-folder:mount', { spaceId, shareId: share.id, mountPath: folder })
 
   // The harness turns the worker's watchers off and delivers the frame the watcher would have sent.
@@ -55,6 +63,7 @@ test('a file added mid-index reaches a peer and never disappears from its listin
 
 // REQUIREMENT (per-space queue): a large index in one space must not stall another space's work.
 test('a big index in one space does not stall a second space', { timeout: scaled(300000) }, async (t) => {
+  const heavyDir = bigFiles(t, 'h', 4, 384 * 1024 * 1024)
   const bootstrap = await localTestnet(t)
   const A = await launchPeer(t, { bootstrap, displayName: 'Alice' })
   const B = await launchPeer(t, { bootstrap, displayName: 'Bob' })
@@ -63,8 +72,6 @@ test('a big index in one space does not stall a second space', { timeout: scaled
   const aKey = (await A.request('profile:get')).personKey
 
   const heavy = await A.request('share:create', { spaceId: s1, name: 'Heavy' })
-  const heavyDir = mkTmpDir(t)
-  for (let i = 1; i <= 4; i++) fs.writeFileSync(path.join(heavyDir, 'h' + i + '.bin'), patternedBytes(384 * 1024 * 1024, i))
   await A.request('owned-folder:mount', { spaceId: s1, shareId: heavy.id, mountPath: heavyDir })
 
   const light = await A.request('share:create', { spaceId: s2, name: 'Light' })

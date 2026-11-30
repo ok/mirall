@@ -1,25 +1,26 @@
 import test from 'brittle'
-import fs from 'fs'
+import os from 'os'
 import path from 'path'
 import crypto from 'crypto'
 import { localTestnet } from '../helpers/testnet.js'
 import { launchPeer, connectInSpaceWithApproval } from '../helpers/peer.js'
-import { mkTmpDir } from '../helpers/fixtures.js'
+import { mkTmpDir, sparseFile, roomFor } from '../helpers/fixtures.js'
 import { scaled } from '../helpers/timing.js'
 
 const kekHex = () => crypto.randomBytes(32).toString('hex')
 const idStore = (t) => path.join(mkTmpDir(t), 'app-storage')
 const flags = () => ({ identityKEK: kekHex() })
 
-// Sparse, so it costs no disk to write, while the owner still hashes every byte of it — which is
-// what holds the waiting window open long enough to observe.
-function sparseFile(dir, name, bytes) {
-  const p = path.join(dir, name)
-  fs.closeSync(fs.openSync(p, 'w'))
-  fs.truncateSync(p, bytes)
-  return p
-}
+// Every large file here is sparse: it costs no disk to write, while the owner still hashes every
+// byte of it — which is what holds the waiting window open long enough to observe.
 const GB = 1024 * 1024 * 1024
+
+// Large enough that the owner is still hashing after the member was killed and relaunched. The
+// member's download of it must fit its download folder, or the member refuses it and never fetches:
+// the test below runs only where it does, with a margin for the stores beside it.
+const REDRIVE_SIZE = 24 * GB
+const redriveRoom = roomFor(os.tmpdir(), REDRIVE_SIZE + GB)
+if (!redriveRoom.fits) console.log('# SKIP the re-driven pending row test: the member\'s download ' + redriveRoom.text)
 
 const serving = (spaceId, p) => (m) => m.channel === 'serving' && m.spaceId === spaceId && m.path === p
 
@@ -121,7 +122,7 @@ test('a loose download requested mid-hash waits on the owner, and a cancel clear
 // once the member is killed and the owner shows no waiter, the waiter it shows next can only have
 // come from the relaunched member's reconnect re-drive.
 test('a pending row re-driven on reconnect announces the wait, and converts when the hash lands',
-  { timeout: scaled(300000) }, async (t) => {
+  { skip: !redriveRoom.fits, timeout: scaled(300000) }, async (t) => {
     const bootstrap = await localTestnet(t)
     const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage: idStore(t), flags: flags() })
     const bStore = idStore(t)
@@ -137,8 +138,7 @@ test('a pending row re-driven on reconnect announces the wait, and converts when
     const hashed = A.waitFor('event:decoration',
       (m) => m.channel === 'transfer' && m.key === '/reel.bin' && m.done === true, 240000)
       .then(() => { order.push('hashed') })
-    // Large enough that the owner is still hashing after the member was killed and relaunched.
-    const size = 24 * GB
+    const size = REDRIVE_SIZE
     const src = sparseFile(mkTmpDir(t), 'reel.bin', size)
     A.request('files:add', { spaceId, filePath: src, fileName: 'reel.bin', fileSize: size }).catch(() => {})
     await B.untilFiles(spaceId,

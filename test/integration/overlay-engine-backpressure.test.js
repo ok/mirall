@@ -314,9 +314,12 @@ test('FIX-BW9: chunks paid for without waiting send no keep-alives', async (t) =
   const LEN = 4 * KB
   const map = bigMap(3, LEN)
   const limiter = createBandwidthLimiter(() => 8 * 1024 * KB)   // capped, but 8 MB/s: no wait
+  // Far above any stall of the limiter's own pacing timer on a busy machine: a keep-alive here can
+  // only come from an interval that outlived the batch.
+  const interval = scaled(500)
   const proto = servingProtocol(map, Buffer.alloc(3 * LEN, 7), {
     uploadLimiter: limiter,
-    keepAliveInterval: 10,
+    keepAliveInterval: interval,
   })
   const { peer, sent } = drainedPeer()
   await grant(proto, peer)
@@ -324,7 +327,7 @@ test('FIX-BW9: chunks paid for without waiting send no keep-alives', async (t) =
   peer.msgs.keepAlive = { send: (m) => alive.push(m) }
 
   await proto.serve.onChunkNeed(peer, { path: 'content:abc', indices: [0, 1, 2] })
-  await new Promise((r) => setTimeout(r, 60))   // several keep-alive intervals
+  await new Promise((r) => setTimeout(r, interval + 100))   // past the first tick of a leftover interval
   limiter.destroy()
 
   t.is(sent.length, 3, 'the batch went out under the cap without ever parking')
