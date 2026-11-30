@@ -3,7 +3,7 @@ import fs from 'fs'
 import path from 'path'
 import { localTestnet } from '../helpers/testnet.js'
 import { launchPeer, connectInSpaceWithApproval } from '../helpers/peer.js'
-import { mkTmpDir } from '../helpers/fixtures.js'
+import { mkTmpDir, sparseFile } from '../helpers/fixtures.js'
 import { scaled } from '../helpers/timing.js'
 import { until } from '../helpers/poll.js'
 
@@ -24,10 +24,7 @@ function add(peer, spaceId, dir, name) {
 // test added behind them.
 async function holdSlotsThenQueue(t, A, spaceId) {
   const dir = mkTmpDir(t)
-  for (const name of HOLDERS) {
-    fs.closeSync(fs.openSync(path.join(dir, name), 'w'))
-    fs.truncateSync(path.join(dir, name), HOLD_SIZE)
-  }
+  for (const name of HOLDERS) sparseFile(dir, name, HOLD_SIZE)
   const holding = HOLDERS.map((name) => add(A, spaceId, dir, name))
   t.ok(await until(async () => {
     const rows = await listOf(A, spaceId)
