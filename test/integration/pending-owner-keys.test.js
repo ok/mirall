@@ -6,6 +6,7 @@ import { recordPending, recordPendingError, listPendingOwnerKeys, listPendingOwn
 import { createOverlayDownloadEngine } from '../../src/shared/transfer/overlay/overlay-download.js'
 import { downloadChannel } from '../../src/shared/transfer/overlay/share-downloads.js'
 import { LOOSE_SHARE_ID, transferIdFor } from '../../src/shared/transfer/transfer-id.js'
+import { folderWritable, folderAcceptsWrite } from '../../src/shared/transfer/folder-write-probe.js'
 import { CODES } from '../../src/shared/contract/errors.js'
 
 const SPACE = 'space1'
@@ -19,6 +20,14 @@ async function seed(ownerKey, finalPath, code, { space = SPACE, relPath = ownerK
   await recordPending(space, relPath, { ownerKey, finalPath, ...marker, relPath, bytesTransferred: 0, total })
   if (code) await recordPendingError(space, relPath, code, { refusedByPreflight })
 }
+
+// The engine's folder probes with one folder answering as a read-only one does. The rules under
+// test are about which rows such a verdict holds back, and a folder's mode cannot produce that
+// verdict on every system; every other folder is asked for real.
+const refusingWrites = (readOnly) => ({
+  dirWritable: (dir) => dir !== readOnly && folderWritable(dir),
+  dirAcceptsWrite: (dir) => dir !== readOnly && folderAcceptsWrite(dir),
+})
 
 const awaited = async (engine) => [...await listPendingOwnerKeys({ keep: (row) => engine.awaitsOwner(row) })].sort()
 const unblocked = async (engine) => (await listPendingOwnerSpaces({ keep: (row) => engine.takeUnblocked(row) }))
@@ -34,8 +43,6 @@ test('the stalled-owner rescue skips rows only the user can unblock', async (t) 
   const writable = path.join(downloads, 'writable')
   fs.mkdirSync(readOnly, { recursive: true })
   fs.mkdirSync(writable, { recursive: true })
-  fs.chmodSync(readOnly, 0o555)
-  t.teardown(() => fs.chmodSync(readOnly, 0o755))
 
   await seed('disk-full', path.join(writable, 'a.bin'), CODES.TRANSFER_DISK_FULL, { total: Number.MAX_SAFE_INTEGER })
   await seed('disk-freed', path.join(writable, 'a2.bin'), CODES.TRANSFER_DISK_FULL, { relPath: 'disk-freed' })
@@ -51,7 +58,7 @@ test('the stalled-owner rescue skips rows only the user can unblock', async (t) 
   await seed('loose-perm-writable', path.join(writable, 'l.bin'), CODES.TRANSFER_PERMISSION, { loose: true })
   await seed('loose-perm-read-only', path.join(readOnly, 'l2.bin'), CODES.TRANSFER_PERMISSION, { loose: true })
 
-  const engine = createOverlayDownloadEngine(downloadChannel)
+  const engine = createOverlayDownloadEngine(downloadChannel, refusingWrites(readOnly))
   engine.pause(transferIdFor(SPACE, SHARE, 'paused'))
 
   t.alike(await awaited(engine), ['checksum', 'disk-freed', 'download-failed', 'loose-perm-writable', 'no-code', 'perm-writable'],
@@ -67,8 +74,6 @@ test('the tick re-drives the rows whose fault cleared, keyed by owner and space'
   const writable = path.join(downloads, 'writable')
   fs.mkdirSync(readOnly, { recursive: true })
   fs.mkdirSync(writable, { recursive: true })
-  fs.chmodSync(readOnly, 0o555)
-  t.teardown(() => fs.chmodSync(readOnly, 0o755))
 
   await seed('disk-full', path.join(writable, 'a.bin'), CODES.TRANSFER_DISK_FULL, { total: Number.MAX_SAFE_INTEGER })
   await seed('disk-freed', path.join(writable, 'a2.bin'), CODES.TRANSFER_DISK_FULL, { relPath: 'disk-freed' })
@@ -83,7 +88,7 @@ test('the tick re-drives the rows whose fault cleared, keyed by owner and space'
   await seed('loose-perm', path.join(writable, 'l.bin'), CODES.TRANSFER_PERMISSION, { loose: true })
   await seed('loose-perm-paused', path.join(writable, 'l2.bin'), CODES.TRANSFER_PERMISSION, { loose: true })
 
-  const engine = createOverlayDownloadEngine({ ...downloadChannel, isOwnerOnline: () => true })
+  const engine = createOverlayDownloadEngine({ ...downloadChannel, isOwnerOnline: () => true }, refusingWrites(readOnly))
   engine.pause(transferIdFor(SPACE, SHARE, 'perm-paused'))
   engine.pause(transferIdFor(SPACE, LOOSE_SHARE_ID, 'loose-perm-paused'))
 
