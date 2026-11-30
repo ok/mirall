@@ -51,14 +51,39 @@ export async function loadLeftTombstones(spaceId) {
   return out
 }
 
-async function clearAllLeftTombstones(spaceId) {
+// The stamp of the last leave we applied for a member, kept apart from the tombstone because it
+// outlives it: a rejoin request lifts the tombstone, while the departure it guarded against stays
+// in our copy of the leaver's log until the fresh record replicates. Its own key namespace, so a
+// build that does not know it reads no tombstone from it. LOCAL-only, one small row per member that
+// ever left the space, dropped with the space.
+const APPLIED_LEAVE_PREFIX = 'leaveapplied/'
+const appliedRange = (spaceId) => prefixRange(APPLIED_LEAVE_PREFIX + spaceId + '/')
+
+export async function persistAppliedLeave(spaceId, key, ts) {
+  await spacesMeta().put(APPLIED_LEAVE_PREFIX + spaceId + '/' + key, { ts: sanitizeLeaveTs(ts) })
+}
+
+export async function loadAppliedLeaves(spaceId) {
+  const out = new Map()
+  for await (const entry of spacesMeta().createReadStream(appliedRange(spaceId))) {
+    out.set(entry.key.slice((APPLIED_LEAVE_PREFIX + spaceId + '/').length), sanitizeLeaveTs(entry.value?.ts))
+  }
+  return out
+}
+
+async function clearLeaveRows(range, what) {
   const keys = []
-  for await (const entry of spacesMeta().createReadStream(leftRange(spaceId))) keys.push(entry.key)
+  for await (const entry of spacesMeta().createReadStream(range)) keys.push(entry.key)
   for (const k of keys) {
     try { await spacesMeta().del(k) } catch (err) {
-      log.warn('could not clear a leave tombstone during rejoin:', k, '-', err.message)
+      log.warn('could not clear ' + what + ' with its space:', k, '-', err.message)
     }
   }
+}
+
+async function clearAllLeftTombstones(spaceId) {
+  await clearLeaveRows(leftRange(spaceId), 'a leave tombstone')
+  await clearLeaveRows(appliedRange(spaceId), 'an applied-leave stamp')
 }
 
 // A leave broadcast that provably reached no member (nobody connected, or no ack)

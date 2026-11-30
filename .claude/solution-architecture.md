@@ -515,6 +515,7 @@ session-level timeout so an abandoned read cannot pin the core. Budgets:
 |---|---|
 | `space/<spaceId>` | space record (below) |
 | `left/<spaceId>/<memberKey>` | `{ leaveTs }` — a leave we observed; keeps the leaver subtracted from our fold across restarts until a strictly-later `member/` ts |
+| `leaveapplied/<spaceId>/<memberKey>` | `{ ts }` — the stamp of the last leave we applied for that member; it outlives the tombstone, so the departure still in our copy of a returning member's log is not applied a second time |
 | `pendingleave/<spaceId>` | `{ topic, ts, members }` — our leave not yet acked by any co-member; re-announced until one does, and our own core served to the listed roster over the replay (§6) |
 | `recipient/<spaceId>/<shareId>/<memberKey>/<relPath>` | `{ contentHash, ts }` — a member holding a verified copy of OUR file, at the latest version they reported (`src/shared/transfer/file-recipients.js`); cleared with the space |
 
