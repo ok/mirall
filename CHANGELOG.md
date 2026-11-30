@@ -9,6 +9,14 @@ build-pipeline tweaks, and dependency bumps that don't change how the app
 behaves are intentionally omitted. Releases that contained only such
 changes do not appear here.
 
+## Unreleased
+
+### Fixed
+
+- **On Windows, your Mirall data folder is limited to your account however
+  Mirall is started.** Started from a Unix-style shell such as Git Bash,
+  Mirall left the folder open to whoever its parent folder allows.
+
 ## v1.14.0
 
 ### 2026-11-24
