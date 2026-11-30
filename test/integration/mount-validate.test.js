@@ -209,7 +209,8 @@ test('REGRESSION (MIR-34: download-folder shape and writability rules on the shi
     fs.writeFileSync(file, 'x')
     t.is(await reject(file), CODES.DOWNLOAD_FOLDER_INVALID)
   })
-  await t.test('rejects a non-writable dir', { skip: Bare.platform === 'win32' }, async (t) => {
+  // A folder's mode takes no write access away on Windows, and a sub-test has no skip of its own.
+  if (Bare.platform !== 'win32') await t.test('rejects a non-writable dir', async (t) => {
     const ro = path.join(tmpDir('mv', t), 'readonly')
     fs.mkdirSync(ro)
     fs.chmodSync(ro, 0o500)
