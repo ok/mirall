@@ -11,6 +11,7 @@ import { unmountForeignFolder } from '../../src/shared/folders/foreign-verbs.js'
 import { runMaterializeTick } from '../../src/shared/folders/mirror-pass.js'
 import { createFakeIpc } from '../helpers/fake-ipc.js'
 import { wedgedMirror, waitUntil, delay } from '../helpers/wedged-mirror.js'
+import { SRC } from '../helpers/bare-repo.js'
 
 // The mirror loop's own wedge and restart are covered in foreign-mirror-restart.test.js. This file
 // covers the mechanism that decides WHEN to restart it: the probe cadence, the consecutive-bad
@@ -127,10 +128,9 @@ test('an unmounted mount stops being supervised and leaves no spent budget behin
 // as no-ops because the producer was built and never wired. Constructing the real root needs a
 // booted store, so the wiring is pinned by source text, the way the crash-backstop suite pins boot.js.
 test('REGRESSION (SUP-1 wiring): the supervisor is started last, paused first, and mirrors declare units', (t) => {
-  const root = path.join(path.dirname(import.meta.url.replace(/^file:\/\//, '')), '..', '..', 'src')
-  const boot = fs.readFileSync(path.join(root, 'worker', 'boot.js'), 'utf8')
-  const mirrors = fs.readFileSync(path.join(root, 'shared', 'folders', 'foreign-folders.js'), 'utf8')
-  const mounts = fs.readFileSync(path.join(root, 'worker', 'mounts-runtime.js'), 'utf8')
+  const boot = fs.readFileSync(path.join(SRC, 'worker', 'boot.js'), 'utf8')
+  const mirrors = fs.readFileSync(path.join(SRC, 'shared', 'folders', 'foreign-folders.js'), 'utf8')
+  const mounts = fs.readFileSync(path.join(SRC, 'worker', 'mounts-runtime.js'), 'utf8')
 
   t.ok(boot.indexOf('new Supervisor(') > boot.indexOf('new Sweeps('),
     'the supervisor starts after every subsystem it supervises, so it closes first')

@@ -1,10 +1,11 @@
 import test from 'brittle'
 import fs from 'bare-fs'
-import os from 'bare-os'
 import path from 'bare-path'
 import crypto from 'hypercore-crypto'
 import { trackTimers } from '../helpers/timers.js'
 import { until } from '../helpers/bare-poll.js'
+import { tmpDir } from '../helpers/bare-tmp.js'
+import { SRC } from '../helpers/bare-repo.js'
 
 // The shim must wrap the globals BEFORE the modules load, so everything under test comes in through
 // a dynamic import (static ones are hoisted above it).
@@ -25,7 +26,7 @@ const silentLog = { debug() {}, info() {}, warn() {}, error() {} }
 async function untilDebtClears(spaceId, shareId, deadlineMs = 5000) {
   return until(async () => !(await getOwnedMount(spaceId, shareId)).deepScanOwed, deadlineMs, { interval: 25 })
 }
-const tmp = (label) => fs.mkdtempSync(path.join(os.tmpdir(), `mirall-deep-debt-${label}-`))
+const tmp = (label) => tmpDir(`mirall-deep-debt-${label}`)
 
 // A store that survives close/reopen, the way the two real boots below need it to.
 function peerDirs(t) {
@@ -134,8 +135,7 @@ test('a paused index keeps the debt for its resume, and the resume spends it exa
 // The write side of the same rule, pinned by source because the pass it guards runs in a floating
 // promise and cannot be observed from the outside without racing it.
 test('relocate records the debt on both paths, before either pass is armed', (t) => {
-  const srcRoot = path.join(path.dirname(import.meta.url.replace(/^file:\/\//, '')), '..', '..', 'src')
-  const src = fs.readFileSync(path.join(srcRoot, 'worker', 'ipc', 'owned-folders.js'), 'utf8')
+  const src = fs.readFileSync(path.join(SRC, 'worker', 'ipc', 'owned-folders.js'), 'utf8')
   const from = src.indexOf("ipc.handle('owned-folder:relocate'")
   const handler = src.slice(from, src.indexOf('ipc.handle(', from + 1))
   t.ok(from > 0 && handler.length > 0, 'found the relocate handler')

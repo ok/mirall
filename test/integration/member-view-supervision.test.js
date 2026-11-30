@@ -4,6 +4,7 @@ import b4a from 'b4a'
 import fs from 'bare-fs'
 import path from 'bare-path'
 import { freshPeer, offlineMemberRegistry } from '../helpers/store.js'
+import { SRC } from '../helpers/bare-repo.js'
 import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
 import { pinCreatorKey } from '../../src/shared/spaces/creator-pin.js'
 import { markOwnMembership } from '../../src/shared/spaces/profile.js'
@@ -104,10 +105,7 @@ test('the fold window scales with the budget each roster read is capped at', (t)
 // The recovery route is the whole safety argument, and a future edit could quietly swap it for the
 // obvious-looking close-and-reopen. Pinned by source text, the way the crash-backstop suite pins boot.js.
 test('REGRESSION (FIX-SUP-2 wiring): the recovery restarts the fold and never closes the view', (t) => {
-  const src = fs.readFileSync(path.join(
-    path.dirname(import.meta.url.replace(/^file:\/\//, '')), '..', '..',
-    'src', 'shared', 'spaces', 'member-registry.js'
-  ), 'utf8')
+  const src = fs.readFileSync(path.join(SRC, 'shared', 'spaces', 'member-registry.js'), 'utf8')
   const at = src.indexOf('async recover(spaceId)')
   // Assert the anchor before slicing on it: a miss slices from -1, and every check below then reads
   // one character and passes for the wrong reason.
@@ -116,10 +114,7 @@ test('REGRESSION (FIX-SUP-2 wiring): the recovery restarts the fold and never cl
   t.ok(/restartFold\?\.\(\)/.test(body), 'it re-arms the fold')
   t.absent(/closeMemberView|openMemberView/.test(body), 'and does not close or reopen the view')
 
-  const view = fs.readFileSync(path.join(
-    path.dirname(import.meta.url.replace(/^file:\/\//, '')), '..', '..',
-    'src', 'shared', 'spaces', 'member-view.js'
-  ), 'utf8')
+  const view = fs.readFileSync(path.join(SRC, 'shared', 'spaces', 'member-view.js'), 'utf8')
   t.ok(/view\.noteProgress\(\)/.test(view), 'the fold reports a heartbeat per roster read')
   t.ok(/restartFold: \(\) => \{ view\.abandon\(\); view\.recompute\(\) \}/.test(view),
     'and the restart abandons the stalled fold rather than awaiting it')

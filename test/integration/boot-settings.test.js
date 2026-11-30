@@ -2,7 +2,7 @@ import test from 'brittle'
 import fs from 'bare-fs'
 import path from 'bare-path'
 import crypto from 'hypercore-crypto'
-import { tmpDir } from '../helpers/bare-tmp.js'
+import { tmpDir, tmpPath } from '../helpers/bare-tmp.js'
 import { createFakeIpc } from '../helpers/fake-ipc.js'
 import { offlineMemberRegistry } from '../helpers/store.js'
 import { boot } from '../../src/worker/boot.js'
@@ -38,7 +38,7 @@ test('a seeded settings.json reaches every getter the data layer reads', async (
     network: { downloadKBps: 256, uploadKBps: 32, relayMode: 'auto', relay: { publicKey: RELAY_KEY, kind: 'open', label: 'x' }, downloadConcurrency: 2 },
     backup: { folder: null, repoId: null },
   }
-  await bootLike(t, { bootstrap: { defaultDownloadFolder: '/tmp/default-dl' }, seeded })
+  await bootLike(t, { bootstrap: { defaultDownloadFolder: tmpPath('default-dl') }, seeded })
   t.is(path.resolve(getNewSpaceDownloadDir()), path.resolve(seeded.downloads.folder))
   t.alike(getBandwidthLimits(), { download: 256 * 1000, upload: 32 * 1000 })
   t.is(getRelayConfig().mode, 'auto')
@@ -48,8 +48,9 @@ test('a seeded settings.json reaches every getter the data layer reads', async (
 })
 
 test('with nothing stored the host default decides the download folder, and the file appears', async (t) => {
-  const h = await bootLike(t, { bootstrap: { defaultDownloadFolder: '/tmp/default-dl' } })
-  t.is(getNewSpaceDownloadDir(), '/tmp/default-dl')
+  const defaultDownloadFolder = tmpPath('default-dl')
+  const h = await bootLike(t, { bootstrap: { defaultDownloadFolder } })
+  t.is(getNewSpaceDownloadDir(), defaultDownloadFolder)
   t.ok(fs.existsSync(path.join(h.root, 'settings.json')))
 })
 
@@ -75,9 +76,11 @@ test('REGRESSION (FIX-DLTO-R26: the recent list was cut to the default length at
 })
 
 test('a bootstrap lever beats the stored value for that run only', async (t) => {
-  const seeded = { version: 1, downloads: { folder: '/tmp/stored' }, network: { downloadKBps: 256, uploadKBps: 0, relayMode: 'off', relay: null, downloadConcurrency: 6 }, backup: { folder: null, repoId: null } }
-  const h = await bootLike(t, { bootstrap: { downloadFolder: '/tmp/override', downloadKBps: 1 }, seeded })
-  t.is(getNewSpaceDownloadDir(), '/tmp/override')
+  const stored = tmpPath('stored')
+  const override = tmpPath('override')
+  const seeded = { version: 1, downloads: { folder: stored }, network: { downloadKBps: 256, uploadKBps: 0, relayMode: 'off', relay: null, downloadConcurrency: 6 }, backup: { folder: null, repoId: null } }
+  const h = await bootLike(t, { bootstrap: { downloadFolder: override, downloadKBps: 1 }, seeded })
+  t.is(getNewSpaceDownloadDir(), override)
   t.is(getBandwidthLimits().download, 1000)
-  t.is(JSON.parse(fs.readFileSync(path.join(h.root, 'settings.json'), 'utf-8')).downloads.folder, '/tmp/stored', 'the file is untouched')
+  t.is(JSON.parse(fs.readFileSync(path.join(h.root, 'settings.json'), 'utf-8')).downloads.folder, stored, 'the file is untouched')
 })
