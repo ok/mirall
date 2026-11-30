@@ -1,7 +1,7 @@
 import test from 'brittle'
 import fs from 'bare-fs'
-import os from 'bare-os'
 import path from 'bare-path'
+import { tmpDir } from '../helpers/bare-tmp.js'
 import { registerFolderPreview } from '../../src/worker/ipc/folder-preview.js'
 import { createFakeIpc } from '../helpers/fake-ipc.js'
 import { createCancellation } from '../../src/shared/core/cancellation.js'
@@ -15,7 +15,7 @@ const CLIENT_A = { id: 1, trust: 'host' }
 const CLIENT_B = { id: 2, trust: 'host' }
 
 function tree(t, files = 40) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mirall-preview-own-'))
+  const dir = tmpDir('mirall-preview-own')
   for (let i = 0; i < files; i++) fs.writeFileSync(path.join(dir, `f${i}.txt`), 'x')
   t.teardown(() => { try { fs.rmSync(dir, { recursive: true, force: true }) } catch {} })
   return dir

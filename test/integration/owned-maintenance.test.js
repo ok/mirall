@@ -1,11 +1,11 @@
 import test from 'brittle'
 import fs from 'bare-fs'
-import os from 'bare-os'
 import path from 'bare-path'
 import crypto from 'hypercore-crypto'
 import { freshPeer, offlineMemberRegistry } from '../helpers/store.js'
 import { createFakeIpc } from '../helpers/fake-ipc.js'
 import { until } from '../helpers/bare-poll.js'
+import { tmpDir } from '../helpers/bare-tmp.js'
 import { initOverlayIpc, initLooseIpc } from '../helpers/overlay-ipc.js'
 import { boot } from '../../src/worker/boot.js'
 import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
@@ -186,7 +186,7 @@ test('per-entry isolation holds for folder files', async (t) => {
 // leave a crash-interrupted entry unhashed; only a real second boot orders the two the way
 // production does.
 test('a boot re-hashes a crash-interrupted loose entry', async (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mirall-maintenance-'))
+  const root = tmpDir('mirall-maintenance')
   const storage = path.join(root, 'app-storage')
   fs.mkdirSync(storage, { recursive: true })
   const downloads = path.join(root, 'dl')

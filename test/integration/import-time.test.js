@@ -1,12 +1,16 @@
 import test from 'brittle'
 import fs from 'bare-fs'
-import os from 'bare-os'
 import path from 'bare-path'
 import { spawn } from 'bare-subprocess'
+import url from 'bare-url'
 import { trackTimers } from '../helpers/timers.js'
+import { tmpDir } from '../helpers/bare-tmp.js'
+import { SRC } from '../helpers/bare-repo.js'
 
-const here = path.dirname(import.meta.url.replace(/^file:\/\//, ''))
-const shared = path.join(here, '..', '..', 'src', 'shared')
+const shared = path.join(SRC, 'shared')
+// A module is imported by its file URL: a Windows path is no import specifier, and written into
+// source text its separators read as escapes.
+const specifier = (file) => url.pathToFileURL(file).href
 
 const walk = (dir, out = []) => {
   for (const name of fs.readdirSync(dir)) {
@@ -23,7 +27,7 @@ test('REGRESSION (LIFECYCLE-1d): importing every src/shared module creates zero 
   const timers = trackTimers()
   t.teardown(() => timers.restore())
   for (const file of walk(shared)) {
-    try { await import(file) } catch (err) { t.fail(file + ' failed to import: ' + err.message) }
+    try { await import(specifier(file)) } catch (err) { t.fail(file + ' failed to import: ' + err.message) }
   }
   const armed = timers.intervals()
   t.is(armed.length, 0, 'no interval armed by import\n' + timers.describe(armed))
@@ -54,11 +58,11 @@ const SCC = [
 ]
 
 test('each import-cycle member can be imported first without a TDZ ReferenceError', async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mirall-import-first-'))
+  const dir = tmpDir('mirall-import-first')
   t.teardown(() => { try { fs.rmSync(dir, { recursive: true, force: true }) } catch {} })
   for (const rel of SCC) {
     const entry = path.join(dir, rel.replace(/\//g, '-') + '.mjs')
-    fs.writeFileSync(entry, `import('${path.join(shared, rel)}').then(() => Bare.exit(0), (e) => { console.error(e.stack); Bare.exit(1) })\n`)
+    fs.writeFileSync(entry, `import('${specifier(path.join(shared, rel))}').then(() => Bare.exit(0), (e) => { console.error(e.stack); Bare.exit(1) })\n`)
     // Bare.argv[0] is the running bare binary.
     const code = await new Promise((resolve) => {
       const p = spawn(Bare.argv[0], [entry], { stdio: 'inherit' })
