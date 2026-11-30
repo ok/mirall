@@ -1,4 +1,4 @@
-import { fileKey, catalogEntry, classifyEntryNode } from './catalog-keys.js'
+import { fileKey, catalogEntry, classifyEntryNode, mtimeRefreshedValue } from './catalog-keys.js'
 import { ownCatalog } from './own-catalog.js'
 import { getRuntimeConfig } from '../core/runtime-config.js'
 import { createLogger } from '../core/logger.js'
@@ -11,10 +11,33 @@ const log = createLogger('catalog-writer')
 // elapsed or maxOps buffered. Ops on the same key coalesce (advertise+setHash →
 // one write). Method signatures mirror ownCatalogWriter so it drops into publishContent
 // via the `catalog` option; the per-op value shape and merge guards mirror
-// own-catalog's advertise/setMaterializedHash/tombstone. Each write resolves to
+// own-catalog's advertise/setMaterializedHash/refreshMtime/tombstone. Each write resolves to
 // `{ landed }` — a promise for the flush that carries it, true when that flush wrote it and false
 // when it dropped it — so a caller that must act only once the write is durable (drop a serve
 // reference after its tombstone) can wait for exactly that, without awaiting the flush inline.
+// The ops that change one field of the entry already there, read at flush time.
+const isMerge = (op) => op.kind === 'setHash' || op.kind === 'setMtime'
+
+// What the op a generation holds for a key becomes when `op` is staged over it. A merge folds into
+// a put of the same generation; anything else replaces what was staged. Null for two different
+// merges, which one op cannot carry: the earlier one lands in its own flush.
+function coalesce(prev, op) {
+  if (prev?.kind === 'put' && op.kind === 'setHash') return { kind: 'put', value: { ...prev.value, contentHash: op.contentHash } }
+  if (prev?.kind === 'put' && op.kind === 'setMtime') return { kind: 'put', value: { ...prev.value, mtime: op.mtime } }
+  if (prev && isMerge(prev) && isMerge(op) && prev.kind !== op.kind) return null
+  return op
+}
+
+// The value an op that is not a put writes over the node it finds, or null to leave the entry as
+// it is.
+function mergedValue(node, op) {
+  if (op.kind === 'setMtime') return mtimeRefreshedValue(node, op.mtime)
+  if (op.kind === 'setHash') {
+    return !node.value.deletedAt && node.value.contentHash !== op.contentHash ? { ...node.value, contentHash: op.contentHash } : null
+  }
+  return { ...node.value, deletedAt: Date.now() }
+}
+
 export function createCatalogBatch(spaceId, {
   flushMs = getRuntimeConfig().catalogFlushMs,
   maxOps = getRuntimeConfig().catalogFlushMaxOps,
@@ -41,13 +64,10 @@ export function createCatalogBatch(spaceId, {
 
   const stage = (key, op) => {
     if (closed) throw new Error('catalog batch is closed')
+    const staged = coalesce(cur.ops.get(key), op)
+    if (!staged) void flush()
     const gen = cur
-    const prev = gen.ops.get(key)
-    if (op.kind === 'setHash' && prev?.kind === 'put') {
-      gen.ops.set(key, { kind: 'put', value: { ...prev.value, contentHash: op.contentHash } })
-    } else {
-      gen.ops.set(key, op)
-    }
+    gen.ops.set(key, staged ?? op)
     if (gen.ops.size >= maxOps) void flush()
     else arm()
     return gen.landed
@@ -71,13 +91,8 @@ export function createCatalogBatch(spaceId, {
           if (op.kind === 'put') { await batch.put(key, op.value); continue }
           const node = await batch.get(key)
           if (!node?.value) continue
-          if (op.kind === 'setHash') {
-            if (!node.value.deletedAt && node.value.contentHash !== op.contentHash) {
-              await batch.put(key, { ...node.value, contentHash: op.contentHash })
-            }
-          } else {
-            await batch.put(key, { ...node.value, deletedAt: Date.now() })
-          }
+          const value = mergedValue(node, op)
+          if (value) await batch.put(key, value)
         }
         await batch.flush()
         written = true
@@ -99,11 +114,14 @@ export function createCatalogBatch(spaceId, {
     async setMaterializedHash(_spaceId, shareId, relPath, contentHash) {
       return { landed: stage(fileKey(shareId, relPath), { kind: 'setHash', contentHash }) }
     },
+    async refreshMtime(_spaceId, shareId, relPath, mtime) {
+      return { landed: stage(fileKey(shareId, relPath), { kind: 'setMtime', mtime }) }
+    },
     async tombstone(_spaceId, shareId, relPath) {
       return { landed: stage(fileKey(shareId, relPath), { kind: 'tombstone' }) }
     },
     // What a reader of THIS batch sees for a path: every un-landed op for it, oldest first,
-    // applied over the bee. The bee is consulted only when the oldest op needs a base (setHash).
+    // applied over the bee. The bee is consulted only when the oldest op needs a base (a merge).
     async get(_spaceId, shareId, relPath) {
       const key = fileKey(shareId, relPath)
       const ops = []
@@ -111,7 +129,7 @@ export function createCatalogBatch(spaceId, {
       const staged = cur.ops.get(key)
       if (staged) ops.push(staged)
       let entry = null
-      if (!ops.length || ops[0].kind === 'setHash') {
+      if (!ops.length || isMerge(ops[0])) {
         const bee = await resolveBee()
         const state = classifyEntryNode(await bee.get(key))
         entry = state && !state.removed ? catalogEntry(relPath, state) : null
@@ -119,6 +137,7 @@ export function createCatalogBatch(spaceId, {
       for (const op of ops) {
         if (op.kind === 'put') entry = catalogEntry(relPath, op.value)
         else if (op.kind === 'tombstone') entry = null
+        else if (op.kind === 'setMtime') entry = entry?.contentHash ? { ...entry, mtime: op.mtime } : entry
         else if (entry) entry = { ...entry, contentHash: op.contentHash }
       }
       return entry
