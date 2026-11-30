@@ -13,6 +13,10 @@ changes do not appear here.
 
 ### Fixed
 
+- **A member who left a space and joins again is taken back when you approve
+  them.** While Mirall had stayed open since they left, your approval could
+  be undone a moment later: they saw the space as joined, but your member
+  list never showed them.
 - **On Windows, your Mirall data folder is limited to your account however
   Mirall is started.** Started from a Unix-style shell such as Git Bash,
   Mirall left the folder open to whoever its parent folder allows.
