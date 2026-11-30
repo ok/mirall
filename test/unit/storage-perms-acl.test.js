@@ -73,7 +73,10 @@ test('Windows: the real ACL on the user data folder is this account and SYSTEM o
   const errors = []
   await hardenStorageDirs(storage, { log: { error: (...args) => errors.push(args.join(' ')) } })
   t.alike(errors, [], 'whoami and icacls ran clean')
-  t.ok(fs.existsSync(path.join(dataDir, '.owner-acl-v1')), 'the marker records the applied ACL')
+  const applied = fs.existsSync(path.join(dataDir, '.owner-acl-v1'))
+  t.ok(applied, 'the marker records the applied ACL')
+  // Nothing below holds for a step that did not run, and the marker it reads would be missing.
+  if (errors.length > 0 || !applied) return
 
   // Written after the step, by the real writers: both create a sibling temp file and rename it.
   const store = new ConfigStore(dataDir, { storageDir: storage }).load()
