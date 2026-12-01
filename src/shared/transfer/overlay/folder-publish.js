@@ -77,7 +77,8 @@ async function publishOne(spaceId, share, relPath, absPath, { catalog = ownCatal
 
 // Deep-scan (relocate, the Nth periodic pass) verdict for one file, by content hash:
 //   'unchanged' — same size + same hash: serving is re-pointed at the path, a drifted mtime is
-//                 refreshed without re-advertising (no mirror churn), and the publish is skipped;
+//                 refreshed as the same publication (no mirror churn, and a member's download of
+//                 the file carries on), and the publish is skipped;
 //   'changed'   — same size, different hash: an in-place rewrite. The publish MUST run even when
 //                 the mtime is unchanged too (the fast path would call that "already published");
 //   'unknown'   — nothing to compare against (no hash yet, size differs, unreadable): the
@@ -97,6 +98,6 @@ async function deepVerdict({ spaceId, share, relPath, absPath }, { catalog, sign
   }
   if (diskHash !== prev.contentHash) return 'changed'
   await makeServable({ spaceId, shareId: share.id, relPath, absPath, contentHash: prev.contentHash, size: st.size })
-  if (prev.mtime !== st.mtimeMs) await catalog.advertise(spaceId, share.id, relPath, { size: st.size, mtime: st.mtimeMs, contentHash: prev.contentHash })
+  if (prev.mtime !== st.mtimeMs) await catalog.refreshMtime(spaceId, share.id, relPath, st.mtimeMs)
   return 'unchanged'
 }
