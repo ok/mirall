@@ -175,7 +175,9 @@ test('REGRESSION (MIR-21): both validators reject the same illegal Windows segme
   }
 })
 
-test('rejects a path that is not writable', (t) => {
+// POSIX-only, here and in the download-folder case below: a folder's mode does not stop a write on
+// Windows, so chmod cannot make the probe fail there.
+test('rejects a path that is not writable', { skip: Bare.platform === 'win32' }, (t) => {
   const dir = tmpDir('mv', t)
   fs.chmodSync(dir, 0o500)                       // r-x: the write probe will fail
   t.teardown(() => { try { fs.chmodSync(dir, 0o755) } catch {} })
@@ -207,7 +209,8 @@ test('REGRESSION (MIR-34: download-folder shape and writability rules on the shi
     fs.writeFileSync(file, 'x')
     t.is(await reject(file), CODES.DOWNLOAD_FOLDER_INVALID)
   })
-  await t.test('rejects a non-writable dir', async (t) => {
+  // A folder's mode takes no write access away on Windows, and a sub-test has no skip of its own.
+  if (Bare.platform !== 'win32') await t.test('rejects a non-writable dir', async (t) => {
     const ro = path.join(tmpDir('mv', t), 'readonly')
     fs.mkdirSync(ro)
     fs.chmodSync(ro, 0o500)

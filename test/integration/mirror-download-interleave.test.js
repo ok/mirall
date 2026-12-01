@@ -2,6 +2,7 @@ import test from 'brittle'
 import fs from 'bare-fs'
 import path from 'bare-path'
 import { setupSelfMirror } from '../helpers/owned.js'
+import { SRC } from '../helpers/bare-repo.js'
 import { getOverlay } from '../../src/shared/transfer/overlay/overlay-instance.js'
 import { overlayBackend } from '../../src/shared/transfer/overlay/index.js'
 import { createOverlayDownloadEngine } from '../../src/shared/transfer/overlay/overlay-download.js'
@@ -116,7 +117,7 @@ test('a start() against a held claim records the pending row and returns the liv
 // browse row, which is a different question from "is anyone fetching this" — and a browse listing
 // has no mirror by construction. Pinned so a later sweep does not finish the job.
 test('a browse listing still reads isActive from the download engine', (t) => {
-  const src = fs.readFileSync(new URL('../../src/shared/shares/share-listing.js', import.meta.url).pathname, 'utf8')
+  const src = fs.readFileSync(path.join(SRC, 'shared', 'shares', 'share-listing.js'), 'utf8')
   t.ok(/deps\.transferPhase\(transferIdFor\(/.test(src), 'the browse row still probes the engine directly')
   t.absent(/fetch-gate/.test(src), 'and does not ask the claim registry')
 })

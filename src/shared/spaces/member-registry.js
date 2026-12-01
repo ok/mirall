@@ -1,13 +1,13 @@
 import { getSpace, listSpaces, mutateMembers } from './space.js'
 import { setDerivedRequests, clearJoinRequest, getConvergingMember } from './join-requests.js'
-import { loadLeftTombstones, clearLeftTombstone, persistLeftTombstone } from './leave-records.js'
+import { loadLeftTombstones, clearLeftTombstone, persistLeftTombstone, loadAppliedLeaves, persistAppliedLeave } from './leave-records.js'
 import { getLocalPublicKeyHex, revokeApproval, readMembershipRecord, capturePeerBee, peerBeeLength, hasOwnApproval, markApproval } from './profile.js'
 import { createMemberView } from './member-view.js'
 import { verifiedMembers } from './member-standing.js'
 import { makeCaptureScheduler } from './peer-bee.js'
 import { mergeMemberIdentity } from './membership/fold.js'
 import { foldPendingSet } from './membership/fold.js'
-import { tombstoneActive, observedLeavers, voucheesToAdopt } from './membership/fold.js'
+import { tombstoneActive, observedLeavers, voucheesToAdopt, departureAlreadyApplied } from './membership/fold.js'
 import { getMembershipCaps } from '../core/runtime-config.js'
 import { createLogger } from '../core/logger.js'
 import { createKeyedLock } from '../core/concurrency.js'
@@ -82,6 +82,13 @@ export function captureDeficits() {
 // lets a rejoin self-clear the tombstone via tombstoneActive.
 const lefts = new Map()   // spaceId -> Map<keyHex, leaveTs>
 
+// The stamp of the last leave applied for each key, on the leaver's clock. It is what makes
+// applying a leave idempotent: a tombstone is lifted by the leaver's rejoin request, while the
+// departure it guarded against stays in our copy of the leaver's log until the fresh record
+// replicates. Kept past the tombstone and durably (leave-records.js), so a fold that reads that
+// departure again, in this session or the next, does not take it for a new leave.
+const appliedLeaves = new Map()   // spaceId -> Map<keyHex, appliedTs>
+
 const DEFAULT_DEPS = {
   metaFor: () => null,              // (spaceId, key) => { displayName, avatar, looseCatalog* } | null (live swarm)
   isConnected: () => false,         // (spaceId, key) => bool (a live handshake for this space)
@@ -128,6 +135,9 @@ export async function openMemberView(spaceId) {
       lefts.set(spaceId, set)
     }
 
+    const applied = await loadAppliedLeaves(spaceId)
+    for (const [k, ts] of applied) rememberAppliedLeave(spaceId, k, ts)
+
     // Seed prior-membership belief (key → last-known member ts) from the durable roster
     // (space.members — the last folded set reconcile persists) AND from our own authored
     // approvals. The roster alone misses a vouchee reconcile dropped on a transient null read;
@@ -143,7 +153,7 @@ export async function openMemberView(spaceId) {
       spaceId,
       creatorKey: space.creatorKey,
       selfKey: getLocalPublicKeyHex(),
-      onMembers: ({ members, considered, approved, requests, denied, memberTs, inactive, unread }) => {
+      onMembers: ({ members, considered, approved, requests, denied, memberTs, inactive, unread, departedTs }) => {
         entry.unread = unread || new Set()
         // Subtract leavers (see `lefts`): without this the fold re-adds a member whose del-record
         // hasn't replicated yet from their stale active copy. A tombstone self-clears once the leaver
@@ -161,9 +171,10 @@ export async function openMemberView(spaceId) {
         }
         // The observed-leave decision reads `prior` (was a member, now reads active:false) before
         // the merge below; a leaver is never in `eff`, so its last-seen ts is retained. `prior` is
-        // monotonic (bounded like the tombstones: distinct keys ever held) — an acted-on leaver
-        // staying in it is harmless behind the isLeft guard.
-        applyObservedLeaves(spaceId, entry, inactive, new Set([entry.creatorKey, ...(approved || EMPTY)]))
+        // monotonic (bounded like the tombstones: distinct keys ever held), so an acted-on leaver
+        // stays in it: the tombstone guards it while it stands, the applied-leave stamp after a
+        // rejoin request lifted it.
+        applyObservedLeaves(spaceId, entry, { inactive, departedTs }, new Set([entry.creatorKey, ...(approved || EMPTY)]))
         entry.members = eff
         for (const k of eff) entry.prior.set(k, memberTs?.get(k) ?? entry.prior.get(k) ?? 0)
         // Settled: nothing the tree reaches is unread, and the chain reaches our own approval.
@@ -187,6 +198,7 @@ export function closeMemberView(spaceId) {
   if (!entry) return
   views.delete(spaceId)
   lefts.delete(spaceId)
+  appliedLeaves.delete(spaceId)
   releaseCaptures(spaceId)
   setDerivedRequests(spaceId, null)
   // Returned so the shutdown path can await it — the view holds peer-bee sessions the store
@@ -213,6 +225,26 @@ export function dropTombstone(spaceId, key) {
 
 export function isLeft(spaceId, key) {
   return lefts.get(spaceId)?.has(key) || false
+}
+
+function rememberAppliedLeave(spaceId, key, ts) {
+  let stamps = appliedLeaves.get(spaceId)
+  if (!stamps) appliedLeaves.set(spaceId, stamps = new Map())
+  stamps.set(key, Math.max(stamps.get(key) || 0, ts))
+}
+
+// Record that the leave stamped `ts` is applied for `key`: called only once our vouch is revoked,
+// because a stamp set earlier would hide the retry of a revoke that failed. A leave without a
+// stamp records nothing. The durable write is awaited but never rejects: a lost row only means
+// the next session may act on that departure once more.
+export async function noteLeaveApplied(spaceId, key, ts) {
+  if (!(ts > 0)) return
+  rememberAppliedLeave(spaceId, key, ts)
+  try {
+    await persistAppliedLeave(spaceId, key, appliedLeaves.get(spaceId)?.get(key) ?? ts)
+  } catch (err) {
+    log.warn('could not persist an applied-leave stamp:', spaceId, key.slice(0, 12) + '...', '-', err.message)
+  }
 }
 
 // The fold's authorization tree as of its last run: the root plus every key a standing vouch
@@ -302,12 +334,16 @@ export function recomputeMemberView(spaceId) {
 // frame handler for it — revoke our grow-only vouch (so a later re-assert can't be silently
 // re-admitted off it) and tombstone the leaver. leaveTs is the leaver's last-observed member ts
 // (single-clock, so a genuine rejoin self-clears via tombstoneActive); 0 (inert) when unknown —
-// the revoke, the load-bearing effect, is ts-independent. Skips frame-handled leavers (isLeft),
-// so the two paths never double-act.
-function applyObservedLeaves(spaceId, entry, inactive, authorized) {
+// the revoke, the load-bearing effect, is ts-independent. Skips a leaver whose tombstone stands
+// (isLeft) and a departure whose stamp was already applied, so no leave is acted on twice by
+// either path.
+function applyObservedLeaves(spaceId, entry, { inactive, departedTs }, authorized) {
+  const applied = appliedLeaves.get(spaceId)
   for (const key of observedLeavers(entry.prior, inactive)) {
     if (isLeft(spaceId, key)) continue
-    applyObservedLeave(spaceId, key, entry.prior.get(key) || 0, authorized)
+    const departed = departedTs?.get(key) || 0
+    if (departureAlreadyApplied(applied?.get(key), departed)) continue
+    applyObservedLeave(spaceId, key, { leaveTs: entry.prior.get(key) || 0, departed }, authorized)
   }
 }
 
@@ -317,7 +353,7 @@ function applyObservedLeaves(spaceId, entry, inactive, authorized) {
 // failure leaves the key unhandled instead: the vouch keeps it seeded in `prior` at the next view
 // open, so the next session's first fold retries. Every write here is idempotent, so an overlapping
 // fold double-applying is harmless.
-async function applyObservedLeave(spaceId, key, leaveTs, authorized) {
+async function applyObservedLeave(spaceId, key, { leaveTs, departed }, authorized) {
   try {
     // Adoption must precede the revoke: the revoke unroots the leaver, after which the fold stops
     // walking its bee and the vouchees it alone carried could never be recovered.
@@ -332,6 +368,7 @@ async function applyObservedLeave(spaceId, key, leaveTs, authorized) {
     return
   }
   markLeft(spaceId, key, leaveTs)
+  noteLeaveApplied(spaceId, key, departed)
   persistTombstoneWithinCap(spaceId, key, leaveTs).catch((err) => log.warn('observed-leave tombstone failed:', spaceId, key.slice(0, 12), err.message))
   // The other revocation path (a leave frame we received directly) is handled in swarm.js. This
   // one is driven by replication, and it must invalidate cached serve grants just the same:

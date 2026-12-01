@@ -200,11 +200,15 @@ the **user-facing outcome** at the UI layer. Don't force a flaky UI assertion.
   and these jobs are outside the flake ledger: its budgets are measured on the Linux runners. The
   flow shard loop is `scripts/ci/run-flow-shard.sh`. The checkout is LF on every system
   (`.gitattributes`), which the invariant tests and the shell scripts rely on.
-- **A test runs on Windows too.** Four rules keep it portable:
+- **A test runs on Windows too.** Five rules keep it portable:
   - A relative path that is compared, matched or printed is spelled with `/`:
     `path.relative(...).split(path.sep).join('/')`.
   - A file URL becomes a path with `fileURLToPath`, or is passed on as the URL. `new URL(...).pathname`
-    gives `/C:/…`, which resolves to a wrong path.
+    gives `/C:/…`, which resolves to a wrong path. The Bare suites take the repo and `src` roots from
+    `test/helpers/bare-repo.js`.
+  - A Bare suite makes a temp dir with `tmpDir` (`test/helpers/bare-tmp.js`), never `/tmp` and never
+    bare-fs's `mkdtempSync`, which returns the `\\?\` long-path form that a store cannot open under.
+    `test/unit/tmp-dir-suffix-hygiene.test.js` pins the `mkdtempSync` ban and the rule above.
   - A shell script is started through `test/helpers/bash.js`, never a bare `bash`: it is not on
     the path on Windows, or is the WSL launcher. A path handed to the script uses `/`.
   - The temp folder is inside the home folder on Windows. A test that tells "under home" from

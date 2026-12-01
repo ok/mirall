@@ -1,10 +1,10 @@
 import test from 'brittle'
 import crypto from 'hypercore-crypto'
 import fs from 'bare-fs'
-import os from 'bare-os'
 import path from 'bare-path'
 import { EventEmitter } from 'bare-events'
 import { trackTimers } from '../helpers/timers.js'
+import { tmpDir } from '../helpers/bare-tmp.js'
 
 // The shim must wrap the globals BEFORE the modules load — echo-guard armed its purge at import —
 // so every module under test comes in through a dynamic import (static ones are hoisted above it).
@@ -29,7 +29,7 @@ const { bindConnectionLifecycle } = await import('../../src/worker/connection-li
 
 const silentLog = { debug() {}, info() {}, warn() {}, error() {} }
 
-const tmp = (label) => fs.mkdtempSync(path.join(os.tmpdir(), `mirall-lifecycle-${label}-`))
+const tmp = (label) => tmpDir(`mirall-lifecycle-${label}`)
 
 async function ownedShare(ctx) {
   const space = await createSpace('Aurora')

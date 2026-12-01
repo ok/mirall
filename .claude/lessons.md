@@ -377,6 +377,12 @@ existing member. The fold owns the set, not the gate. Include the approver's own
 leave frame drive removal. On the leave frame, tombstone (`markLeft`) and lift only on genuine
 re-entry (`membership:request` → `clearLeft`).
 
+**A guard that a later event lifts does not make an action idempotent.** The fold skips a leaver
+while its tombstone stands, but a rejoin request lifts the tombstone while our copy of the leaver's
+log still reads the departure, so a fold run before the fresh record arrives would revoke the
+approval just given. Identify what was acted on by its own stamp (`departureAlreadyApplied`) and
+keep that stamp past the guard, durably. Tell: an approved rejoiner that never enters the roster.
+
 **A gated socket serves a core only when both ends pair it.** `attachPeerCore` on the reader alone
 opens a channel the gated remote rejects, so the read times out at `peerReadTimeoutMs` while the
 socket stays up. Admission is one-sided (the joiner holds the inviter unverified while the inviter

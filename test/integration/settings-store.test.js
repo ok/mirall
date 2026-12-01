@@ -20,7 +20,8 @@ test('a first boot with nothing beside the store writes the defaults, owner-only
   t.alike(await loadSettings(h.storage), { imported: true, persisted: true, broken: null })
   t.alike(getSettings(), defaultSettings())
   t.alike(read(h.file), defaultSettings(), 'the file is the marker main keys on')
-  t.is(fs.statSync(h.file).mode & 0o777, 0o600)
+  // Mode bits are a POSIX property; on Windows the profile folder's own protection covers the file.
+  if (Bare.platform !== 'win32') t.is(fs.statSync(h.file).mode & 0o777, 0o600)
   t.absent(fs.existsSync(h.file + '.tmp'), 'no temp file left behind')
 })
 
@@ -133,8 +134,9 @@ test('overlapping updates are serialized, so neither change is lost', async (t) 
 
 test('a first boot whose import cannot be written still boots, and says so', async (t) => {
   const h = home(t)
-  fs.chmodSync(h.root, 0o500)
-  t.teardown(() => fs.chmodSync(h.root, 0o700))
+  // The write goes through a temporary file beside the settings: a folder at that name fails it on
+  // every system, where a folder's mode would not on Windows.
+  fs.mkdirSync(h.file + '.tmp')
   const load = await loadSettings(h.storage)
   t.alike({ imported: load.imported, persisted: load.persisted }, { imported: true, persisted: false })
   t.alike(getSettings(), defaultSettings())

@@ -16,14 +16,14 @@
 // signatures that only the connection layer can mint.
 import { PEER_FRAME } from '../contract/peer-frames.js'
 import b4a from 'b4a'
-import { getProfileKey, revokeApproval } from '../spaces/profile.js'
+import { getProfileKey, revokeApproval, readMembershipRecord } from '../spaces/profile.js'
 import { getSpace, removeMember } from '../spaces/space.js'
 import { isVerifiedMember } from '../spaces/member-standing.js'
 import { leaveFrameBound } from './handshake-guard.js'
 import { destroyContentPeerSockets } from './content-swarm.js'
 import { record } from '../audit/audit-log.js'
 import { peerLeft } from '../audit/network-watch.js'
-import { markLeft, applyLocalRevocation, adoptVouchees, isLeft, persistTombstoneWithinCap } from '../spaces/member-registry.js'
+import { markLeft, applyLocalRevocation, adoptVouchees, isLeft, persistTombstoneWithinCap, noteLeaveApplied } from '../spaces/member-registry.js'
 import { capturePeerBee } from '../spaces/peer-bee.js'
 import { attachPeerCore, closeIfUnadmitted, holdPeerCore } from './replication-gate.js'
 import { connectedPeers, socketToPeers, spaceTopics, spaceDiscoveries, socketMsgHandlers, pendingRequesters, authorizedOn, detachPeerFromSpace, forgetPeerOnSocket, forgetBoundSignerKey } from './swarm-registries.js'
@@ -91,9 +91,11 @@ function leaveStampFrom(msg) {
 // not a silent re-admit off the surviving grow-only record. Unconditional + idempotent: a leaver
 // already pruned by the fold (or a duplicate frame) must still lose our vouch. No-op for the
 // creator (we hold no approval for the root). Safe to unroot the leaver here: the caller adopts its
-// vouchees first. Returns false when either write failed, which is what the ack attests.
+// vouchees first. `applied` is false when either write failed, which is what the ack attests;
+// `revoked` says whether our vouch is gone, which is what the applied-leave stamp attests.
 async function applyDurableLeave(spaceId, profileKey, leaveTs) {
   let applied
+  let revoked = false
   try {
     applied = await persistTombstoneWithinCap(spaceId, profileKey, leaveTs)
   } catch (err) {
@@ -103,11 +105,21 @@ async function applyDurableLeave(spaceId, profileKey, leaveTs) {
   try {
     await revokeApproval(spaceId, profileKey)
     applyLocalRevocation(spaceId, profileKey)
+    revoked = true
   } catch (err) {
     applied = false
     log.warn('approval revoke on leave failed:', err.message)
   }
-  return applied
+  return { applied, revoked }
+}
+
+// The stamp this leave is remembered as applied under: the frame's, or the stamp of the departure
+// our copy of the leaver's log already holds when that is later. A leave replayed after an
+// interrupted teardown is stamped before the departure it announces is written, and the fold
+// compares against the record.
+async function appliedStamp(spaceId, profileKey, leaveTs) {
+  const rec = await readMembershipRecord(profileKey, spaceId, { sync: false })
+  return rec && !rec.active ? Math.max(leaveTs, rec.memberTs || 0) : leaveTs
 }
 
 // Detaches the leaver from the socket it is reached by and the one its frame came on (they differ
@@ -212,7 +224,7 @@ async function applyLeave(socket, space, msg, { spaceId, alreadyLeft }) {
   // before removeMember so any in-flight re-derive already subtracts them.
   const leaveTs = leaveStampFrom(msg)
   markLeft(spaceId, profileKey, leaveTs)
-  const durablyApplied = await applyDurableLeave(spaceId, profileKey, leaveTs)
+  const { applied: durablyApplied, revoked } = await applyDurableLeave(spaceId, profileKey, leaveTs)
 
   // Ack the leaver over its own socket so it can stop waiting (awaitLeaveAcks) — but ONLY once the
   // durable tombstone + revoke actually landed, since that is exactly what the ack attests. A
@@ -223,6 +235,9 @@ async function applyLeave(socket, space, msg, { spaceId, alreadyLeft }) {
   if (durablyApplied && selfKey && ackSpace) {
     try { socketMsgHandlers.get(socket)?.send(JSON.stringify({ type: PEER_FRAME.LEAVE_ACK, ...ackSpace, profileKey: b4a.toString(selfKey, 'hex') })) } catch {}
   }
+
+  // After the ack: the stamp reads the leaver's record, and the leaver is not kept waiting on it.
+  if (revoked) await noteLeaveApplied(spaceId, profileKey, await appliedStamp(spaceId, profileKey, leaveTs))
 
   const removed = await removeMember(spaceId, profileKey)
   if (removed) {

@@ -1,5 +1,6 @@
 import test from 'brittle'
 import fs from 'bare-fs'
+import path from 'bare-path'
 import { setupSelfMirror } from '../helpers/owned.js'
 import { until } from '../helpers/bare-poll.js'
 import { createForeignMount, deleteForeignMount, getForeignMount } from '../../src/shared/folders/mount-store.js'
@@ -80,17 +81,38 @@ test('REGRESSION (FIX-448: a pass paused mid-reconcile stops deleting)', async (
   t.is(fs.readdirSync(ctx.mirrorPath).length, 2, 'so one owner deletion is still pending on disk')
 })
 
-// A folder the pass cannot create is a local I/O fault like a file it cannot write.
+// A folder the pass cannot create is a local I/O fault like a file it cannot write. The refusal is
+// handed to the pass as the errno, so the rule is judged on every system.
 test('REGRESSION (FIX-448: a folder the mirror cannot create pauses it instead of closing its status)', async (t) => {
   const { ctx, spaceId, shareId } = await selfMirror(t, { 'sub/b.txt': 'bravo' })
-  fs.chmodSync(ctx.mirrorPath, 0o555)
-  t.teardown(() => fs.chmodSync(ctx.mirrorPath, 0o755), { order: -1 })
+  const mkdir = fs.promises.mkdir
+  const sub = path.join(ctx.mirrorPath, 'sub')
+  fs.promises.mkdir = async (dir, ...rest) => {
+    if (dir === sub) throw Object.assign(new Error(`EACCES: permission denied, mkdir '${dir}'`), { code: 'EACCES' })
+    return await mkdir(dir, ...rest)
+  }
+  t.teardown(() => { fs.promises.mkdir = mkdir }, { order: -1 })
 
   await runMaterializeTick(spaceId, shareId)
+  fs.promises.mkdir = mkdir
 
   const stored = await getForeignMount(spaceId, shareId)
   t.not(stored.status, 'active', 'a walk that could not write is not a good tick')
   t.is(stored.status, 'paused-error', 'it is a permission fault')
+  t.is(stored.lastError, 'TRANSFER_PERMISSION')
+})
+
+// POSIX-only: the same fault from the file system itself. A folder's mode does not stop a create on
+// Windows, so there the refusal cannot be produced by chmod.
+test('a mirror folder made read-only pauses the mirror with the errno the system gives', { skip: Bare.platform === 'win32' }, async (t) => {
+  const { ctx, spaceId, shareId } = await selfMirror(t, { 'sub/b.txt': 'bravo' })
+  fs.chmodSync(ctx.mirrorPath, 0o555)
+  t.teardown(() => { try { fs.chmodSync(ctx.mirrorPath, 0o755) } catch {} }, { order: -1 })
+
+  await runMaterializeTick(spaceId, shareId)
+
+  const stored = await getForeignMount(spaceId, shareId)
+  t.is(stored.status, 'paused-error')
   t.is(stored.lastError, 'TRANSFER_PERMISSION')
 })
 

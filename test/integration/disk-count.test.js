@@ -2,15 +2,15 @@ import test from 'brittle'
 import fs from 'bare-fs'
 import os from 'bare-os'
 import path from 'bare-path'
+import { tmpDir } from '../helpers/bare-tmp.js'
+import { SRC } from '../helpers/bare-repo.js'
 import { countDiskFiles, walkDisk } from '../../src/shared/folders/walk-disk.js'
 import { DEFAULT_IGNORE } from '../../src/shared/folders/path-keys.js'
 import { getRuntimeConfig, setRuntimeConfig } from '../../src/shared/core/runtime-config.js'
 import { yieldToLoop } from '../../src/shared/core/loop-budget.js'
 
-const srcRoot = path.join(path.dirname(import.meta.url.replace(/^file:\/\//, '')), '..', '..', 'src')
-
 function tree(t) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mirall-disk-count-'))
+  const root = tmpDir('mirall-disk-count')
   t.teardown(() => { try { fs.rmSync(root, { recursive: true, force: true }) } catch {} })
   fs.mkdirSync(path.join(root, 'nested', 'deeper'), { recursive: true })
   fs.writeFileSync(path.join(root, 'a.txt'), 'a')
@@ -48,13 +48,13 @@ test('an unreadable destination rejects rather than reporting a false zero', asy
 // user waits in a dialog, and statSync is blocking — so a large destination folder stalled the
 // whole data layer to produce a number that needs no file metadata at all.)
 test('REGRESSION (FIX-PREVIEW-STAT): the count reads no file metadata', (t) => {
-  const src = fs.readFileSync(path.join(srcRoot, 'shared', 'folders', 'walk-disk.js'), 'utf8')
+  const src = fs.readFileSync(path.join(SRC, 'shared', 'folders', 'walk-disk.js'), 'utf8')
   const from = src.indexOf('export async function countDiskFiles')
   const body = src.slice(from, src.indexOf('\n}', from))
   t.ok(from > 0, 'found the counter')
   t.absent(/stat/i.test(body), 'it stats nothing — the count answers "how many", never "how big"')
 
-  const preview = fs.readFileSync(path.join(srcRoot, 'shared', 'folders', 'foreign-preview.js'), 'utf8')
+  const preview = fs.readFileSync(path.join(SRC, 'shared', 'folders', 'foreign-preview.js'), 'utf8')
   t.absent(/walkDisk/.test(preview), 'and the mount preview does not reach for the stat-ing walk to get it')
 })
 

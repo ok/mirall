@@ -1,9 +1,9 @@
 import test from 'brittle'
 import fs from 'bare-fs'
-import os from 'bare-os'
 import path from 'bare-path'
 import crypto from 'hypercore-crypto'
 import { trackTimers } from '../helpers/timers.js'
+import { tmpDir } from '../helpers/bare-tmp.js'
 
 // The shim must wrap the globals BEFORE the modules load, so everything under test comes in through
 // a dynamic import (static ones are hoisted above it) — same reason as lifecycle-restart.test.js.
@@ -19,7 +19,7 @@ const { boot } = await import('../../src/worker/boot.js')
 const { createFakeIpc } = await import('../helpers/fake-ipc.js')
 
 const silentLog = { debug() {}, info() {}, warn() {}, error() {} }
-const tmp = (label) => fs.mkdtempSync(path.join(os.tmpdir(), `mirall-index-pause-${label}-`))
+const tmp = (label) => tmpDir(`mirall-index-pause-${label}`)
 
 // The headline requirement, and a second real boot is the only honest way to assert it: an
 // in-process flag check would pass even if nothing had been persisted, and freshDurable would not

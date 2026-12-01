@@ -164,9 +164,19 @@ test('one realistic session produces every expected kind, and nothing else', { t
   await scanned
   const moved = mkTmpDir(t)
   fs.writeFileSync(path.join(moved, 'doc.txt'), 'd'.repeat(2048))
+  // The relocate answers before its pass has run, and the pass re-writes doc.txt's entry under the
+  // copy's mtime. B reads the file once that entry has reached it, so this session's download
+  // starts from a settled catalog.
+  const rescanned = A.waitFor('event:owned-folder-scan-completed', (m) => m.shareId === aShare.id, 60000)
   await A.request('owned-folder:relocate', { spaceId, shareId: aShare.id, mountPath: moved })
+  await rescanned
+  const shareFiles = { spaceId, ownerKey: aKey, shareId: aShare.id }
+  const settled = (await A.request('share:list-files', shareFiles)).entries.find((e) => e.relPath === 'doc.txt')
 
   await B.until('share:list', { spaceId }, (l) => l.some((s) => s.id === aShare.id), { ms: 60000, every: 500 })
+  await B.until('share:list-files', shareFiles, (l) => l.entries.some(
+    (e) => e.relPath === 'doc.txt' && e.hash === settled.hash && e.mtime === settled.mtime
+  ), { ms: 60000, every: 100 })
 
   // B downloads a file OUT of A's folder share while still browsing it — the folder-engine
   // counterpart of the loose download above. Without this the session drives one producer of
