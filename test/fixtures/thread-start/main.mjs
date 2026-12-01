@@ -10,7 +10,7 @@ const block = Buffer.from(shared)
 for (let i = 0; i < block.length; i++) block[i] = (i * 31) & 0xff
 
 const channel = new Channel()
-const entry = new URL('./hash-thread.mjs', import.meta.url).pathname
+const entry = new URL('./hash-thread.mjs', import.meta.url).href
 const thread = new Thread(entry, { data: { handle: channel.handle, shared } })
 const port = channel.connect()
 

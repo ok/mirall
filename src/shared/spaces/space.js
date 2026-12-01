@@ -1,8 +1,10 @@
 // The `spaces-meta` bee: this peer's record of every space it belongs to, and the serialized
-// writers that mutate one. Four key namespaces live in the bee, `left/` and `pendingleave/` written by
-// leave-records.js and `recipient/` by transfer/file-recipients.js:
+// writers that mutate one. Five key namespaces live in the bee, `left/`, `leaveapplied/` and
+// `pendingleave/` written by leave-records.js and `recipient/` by transfer/file-recipients.js:
 //   space/<spaceId>            the space record (below)
 //   left/<spaceId>/<memberKey> a leave tombstone: { leaveTs }
+//   leaveapplied/<spaceId>/<memberKey>
+//                              the stamp of the last leave applied for a member: { ts }
 //   pendingleave/<spaceId>     an interrupted leave boot must finish: { topic, ts, members }
 //   recipient/<spaceId>/<shareId>/<memberKey>/<relPath>
 //                              a member holding a verified copy of our file: { contentHash, ts }
@@ -46,7 +48,7 @@ export async function initSpaces() {
   await spacesBee.ready()
 }
 
-// The open bee, for the modules that own the other two key namespaces. Throws rather than
+// The open bee, for the modules that own the other key namespaces. Throws rather than
 // handing back a closed handle, so a caller racing the subsystem's stop fails where it happened.
 export function spacesMeta() {
   if (!spacesBee) throw new Error('the spaces bee is not open')

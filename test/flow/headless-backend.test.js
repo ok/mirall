@@ -2,7 +2,7 @@ import test from 'brittle'
 import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
-import { spawnHeadless, connectClient } from '../helpers/headless.js'
+import { spawnHeadless, connectClient, stopCleanly } from '../helpers/headless.js'
 import { localTestnet } from '../helpers/testnet.js'
 import { launchPeer, connectInSpace, waitForCatalogEntry } from '../helpers/peer.js'
 import { tmpDir } from '../helpers/tmp.js'
@@ -13,7 +13,7 @@ import { createRequire } from 'module'
 import { versionLabel } from '../../src/shared/contract/release-channel.js'
 
 const require = createRequire(import.meta.url)
-const { discoverBackend, openIdentity } = require('../../src/main/backend-discovery.js')
+const { discoverBackend, openIdentity, canAttach } = require('../../src/main/backend-discovery.js')
 const { requestOverSocket, greetOverSocket } = require('../../src/main/worker-request.js')
 const pkg = require('../../package.json')
 
@@ -41,8 +41,11 @@ test('started without a pipe, the back end listens beside its own store and says
   t.teardown(() => { run.child.kill('SIGKILL') })
   const socket = await run.listening(scaled(20000))
   t.ok(fs.existsSync(path.join(dir, 'run', 'daemon.lock')), 'the profile lock of the data folder it was given')
-  t.ok(fs.statSync(socket).isSocket(), 'and the socket it names is bound')
-  if (process.platform !== 'win32') {
+  // Windows listens on a named pipe, which has no file to stat; the client below shows it is bound.
+  if (process.platform === 'win32') {
+    t.ok(socket.startsWith('\\\\.\\pipe\\'), 'and it names a pipe')
+  } else {
+    t.ok(fs.statSync(socket).isSocket(), 'and the socket it names is bound')
     t.is(fs.statSync(path.join(dir, 'app-storage')).mode & 0o777, 0o700, 'the store it created is the owner\'s alone')
   }
   const record = parseRunRecord(fs.readFileSync(path.join(dir, 'run', 'daemon.json'), 'utf8'))
@@ -172,15 +175,15 @@ test('headless back ends share a space, and one outlives its last client', { tim
   t.ok(spaces.some((s) => s.spaceId === spaceId), 'a new client reads the space it left behind')
   again.close()
 
-  const exited = new Promise((resolve) => child.once('exit', (code) => resolve(code)))
-  child.kill('SIGTERM')
-  t.is(await exited, 0, 'and it stops cleanly when told to')
+  t.is(await stopCleanly(child, socket), 0, 'and it stops cleanly when told to')
+  t.absent(fs.existsSync(path.join(path.dirname(A.storage), 'run', 'daemon.json')), 'taking its run record with it')
 })
 
 // What the desktop app does on a profile a back end already serves, driven from main's own modules
-// against a real one: the record leads to the socket, the hello-ack states the version the app
-// compares with its own, the key opens the waiting identity, and the back end outlives the client.
-test('the app’s attach path finds a running back end by its record, opens it, and leaves it running', { timeout: scaled(90000) }, async (t) => {
+// against a real one: the record leads to the socket, and the hello-ack states the data folder, the
+// version and the channel the app compares with its own. Only where main can show the socket is this
+// user's (canAttach): on Windows it cannot read a pipe's owner, and the test below holds instead.
+test('the app finds a running back end by its record, and tells another build apart', { skip: !canAttach(), timeout: scaled(60000) }, async (t) => {
   const dir = dataDir(t)
   const run = spawnHeadless(['--storage', dir, '--dev'])
   t.teardown(() => { run.child.kill('SIGKILL') })
@@ -188,11 +191,35 @@ test('the app’s attach path finds a running back end by its record, opens it, 
   const storage = path.join(dir, 'app-storage')
   const version = versionLabel({ dev: true, appVersion: pkg.version })
 
-  t.is((await greetOverSocket(socket)).dataDir, fs.realpathSync.native(dir), 'the ack names the data folder it serves, resolved')
   t.alike(await discoverBackend(storage, { version, channel: 'dev' }), { verdict: 'attach', socket }, 'found by its record, owner, folder, version and channel checked')
   t.is((await discoverBackend(storage, { version, channel: 'prod' })).verdict, 'other-version', 'an installed app at the same version text does not use it')
   t.alike(await discoverBackend(storage, { version: version + '-other' }), { verdict: 'other-version', version }, 'another build is told apart by the text alone')
+  t.is(await stopCleanly(run.child, socket), 0)
+})
 
+// An owner main cannot read is not this user's: the record of a back end that runs and answers is
+// still no back end main may use.
+test('where the owner of a pipe cannot be read, a running back end is never used', { skip: canAttach(), timeout: scaled(60000) }, async (t) => {
+  const dir = dataDir(t)
+  const run = spawnHeadless(['--storage', dir, '--dev'])
+  t.teardown(() => { run.child.kill('SIGKILL') })
+  const socket = await run.listening(scaled(20000))
+  const version = versionLabel({ dev: true, appVersion: pkg.version })
+
+  t.is((await greetOverSocket(socket)).appVersion, version, 'it runs, and answers at this build\'s version')
+  t.alike(await discoverBackend(path.join(dir, 'app-storage'), { version, channel: 'dev' }), { verdict: 'none' }, 'and its record leads main nowhere')
+  t.is(await stopCleanly(run.child, socket), 0)
+})
+
+// A host that did not spawn the back end, with main's own client: the key opens the waiting
+// identity, the data layer answers, and the back end outlives every one of those clients.
+test('a client the back end did not spawn opens it and leaves it running', { timeout: scaled(90000) }, async (t) => {
+  const dir = dataDir(t)
+  const run = spawnHeadless(['--storage', dir, '--dev'])
+  t.teardown(() => { run.child.kill('SIGKILL') })
+  const socket = await run.listening(scaled(20000))
+
+  t.is((await greetOverSocket(socket)).dataDir, fs.realpathSync.native(dir), 'the ack names the data folder it serves, resolved')
   t.is(await openIdentity(socket, { kek: kekHex(), relaySeed: null }), true, 'the waiting identity opens with the key')
   t.alike(await requestOverSocket(socket, 'identity:status'), { locked: false, code: null, restore: null })
   t.is(await openIdentity(socket, { kek: kekHex(), relaySeed: null }), true, 'an open identity is sent nothing: another key would have been refused')
@@ -205,6 +232,6 @@ test('the app’s attach path finds a running back end by its record, opens it, 
   const again = connectClient(socket)
   t.alike((await again.call('identity:status')).data, { locked: false, code: null, restore: null }, 'and still answers')
   again.close()
-  run.child.kill('SIGTERM')
-  t.is(await run.exited, 0)
+  t.is(await stopCleanly(run.child, socket), 0, 'and it stops cleanly when told to')
+  t.absent(fs.existsSync(path.join(dir, 'run', 'daemon.json')), 'taking its run record with it')
 })

@@ -10,7 +10,7 @@ import { openFdCount } from '../../src/shared/transfer/overlay/engine/transfer/f
 import { TIERS, selectTier } from '../../src/shared/transfer/overlay/engine/chunker.js'
 
 const BLOCK = hostReadBlock()
-const STOPPING_ENTRY = new URL('../fixtures/hash-threads/stops-at-first-block.js', import.meta.url).pathname
+const STOPPING_ENTRY = new URL('../fixtures/hash-threads/stops-at-first-block.js', import.meta.url).href
 
 function writeFile(dir, name, size, fill = 'random') {
   const data = Buffer.alloc(size)

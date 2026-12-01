@@ -67,7 +67,9 @@ test('an unclassified publish failure is not a mount fault', async (t) => {
 // The stubs above prove the wiring; this proves the PREMISE. A file the app genuinely cannot read
 // is the fault this feature exists for, and nothing else in the suite drives the real publish path
 // with one — which is how a UI scenario built on an impossible lever got as far as being run.
-test('a genuinely unreadable file faults the mount through the real publish path', async (t) => {
+// POSIX-only: a file's mode does not take read access away on Windows. The classification itself is
+// judged everywhere by the stubbed tests above.
+test('a genuinely unreadable file faults the mount through the real publish path', { skip: Bare.platform === 'win32' }, async (t) => {
   const ctx = await setupOwnedShare(t, { files: { 'a.txt': 'aa' } })
   const sealed = path.join(ctx.mountPath, 'sealed.txt')
   fs.writeFileSync(sealed, 'cannot read this')

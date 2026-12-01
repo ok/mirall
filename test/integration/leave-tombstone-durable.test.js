@@ -7,7 +7,7 @@ import { freshPeer } from '../helpers/store.js'
 import { getStore } from '../../src/shared/core/store.js'
 import { getLocalPublicKeyHex, markOwnMembership, markApproval, readMembershipRecord, markRequest, readPeerRequests } from '../../src/shared/spaces/profile.js'
 import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
-import { persistLeftTombstone, loadLeftTombstones, clearLeftTombstone, forgetSpaceRecord } from '../../src/shared/spaces/leave-records.js'
+import { persistLeftTombstone, loadLeftTombstones, clearLeftTombstone, forgetSpaceRecord, persistAppliedLeave, loadAppliedLeaves } from '../../src/shared/spaces/leave-records.js'
 import { openMemberView, closeMemberView, isLeft, isMember } from '../../src/shared/spaces/member-registry.js'
 import { tmpDir } from '../helpers/bare-tmp.js'
 import { until } from '../helpers/bare-poll.js'
@@ -77,6 +77,21 @@ test('forgetSpaceRecord purges only that space’s leave tombstones', async (t) 
   await forgetSpaceRecord('spaceaaaa0000000')
   t.is((await loadLeftTombstones('spaceaaaa0000000')).size, 0, 'left space purged')
   t.is((await loadLeftTombstones('spacebbbb0000000')).size, 1, 'other space untouched')
+})
+
+test('an applied-leave stamp outlives its tombstone and goes with its space', async (t) => {
+  await freshPeer(t)
+  await persistLeftTombstone('spacecccc0000000', K, 2000)
+  await persistAppliedLeave('spacecccc0000000', K, 2000)
+  await persistAppliedLeave('spacedddd0000000', K, 3000)
+
+  await clearLeftTombstone('spacecccc0000000', K)
+  t.is((await loadAppliedLeaves('spacecccc0000000')).get(K), 2000, 'lifting the tombstone keeps the stamp')
+  t.is((await loadLeftTombstones('spacecccc0000000')).size, 0, 'and the stamp is no tombstone')
+
+  await forgetSpaceRecord('spacecccc0000000')
+  t.is((await loadAppliedLeaves('spacecccc0000000')).size, 0, 'the stamp is dropped with its space')
+  t.is((await loadAppliedLeaves('spacedddd0000000')).get(K), 3000, 'another space keeps its own')
 })
 
 test('REGRESSION (FIX-240b): openMemberView re-seeds the in-memory tombstone from disk', async (t) => {

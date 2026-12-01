@@ -70,13 +70,32 @@ export function readCatalogKey(rec) {
   return { keyHex: rec?.catalogKey || rec?.looseCatalogKey || null, encrypted: false, epoch: 0 }
 }
 
+// The Hyperbee block an entry's content was published at. Every write of an entry is its own
+// block, and a publish — a re-add of identical content included — is its own publication. The one
+// write that is not a publication is the mtime refresh, which names the block it carries forward
+// in `contentSeq`. The field is the owner's own claim: one that cannot name an earlier block is
+// ignored.
+function publishedSeq(node) {
+  const claimed = node.value.contentSeq
+  return Number.isInteger(claimed) && claimed >= 0 && claimed < node.seq ? claimed : node.seq
+}
+
+// The value an mtime refresh writes over `node`: the same publication under a new mtime. Null when
+// there is nothing to refresh — no entry, a tombstone, a hash still pending, or the mtime it has.
+export function mtimeRefreshedValue(node, mtime) {
+  const value = node?.value
+  if (!value || value.deletedAt || !value.contentHash || value.mtime === mtime) return null
+  return { ...value, mtime, contentSeq: publishedSeq(node) }
+}
+
 // Map a raw catalog node to the consumer-visible entry state — the one place that encodes
 // tombstone vs. mid-rehash vs. absent. null = absent/unreadable (UNKNOWN, never "removed").
-// `seq` is the Hyperbee block the value lives at: monotonic per key, bumped by every re-write
-// (so a remove+re-add lands a higher seq even for identical content), replicated identically
-// across peers — the migration-free generation marker a receiver uses to spot a re-publish.
+// `seq` is the block the entry's content was published at (publishedSeq): monotonic per key,
+// bumped by every publish (so a remove+re-add lands a higher seq even for identical content),
+// replicated identically across peers — the migration-free generation marker a receiver uses to
+// spot a re-publish.
 export function classifyEntryNode(node) {
   if (!node?.value) return null
   if (node.value.deletedAt) return { removed: true }
-  return { removed: false, seq: node.seq, size: node.value.size, mtime: node.value.mtime, contentHash: node.value.contentHash ?? null }
+  return { removed: false, seq: publishedSeq(node), size: node.value.size, mtime: node.value.mtime, contentHash: node.value.contentHash ?? null }
 }

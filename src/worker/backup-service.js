@@ -74,6 +74,8 @@ export class Backup extends Subsystem {
     this.failures = 0
     this.lastPruneAt = 0
     this.running = null
+    // The folder the run in progress started with, which a folder change does not move.
+    this.runningFolder = null
     this.cutoffAt = null
     this.wake = null
     this.progress = { state: this.isSetUp() ? 'idle' : 'off', ...IDLE, lastSuccessAt: this.lastSuccess() }
@@ -245,14 +247,19 @@ export class Backup extends Subsystem {
     this.run(reason).catch((err) => this.log.warn('backup run failed:', err.message))
   }
 
+  // A run in progress answers for the folder it started with. One for another folder is waited out,
+  // and the folder in force then gets a run of its own.
   async run(reason) {
+    while (this.running && this.runningFolder !== this.config.folder) await this.running
     if (!this.stopping && this.isSetUp()) await (this.running ?? this.attempt(reason))
     return this.status()
   }
 
   attempt(reason) {
+    this.runningFolder = this.config.folder
     this.running = this.backUp(reason).finally(() => {
       this.running = null
+      this.runningFolder = null
       this.schedule()
     })
     return this.running
@@ -293,7 +300,7 @@ export class Backup extends Subsystem {
       })
       this.explained = result.latest?.explained ?? null
       if (result.snapshot) this.log.info('backup', reason, '→', result.snapshot, result.latest.suspect ? `(flagged: ${result.latest.suspect.reasons.join(', ')})` : '', result.latest.explained ? `(explained: ${JSON.stringify(result.latest.explained)})` : '')
-      if (reason !== 'quit') await this.pruneIfDue()
+      if (reason !== 'quit') await this.pruneIfDue({ folder, repoId: result.repoId })
     } catch (err) {
       this.lastRunAt = Date.now()
       this.dirty = mergeDirty(taken, this.dirty)
@@ -432,11 +439,13 @@ export class Backup extends Subsystem {
     await saveBackupState(this.deps.storagePath, state)
   }
 
-  async pruneIfDue() {
+  // The repository the run just wrote, never the one in force by now: the folder can change while a
+  // run ends.
+  async pruneIfDue({ folder, repoId }) {
     if (Date.now() - this.lastPruneAt < PRUNE_EVERY_MS) return
     this.lastPruneAt = Date.now()
     try {
-      const repo = await openRepo(new FolderTarget(this.config.folder), { wrapKey: backupWrapKey(), expectedRepoId: this.config.repoId })
+      const repo = await openRepo(new FolderTarget(folder), { wrapKey: backupWrapKey(), expectedRepoId: repoId })
       const pruned = await pruneRepo(repo)
       if (pruned.snapshots || pruned.objects) this.log.info('backup pruned', pruned.snapshots, 'snapshots,', pruned.objects, 'objects')
     } catch (err) {
