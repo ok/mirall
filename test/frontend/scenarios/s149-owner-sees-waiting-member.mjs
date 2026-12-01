@@ -1,10 +1,11 @@
-import { closeSync, mkdirSync, openSync, truncateSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { Instance } from '../instance.mjs'
 import { connectInSpace, joinPending } from '../helpers.mjs'
 import { makeReport, assert, waitFor } from '../assert.mjs'
 import { allText, flatten } from '../tree.mjs'
 import { workDir } from '../paths.mjs'
+import { sparseFile } from '../../helpers/fixtures.js'
 
 // While the owner is still hashing a file, a member whose mirror is waiting on it shows on the
 // owner's row: the hashing bar stays, and beside it an avatar stack naming the member plus a
@@ -77,9 +78,7 @@ export default async function s149({ runDir, bootstrap }) {
     })
 
     await r.ok('A adds a big file; its row keeps the indexing bar and shows "1 waiting" — never Sending', async () => {
-      const big = path.join(ownDir, 'archive.bin')
-      closeSync(openSync(big, 'w'))
-      truncateSync(big, BIG)
+      sparseFile(ownDir, 'archive.bin', BIG)
       let text = ''
       await waitFor(async () => {
         try { text = allText(await A.snap()) } catch { return false }

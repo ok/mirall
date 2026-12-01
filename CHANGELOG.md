@@ -9,6 +9,28 @@ build-pipeline tweaks, and dependency bumps that don't change how the app
 behaves are intentionally omitted. Releases that contained only such
 changes do not appear here.
 
+## Unreleased
+
+### Fixed
+
+- **A member who left a space and joins again is taken back when you approve
+  them.** While Mirall had stayed open since they left, your approval could
+  be undone a moment later: they saw the space as joined, but your member
+  list never showed them.
+- **On Windows, your Mirall data folder is limited to your account however
+  Mirall is started.** Started from a Unix-style shell such as Git Bash,
+  Mirall left the folder open to whoever its parent folder allows.
+- **Back up now runs on the folder you just chose.** Asked for right after a
+  change of backup folder, it could answer for the backup still finishing in
+  the old folder and leave the new one waiting.
+- **A download from a shared folder carries on when its owner moves that
+  folder.** After the owner pointed Mirall at the folder's new place, a
+  download in progress could stop as "File no longer shared by owner" and
+  had to be started again, although the file had not changed.
+- **An update that is ready stays ready.** A later check for updates, your
+  own or one Mirall runs in the background, showed it as downloading again
+  while its files were copied a second time.
+
 ## v1.14.0
 
 ### 2026-11-24

@@ -53,8 +53,14 @@ export async function deriveMemberSet({ creatorKey, selfKey, readRecord }) {
       // peer's own replicated departure). Never a null/unreplicated peer — so the observer can
       // safely revoke on it.
       const inactive = new Set()
+      // The stamp each departure carries, 0 when it carries none: what tells a departure already
+      // acted on from a new one.
+      const departedTs = new Map()
       for (const [k, rec] of records) {
-        if (rec && rec.active === false) inactive.add(k)
+        if (rec && rec.active === false) {
+          inactive.add(k)
+          departedTs.set(k, rec.memberTs || 0)
+        }
       }
       // The roster deficit: considered but no readable record yet (a replication gap, never
       // positive evidence — disjoint from inactive by construction). The convergence tick
@@ -69,7 +75,7 @@ export async function deriveMemberSet({ creatorKey, selfKey, readRecord }) {
         const ts = records.get(m)?.memberTs
         if (ts != null) memberTs.set(m, ts)
       }
-      return { members, considered: fetched, approved, memberTs, inactive, unread }
+      return { members, considered: fetched, approved, memberTs, inactive, unread, departedTs }
     }
   }
 }
@@ -124,15 +130,16 @@ export async function approvalPath({ creatorKey, key, maxLength, readRecord }) {
 // fires on EVERY append to a roster bee, including ones that don't change membership
 // (avatar/displayName/drive writes share the same bee); an identical signature means the
 // fold produced the same view, so the downstream reconcile + IPC emit can be skipped.
-export function viewSignature({ members, approved, requests, denied, memberTs, inactive, unread }) {
+export function viewSignature({ members, approved, requests, denied, memberTs, inactive, unread, departedTs }) {
   const keys = (set) => [...(set || [])].sort().join(',')
   const stamped = (map) => [...(map || [])].map(([k, v]) => k + ':' + (typeof v === 'number' ? v : v?.ts ?? 0)).sort().join(',')
   // memberTs is folded in so a rejoin (a strictly-later member/<S> ts, without any member-set change)
   // still re-emits and lets the durable leave-tombstone self-clear via tombstoneActive. inactive is
-  // folded in so a leave that changes no other set (a re-observed leave) still reaches the observer.
+  // folded in so a leave that changes no other set (a re-observed leave) still reaches the observer,
+  // and departedTs so a newer departure of a peer already read as departed does too.
   // unread is folded in so a deficit that heals without changing any other set still re-emits —
   // otherwise the registry's stored deficit goes stale and the tick escalates a healed space.
-  const canon = keys(members) + '|' + keys(approved) + '|' + stamped(requests) + '|' + stamped(denied) + '|' + stamped(memberTs) + '|' + keys(inactive) + '|' + keys(unread)
+  const canon = keys(members) + '|' + keys(approved) + '|' + stamped(requests) + '|' + stamped(denied) + '|' + stamped(memberTs) + '|' + keys(inactive) + '|' + keys(unread) + '|' + stamped(departedTs)
   return b4a.toString(crypto.hash(b4a.from(canon)), 'hex')
 }
 

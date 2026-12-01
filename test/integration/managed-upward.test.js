@@ -60,7 +60,8 @@ test('connect enrolls a new instance key with the license, signed, and keeps the
   const stored = JSON.parse(fs.readFileSync(p.keyFile, 'utf8'))
   t.is(stored.enrollPublicKey, enrollHex(p.org))
   t.is(stored.enrolled, true)
-  t.is(fs.statSync(p.keyFile).mode & 0o777, 0o600)
+  // Mode bits are a POSIX property; on Windows the profile folder's own protection covers the key.
+  if (Bare.platform !== 'win32') t.is(fs.statSync(p.keyFile).mode & 0o777, 0o600)
   t.is((await p.fake.call('managed:get', {})).revoked, false)
 })
 

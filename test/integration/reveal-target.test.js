@@ -2,6 +2,7 @@ import test from 'brittle'
 import fs from 'bare-fs'
 import path from 'bare-path'
 import { freshPeer } from '../helpers/store.js'
+import { tmpDir, tmpPath } from '../helpers/bare-tmp.js'
 import { revealTarget, revealFile } from '../../src/shared/transfer/reveal.js'
 import { markDownloaded } from '../../src/shared/transfer/files.js'
 import { getDownloadDir } from '../../src/shared/core/paths.js'
@@ -33,7 +34,7 @@ test('a missing file whose folder exists is answered absent, with the same path'
 
 test('a target with neither file nor folder is an error, never an answer', async (t) => {
   await freshPeer(t)
-  const missing = path.join('/tmp', 'no-such-dir-' + Date.now(), 'file.txt')
+  const missing = path.join(tmpPath('no-such-dir'), 'file.txt')
   t.is(await codeOf(() => revealTarget(missing)), CODES.FILE_NOT_ON_DEVICE)
 })
 
@@ -50,9 +51,7 @@ test('a parent that is a file is no folder', async (t) => {
 // allowlisted root. So a missing folder is the folder's own error, not an "absent" answer.
 test('a folder reveal requires the folder itself', async (t) => {
   await freshPeer(t)
-  const parent = path.join('/tmp', 'reveal-parent-' + Date.now())
-  fs.mkdirSync(parent)
-  t.teardown(() => { try { fs.rmSync(parent, { recursive: true, force: true }) } catch {} })
+  const parent = tmpDir('reveal-parent', t)
   const goneMount = path.join(parent, 'mount')
   const folderOpts = { missingCode: CODES.MOUNT_NOT_ON_DEVICE, requireSelf: true }
   t.is(await codeOf(() => revealTarget(goneMount, folderOpts)), CODES.MOUNT_NOT_ON_DEVICE)

@@ -4,6 +4,8 @@ import Pipe from 'bare-pipe'
 import fs from 'bare-fs'
 import os from 'bare-os'
 import path from 'bare-path'
+import b4a from 'b4a'
+import crypto from 'hypercore-crypto'
 import { createIPC } from '../../src/shared/core/ipc.js'
 import { requireHost } from '../../src/shared/core/client-trust.js'
 import { startListener, hasPeerCredentials } from '../../src/worker/listener.js'
@@ -12,7 +14,7 @@ import { FRAME, TRUST } from '../../src/shared/contract/ipc-frames.js'
 import { CODES } from '../../src/shared/contract/errors.js'
 import { parseRunRecord } from '../../src/shared/contract/run-record.js'
 import { getAppVersionLabel } from '../../src/shared/core/runtime-config.js'
-import { SUN_PATH_MAX } from '../../src/shared/core/socket-path.js'
+import { SUN_PATH_MAX, socketPaths } from '../../src/shared/core/socket-path.js'
 import { sayHello, helloFrame } from '../helpers/ipc-hello.js'
 import { tmpDir } from '../helpers/bare-tmp.js'
 import { waitFor } from '../helpers/bare-poll.js'
@@ -75,6 +77,18 @@ function connect(socketPath) {
   }
 }
 
+// Where a worker on this storage listens, worked out as the worker does: a file beside the store, or
+// the profile's named pipe on Windows.
+function listenPath(storage) {
+  return socketPaths({
+    platform: os.platform(),
+    dataDir: path.dirname(storage),
+    storageHash: b4a.toString(crypto.hash(b4a.from(storage)), 'hex'),
+    uid: os.platform() === 'win32' ? -1 : os.userInfo().uid,
+    tmpdir: os.tmpdir(),
+  }).socket
+}
+
 async function greeted(socketPath) {
   const client = connect(socketPath)
   client.send(helloFrame())
@@ -88,10 +102,17 @@ test('bare-pipe carries peer credentials and owner-only listen', async (t) => {
   t.is(listened.verdict, 'listening', 'and a listen with ownerOnly binds')
 })
 
-test('the socket and its directory are private, and only the host hears where it is', async (t) => {
-  const { listened, host } = await serve(t)
+// What follows is skipped on Windows wherever it is about a socket FILE: the worker listens on a
+// named pipe there, which has no file, no mode bits and no directory, and whose privacy is bare-pipe's
+// ownerOnly alone.
+test('the socket and its directory are private', { skip: Bare.platform === 'win32' }, async (t) => {
+  const { listened } = await serve(t)
   t.is(fs.statSync(listened.path).mode & 0o777, 0o600, 'the socket is 0600')
   t.is(fs.statSync(path.dirname(listened.path)).mode & 0o777, 0o700, 'its directory is 0700')
+})
+
+test('only the host hears where the worker listens', async (t) => {
+  const { listened, host } = await serve(t)
   const announced = host.of(MAIN_REQUEST_FRAME).filter((f) => f.command === MAIN_REQUEST.SOCKET_LISTENING)
   t.alike(announced.map((f) => f.args.path), [listened.path], 'the path goes to the host, once')
 
@@ -104,7 +125,8 @@ test('a connection of the owning user is the host, and may ask for host-only wor
   const { listened } = await serve(t)
   const client = await greeted(listened.path)
   t.is(client.of(FRAME.HELLO_ACK)[0].trust, TRUST.HOST)
-  t.is(client.pipe.remoteCredentials().uid, os.userInfo().uid, 'the server end belongs to this user')
+  // A uid is a POSIX identity: a Windows peer is known by its SID, and admission has already read it.
+  if (os.platform() !== 'win32') t.is(client.pipe.remoteCredentials().uid, os.userInfo().uid, 'the server end belongs to this user')
 
   client.send({ id: 1, type: 'shutdown' })
   await waitFor(() => client.response(1), 2000, { label: 'shutdown answer' })
@@ -145,7 +167,7 @@ test('a socket client is refused before its hello, and cannot bootstrap', async 
   client.pipe.destroy()
 })
 
-test('a socket file left by a killed worker is replaced', async (t) => {
+test('a socket file left by a killed worker is replaced', { skip: Bare.platform === 'win32' }, async (t) => {
   const dir = tmpDir('lsn', t)
   const storage = path.join(dir, 'app-storage')
   const runDir = path.join(dir, 'run')
@@ -171,13 +193,13 @@ test('a live listener on the path that does not hold the lock is not displaced',
   const dir = tmpDir('lsn', t)
   const storage = path.join(dir, 'app-storage')
   fs.mkdirSync(path.join(dir, 'run'), { mode: 0o700 })
-  const target = path.join(dir, 'run', 'daemon.sock')
+  const target = listenPath(storage)
   const squatter = Pipe.createServer((c) => c.destroy())
   await new Promise((resolve) => squatter.listen(target, resolve))
 
   const { listened } = await serve(t, { storage })
   t.is(listened.verdict, 'already-running')
-  t.ok(fs.existsSync(target), 'the holder keeps its socket')
+  if (os.platform() !== 'win32') t.ok(fs.existsSync(target), 'the holder keeps its socket')
 
   await new Promise((resolve) => squatter.close(resolve))
   const again = await serve(t, { storage })
@@ -197,7 +219,7 @@ test('a second worker on the same profile is refused while the first keeps servi
   client.pipe.destroy()
 })
 
-test('a run directory that is not private refuses to listen', async (t) => {
+test('a run directory that is not private refuses to listen', { skip: Bare.platform === 'win32' }, async (t) => {
   const linked = tmpDir('listener-link', t)
   const target = tmpDir('listener-link-target', t)
   fs.chmodSync(target, 0o700)
@@ -212,7 +234,7 @@ test('a run directory that is not private refuses to listen', async (t) => {
   t.is(wide.listened.verdict, 'failed', 'so is a directory others can read')
 })
 
-test('a data directory too deep for a socket path listens under the temp root', async (t) => {
+test('a data directory too deep for a socket path listens under the temp root', { skip: Bare.platform === 'win32' }, async (t) => {
   let deep = tmpDir('listener-deep', t)
   while (deep.length <= SUN_PATH_MAX) deep = path.join(deep, 'nested-directory')
   fs.mkdirSync(deep, { recursive: true })
@@ -268,7 +290,7 @@ test('closing the listener removes the socket and frees the profile', async (t) 
   const { listened, storage } = await serve(t)
   const client = await greeted(listened.path)
   await listened.close()
-  t.absent(fs.existsSync(listened.path), 'the socket file is gone')
+  if (os.platform() !== 'win32') t.absent(fs.existsSync(listened.path), 'the socket file is gone')
   await waitFor(() => client.closed, 2000, { label: 'client closed' })
   const again = await serve(t, { storage })
   t.is(again.listened.verdict, 'listening', 'and the lock can be taken again')
@@ -287,7 +309,7 @@ test('a listening worker leaves a record of its socket, pid and version, private
   t.absent(fs.existsSync(file + '.tmp'), 'no temporary file is left beside it')
 })
 
-test('the record sits in the lock folder when the socket falls back to the temp root', async (t) => {
+test('the record sits in the lock folder when the socket falls back to the temp root', { skip: Bare.platform === 'win32' }, async (t) => {
   let deep = tmpDir('listener-deep-record', t)
   while (deep.length <= SUN_PATH_MAX) deep = path.join(deep, 'nested-directory')
   fs.mkdirSync(deep, { recursive: true })

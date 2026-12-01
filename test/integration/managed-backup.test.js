@@ -34,7 +34,7 @@ async function setup(t, { share, required = true }) {
   await createSpace('Projects')
   const api = await startManagedConsole(t)
   const org = organization({ apiUrl: api.apiUrl })
-  const settings = { [backupFolderKey(devicePlatform())]: `${share}/{user}/{host}-{install}`, ...(required ? { 'backup.required': true } : {}) }
+  const settings = { [backupFolderKey(devicePlatform())]: [share, '{user}', '{host}-{install}'].join(path.sep), ...(required ? { 'backup.required': true } : {}) }
   api.set({ bundles: [{ profileId: 'p1', bytes: sealBundle({ signer: SIGNER, driveKey: org.driveKey, recipients: [org.bundlePublicKey], organization: { name: 'Acme Test GmbH' }, apiUrl: api.apiUrl, settings }) }] })
   const view = await peer.fake.call('managed:accept', { code: org.code })
   const ownSettings = () => JSON.parse(fs.readFileSync(path.join(path.dirname(peer.storage), 'settings.json'), 'utf8')).backup
@@ -125,7 +125,7 @@ test('REGRESSION (FIX-4: inherited setup): a device backing up to its own folder
   await waitFor(async () => (await peer.fake.call('backup:status', {})).lastSuccessAt !== null, 20000, { label: 'a backup on the own folder' })
   const api = await startManagedConsole(t)
   const org = organization({ apiUrl: api.apiUrl })
-  const settings = { [backupFolderKey(devicePlatform())]: `${share}/{user}/{install}` }
+  const settings = { [backupFolderKey(devicePlatform())]: [share, '{user}', '{install}'].join(path.sep) }
   api.set({ bundles: [{ profileId: 'p1', bytes: sealBundle({ signer: SIGNER, driveKey: org.driveKey, recipients: [org.bundlePublicKey], organization: { name: 'Acme Test GmbH' }, apiUrl: api.apiUrl, settings }) }] })
   const view = await peer.fake.call('managed:accept', { code: org.code })
   const status = await peer.fake.call('backup:status', {})

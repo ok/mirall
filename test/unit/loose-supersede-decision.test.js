@@ -1,5 +1,6 @@
 import test from 'brittle'
 import { supersedeDecision, isRepublished, republishDecision, activeSlotAction } from '../../src/shared/transfer/supersede-decision.js'
+import { classifyEntryNode } from '../../src/shared/shares/catalog-keys.js'
 
 // REGRESSION (FIX-REMOVE-1: a remove+re-add — even of identical content, even one never
 // observed as a tombstone — must terminate a download, not auto-resume). isRepublished is the
@@ -100,4 +101,31 @@ test('activeSlotAction: nothing to do is "keep", never a destructive default', (
   t.is(activeSlotAction('h1', { removed: false, seq: S1, contentHash: 'h1' }, S1), 'keep', 'unchanged')
   t.is(activeSlotAction('h1', { removed: false, seq: S1, contentHash: null }, S1), 'keep', 'hash not materialized, no re-publish')
   t.is(activeSlotAction('h1', null, S1), 'keep', 'an unreadable head decides nothing')
+})
+
+// REGRESSION (FIX-REFRESH-DROP: an owner's deep pass re-wrote an unchanged file's entry to refresh
+// its mtime. The new block carried a new seq and the same hash, which a member read as a
+// remove+re-add of identical content: its running download was dropped as "no longer shared".)
+// A refreshed entry names the block its content was published at, and that is the seq a reader
+// compares.
+test('REGRESSION (FIX-REFRESH-DROP): an mtime refresh of unchanged content keeps a download', (t) => {
+  const refreshed = classifyEntryNode({ seq: S2, value: { size: 1, mtime: 2, contentHash: 'h1', contentSeq: S1 } })
+  t.is(refreshed.seq, S1, 'the entry reads at the seq its content was published at')
+  t.is(refreshed.mtime, 2, 'and carries the refreshed mtime')
+  t.is(activeSlotAction('h1', refreshed, S1), 'keep', 'a running download is kept')
+  t.is(republishDecision('h1', refreshed, S1), 'continue', 'an inactive row is neither dropped nor restarted')
+})
+
+test('a re-add of identical content after a refresh still drops', (t) => {
+  // A re-add is written by a publish, which never carries the field: the entry is at its own block.
+  const readded = classifyEntryNode({ seq: S2 + 1, value: { size: 1, mtime: 2, contentHash: 'h1' } })
+  t.is(readded.seq, S2 + 1)
+  t.is(activeSlotAction('h1', readded, S1), 'drop')
+})
+
+test('a contentSeq that cannot name an earlier block is ignored', (t) => {
+  for (const contentSeq of [S2, S2 + 1, -1, 1.5, '5', null]) {
+    const state = classifyEntryNode({ seq: S2, value: { size: 1, mtime: 2, contentHash: 'h1', contentSeq } })
+    t.is(state.seq, S2, 'contentSeq ' + JSON.stringify(contentSeq) + ' reads as the node\'s own seq')
+  }
 })

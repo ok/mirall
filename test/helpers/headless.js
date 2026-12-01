@@ -122,3 +122,20 @@ export function connectClient(socketPath, { name = 'flow-headless' } = {}) {
     close: () => socket.destroy(),
   }
 }
+
+// Stops a back end the way its operator can on this system, and resolves with its exit code (or the
+// signal that ended it). POSIX has SIGTERM. Windows has no signal one process can send another:
+// kill() there ends the process outright, so the stop is the shutdown request any host client of
+// its socket may send.
+export async function stopCleanly(child, socketPath) {
+  if (child.exitCode !== null || child.signalCode !== null) return child.exitCode ?? child.signalCode
+  const exited = new Promise((resolve) => child.once('exit', (code, signal) => resolve(code ?? signal)))
+  if (process.platform === 'win32' && socketPath) {
+    const client = connectClient(socketPath, { name: 'flow-stop' })
+    await client.call('shutdown')
+    client.close()
+  } else {
+    child.kill('SIGTERM')
+  }
+  return exited
+}
