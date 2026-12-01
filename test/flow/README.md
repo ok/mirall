@@ -34,7 +34,7 @@ The file watchers run in the worker, and `launchPeer` turns them off (`testFileW
 | File | Scenario |
 |------|----------|
 | `owned-folder.test.js` | A mounts a folder of pre-existing files; the initial scan publishes them; the share registry + file list replicate to B (correct name/owner/type); `share:delete` tombstones it and it vanishes from B. |
-| `relocate.test.js` | Relocating an owned folder to an **identical** copy at a new path uploads/deletes **nothing** (no mirror churn) and re-points the mount; relocating to a **forbidden/system path** is rejected and the original mount is unchanged. |
+| `relocate.test.js` | Relocating an owned folder to an **identical** copy at a new path uploads/deletes **nothing** (no mirror churn) and re-points the mount; relocating to a **forbidden/system path** is rejected and the original mount is unchanged. **REGRESSION (FIX-REFRESH-DROP)** a member's **download in progress** carries on through the relocate (never "no longer shared by owner"), and so does a **mirror** still fetching. |
 | `nested-subfolders.test.js` | **CRIT-1:** a folder containing subfolders (`root.txt`, `sub/a.txt`, `sub/deep/b.bin`) publishes all three nested keys; the replicated listing preserves the `relPath`s; B's mirror recreates the directory tree byte-exact. The base case underpinning every other folder operation. |
 
 ### D. Foreign mirrors — materialization (peer side)

@@ -12,7 +12,7 @@ import { createLogger } from '../core/logger.js'
 import { Subsystem } from '../core/subsystem.js'
 import { prefixRange } from '../core/bee-keys.js'
 /** @import { StoredSpace } from '../spaces/space.js' */
-import { fileKey, sharePrefixKey, catalogEntry, classifyEntryNode } from './catalog-keys.js'
+import { fileKey, sharePrefixKey, catalogEntry, classifyEntryNode, mtimeRefreshedValue } from './catalog-keys.js'
 import { entryTally } from './catalog-tally.js'
 
 const log = createLogger('own-catalog')
@@ -116,15 +116,24 @@ export async function setMaterializedHash(spaceId, shareId, relPath, contentHash
   await bee.put(key, { ...node.value, contentHash })
 }
 
+// A file found unchanged by hash under a new mtime: the entry takes the mtime and stays the same
+// publication, so a member's download of it carries on.
+export async function refreshMtime(spaceId, shareId, relPath, mtime) {
+  const bee = await ownCatalog(spaceId)
+  const key = fileKey(shareId, relPath)
+  const value = mtimeRefreshedValue(await bee.get(key), mtime)
+  if (value) await bee.put(key, value)
+}
+
 export async function getOwnEntry(spaceId, shareId, relPath) {
   const bee = await ownCatalog(spaceId)
   const state = classifyEntryNode(await bee.get(fileKey(shareId, relPath)))
   return state && !state.removed ? catalogEntry(relPath, state) : null
 }
 
-// The writer interface a publish pass takes: the same four methods createCatalogBatch offers, so
-// a caller picks direct writes or a batch without knowing which it holds.
-export const ownCatalogWriter = { advertise, setMaterializedHash, tombstone, get: getOwnEntry }
+// The writer interface a publish pass takes: the same methods createCatalogBatch offers, so a
+// caller picks direct writes or a batch without knowing which it holds.
+export const ownCatalogWriter = { advertise, setMaterializedHash, refreshMtime, tombstone, get: getOwnEntry }
 
 export async function* listOwnShare(spaceId, shareId) {
   const bee = await ownCatalog(spaceId)
