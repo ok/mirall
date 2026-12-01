@@ -12,7 +12,7 @@ import { initAuditLog, closeAuditLog, setAuditConfig, record, flushAudit } from 
 import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
 import { deleteSpaceRecord } from '../../src/shared/spaces/space.js'
 import { advertise } from '../../src/shared/shares/own-catalog.js'
-import { FolderTarget } from '../../src/shared/storage/backup/folder-target.js'
+import { FolderTarget, classifyTargetError } from '../../src/shared/storage/backup/folder-target.js'
 import { openOrInitRepo, openRepo, peekRepo } from '../../src/shared/storage/backup/repo.js'
 import { runBackup } from '../../src/shared/storage/backup/backup-run.js'
 import { decodePart } from '../../src/shared/storage/backup/segment-codec.js'
@@ -86,10 +86,22 @@ test('a chosen folder that is gone is offline, and nothing is created in its pla
   t.absent(fs.existsSync(chosen))
 })
 
-test('a folder Mirall may not write to is refused as such', async (t) => {
+// POSIX-only: a folder's mode does not stop a create on Windows, so chmod cannot produce the refusal
+// there. What the refusal is read as holds everywhere, in the test below.
+test('a folder Mirall may not write to is refused as such', { skip: Bare.platform === 'win32' }, async (t) => {
   const chosen = folder(t)
   fs.chmodSync(chosen, 0o500)
   t.is(await codeOf(new FolderTarget(chosen).ready({ create: true })), 'BACKUP_TARGET_DENIED')
+})
+
+test('a refused write reads as denied, a full drive as full, a folder that went away as offline', (t) => {
+  const errno = (code) => Object.assign(new Error(code), { code })
+  t.is(classifyTargetError(errno('EACCES')).code, 'BACKUP_TARGET_DENIED')
+  t.is(classifyTargetError(errno('EPERM')).code, 'BACKUP_TARGET_DENIED', 'the errno Windows gives for a refusal')
+  t.is(classifyTargetError(errno('ENOSPC')).code, 'BACKUP_TARGET_FULL')
+  t.is(classifyTargetError(errno('ENOENT')).code, 'BACKUP_TARGET_OFFLINE')
+  const unknown = errno('EMFILE')
+  t.is(classifyTargetError(unknown), unknown, 'an error that names none of these is passed on as it is')
 })
 
 test('a repository opens only for its identity, its own id, and while its header is there', async (t) => {
@@ -180,7 +192,8 @@ test('a space left is recorded with the snapshot from before it', async (t) => {
 test('the chosen folder is the backup: its files land in it, not in a folder inside it', async (t) => {
   const { storage } = await freshPeer(t)
   const chosen = folder(t)
-  const system = ['.DS_Store', 'Desktop.ini', 'System Volume Information', '$RECYCLE.BIN', 'Icon\r', '@eaDir']
+  // A macOS folder icon's name ends in a carriage return, which a Windows volume cannot hold.
+  const system = ['.DS_Store', 'Desktop.ini', 'System Volume Information', '$RECYCLE.BIN', '@eaDir', ...(Bare.platform === 'win32' ? [] : ['Icon\r'])]
   for (const name of system) fs.mkdirSync(path.join(chosen, name))
   await runBackup({ ...runArgs(new FolderTarget(chosen), null), storagePath: storage })
   t.alike(fs.readdirSync(chosen).filter((name) => !system.includes(name)).sort(), ['leases', 'mirall-backup.json', 'objects', 'snapshots', 'tmp'],

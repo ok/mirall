@@ -232,3 +232,63 @@ test('a staged write resolves to a promise for the flush that lands it', async (
   t.ok(bee.store.get(fileKey('sh', 'a')).deletedAt, 'landed means landed')
   await w.close()
 })
+
+// A bee whose nodes carry the block they were written at, as Hyperbee's do.
+function seqBee(initial = {}) {
+  let length = 0
+  const store = new Map()
+  for (const [k, v] of Object.entries(initial)) store.set(k, { seq: length++, value: v })
+  const read = async (k) => store.get(k) ?? null
+  return {
+    store,
+    get: read,
+    batch() {
+      return { get: read, async put(k, v) { store.set(k, { seq: length++, value: v }) }, async flush() {} }
+    },
+  }
+}
+
+// REGRESSION (FIX-REFRESH-DROP): the refresh is the one write that re-writes an entry without
+// re-publishing it, so it names the block the content was published at.
+test('REGRESSION (FIX-REFRESH-DROP): an mtime refresh records the block its content was published at', async (t) => {
+  const bee = seqBee({ 'file/sh/other': { size: 9, mtime: 9, contentHash: 'hO' }, 'file/sh/a': { size: 1, mtime: 1, contentHash: 'hA' } })
+  const clk = fakeClock()
+  const w = createCatalogBatch('sp', { flushMs: 2500, maxOps: 1000, schedule: clk.schedule, clear: clk.clear, resolveBee: () => bee })
+
+  await w.refreshMtime('sp', 'sh', 'a', 7)
+  t.alike(await w.get('sp', 'sh', 'a'), { relPath: 'a', size: 1, mtime: 7, contentHash: 'hA' }, 'the batch reads its own refresh back')
+  await w.flush()
+  t.alike(bee.store.get('file/sh/a').value, { size: 1, mtime: 7, contentHash: 'hA', contentSeq: 1 }, 'the first refresh names the block it replaces')
+
+  await w.refreshMtime('sp', 'sh', 'a', 8)
+  await w.flush()
+  t.alike(bee.store.get('file/sh/a').value, { size: 1, mtime: 8, contentHash: 'hA', contentSeq: 1 }, 'a second refresh carries the same block forward')
+
+  await w.advertise('sp', 'sh', 'a', { size: 1, mtime: 8 })
+  await w.setMaterializedHash('sp', 'sh', 'a', 'hA')
+  await w.close()
+  t.alike(bee.store.get('file/sh/a').value, { size: 1, mtime: 8, contentHash: 'hA' }, 'a re-publish starts a new entry, at its own block')
+})
+
+test('an mtime refresh leaves a tombstoned, unhashed or absent entry alone, and never drops a staged hash', async (t) => {
+  const bee = seqBee({
+    'file/sh/gone': { size: 1, mtime: 1, contentHash: 'hG', deletedAt: 5 },
+    'file/sh/hashing': { size: 1, mtime: 1, contentHash: null },
+  })
+  const w = createCatalogBatch('sp', { flushMs: 2500, maxOps: 1000, schedule: () => 1, clear: () => {}, resolveBee: () => bee })
+  await w.refreshMtime('sp', 'sh', 'gone', 7)
+  await w.refreshMtime('sp', 'sh', 'missing', 7)
+  await w.refreshMtime('sp', 'sh', 'hashing', 7)
+  await w.flush()
+  t.alike(bee.store.get('file/sh/gone').value, { size: 1, mtime: 1, contentHash: 'hG', deletedAt: 5 })
+  t.absent(bee.store.has('file/sh/missing'))
+  t.alike(bee.store.get('file/sh/hashing').value, { size: 1, mtime: 1, contentHash: null })
+
+  await w.setMaterializedHash('sp', 'sh', 'hashing', 'hH')
+  await w.refreshMtime('sp', 'sh', 'hashing', 9)
+  t.alike(await w.get('sp', 'sh', 'hashing'), { relPath: 'hashing', size: 1, mtime: 9, contentHash: 'hH' }, 'both merges are read back')
+  await w.close()
+  const landed = bee.store.get('file/sh/hashing').value
+  t.is(landed.contentHash, 'hH', 'the hash staged before the refresh landed')
+  t.is(landed.mtime, 9, 'and so did the refresh')
+})

@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+import { execFileSync } from 'child_process'
 import { scaled } from './timing.js'
 import { tmpPath } from './tmp.js'
 import { waitFor } from './poll.js'
@@ -25,6 +26,29 @@ export function writeTmpFile(bytes, t) {
   fs.writeFileSync(p, bytes)
   if (t) t.teardown(() => { try { fs.rmSync(p) } catch {} })
   return p
+}
+
+// A file of `bytes` zeros that takes no disk to write, while a reader still gets every byte of it.
+// Extending an empty file leaves a hole on APFS and ext4; NTFS allocates the whole length unless the
+// file is marked sparse first.
+export function sparseFile(dir, name, bytes) {
+  const p = path.join(dir, name)
+  fs.closeSync(fs.openSync(p, 'w'))
+  if (process.platform === 'win32') {
+    const fsutil = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'fsutil.exe')
+    execFileSync(fsutil, ['sparse', 'setflag', p], { stdio: 'ignore', windowsHide: true })
+  }
+  fs.truncateSync(p, bytes)
+  return p
+}
+
+// Whether the volume holding `dir` has `bytes` free, with the numbers a skip prints. On NTFS a
+// download's partial file takes its whole size for real, so a Windows test of a large one asks first.
+export function roomFor(dir, bytes) {
+  const { bavail, bsize } = fs.statfsSync(dir)
+  const free = bavail * bsize
+  const gb = (n) => (n / (1024 * 1024 * 1024)).toFixed(1) + ' GB'
+  return { fits: free >= bytes, text: `needs ${gb(bytes)} free on the volume of ${dir}, which has ${gb(free)}` }
 }
 
 export function mkTmpDir(t) {

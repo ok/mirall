@@ -2,7 +2,7 @@ import test from 'brittle'
 import crypto from 'crypto'
 import path from 'path'
 import { localTestnet } from '../helpers/testnet.js'
-import { launchPeer } from '../helpers/peer.js'
+import { launchPeer, awaitMutualMembership } from '../helpers/peer.js'
 import { mkTmpDir } from '../helpers/fixtures.js'
 import { scaled } from '../helpers/timing.js'
 
@@ -145,6 +145,10 @@ test('an auto-admit approval converges to co-members', { timeout: scaled(220000)
   await aSawB
   await A.request('space:approve-member', { spaceId: sid, publicKey: bKey })
   await B.until('spaces:list', {}, (l) => l.find((s) => s.spaceId === sid)?.status === 'approved', { ms: 60000 })
+  // "No prompt" holds only once A and B hold each other as verified members: a member resolves a
+  // link from its verified co-members' records, and one that cannot resolve it asks for a review,
+  // which replicates to every member as a prompt.
+  await awaitMutualMembership(A, B, sid)
 
   // A issues an auto-admit invite; C redeems it → A admits with no prompt.
   const autoInvite = await A.request('space:invite', { spaceId: sid, autoAdmit: true })

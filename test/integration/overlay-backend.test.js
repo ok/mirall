@@ -2,6 +2,7 @@ import test from 'brittle'
 import fs from 'bare-fs'
 import path from 'bare-path'
 import { freshPeer } from '../helpers/store.js'
+import { SRC } from '../helpers/bare-repo.js'
 import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
 import { publishShare, generateShareId } from '../../src/shared/shares/shares.js'
 import { getLocalPublicKeyHex } from '../../src/shared/spaces/profile.js'
@@ -157,7 +158,7 @@ test('REGRESSION (FIX-PI1-4: an owned-folder file gone from disk is retired thro
 
 test('the presence sweep writes no catalog tombstone of its own', (t) => {
   const src = fs.readFileSync(
-    path.join(new URL('../../src/shared/transfer/overlay/overlay-maintenance.js', import.meta.url).pathname),
+    path.join(SRC, 'shared', 'transfer', 'overlay', 'overlay-maintenance.js'),
     'utf8',
   )
   const start = src.indexOf('const presenceSweeper =')

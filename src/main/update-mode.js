@@ -11,6 +11,14 @@ const { UPDATE_MODE, UPDATE_STATE } = require('../shared/contract/update-status.
 
 const MODE_KEY = 'updates.mode'
 
+// True when the drive's head is the version the updater has already staged: a pass over it would
+// mirror the same files again, and the status would read `downloading` meanwhile.
+async function headIsStaged(u) {
+  if (!u.updated) return false
+  await u.drive.update()
+  return u.drive.core.length === u.length
+}
+
 // `prestages` is true where a staged update is put in place while the app runs (Windows, Linux);
 // `runUserPass` starts a pass the user asked for.
 function createUpdateModeControl({ running, config, status, getUpdater, prestages, runUserPass }) {
@@ -41,8 +49,11 @@ function createUpdateModeControl({ running, config, status, getUpdater, prestage
     syncStatus,
 
     // The updater's skipUpdate hook: true stops the pass before it downloads anything. A pass let
-    // through to download an approved version leaves the status as the approval set it.
+    // through to download an approved version leaves the status as the approval set it. A pass with
+    // nothing newer than the staged version to fetch stops here in every mode, unless it carries a
+    // download the user approved: that one always runs to `ready`.
     async gatePass() {
+      if ((await headIsStaged(getUpdater())) && passTarget === null) return true
       const decision = await policy.gate(getUpdater().drive)
       if (decision !== null && !decision.skip) {
         passTarget = decision.available

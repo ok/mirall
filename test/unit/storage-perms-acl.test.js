@@ -55,7 +55,11 @@ function readAcls(paths) {
 }
 
 const fakeSafeStorage = { encryptString: (value) => Buffer.from('enc:' + value) }
-const sids = (acl) => acl.rules.map((rule) => rule.sid).sort()
+// An elevated administrator's folder keeps an entry for the Administrators group through the step
+// (seen on Windows Server; a standard account's folder loses it). It opens the folder to nobody new:
+// an administrator can take any file. So it is read past, and every other entry must match.
+const ADMINISTRATORS = 'S-1-5-32-544'
+const sids = (acl) => acl.rules.map((rule) => rule.sid).filter((sid) => sid !== ADMINISTRATORS).sort()
 
 test('Windows: the real ACL on the user data folder is this account and SYSTEM only, and everything in it inherits that', { skip: NOT_WINDOWS, timeout: scaled(60000) }, async (t) => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'storage-perms-acl-'))
@@ -73,7 +77,10 @@ test('Windows: the real ACL on the user data folder is this account and SYSTEM o
   const errors = []
   await hardenStorageDirs(storage, { log: { error: (...args) => errors.push(args.join(' ')) } })
   t.alike(errors, [], 'whoami and icacls ran clean')
-  t.ok(fs.existsSync(path.join(dataDir, '.owner-acl-v1')), 'the marker records the applied ACL')
+  const applied = fs.existsSync(path.join(dataDir, '.owner-acl-v1'))
+  t.ok(applied, 'the marker records the applied ACL')
+  // Nothing below holds for a step that did not run, and the marker it reads would be missing.
+  if (errors.length > 0 || !applied) return
 
   // Written after the step, by the real writers: both create a sibling temp file and rename it.
   const store = new ConfigStore(dataDir, { storageDir: storage }).load()

@@ -1,7 +1,7 @@
 import test from 'brittle'
 import fs from 'bare-fs'
-import os from 'bare-os'
 import path from 'bare-path'
+import { tmpDir } from '../helpers/bare-tmp.js'
 import Protomux from 'protomux'
 import { makeProtocol } from '../helpers/overlay-engine.js'
 import { HyperOverlayV2 } from '../../src/shared/transfer/overlay/engine/overlay-v2.js'
@@ -13,7 +13,7 @@ import { makeDuplex } from './overlay-link-helpers.js'
 function fakeTransfer(overrides = {}) {
   return { startReceive() { return { received: new Set() } }, writeChunk() { return { ok: true } }, finalize() { return { ok: true } }, cancel() {}, pause() {}, ...overrides }
 }
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'p2-'))
+const tmp = () => tmpDir('p2')
 const asker = () => ({ id: 'p', askedFor: new Set(), msgs: { contentRequest: { send() {} } } })
 
 // A mux whose one channel records every send on any slot and lets the test fire its onopen.

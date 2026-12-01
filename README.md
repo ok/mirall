@@ -34,8 +34,8 @@ cloud storage, no accounts, no telemetry. Built for workflows where files are hu
 is non-negotiable.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.png">
-  <img src="docs/media/hero-light.png" alt="Mirall space view showing shared files, transfer progress, and online members" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.webp">
+  <img src="docs/media/hero-light.webp" alt="Mirall space view showing a shared folder, shared files, the members, and the space's storage" width="100%">
 </picture>
 
 ## Goals
