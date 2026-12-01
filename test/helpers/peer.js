@@ -7,7 +7,7 @@ import { scaled, summarize, tail, TIMING } from './timing.js'
 import { tmpDir } from './tmp.js'
 import { createEventLog } from './event-log.js'
 import { IPC_PROTOCOL_VERSION, IPC_PROTOCOL_MIN_SUPPORTED } from '../../src/shared/contract/ipc-frames.js'
-import { spawnHeadless } from './headless.js'
+import { spawnHeadless, stopCleanly } from './headless.js'
 
 // A full client = the REAL worker (src/worker/main.js) run as a bare subprocess
 // via bare-sidecar, driven over its NDJSON IPC (the same protocol Electron main
@@ -123,6 +123,16 @@ export async function waitForWorkerExit(pid, ms = 5000, every = 50) {
 // Backstop mirroring production's exit reaper: the flow suite runs in one process, and a fatal
 // death or a SIGINT exits it before teardowns run — orphaned workers then starve later runs.
 const liveChildren = new Set()
+
+// Every launched peer until its teardown, so a failure on one can show what the others logged: the
+// reason a wait on Alice never ends is as often on Bob's side.
+const livePeers = new Set()
+function stderrTails(peers) {
+  return [...peers].map((p) => `--- ${p.displayName} worker stderr (tail) ---\n${tail(p.readStderr())}`).join('\n')
+}
+
+// How long a lost connection waits for the worker's exit before it is reported without one.
+const EXIT_CODE_WAIT_MS = 1000
 let exitBackstopInstalled = false
 function installExitBackstop() {
   if (exitBackstopInstalled) return
@@ -186,12 +196,32 @@ export async function launchPeer(t, {
   let alive = true
   let wire = transport === 'pipe' ? sidecar : null
 
+  // A connection the test did not end itself is reported with what the worker left behind: how its
+  // process ended and the tail of its stderr. The connection closes a moment before the process is
+  // reaped, so the report waits briefly for the exit.
+  const OWN_ENDINGS = ['killed', 'teardown']
+  const exitState = () => {
+    if (!child) return 'no worker process'
+    if (child.exitCode !== null) return 'worker exited with code ' + child.exitCode
+    if (child.signalCode !== null) return 'worker ended by ' + child.signalCode
+    return 'worker still running'
+  }
   function die(reason) {
     if (!alive) return
     alive = false
-    const err = new Error('peer not available: ' + reason)
-    for (const { reject } of pending.values()) reject(err)
+    const waiting = [...pending.values()]
     pending.clear()
+    if (waiting.length === 0) return
+    const fail = () => {
+      const err = new Error(OWN_ENDINGS.includes(reason)
+        ? 'peer not available: ' + reason
+        : `peer not available: ${reason} (${displayName}: ${exitState()})\n--- ${displayName} worker stderr (tail) ---\n${tail(stderrChunks.join(''))}`)
+      for (const { reject } of waiting) reject(err)
+    }
+    const exited = !child || child.exitCode !== null || child.signalCode !== null
+    if (OWN_ENDINGS.includes(reason) || exited) return fail()
+    const timer = setTimeout(fail, EXIT_CODE_WAIT_MS)
+    child.once('exit', () => { clearTimeout(timer); fail() })
   }
   if (headless) {
     child.on('exit', () => die('exit'))
@@ -239,6 +269,7 @@ export async function launchPeer(t, {
   }))
 
   const peer = {
+    displayName,
     // The coordinates a resuming client sends back: the stream it was reading, and how far.
     cursor: () => ({ epoch: lastEpoch, since: lastSeq }),
     storage,
@@ -276,7 +307,7 @@ export async function launchPeer(t, {
           reject(new Error(
             `timeout waiting for ${type} after ${deadline}ms (${displayName}: saw ${seen} ${type} event(s) after the wait was attached, none matched)\n` +
             `  ${events.summary()}\n` +
-            `--- ${displayName} worker stderr (tail) ---\n${tail(stderrChunks.join(''))}`
+            stderrTails([peer, ...[...livePeers].filter((p) => p !== peer)])
           ))
         }, deadline)
         off = events.on(type, (m) => { seen++; if (pred(m)) { clearTimeout(to); off(); resolve(m) } })
@@ -359,11 +390,13 @@ export async function launchPeer(t, {
   events.seal()
 
   t.teardown(async () => {
+    livePeers.delete(peer)
     const pid = child?.pid
-    // A headless back end is stopped the way its operator stops it, with SIGTERM.
+    // A headless back end is stopped the way its operator stops it on this system, and given the
+    // same time to go as any other before the backstop below.
     if (headless) {
       die('teardown')
-      try { child.kill('SIGTERM') } catch {}
+      await Promise.race([stopCleanly(child, socketPath).catch(() => {}), new Promise((resolve) => setTimeout(resolve, 4000))])
     } else {
       if (alive) { try { await peer.request('shutdown') } catch {} }
       die('teardown')
@@ -388,6 +421,7 @@ export async function launchPeer(t, {
     }
   })
 
+  livePeers.add(peer)
   return peer
 }
 
@@ -405,7 +439,7 @@ async function handOverKey(peer, { events, flags }) {
 // side the event only fires on the joiner's post-grant re-handshake — and nothing orders that
 // against the grant itself. The persisted roster is the state every caller actually needs, and it
 // is what the approval flow has always waited on.
-async function awaitMutualMembership(A, B, spaceId) {
+export async function awaitMutualMembership(A, B, spaceId) {
   const aKey = (await A.request('profile:get')).personKey
   const bKey = (await B.request('profile:get')).personKey
   const persisted = (key) => (list) => {

@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { readFileSync, readdirSync } from 'fs'
+import { readFileSync, readdirSync, statSync } from 'fs'
 import { fileURLToPath } from 'url'
 import path from 'path'
 import { cloudSyncRootViolation } from '../../src/shared/folders/path-keys.js'
@@ -45,10 +45,9 @@ test('the generated suffix is hex, long enough to isolate concurrent runs, and n
   t.ok(shortest >= 5, `>= 20 bits of suffix entropy (shortest sample: ${shortest} hex chars)`)
 })
 
-// The hex suffix comes from the helper rather than being spelled out again. mkdtempSync is
-// deliberately NOT flagged — it is the platform's own primitive, not a second spelling of ours.
-// `unit` is scanned as defence in depth: its scratch dirs are fixtures, never handed to the app as
-// a mount root.
+// The hex suffix comes from the helper rather than being spelled out again. Node's mkdtempSync is
+// not flagged: it is the platform's own primitive, not a second spelling of ours. `unit` is scanned
+// as defence in depth: its scratch dirs are fixtures, never handed to the app as a mount root.
 test('the hex suffix comes from the helper, not from a second spelling', (t) => {
   const owners = [
     path.join('helpers', 'tmp.js'),
@@ -63,4 +62,36 @@ test('the hex suffix comes from the helper, not from a second spelling', (t) => 
     return readFileSync(path.join(testRoot, rel), 'utf8').includes("Math.random().toString(16)")
   })
   t.alike(offenders.sort(), [], 'hex suffixes come from test/helpers/{tmp,bare-tmp}.js')
+})
+
+// bare-fs hands mkdtemp's result back in the Windows long-path form (`\\?\C:\…`), and a store
+// opened under such a root fails: the database joins its file names on with `/`, which that form
+// does not accept. So a suite on bare-fs takes its temp dir from the helper, whose path is plain.
+test('a suite on bare-fs makes its temp dirs through the helper', (t) => {
+  const offenders = scannedFiles().filter((rel) => {
+    const source = readFileSync(path.join(testRoot, rel), 'utf8')
+    return /from 'bare-fs'/.test(source) && /\bfs\.(promises\.)?mkdtemp/.test(source)
+  })
+  t.alike(offenders.sort(), [], 'temp dirs come from tmpDir in test/helpers/bare-tmp.js')
+})
+
+function everyTestFile(dir = testRoot, out = []) {
+  for (const name of readdirSync(dir)) {
+    if (name === 'node_modules') continue
+    const full = path.join(dir, name)
+    if (statSync(full).isDirectory()) everyTestFile(full, out)
+    else if (/\.(js|mjs|cjs|ts|tsx)$/.test(name)) out.push(full)
+  }
+  return out
+}
+
+// A file URL's pathname is `/C:/…` on Windows, and so is the URL with its scheme cut off: both
+// resolve to a path that does not exist. A path comes from fileURLToPath (test/helpers/bare-repo.js
+// for the Bare suites), and whatever takes a URL is handed the URL.
+test('a module URL becomes a path through fileURLToPath only', (t) => {
+  const HAND_MADE = [/import\.meta\.url\)\.pathname/, /import\.meta\.url\.replace\(/, /replace\(\/\^file:/]
+  const offenders = everyTestFile()
+    .filter((file) => HAND_MADE.some((spelling) => spelling.test(readFileSync(file, 'utf8'))))
+    .map((file) => path.relative(testRoot, file).split(path.sep).join('/'))
+  t.alike(offenders.sort(), [], 'no hand-made file-URL-to-path conversion under test/')
 })

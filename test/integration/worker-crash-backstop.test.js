@@ -1,11 +1,11 @@
 import test from 'brittle'
 import fs from 'bare-fs'
 import path from 'bare-path'
+import { SRC } from '../helpers/bare-repo.js'
 import { installCrashBackstop } from '../../src/shared/core/crash-backstop.js'
 
-const srcRoot = path.join(path.dirname(import.meta.url.replace(/^file:\/\//, '')), '..', '..', 'src')
-const workerMainSrc = fs.readFileSync(path.join(srcRoot, 'worker', 'main.js'), 'utf8')
-const intakeSrc = fs.readFileSync(path.join(srcRoot, 'shared', 'network', 'frame-intake.js'), 'utf8')
+const workerMainSrc = fs.readFileSync(path.join(SRC, 'worker', 'main.js'), 'utf8')
+const intakeSrc = fs.readFileSync(path.join(SRC, 'shared', 'network', 'frame-intake.js'), 'utf8')
 
 // REGRESSION (FIX: worker survives an unhandled rejection from a fire-and-forget task).
 // A STORAGE_EMPTY thrown by corestore's replication machinery when it serves a half-written
@@ -82,7 +82,7 @@ test('REGRESSION (FIX: crash backstop is installed before the core-opening boot 
   t.ok(backstopAt > 0 && firstAwaitAt > 0 && bootAt > 0, 'all boot markers present')
   t.ok(backstopAt < firstAwaitAt, 'backstop is installed before the entry\'s first await')
   t.ok(backstopAt < bootAt, 'backstop is installed before boot() — i.e. before every core open')
-  const bootSrc = fs.readFileSync(path.join(srcRoot, 'worker', 'boot.js'), 'utf8')
+  const bootSrc = fs.readFileSync(path.join(SRC, 'worker', 'boot.js'), 'utf8')
   for (const marker of ['new Store(', 'new OverlayBackend(', 'new Swarm(']) {
     t.ok(bootSrc.includes(marker), marker + ' opens cores inside the root, after the backstop')
   }

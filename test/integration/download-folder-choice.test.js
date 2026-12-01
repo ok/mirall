@@ -10,6 +10,7 @@ import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
 import { forgetSpaceRecord } from '../../src/shared/spaces/leave-records.js'
 import { forgetSpaceDownloadRoot, getDownloadDir, listCurrentDownloadFolders, listDownloadRoots } from '../../src/shared/core/paths.js'
 import { getSettings, loadSettings } from '../../src/shared/core/settings-store.js'
+import { SETTINGS_FILE } from '../../src/shared/contract/settings-file.js'
 import { flushAudit } from '../../src/shared/audit/audit-log.js'
 import { queryAudit } from '../../src/shared/audit/audit-query.js'
 
@@ -149,10 +150,12 @@ test('REGRESSION (FIX-DLTO-R5: an unwritable settings.json failed the pick and h
   const home = path.dirname(s.storage)
   const recent = getSettings().downloads.recent
   const chosen = s.tmpDir('dl-locked')
-  fs.chmodSync(home, 0o555)
-  t.teardown(() => fs.chmodSync(home, 0o755))
+  // The settings are written through a temporary file beside them: a folder at that name fails the
+  // save on every system, where a folder's mode would not on Windows.
+  const blocker = path.join(home, SETTINGS_FILE + '.tmp')
+  fs.mkdirSync(blocker)
   const updated = await s.pick(s.spaceId, chosen).catch((err) => err)
-  fs.chmodSync(home, 0o755)
+  fs.rmdirSync(blocker)
   t.is(updated?.downloadFolder, chosen, 'the pick succeeds')
   t.is(getDownloadDir(s.spaceId), chosen)
   t.alike(getSettings().downloads.recent, recent, 'the recent list could not be saved and is as it was')

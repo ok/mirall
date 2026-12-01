@@ -1,10 +1,11 @@
 import test from 'brittle'
 import { readFileSync } from 'bare-fs'
 import path from 'bare-path'
+import { SRC } from '../helpers/bare-repo.js'
 import { fakeWatchEnv } from '../helpers/fake-watcher.js'
 import { createFolderWatchers } from '../../src/worker/watchers/folder-watchers.js'
 
-const SRC = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'src', 'worker', 'watchers', 'folder-watchers.js')
+const WATCHERS_SRC = path.join(SRC, 'worker', 'watchers', 'folder-watchers.js')
 
 // The watcher package is the fake (see the helper), so event routing is driven synchronously:
 // real fsevents timing plus awaitWriteFinish makes an fs-watch test slow and flaky.
@@ -130,7 +131,7 @@ test('an owned share\'s globs are asked of a directory as a directory', (t) => {
 // periodic reconcile asks the data layer's matcher for the same answer. A matcher of its own
 // here is how the two sides come to disagree about what a glob covers.
 test('the ignore globs are matched by the data layer, not re-implemented here', (t) => {
-  const src = readFileSync(SRC, 'utf8')
+  const src = readFileSync(WATCHERS_SRC, 'utf8')
   t.ok(/folders\/path-keys\.js/.test(src), 'it reaches the shared matcher')
   t.ok(/shouldIgnore\(/.test(src), 'and asks it for the decision')
   t.absent(/\.endsWith\('\/\*\*'\)/.test(src), 'it re-implements no glob branch')

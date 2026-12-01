@@ -32,7 +32,9 @@ mkdir -p flake-report/logs
 failed=""
 for f in $files; do
   log="flake-report/logs/$(echo "$f" | tr '/' '_').log"
-  if node test/flow-runner.mjs "$f" >"$log" 2>&1; then rm -f "$log"; else cat "$log"; failed="$failed $f"; fi
+  # A passing file's output is dropped, except what it skipped: a skip is a test that did not run
+  # on this system, and its reason is only ever printed here.
+  if node test/flow-runner.mjs "$f" >"$log" 2>&1; then grep -h '# SKIP' "$log" || true; rm -f "$log"; else cat "$log"; failed="$failed $f"; fi
 done
 
 entries=""

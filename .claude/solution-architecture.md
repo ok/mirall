@@ -515,6 +515,7 @@ session-level timeout so an abandoned read cannot pin the core. Budgets:
 |---|---|
 | `space/<spaceId>` | space record (below) |
 | `left/<spaceId>/<memberKey>` | `{ leaveTs }` — a leave we observed; keeps the leaver subtracted from our fold across restarts until a strictly-later `member/` ts |
+| `leaveapplied/<spaceId>/<memberKey>` | `{ ts }` — the stamp of the last leave we applied for that member; it outlives the tombstone, so the departure still in our copy of a returning member's log is not applied a second time |
 | `pendingleave/<spaceId>` | `{ topic, ts, members }` — our leave not yet acked by any co-member; re-announced until one does, and our own core served to the listed roster over the replay (§6) |
 | `recipient/<spaceId>/<shareId>/<memberKey>/<relPath>` | `{ contentHash, ts }` — a member holding a verified copy of OUR file, at the latest version they reported (`src/shared/transfer/file-recipients.js`); cleared with the space |
 
@@ -776,7 +777,7 @@ it shares there, folder shares and loose files alike:
 
 | Key | Value |
 |---|---|
-| `file/<shareId>/<relPath>` | `{ size, mtime, contentHash }` (`contentHash` null while hashing); removal = tombstone `deletedAt` |
+| `file/<shareId>/<relPath>` | `{ size, mtime, contentHash, contentSeq? }` (`contentHash` null while hashing); removal = tombstone `deletedAt` |
 
 Loose files use shareId `__loose__` (`src/shared/transfer/transfer-id.js`). The catalog key is
 published in the share record (`catalogKeyEnc` + `catalogEpoch`), in `loosecatEnc/` +
@@ -784,7 +785,12 @@ published in the share record (`catalogKeyEnc` + `catalogEpoch`), in `loosecatEn
 convention has one owner, `src/shared/shares/catalog-keys.js`. The `…Enc` field name itself tells a
 reader to decrypt with the SCK of that epoch. A catalog's name derives from the **saved** space
 record, so its key is published only after the record put — publishing earlier forks a divergent
-core. A node's `seq` is the re-publish generation marker (`classifyEntryNode`).
+core. A node's `seq` is the re-publish generation marker (`classifyEntryNode`): a member's download
+records it, and a different seq under the same hash reads as a remove and re-add, which ends the
+download. The one re-write that is not a publish is the mtime refresh a deep pass makes for a file
+unchanged by hash (`refreshMtime`); it names the block it carries forward in `contentSeq`, and that
+is the seq a reader takes. A release that predates the field reads the node's own seq and drops the
+download, and an owner that predates it writes none.
 
 Peer catalogs are opened read-only by key, cached, and read in parallel under one interactive budget
 (`src/shared/shares/peer-catalog.js`, §4.3). No peer drive is ever opened; file bytes travel only

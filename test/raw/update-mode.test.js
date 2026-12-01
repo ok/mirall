@@ -52,6 +52,8 @@ async function setup(t, { remote, mode, prestages = false }) {
     await seed.put('/package.json', Buffer.from(JSON.stringify({ version })))
   }
   await publish(remote)
+  // A publish is two appends: the reader has it only once its drive is as long as the seed's.
+  const inSync = () => waitFor(() => updater.drive.core.length === seed.core.length, 10000, { label: 'the drive in sync with the seed' })
 
   const dir = tmpDir('update-mode-stage', t)
   const app = path.join(dir, NAME)
@@ -80,9 +82,10 @@ async function setup(t, { remote, mode, prestages = false }) {
   updater.on('updated', () => control.staged())
   t.teardown(async () => { await updater.close(); await store.close() })
   await updater.ready()
-  // The updater's own pass at open runs before the drive has replicated: it is not under test.
+  // The updater's own pass at open ends, and the drive is level with the seed, before a test runs a
+  // pass. In automatic mode that first pass may already stage the update.
   await updater._updating
-  await updater.drive.update({ wait: true })
+  await inSync()
   control.syncStatus()
   const pass = async () => {
     await updater._debouncedUpdate()
@@ -91,7 +94,7 @@ async function setup(t, { remote, mode, prestages = false }) {
   const staged = (version) => waitFor(() => updater.updated && updater.nextVersion === version, 10000, { label: `${version} staged` })
   const apply = () => (control.mayApply() ? updater.applyUpdate() : null)
   const installed = () => fs.readFileSync(app, 'utf8') !== 'running build'
-  return { seed, publish, updater, control, status, config, pass, staged, apply, installed }
+  return { inSync, seed, publish, updater, control, status, config, pass, staged, apply, installed }
 }
 
 test('notify reports a newer version and fetches none of it until it is approved', { timeout: scaled(60000) }, async (t) => {
@@ -141,12 +144,12 @@ test('an update staged in automatic mode does not install once the mode is notif
 })
 
 test('an approved download reads as downloading throughout, and is not held behind an older staged version', { timeout: scaled(60000) }, async (t) => {
-  const { publish, updater, control, status, pass, staged } = await setup(t, { remote: '2.0.0', mode: 'automatic' })
+  const { inSync, publish, control, status, pass, staged } = await setup(t, { remote: '2.0.0', mode: 'automatic' })
   await pass()
   await staged('2.0.0')
   control.changeMode('notify')
   await publish('3.0.0')
-  await updater.drive.update({ wait: true })
+  await inSync()
   await pass()
   t.is(status.get().nextVersion, '3.0.0', 'the newer version is the one offered')
   t.is(status.get().state, 'available')
@@ -163,8 +166,7 @@ test('an approved download reads as downloading throughout, and is not held behi
 })
 
 test('where a staged update is put in place early, Update applies an approved one at once', { timeout: scaled(60000) }, async (t) => {
-  const { control, pass, staged, installed } = await setup(t, { remote: '2.0.0', mode: 'automatic', prestages: true })
-  control.changeMode('notify')
+  const { control, pass, staged, installed } = await setup(t, { remote: '2.0.0', mode: 'notify', prestages: true })
   await pass()
   t.absent(installed(), 'nothing is applied before the go-ahead')
   t.ok(control.install())
@@ -181,4 +183,34 @@ test('back in automatic mode a version that waited downloads on its own', { time
   await staged('2.0.0')
   t.is(status.get().state, 'ready')
   t.is(status.get().mode, 'automatic')
+})
+
+test('REGRESSION (FIX-UPDATE-RESTAGE: a pass over a version already staged downloaded it again): a staged update stays ready through later passes', { timeout: scaled(60000) }, async (t) => {
+  const { updater, status, pass, staged } = await setup(t, { remote: '2.0.0', mode: 'automatic' })
+  await pass()
+  await staged('2.0.0')
+  await pass()
+  t.is(status.get().state, 'ready')
+
+  const seen = []
+  const stop = status.subscribe((s) => seen.push(s.state))
+  let downloads = 0
+  updater.on('updating', () => downloads++)
+  await pass()
+  await pass()
+  stop()
+  t.is(downloads, 0, 'nothing is fetched or written again')
+  t.alike(seen.filter((state) => state !== 'ready'), [], 'the status never leaves ready')
+})
+
+test('a newer version published while one is staged takes its place', { timeout: scaled(60000) }, async (t) => {
+  const { inSync, publish, status, pass, staged } = await setup(t, { remote: '2.0.0', mode: 'automatic' })
+  await pass()
+  await staged('2.0.0')
+  await publish('3.0.0')
+  await inSync()
+  await pass()
+  await staged('3.0.0')
+  t.is(status.get().state, 'ready')
+  t.is(status.get().nextVersion, '3.0.0')
 })

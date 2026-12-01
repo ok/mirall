@@ -145,6 +145,15 @@ export function observedLeavers(prevMembers, inactive) {
   return out
 }
 
+// Whether a departure the fold reads is one this peer already acted on. A departure is identified
+// by its own stamp, on the leaver's clock like the stamp kept for the leave last applied, so the
+// same record is never applied twice — not after the tombstone that guarded it is lifted by a
+// rejoin request, and not after a restart. A departure without a stamp (the key was deleted)
+// cannot be told from a new one and is never taken as applied.
+export function departureAlreadyApplied(appliedTs, departedTs) {
+  return departedTs > 0 && appliedTs != null && departedTs <= appliedTs
+}
+
 // Pure fold (mirrors member-set.js): from the request RECEIPTS and dismissal TOMBSTONES
 // authored by the current members of a space, compute who is waiting for approval. A pending
 // joiner's own bee is never replicated to members (read gate), so a request rides a member's

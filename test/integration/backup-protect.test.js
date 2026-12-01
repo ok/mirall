@@ -325,3 +325,64 @@ test('after setup the verdict says why it is at risk: a new folder, then a folde
   t.is(failed.verdictReason, 'offline', 'a folder that is gone is named as the cause, not shown as protected')
   t.is(failed.lastError, 'BACKUP_TARGET_OFFLINE')
 })
+
+// A lease is the last thing a run writes, so a run held there has done its work and not yet ended.
+function holdLeaseWrites(t) {
+  const replaceOwn = FolderTarget.prototype.replaceOwn
+  let release
+  const held = new Promise((resolve) => { release = resolve })
+  FolderTarget.prototype.replaceOwn = async function (rel, bytes) {
+    if (rel.startsWith('leases/')) await held
+    return await replaceOwn.call(this, rel, bytes)
+  }
+  t.teardown(() => { release(); FolderTarget.prototype.replaceOwn = replaceOwn }, { order: -1 })
+  return release
+}
+
+test('REGRESSION (FIX-BACKUP-RUN-1: a backup asked for after a folder change joined the run for the old folder): the folder in force gets a run of its own', async (t) => {
+  const d = dirs(t, 'stale-run')
+  const folder = backupFolder(t)
+  const { fake } = await start(t, d, { masterSecret: crypto.randomBytes(32) })
+  const release = holdLeaseWrites(t)
+  t.is((await fake.call('backup:setup', { folder, passphrase: PASS })).state, 'running', 'precondition: the first backup is running')
+
+  const other = backupFolder(t)
+  await fake.call('backup:configure', { folder: other })
+  fs.rmSync(other, { recursive: true, force: true })
+  const asked = fake.call('backup:run', {})
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  release()
+
+  const answered = await asked
+  t.is(answered.state, 'error', 'the answer is about the folder in force, not the run that was ending')
+  t.is(answered.lastError, 'BACKUP_TARGET_OFFLINE')
+  t.is(answered.verdictReason, 'offline')
+})
+
+test('REGRESSION (FIX-BACKUP-RUN-1: a run ending after a folder change pruned the new folder): a run prunes the folder it ran in', async (t) => {
+  const d = dirs(t, 'stale-prune')
+  const folder = backupFolder(t)
+  const other = backupFolder(t)
+  const { root, fake } = await start(t, d, { masterSecret: crypto.randomBytes(32) })
+  const backup = root.backup()
+  // The folder changes while the run keeps its key, after the run has checked its folder is in force.
+  const keepKey = backup.keepKeyInFolder.bind(backup)
+  let changed = false
+  backup.keepKeyInFolder = async (dir) => {
+    await keepKey(dir)
+    if (changed) return
+    changed = true
+    await backup.configure(other)
+  }
+  const opened = new Set()
+  const has = FolderTarget.prototype.has
+  FolderTarget.prototype.has = function (rel) {
+    if (changed) opened.add(this.dir)
+    return has.call(this, rel)
+  }
+  t.teardown(() => { FolderTarget.prototype.has = has }, { order: -1 })
+
+  await fake.call('backup:setup', { folder, passphrase: PASS })
+  await waitFor(() => changed && backup.running === null, 20000, { label: 'the first backup ended' })
+  t.alike([...opened], [folder], 'the run that ended opened its own folder and no other')
+})

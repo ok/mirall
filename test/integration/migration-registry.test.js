@@ -1,13 +1,12 @@
 import test from 'brittle'
 import fs from 'bare-fs'
 import path from 'bare-path'
+import { SRC } from '../helpers/bare-repo.js'
 import b4a from 'b4a'
 import { freshDurable } from '../helpers/store.js'
 import { setMasterSecret } from '../../src/shared/core/store.js'
 import { MIGRATIONS, runMigrations } from '../../src/shared/storage/migrations/index.js'
 import { STAGES } from '../../src/shared/storage/migrations/migration-result.js'
-
-const srcRoot = path.join(path.dirname(import.meta.url.replace(/^file:\/\//, '')), '..', '..', 'src')
 
 // FIRST in this file, and deliberately without a store: every migration opens one, so this is how a
 // stage is driven into failure with the real list rather than an injected fake. The guard it proves
@@ -43,8 +42,8 @@ test('the list is ordered by stage', (t) => {
 // The half that would catch a partly-done adoption: a migration silently left out of the list stops
 // running on every install, and one still called directly from the root runs twice or out of order.
 test('every migration the composition root used to call is in the list, and none is still called there', (t) => {
-  const boot = fs.readFileSync(path.join(srcRoot, 'worker', 'boot.js'), 'utf8')
-  const registry = fs.readFileSync(path.join(srcRoot, 'shared', 'storage', 'migrations', 'index.js'), 'utf8')
+  const boot = fs.readFileSync(path.join(SRC, 'worker', 'boot.js'), 'utf8')
+  const registry = fs.readFileSync(path.join(SRC, 'shared', 'storage', 'migrations', 'index.js'), 'utf8')
   const entryPoints = [
     'migrateLocalBeesToEncrypted',
     'migrateCatalogsToEncrypted',
