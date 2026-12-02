@@ -14,6 +14,7 @@ import path from 'path'
 import { pathToFileURL } from 'url'
 import { createRequire } from 'module'
 import { resolveFiles } from './helpers/test-files.mjs'
+import { openTestTemp } from './helpers/test-temp.mjs'
 
 const require = createRequire(import.meta.url)
 const brittle = require('brittle')
@@ -116,6 +117,12 @@ if (args.length === 0 || args.some((a) => a.startsWith('-'))) {
   console.error('usage: node test/flow-runner.mjs <file|dir/*.suffix> ...')
   process.exit(1)
 }
+
+// Before a test file loads: a helper may name a temp dir at import, and every peer started later
+// inherits these. Registered after the accounting, so the folder goes once the run has reported.
+const testTemp = openTestTemp()
+Object.assign(process.env, testTemp.env)
+process.on('exit', testTemp.dispose)
 
 process.title = 'brittle'
 brittle.pause()

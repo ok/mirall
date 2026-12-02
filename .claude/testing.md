@@ -211,8 +211,11 @@ the **user-facing outcome** at the UI layer. Don't force a flaky UI assertion.
     `test/unit/tmp-dir-suffix-hygiene.test.js` pins the `mkdtempSync` ban and the rule above.
   - A shell script is started through `test/helpers/bash.js`, never a bare `bash`: it is not on
     the path on Windows, or is the WSL launcher. A path handed to the script uses `/`.
-  - The temp folder is inside the home folder on Windows. A test that tells "under home" from
-    "outside home" sets the home folder itself.
+  - The system temp folder is inside the home folder on Windows, under AppData, where the app
+    refuses a mount root. The flow and Bare runners therefore point the temp folder at
+    `<system drive>\mirall-test-tmp` (`test/helpers/test-temp.mjs`), in a folder per run that the
+    runner removes when it ends; a unit test still gets the system's. A test that tells "under
+    home" from "outside home" sets the home folder itself.
 
   A property that exists only on POSIX (mode bits, uid, a read-only folder) is skipped on Windows
   with its reason, and the part that holds everywhere is kept in a test of its own.
