@@ -240,6 +240,19 @@ lock's completeness.
 Installers are uploaded to object storage, from which the website's download page serves first
 installs.
 
+**GitHub release files.** Once the signed MSIX is uploaded, the release's installers are attached
+to its GitHub release by `.github/workflows/publish-github-release.yml`, dispatched by hand from the
+tag: `gh workflow run publish-github-release.yml --ref v<version>` (add `-f publish=true` to publish
+a draft). It reads the seven installers from their write-once paths on `dl.mirall.app`, checks that
+the MSIX is the signed one and that each deb is the right version and architecture, attaches them
+as `Mirall-<version>-<os>-<arch>.<ext>` with a `SHA256SUMS` file, and never replaces a file already
+attached. When no release exists yet it creates a draft whose notes are the version's
+`CHANGELOG.md` entry. Package managers (winget, Homebrew, AUR) and AppImage trackers read these. It
+is the only workflow whose token may write the repo, and only that job, in the `release`
+environment; `test/invariants/github-release-workflow.test.js` pins it. If the repo turns on
+immutable releases, a published release can no longer take files: create it as a draft, run this,
+then publish (`publish=true`).
+
 **Asar layout.** `forge.config.js` seals `src/main`, `src/preload` and the built renderer into an
 **uncompressed** `app.asar`, and unpacks `src/worker`, `src/shared`, `node_modules`, `resources` and
 every `*.{node,bare}`: Bare cannot load from an archive, `bare-sidecar` `chmod`s its binary on first
