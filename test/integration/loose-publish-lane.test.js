@@ -53,6 +53,10 @@ async function setup(t, { concurrency = 2 } = {}) {
   return ctx
 }
 
+// Adds are admitted one at a time under the space lock, so two busy slots say nothing about the
+// later ones: wait for the last name to be admitted before reading what a waiting add looks like.
+const admitted = (ctx, name) => getPublishScheduler().isPending(ctx.spaceId, LOOSE_SHARE_ID, name)
+
 const fill = (dir, names) => { for (const n of names) fs.writeFileSync(path.join(dir, n), 'x'.repeat(4096)) }
 function writeSource(ctx, name, contents) {
   const abs = path.join(ctx.tmpDir('src'), name)
@@ -285,6 +289,7 @@ test('REGRESSION (FIX-LOOSE-QUEUED-ROWS): adds waiting for a slot are listed as 
   const files = names.map((n) => writeSource(ctx, n, n.repeat(1024)))
   const adds = Promise.all(files.map((abs, i) => looseShareFile(ctx.spaceId, abs, names[i])))
   t.ok(await until(() => probe.calls.length === 2), 'precondition: the bulk slot and the express lane are held')
+  t.ok(await until(() => admitted(ctx, 'd.txt')), 'precondition: every add is admitted')
 
   const rows = (await listFiles(ctx.spaceId, [])).entries
   const row = (n) => rows.find((r) => r.path === '/' + n)
@@ -307,6 +312,7 @@ test('REGRESSION (FIX-LOOSE-QUEUED-MEMBERS): a queued add is advertised at admis
   const files = names.map((n) => writeSource(ctx, n, n.repeat(1024)))
   const adds = Promise.all(files.map((abs, i) => looseShareFile(ctx.spaceId, abs, names[i])))
   t.ok(await until(() => probe.calls.length === 2), 'precondition: the bulk slot and the express lane are held')
+  t.ok(await until(() => admitted(ctx, 'c.txt')), 'precondition: every add is admitted')
 
   const entry = await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'c.txt')
   t.ok(entry, 'the waiting add is in the catalog members read')
@@ -327,6 +333,7 @@ test('a queued add whose source is deleted before its turn leaves no entry and n
   const files = names.map((n) => writeSource(ctx, n, n.repeat(1024)))
   const adds = Promise.all(files.map((abs, i) => looseShareFile(ctx.spaceId, abs, names[i])))
   t.ok(await until(() => probe.calls.length === 2), 'precondition: gone.txt waits behind both lanes')
+  t.ok(await until(() => admitted(ctx, 'gone.txt')), 'precondition: gone.txt is admitted')
   fs.unlinkSync(files[2])
 
   await adds
@@ -349,6 +356,7 @@ test('a queued add whose hash fails leaves no entry and no link', { timeout: sca
   const files = names.map((n) => writeSource(ctx, n, n.repeat(1024)))
   const adds = Promise.allSettled(files.map((abs, i) => looseShareFile(ctx.spaceId, abs, names[i])))
   t.ok(await until(() => probe.calls.length === 2), 'precondition: bad.txt waits behind both lanes')
+  t.ok(await until(() => admitted(ctx, 'bad.txt')), 'precondition: bad.txt is admitted')
   t.ok(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'bad.txt'), 'precondition: advertised while queued')
 
   const outcomes = await adds
@@ -364,6 +372,7 @@ test('a queued add whose source link is gone by its turn fails and leaves no ent
   const files = names.map((n) => writeSource(ctx, n, n.repeat(1024)))
   const adds = Promise.allSettled(files.map((abs, i) => looseShareFile(ctx.spaceId, abs, names[i])))
   t.ok(await until(() => probe.calls.length === 2), 'precondition: lost.txt waits behind both lanes')
+  t.ok(await until(() => admitted(ctx, 'lost.txt')), 'precondition: lost.txt is admitted')
   t.ok(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'lost.txt'), 'precondition: advertised while queued')
   await clearOwnedSource(ctx.spaceId, '/lost.txt')
 
