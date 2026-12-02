@@ -5,7 +5,8 @@
 //
 // One request at a time, and each start or stop opens a new generation: a request still answering
 // for an earlier one changes nothing, so a report for the previous license never touches the next
-// one's key, and a stopped reporter never retries.
+// one's key, and a stopped reporter never retries. The audit forwarder signs with the same key and
+// clock, and hears which configuration each accepted report named.
 import sodium from 'sodium-native'
 import b4a from 'b4a'
 import { enrollKeyPair } from '../../shared/managed/derive.js'
@@ -30,13 +31,14 @@ const random = (n) => {
 const enrollKeyHex = (state) => hex(enrollKeyPair(b4a.from(state.licenseKey, 'hex')).publicKey)
 
 export class InstanceReporter {
-  constructor({ storage, timers, log, getState, facts, onRevoked }) {
+  constructor({ storage, timers, log, getState, facts, onRevoked, onAccepted }) {
     this.storage = storage
     this.timers = timers
     this.log = log
     this.getState = getState
     this.facts = facts
     this.onRevoked = onRevoked
+    this.onAccepted = onAccepted
     this.instance = null
     this.offsetSeconds = 0
     this.leftSent = false
@@ -110,6 +112,21 @@ export class InstanceReporter {
     await removeInstanceKey(this.storage)
   }
 
+  // The instance key for another call on this plane: none before enrollment, after a stop or once
+  // the license is revoked.
+  signingKey() {
+    if (this.stopped || this.revoked || !this.instance?.enrolled) return null
+    return instanceKeyPair(b4a.from(this.instance.seed, 'hex'))
+  }
+
+  timestamp() {
+    return Math.floor(Date.now() / 1000) + this.offsetSeconds
+  }
+
+  correctClock(serverTime) {
+    this.offsetSeconds = serverTime - Math.floor(Date.now() / 1000)
+  }
+
   idleWithin(ms) {
     let timer = null
     const waited = new Promise((resolve) => { timer = this.timers.setTimeout(() => resolve(false), ms) })
@@ -173,6 +190,7 @@ export class InstanceReporter {
       return
     }
     if (outcome.kind === 'refused') this.log.warn('report refused:', outcome.detail)
+    else this.onAccepted?.(state.applied?.profileVersionId ?? null)
     this.failures = 0
     this.schedule(this.dirty ? CHANGE_DEBOUNCE_MS : REPORT_EVERY_MS)
   }
@@ -193,7 +211,7 @@ export class InstanceReporter {
         return { kind: 'ok' }
       }
       if (res.error === 'clock_skew' && res.serverTime !== null && !skewRetried) {
-        this.offsetSeconds = res.serverTime - Math.floor(Date.now() / 1000)
+        this.correctClock(res.serverTime)
         skewRetried = true
         continue
       }
@@ -216,7 +234,7 @@ export class InstanceReporter {
     this.instance = instance
     await this.persist()
     const keyPair = instanceKeyPair(b4a.from(instance.seed, 'hex'))
-    const timestamp = Math.floor(Date.now() / 1000) + this.offsetSeconds
+    const timestamp = this.timestamp()
     const nonce = random(NONCE_BYTES)
     const report = reportBody({ ...this.facts(state), state: reportState, reportCounter: instance.counter })
     const call = enroll ? CALL.ENROLL : CALL.REPORT

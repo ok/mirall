@@ -19,6 +19,7 @@ import { CATALOG_VERSIONS, KNOWN_EXTENSIONS, KNOWN_SETTINGS } from '../../shared
 import { selectApplied } from '../../shared/managed/select.js'
 import { pinnedKeysFor } from '../../shared/managed/trust.js'
 import { fetchBundles } from '../../shared/managed/https-source.js'
+import { jitter } from '../../shared/managed/console-request.js'
 import { DriveSource } from '../../shared/managed/drive-source.js'
 import {
   effectiveApiUrl, managedStateExists, managedStoreDir, readManagedState, removeManagedState, removeManagedStore, writeManagedState,
@@ -26,6 +27,7 @@ import {
 import { followRelayConfig } from '../../shared/network/relay-follow.js'
 import { computerName, devicePlatform, osRelease, resolveBackupFolder } from './device-facts.js'
 import { InstanceReporter } from './instance-reporter.js'
+import { AuditForwarder } from './audit-forwarder.js'
 
 const PREVIEW_RETRY_MS = 5000
 const PREVIEW_CACHE_MS = 10 * 60_000
@@ -36,8 +38,6 @@ const hex = (buf) => b4a.toString(buf, 'hex')
 const linkOf = (state) => ({ licenseKey: b4a.from(state.licenseKey, 'hex'), driveKey: b4a.from(state.driveKey, 'hex') })
 const sameSettings = (a, b) => a.issuedAt === b.issuedAt && a.profileVersionId === b.profileVersionId && JSON.stringify(a.settings) === JSON.stringify(b.settings)
 const sameKeys = (a, b) => JSON.stringify(a.refusedKeys) === JSON.stringify(b.refusedKeys) && JSON.stringify(a.ignoredUnlocked) === JSON.stringify(b.ignoredUnlocked)
-// Spread over ±10%, so a fleet that went offline together does not ask again in step.
-const jitter = (ms) => Math.round(ms * (0.9 + Math.random() * 0.2))
 
 export class ManagedConfig extends Subsystem {
   constructor(name, deps) {
@@ -61,7 +61,9 @@ export class ManagedConfig extends Subsystem {
       getState: () => this.state,
       facts: (state) => this.reportFacts(state),
       onRevoked: () => this.deps.ipc.emit('event:reconcile', { scope: Scope.managed() }),
+      onAccepted: (profileVersionId) => this.forwarder.reportAccepted(profileVersionId),
     })
+    this.forwarder = new AuditForwarder({ timers: this.timers, log: this.log, reporter: this.reporter, getState: () => this.state })
   }
 
   async _open() {
@@ -86,6 +88,7 @@ export class ManagedConfig extends Subsystem {
 
   async _close() {
     await this.deactivate()
+    this.forwarder.close()
     resetManagedOverlay()
   }
 
@@ -150,6 +153,7 @@ export class ManagedConfig extends Subsystem {
     } catch (err) {
       await this.activate({ fresh: false })
       await this.startReporting(0)
+      this.forwarder.reconsider()
       throw err
     }
     if (previous && !sameLicense) await this.retireInstance(previous)
@@ -161,6 +165,7 @@ export class ManagedConfig extends Subsystem {
     this.state = state
     this.previewCache = null
     this.etag = null
+    this.forwarder.forget()
     this.publish(state.applied, { at: 'join' })
     const row = managedJoinedRow(state.applied)
     record(row.kind, row.row)
@@ -184,8 +189,10 @@ export class ManagedConfig extends Subsystem {
     } catch (err) {
       await this.activate({ fresh: false })
       await this.startReporting(0)
+      this.forwarder.reconsider()
       throw err
     }
+    this.forwarder.forget()
     if (organization) {
       const row = managedLeftRow(organization)
       record(row.kind, row.row)
@@ -310,6 +317,7 @@ export class ManagedConfig extends Subsystem {
   async deactivate() {
     this.generation += 1
     this.reporter.stop()
+    this.forwarder.stop()
     this.timers.clear(this.httpsTimer)
     this.timers.clear(this.rereadTimer)
     this.httpsTimer = null
@@ -433,6 +441,9 @@ export class ManagedConfig extends Subsystem {
       settings: applied.settings,
       backup: resolveBackupFolder(applied.settings, this.deps.installId ?? null),
     })
+    // Before the row that records this configuration, which is the first one forwarded when it
+    // starts forwarding.
+    this.forwarder.reconsider()
     // At boot the overlay is all: boot installs the relay once both swarms are up, and the backup
     // opens after this. A join records its own row.
     if (at === 'boot') return

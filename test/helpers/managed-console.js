@@ -1,13 +1,13 @@
 // A local stand-in for the Console behind the gateway, on http://127.0.0.1 (the app accepts it only
 // behind the loopback lever): config-bundles, and the upward calls, whose signatures it checks the
-// way the Console does. `set` replaces the bundles it serves, `answer` the upward reply; bundle
-// requests and upward calls are recorded apart.
+// way the Console does. `set` replaces the bundles it serves, `answer` the upward reply (with any
+// headers it names); bundle requests and upward calls are recorded apart.
 import http from 'bare-http1'
 import b4a from 'b4a'
 import sodium from 'sodium-native'
 import { enrollmentMessage, requestMessage } from '../../src/shared/managed/upward.js'
 
-const UPWARD = /^\/v1\/(instance-enroll|instance-report)$/
+const UPWARD = /^\/v1\/(instance-enroll|instance-report|audit-ingest)$/
 
 function verifyUpward(call, headers, body) {
   const instanceKey = b4a.from(headers['x-mirall-instance-key'] ?? '', 'hex')
@@ -25,9 +25,10 @@ function verifyUpward(call, headers, body) {
   return { signed, enrolled, instanceKey: b4a.toString(instanceKey, 'hex'), timestamp, nonce: b4a.toString(nonce, 'hex'), body: parsed }
 }
 
-function reply(res, status, body) {
+function reply(res, status, body, headers = {}) {
   res.statusCode = status
   res.setHeader('Content-Type', 'application/json')
+  for (const [name, value] of Object.entries(headers)) res.setHeader(name, value)
   res.end(JSON.stringify(body))
 }
 
@@ -46,8 +47,8 @@ export async function startManagedConsole(t) {
       req.on('end', () => {
         const entry = { call, ...verifyUpward(call, req.headers, b4a.concat(chunks)) }
         upward.push(entry)
-        const { status, body, delayMs = 0 } = answer(entry)
-        setTimeout(() => reply(res, status, body), delayMs)
+        const { status, body, headers, delayMs = 0 } = answer(entry)
+        setTimeout(() => reply(res, status, body, headers), delayMs)
       })
       return
     }

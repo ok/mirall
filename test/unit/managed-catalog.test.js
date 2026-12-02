@@ -29,7 +29,7 @@ test('acceptValue', (t) => {
     ['backup.folder.macos', ['/Volumes/mirall/{user}/{host}-{install}'], ['/x', '/{install}', 3]],
     ['backup.folder.windows', ['\\\\nas\\mirall\\{user}\\{host}-{install}'], ['C:/backup/{install}']],
     ['backup.required', [true], [false]],
-    ['audit.forwardingEnabled', [], [true]],
+    ['audit.forwardingEnabled', [true], [false, 'true']],
     ['not.a.key', [], [true]],
   ]
   for (const [key, good, bad] of cases) {
