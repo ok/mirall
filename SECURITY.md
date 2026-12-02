@@ -4,7 +4,13 @@
 
 Please **do not report security vulnerabilities through public GitHub issues.**
 
-Email **security@mirall.app** instead. Include as much of the following as you can:
+Report it privately instead, whichever way suits you:
+
+- **[Report a vulnerability](https://github.com/ok/mirall/security/advisories/new)** on GitHub
+  (preferred). The report stays private between you and the maintainers.
+- Email **security@mirall.app**, if you don't use GitHub.
+
+Include as much of the following as you can:
 
 - A description of the issue and its impact
 - Steps to reproduce (a proof of concept helps a lot)
