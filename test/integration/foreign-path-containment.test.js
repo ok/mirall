@@ -70,6 +70,21 @@ test('REGRESSION (MIR-06): the materialize scan drops a poisoned key, keeps sync
   t.absent((mount.syncedPaths || []).some((p) => p.includes('..')), 'no traversal path tracked as synced')
 })
 
+// REGRESSION (FIX-NUL-PATH): a key holding a NUL is dropped at ingest like any other poisoned key.
+// It is never joined to a path, never tracked as synced, and the legitimate file still arrives.
+test('REGRESSION (FIX-NUL-PATH): the materialize scan drops a key that holds a NUL, keeps syncing', async (t) => {
+  const ctx = await setupSelfMirror(t, { name: 'Docs', files: { 'real.txt': 'legit' } })
+  await advertise(ctx.spaceId, ctx.share.id, 'evil\u0000.txt', { size: 5, mtime: 0, contentHash: 'deadbeef' })
+
+  await initialMaterializeScan(ctx.mount)
+
+  t.ok(fs.existsSync(path.join(ctx.mirrorPath, 'real.txt')), 'legit sibling still materialized')
+  t.absent(fs.existsSync(path.join(ctx.mirrorPath, 'evil')), 'nothing written under the name the NUL cuts the key to')
+  const mount = await getForeignMount(ctx.spaceId, ctx.share.id)
+  t.absent((mount.syncedPaths || []).some((p) => p.includes('\u0000')), 'no such path tracked as synced')
+  await t.exception(deleteMirrorFile(ctx.mount, 'evil\u0000.txt'), /escapes the share folder/, 'and a delete of it is refused')
+})
+
 test('a legitimate nested key still materializes after the guard', async (t) => {
   const ctx = await setupSelfMirror(t, { name: 'Docs', files: { 'sub/deep/ok.txt': 'fine' } })
   await initialMaterializeScan(ctx.mount)
