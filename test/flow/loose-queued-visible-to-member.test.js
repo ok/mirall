@@ -79,7 +79,9 @@ test('a queued add the owner cancels is never recorded as shared', { timeout: sc
   await release()
   await Promise.allSettled(adds)
 
-  const { entries } = await A.request('audit:list', { limit: 200 })
+  // A row is written after the add that recorded it has answered. The export waits for every row
+  // already admitted, which a list read does not, so what it lacks was never recorded.
+  const { entries } = await A.request('audit:export', {})
   const shared = entries.filter((e) => e.kind === 'file.shared').map((e) => e.target?.name)
   t.absent(shared.includes(QUEUED[0]), 'the cancelled queued file is not in the Activity Log as shared')
   t.ok(QUEUED.slice(1).every((n) => shared.includes(n)), 'the files that finished are')
