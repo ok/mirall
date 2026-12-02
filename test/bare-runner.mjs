@@ -12,6 +12,7 @@ import { spawn } from 'child_process'
 import { mkdirSync, writeFileSync } from 'fs'
 import path from 'path'
 import { resolveFiles } from './helpers/test-files.mjs'
+import { openTestTemp } from './helpers/test-temp.mjs'
 
 // A file that produces nothing for this long is not slow, it is wedged: brittle's own per-test
 // timeout (30s by default, and never more than a few minutes where a test sets its own) has had
@@ -52,9 +53,12 @@ const BRITTLE_ENTRY = path.join('node_modules', 'brittle', 'brittle-bare.js')
 
 // node_modules/.bin is on PATH for a script npm runs, but not for a direct
 // `node test/bare-runner.mjs`. A test that starts `bare` by name gets it either way.
+const testTemp = openTestTemp()
+process.on('exit', testTemp.dispose)
+
 function childEnv() {
   const bin = path.resolve('node_modules/.bin')
-  return { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH || ''}` }
+  return { ...process.env, ...testTemp.env, PATH: `${bin}${path.delimiter}${process.env.PATH || ''}` }
 }
 
 function runFile(file) {
