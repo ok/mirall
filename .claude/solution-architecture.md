@@ -2295,7 +2295,9 @@ organization's drive key and an API base, and is trusted for nothing: main check
   the generic `Lockable` state and a `ManagedNote`. About gains an Organization row to its page,
   which lists the settings it manages, one row per settings page with the locked values in the
   words of their controls (`model/managed-rows.js`). Back from a page opened there returns to it.
-  What the organization sees is in the privacy policy, not the UI.
+  While forwarding is locked on, the Activity Log settings and that list say that activity goes to
+  the organization and what is sent (`sendsActivity`); the details of reports are in the privacy
+  policy, not the UI.
 
 ## 17. Glossary
 

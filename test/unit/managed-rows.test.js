@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { managedRows } from '../../src/renderer/model/managed-rows.js'
+import { managedRows, sendsActivity } from '../../src/renderer/model/managed-rows.js'
 
 const ORG = { name: 'Acme Test GmbH', supportUrl: null, supportEmail: null }
 const view = (patch) => ({
@@ -57,4 +57,26 @@ test('a backup folder that does not resolve on this device is not listed', (t) =
   t.alike(managedRows(view({ locked: ['backup.required'], backupFolder: null }))[0].lines, [
     { label: 'backup.autoLabel', value: null, join: ': ' },
   ])
+})
+
+const SENT = { label: 'activityLogSettings.sentToOrg', value: { key: 'activityLogSettings.sentToOrgDesc' }, join: '. ' }
+
+test('activity sent to the organization is listed under the Activity Log, after the recording it needs', (t) => {
+  const forwarding = view({ locked: ['audit.enabled', 'audit.forwardingEnabled'] })
+  t.ok(sendsActivity(forwarding))
+  t.alike(managedRows(forwarding), [
+    { page: 'activity-log-settings', lines: [{ label: 'activityLogSettings.recordActivity', value: null, join: ': ' }, SENT] },
+  ])
+})
+
+test('no line says activity is sent while forwarding is not locked on', (t) => {
+  const recording = view({ locked: ['audit.enabled'] })
+  t.absent(sendsActivity(recording))
+  t.absent(managedRows(recording)[0].lines.some((l) => l.label === SENT.label))
+})
+
+test('a revoked license sends nothing, so no line says it does', (t) => {
+  const revoked = view({ locked: ['audit.enabled', 'audit.forwardingEnabled'], revoked: true })
+  t.absent(sendsActivity(revoked))
+  t.alike(managedRows(revoked)[0].lines, [{ label: 'activityLogSettings.recordActivity', value: null, join: ': ' }])
 })

@@ -1421,6 +1421,8 @@
     "retentionDesc": "Older events are deleted automatically.",
     "retentionDays_one": "{{count}} day",
     "retentionDays_other": "{{count}} days",
+    "sentToOrg": "Activity on this computer is sent to {{org}}",
+    "sentToOrgDesc": "Only what happened and when, never the names of people, files or spaces.",
     "export": "Export",
     "exportTitle": "Export as JSON",
     "exportDesc": "Save every recorded event to a file. It includes when this device was offline.",

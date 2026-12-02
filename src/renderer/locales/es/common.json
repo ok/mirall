@@ -1421,6 +1421,8 @@
     "retentionDesc": "Los eventos más antiguos se eliminan automáticamente.",
     "retentionDays_one": "{{count}} día",
     "retentionDays_other": "{{count}} días",
+    "sentToOrg": "La actividad de este ordenador se envía a {{org}}",
+    "sentToOrgDesc": "Solo qué ocurrió y cuándo, nunca los nombres de personas, archivos o espacios.",
     "export": "Exportar",
     "exportTitle": "Exportar como JSON",
     "exportDesc": "Guarda todos los eventos registrados en un archivo. Incluye cuándo este dispositivo estuvo sin conexión.",

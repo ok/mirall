@@ -1421,6 +1421,8 @@
     "retentionDesc": "Ältere Ereignisse werden automatisch gelöscht.",
     "retentionDays_one": "{{count}} Tag",
     "retentionDays_other": "{{count}} Tage",
+    "sentToOrg": "Aktivität auf diesem Computer wird an {{org}} gesendet",
+    "sentToOrgDesc": "Nur was wann passiert ist, nie die Namen von Personen, Dateien oder Räumen.",
     "export": "Export",
     "exportTitle": "Als JSON exportieren",
     "exportDesc": "Alle aufgezeichneten Ereignisse in eine Datei speichern. Enthält auch, wann dieses Gerät offline war.",
