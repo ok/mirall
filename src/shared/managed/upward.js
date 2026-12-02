@@ -1,7 +1,7 @@
 // The upward plane's wire format, part of the app↔Console contract and pinned by the Console's
 // upward-v1.json: the instance key signs every request over its call, timestamp, nonce and the body
-// bytes exactly as sent; enrollment adds the license's signature over its own message. A report is
-// built from an explicit list of fields, never spread from state.
+// bytes exactly as sent; enrollment adds the license's signature over its own message. A report and a
+// forwarded event are built from an explicit list of fields, never spread from state.
 import sodium from 'sodium-native'
 import b4a from 'b4a'
 import { signingKeyPair } from './derive.js'
@@ -12,8 +12,12 @@ const ZERO = b4a.from([0])
 const HOSTNAME_MAX = 64
 const OS_VERSION = /^[0-9A-Za-z._+-]{1,64}$/
 
-export const CALL = Object.freeze({ ENROLL: 'instance-enroll', REPORT: 'instance-report' })
+export const CALL = Object.freeze({ ENROLL: 'instance-enroll', REPORT: 'instance-report', AUDIT: 'audit-ingest' })
 export const NONCE_BYTES = 16
+// The contract's most events in one audit-ingest body. Five hundred of the largest events the
+// contract allows fit under the call's byte cap, so a batch is never split.
+export const AUDIT_BATCH_MAX = 500
+const AUDIT_CODE = /^[A-Za-z0-9_.-]{1,64}$/
 
 const hex = (buf) => b4a.toString(buf, 'hex')
 
@@ -95,3 +99,23 @@ export function reportBody(facts) {
   if (facts.reportCounter) body.reportCounter = facts.reportCounter
   return body
 }
+
+// What the organization receives of one Activity Log row: what happened and when, never a name, key,
+// id, path, subject or search text. A stored code outside the contract's spelling is sent as null,
+// since one off-shape value refuses the whole batch.
+export function forwardedEvent(rec) {
+  return {
+    seq: rec.seq,
+    at: rec.ts,
+    tzOffset: rec.tzOffset,
+    kind: rec.kind,
+    category: rec.category,
+    tier: rec.tier,
+    outcome: rec.outcome,
+    code: typeof rec.code === 'string' && AUDIT_CODE.test(rec.code) ? rec.code : null,
+    actorType: rec.actor?.type ?? null,
+    targetKind: rec.target?.kind ?? null,
+  }
+}
+
+export const auditIngestBody = (records) => ({ events: records.map(forwardedEvent) })

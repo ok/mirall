@@ -1,5 +1,5 @@
 // One signed POST of the upward plane, POST <apiUrl>/v1/<call>. Never throws: the answer is its
-// status with the Console's error code, or status 0 when nothing came back.
+// status with the Console's error code and the field it names, or status 0 when nothing came back.
 import b4a from 'b4a'
 import { header, request } from './console-request.js'
 
@@ -28,6 +28,7 @@ export async function postUpward({ apiUrl, call, headers, body, timers, timeoutM
   return {
     status: res.status,
     error: typeof answer.error === 'string' ? answer.error : null,
+    detail: typeof answer.detail === 'string' ? answer.detail : null,
     serverTime: Number.isInteger(answer.serverTime) ? answer.serverTime : null,
     retryAfterMs: retryAfter > 0 ? retryAfter * 1000 : null,
   }

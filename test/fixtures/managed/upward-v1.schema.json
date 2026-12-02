@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://api.mirall.app/v1/schema.json",
   "title": "Mirall upward plane v1 request bodies",
-  "description": "One definition per call, under $defs. Patterns are normative; `format` is an annotation only. A hostname must also be in Unicode NFC, which JSON Schema cannot express; the Console checks it.",
+  "description": "One definition per call, under $defs. Patterns are normative; `format` is an annotation only. Two rules JSON Schema cannot express are checked by the Console: a hostname is in Unicode NFC, and an audit-ingest batch holds no seq twice.",
   "$defs": {
     "instance-enroll": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -326,6 +326,108 @@
         "refusedKeys",
         "ignoredUnlocked",
         "state"
+      ],
+      "additionalProperties": false
+    },
+    "audit-ingest": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "events": {
+          "minItems": 1,
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "at": {
+                "type": "integer",
+                "minimum": 1000000000000,
+                "maximum": 9007199254740991
+              },
+              "tzOffset": {
+                "type": "integer",
+                "minimum": -840,
+                "maximum": 840
+              },
+              "kind": {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[a-z][a-z0-9_-]*(\\.[a-z][a-z0-9_-]*)+$"
+              },
+              "category": {
+                "type": "string",
+                "maxLength": 32,
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "tier": {
+                "type": "string",
+                "pattern": "^[A-Z]$"
+              },
+              "outcome": {
+                "type": "string",
+                "maxLength": 32,
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "code": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "actorType": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 32,
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "targetKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 32,
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "seq",
+              "at",
+              "tzOffset",
+              "kind",
+              "category",
+              "tier",
+              "outcome",
+              "code",
+              "actorType",
+              "targetKind"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "events"
       ],
       "additionalProperties": false
     }

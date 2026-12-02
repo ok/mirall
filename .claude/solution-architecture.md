@@ -2253,11 +2253,51 @@ organization's drive key and an API base, and is trusted for nothing: main check
   - **Leave.** Leave waits for a report still in flight, then sends `left` once. That is all within
     a five-second budget, and Leave goes ahead whatever the answer. It then removes `managed.enc`
     and the key last.
+- **Forwarding.** While the applied configuration locks `audit.forwardingEnabled` on, `AuditForwarder`
+  (`worker/managed/audit-forwarder.js`) sends the Activity Log to the organization as
+  `POST <apiUrl>/v1/audit-ingest`, signed with the reporter's instance key and clock. An event is ten
+  fields built by name (`forwardedEvent` in `managed/upward.js`): what happened and when, never a
+  name, key, id, path, subject or search text. A stored code outside the contract's spelling goes as
+  null, since one off-shape value refuses the whole batch. Only the organization's lock turns it on;
+  the person has no setting of their own for it.
+  - **Start.** Forwarding starts at the row that records the lock (`managed.joined` or
+    `managed.changed`), and nothing recorded before it is sent: the person was told when it starts,
+    not that their history goes too. Losing the lock, Leave and another license drop the position,
+    so a later lock starts anew and never sends what was recorded in between.
+  - **Report first.** The Console accepts events only while the configuration this install last
+    reported locks forwarding on. So nothing is sent until a report naming the applied
+    configuration was accepted in this process; a batch that outran its report would be answered
+    `forwarding_off`.
+  - **Position.** The next seq to send is the `forward` key of the audit bee
+    (`audit/audit-forward-state.js`), not a file beside the instance key. A wiped log takes it
+    along, where a position kept elsewhere would outlive the rows it points into. While one exists,
+    `initAuditLog` never starts `seq` below it, so a log that retention emptied cannot hand out a seq
+    the Console already holds.
+  - **Answers.** A 2xx moves the position past the batch; a position that is not stored sends the
+    batch again, which the Console counts as duplicates. A refused batch (400, 413, 422 or another
+    4xx) is passed over, not retried: it is refused the same way every time, and stopping would end
+    that computer's forwarding over one bad batch. The events stay in the person's own log. The
+    refusal is logged with its status, error and field name only. It is not an Activity Log kind,
+    which would itself be forwarded and put the Console's faults into the person's record.
+    `forwarding_off` and any other 401 wait for the next accepted report (a 401 asks for one), and
+    a 404 or 410 waits for a newly applied configuration or the next start. These pause rather than
+    end, because each can follow from a Console state the next report or configuration clears. A
+    network error, 429 or 5xx keeps the batch and retries, after `retry-after` or from a minute,
+    doubling to at most an hour, jittered. A wrong clock is corrected once, as for reports.
+  - **Cadence.** Up to 500 events a batch, about a minute after new activity
+    (`managedForwardDelayMs`), at once while a full batch was just accepted. The organization reads
+    this for audit, not live. There is no batch splitting: 500 of the largest events the contract
+    allows fit under the call's byte cap, which `managed-forwarded-events.test.js` holds, so a 413
+    is a refusal like any other. Recording, reports, Leave and shutdown never wait on a forwarding
+    request: the log tells the forwarder of a new row through one append listener that cannot throw
+    into the write, and there is no queue beside the log.
 - **UI.** `managed:get` is the renderer's one source of what is locked (`useManaged`); controls take
   the generic `Lockable` state and a `ManagedNote`. About gains an Organization row to its page,
   which lists the settings it manages, one row per settings page with the locked values in the
   words of their controls (`model/managed-rows.js`). Back from a page opened there returns to it.
-  What the organization sees is in the privacy policy, not the UI.
+  While forwarding is locked on, the Activity Log settings and that list say that activity goes to
+  the organization and what is sent (`sendsActivity`); the details of reports are in the privacy
+  policy, not the UI.
 
 ## 17. Glossary
 

@@ -11,6 +11,13 @@ changes do not appear here.
 
 ## Unreleased
 
+### Added
+
+- **An organization can have its managed computers send their activity to
+  it.** Mirall shows when this is on and to whom, in Activity Log settings
+  and on the Organization page. Only what happened and when is sent; the
+  names of people, files and spaces stay on the computer.
+
 ### Changed
 
 - **Mirall stays responsive while it goes through a very large shared

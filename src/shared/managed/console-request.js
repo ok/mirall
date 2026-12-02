@@ -6,6 +6,9 @@ import b4a from 'b4a'
 
 const MAX_BODY_BYTES = 16 * 1024 * 1024
 
+// Spread over ±10%, so a fleet that went offline together does not ask again in step.
+export const jitter = (ms) => Math.round(ms * (0.9 + Math.random() * 0.2))
+
 export function request(url, { method = 'GET', headers = {}, body = null }, { timers, timeoutMs, maxBytes = MAX_BODY_BYTES }) {
   return new Promise((resolve) => {
     const lib = url.protocol === 'http:' ? http : https

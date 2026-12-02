@@ -32,8 +32,12 @@ test('every applied key is locked somewhere in the UI', (t) => {
   for (const [, key] of renderer.matchAll(/(?:settingKey="|useManagedSetting\(')([a-zA-Z.]+)/g)) t.ok(CATALOG_KEYS.includes(key), key)
 })
 
+// Only an organization's lock turns forwarding on: the person has no setting of their own to guard.
+const NO_OWN_SETTING = new Set(['audit.forwardingEnabled'])
+
 test('every applied key is guarded in a setter', (t) => {
   for (const key of KNOWN_SETTINGS) {
+    if (NO_OWN_SETTING.has(key)) continue
     t.ok(setters.includes(`assertUnlocked('${key}'`) || (FOLDER.test(key) && setters.includes('assertUnlocked(backupFolderKey(')), key)
   }
 })

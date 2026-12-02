@@ -133,21 +133,21 @@ function ManagedSettings({ managed, onOpenPage }: { managed: ManagedView, onOpen
     <section>
       <SectionHeading>{t('managed.page.settingsHeading')}</SectionHeading>
       <div className={ROW_GROUP}>
-        {rows.map((row) => <ManagedSettingsRow key={row.page} row={row} onOpen={() => onOpenPage(row.page)} />)}
+        {rows.map((row) => <ManagedSettingsRow key={row.page} row={row} org={managed.organization.name} onOpen={() => onOpenPage(row.page)} />)}
       </div>
     </section>
   )
 }
 
-function ManagedSettingsRow({ row, onOpen }: { row: ManagedRow, onOpen: () => void }) {
+function ManagedSettingsRow({ row, org, onOpen }: { row: ManagedRow, org: string, onOpen: () => void }) {
   const { t } = useTranslation()
   const { icon, labelKey } = PAGE[row.page]
   const lines = (
     <ul className="mt-1 space-y-1">
       {row.lines.map((line) => (
-        <li key={line.label} className="flex items-center gap-2 text-sm text-on-surface-variant">
-          <Icon name="lock" size={16} className="text-secondary shrink-0" />
-          <span className="min-w-0 break-words">{lineText(t, line)}</span>
+        <li key={line.label} className="flex items-start gap-2 text-sm text-on-surface-variant">
+          <Icon name="lock" size={16} className="text-secondary shrink-0 mt-0.5" />
+          <span className="min-w-0 break-words">{lineText(t, line, org)}</span>
         </li>
       ))}
     </ul>
@@ -155,8 +155,8 @@ function ManagedSettingsRow({ row, onOpen }: { row: ManagedRow, onOpen: () => vo
   return <ActionRow icon={icon} label={t(labelKey)} desc={lines} onClick={onOpen} />
 }
 
-function lineText(t: (key: string, options?: { count: number }) => string, line: ManagedLine): string {
-  const label = t(line.label)
+function lineText(t: (key: string, options?: { count?: number, org?: string }) => string, line: ManagedLine, org: string): string {
+  const label = t(line.label, { org })
   if (!line.value) return label
   const value = 'text' in line.value ? line.value.text : t(line.value.key, line.value.count === undefined ? undefined : { count: line.value.count })
   return `${label}${line.join}${value}`

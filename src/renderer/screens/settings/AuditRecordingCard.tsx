@@ -8,6 +8,7 @@ import type { AuditConfig } from '../../types/types.js'
 import ManagedNote from '../../components/managed/ManagedNote.js'
 import { useManagedSetting } from '../../hooks/useManagedSetting.js'
 import { useManaged } from '../../hooks/useManaged.js'
+import { sendsActivity } from '../../model/managed-rows.js'
 
 interface AuditRecordingCardProps {
   /** Null until audit:get-config answers — every read below falls back rather than guessing on. */
@@ -18,7 +19,8 @@ interface AuditRecordingCardProps {
 }
 
 /**
- * Whether activity is recorded at all, and for how long it is kept.
+ * Whether activity is recorded at all, for how long it is kept, and, while an organization has it
+ * sent there, to whom. That last row is information only: no setting of the person's turns it off.
  *
  * The switch button is written out rather than taken from Toggle because this row is a label beside
  * a small control, not a full-width button: Toggle makes the whole row one click target, which would
@@ -28,10 +30,13 @@ export default function AuditRecordingCard({ config, onPatch, patching }: AuditR
   const { t } = useTranslation()
   const recording = useManagedSetting('audit.enabled')
   const retention = useManagedSetting('audit.retentionDays')
+  const forwarding = useManagedSetting('audit.forwardingEnabled')
+  const managed = useManaged()
   // While the organization keeps the record, a shorter retention would prune it: those options are
   // unavailable, the longer ones are not.
   const keptNoteId = useId()
-  const keptOrg = useManaged()?.organization.name ?? null
+  const keptOrg = managed?.organization.name ?? null
+  const sentTo = managed && sendsActivity(managed) ? forwarding.org : null
   const isShorter = (days: number) => config?.deleteLocked === true && days < (config.retentionDays ?? 0)
   const showKeptNote = !retention.locked && keptOrg !== null && RETENTION_CHOICES.some(isShorter)
   return (
@@ -79,6 +84,15 @@ export default function AuditRecordingCard({ config, onPatch, patching }: AuditR
         </div>
         {retention.org && <ManagedNote id={retention.noteId} org={retention.org} className="px-6 pb-5 -mt-2" />}
         {showKeptNote && keptOrg && <ManagedNote id={keptNoteId} org={keptOrg} className="px-6 pb-5 -mt-2" />}
+        {sentTo && (
+          <>
+            <div className="px-6 py-5 border-t border-outline-variant/40">
+              <p className="font-semibold text-accent">{t('activityLogSettings.sentToOrg', { org: sentTo })}</p>
+              <p className="text-xs text-on-surface-variant mt-0.5">{t('activityLogSettings.sentToOrgDesc')}</p>
+            </div>
+            <ManagedNote id={forwarding.noteId} org={sentTo} className="px-6 pb-5 -mt-2" />
+          </>
+        )}
       </div>
     </section>
   )

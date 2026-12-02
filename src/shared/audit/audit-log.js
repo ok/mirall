@@ -1,7 +1,8 @@
 // The on-device audit log: a local-only Hyperbee, registered in LOCAL_BEE_NAMES so it inherits
 // the M-derived at-rest encryption. It is never replicated, never announced, and never leaves
-// the device. This module owns the handle and the write path; audit-query.js, audit-reclaim.js
-// and audit-watch-state.js reach the handle through auditBee(). Key layout: audit-keys.js.
+// the device. This module owns the handle and the write path; audit-query.js, audit-reclaim.js,
+// audit-watch-state.js and audit-forward-state.js reach the handle through auditBee(). Key layout:
+// audit-keys.js.
 // Imports core/ and its audit/ siblings only: the instrumentation call sites live across spaces/,
 // transfer/ and folders/, so an import back into those closes a cycle.
 import { createLocalBee } from '../core/store.js'
@@ -9,7 +10,7 @@ import { createLogger, fields } from '../core/logger.js'
 import { buildRecord, selfActor } from './audit-record.js'
 import { DEFAULT_MAX_ENTRIES, DEFAULT_RETENTION_DAYS, normalizeConfig } from './audit-retention.js'
 import { createRateGuard } from './audit-rate-guard.js'
-import { CONFIG_KEY, evtKey, evtRange, indexKeyOf, seqOf } from './audit-keys.js'
+import { CONFIG_KEY, FORWARD_KEY, evtKey, evtRange, indexKeyOf, seqOf } from './audit-keys.js'
 import { ACTOR_TYPE } from '../contract/audit-kinds.js'
 import { announceActivity } from './activity-feed.js'
 import { noteActivityKind } from './space-activity.js'
@@ -38,6 +39,8 @@ let config = {
 // Appends are serialized through one chain so two concurrent record() calls can never claim the
 // same seq — the durable ordering the whole cursor scheme rests on.
 let writeChain = Promise.resolve()
+
+let appendListener = null
 
 const rateGuard = createRateGuard({
   windowMs: RATE_WINDOW_MS,
@@ -72,7 +75,7 @@ export async function initAuditLog({ installId: id = null } = {}) {
   installId = id
   const stored = await bee.get(CONFIG_KEY)
   if (stored?.value) config = normalizeConfig(stored.value, config)
-  nextSeq = (await newestSeq()) + 1
+  nextSeq = Math.max((await newestSeq()) + 1, await forwardFloor())
   log.info('ready — next seq', nextSeq, 'retention', config.retentionDays + 'd', 'enabled', config.enabled)
 }
 
@@ -111,6 +114,13 @@ async function settleWithin(pending, ms) {
     new Promise((resolve) => { timer = setTimeout(resolve, ms) }),
   ])
   clearTimeout(timer)
+}
+
+// A seq at or above the organization's forwarding position may already have been sent, so a log that
+// retention emptied does not start again below it.
+async function forwardFloor() {
+  const node = await bee.get(FORWARD_KEY)
+  return Number.isInteger(node?.value) ? node.value : 0
 }
 
 async function edgeSeq(reverse) {
@@ -218,6 +228,29 @@ async function append(kind, fields, target) {
   await batch.put(evtKey(seq), rec)
   await batch.put(indexKeyOf(rec), seq)
   await batch.flush()
+  notifyAppended(seq)
+}
+
+// One listener, told the seq of each row once it has landed. It runs inside the write chain, so it
+// only notes that something is new; a throw from it is logged, never a lost row.
+export function setAppendListener(fn) {
+  appendListener = fn
+}
+
+function notifyAppended(seq) {
+  try {
+    appendListener?.(seq)
+  } catch (err) {
+    log.warn('append listener failed:', err?.message)
+  }
+}
+
+// The seq the next row admitted after this call is given, once every row admitted before it has
+// landed. A caller that records a row right after the call learns that row's seq.
+export function nextSeqAfterQueued() {
+  const marked = writeChain.then(() => nextSeq)
+  writeChain = marked
+  return marked
 }
 
 // Awaits everything issued so far, a row still being read included (bounded, like the close). The

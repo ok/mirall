@@ -248,6 +248,7 @@ export function getManagedLevers() {
     driveGraceMs: read('managedDriveGraceMs'),
     httpsPollMs: read('managedHttpsPollMs'),
     reportDelayMs: read('managedReportDelayMs'),
+    forwardDelayMs: read('managedForwardDelayMs'),
   }
 }
 
