@@ -1416,7 +1416,7 @@
     "openLogSummary_other": "{{count}} Ereignisse aufgezeichnet",
     "recording": "Aufzeichnung",
     "recordActivity": "Aktivität aufzeichnen",
-    "recordActivityDesc": "Lokale Aufzeichnung dessen, was in deinen Räumen passiert — auch, wann dieses Gerät die Verbindung verloren hat. Verlässt dieses Gerät nie.",
+    "recordActivityDesc": "Lokale Aufzeichnung dessen, was in deinen Räumen passiert — auch, wann dieses Gerät die Verbindung verloren hat.",
     "retention": "Ereignisse aufbewahren für",
     "retentionDesc": "Ältere Ereignisse werden automatisch gelöscht.",
     "retentionDays_one": "{{count}} Tag",

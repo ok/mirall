@@ -1416,7 +1416,7 @@
     "openLogSummary_other": "{{count}} events recorded",
     "recording": "Recording",
     "recordActivity": "Record activity",
-    "recordActivityDesc": "Keep a local record of what happens in your spaces, including when this device loses its connection. Never leaves this device.",
+    "recordActivityDesc": "Keep a local record of what happens in your spaces, including when this device loses its connection.",
     "retention": "Keep events for",
     "retentionDesc": "Older events are deleted automatically.",
     "retentionDays_one": "{{count}} day",

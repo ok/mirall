@@ -1416,7 +1416,7 @@
     "openLogSummary_other": "{{count}} eventi registrati",
     "recording": "Registrazione",
     "recordActivity": "Registra attività",
-    "recordActivityDesc": "Conserva un registro locale di ciò che accade nei tuoi spazi, incluso quando questo dispositivo perde la connessione. Non lascia mai questo dispositivo.",
+    "recordActivityDesc": "Conserva un registro locale di ciò che accade nei tuoi spazi, incluso quando questo dispositivo perde la connessione.",
     "retention": "Conserva gli eventi per",
     "retentionDesc": "Gli eventi più vecchi vengono eliminati automaticamente.",
     "retentionDays_one": "{{count}} giorno",
