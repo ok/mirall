@@ -13,6 +13,9 @@
 //   nstate                    the last RECORDED device connectivity episode; healthy is the
 //                             absence of the key.
 //   config                    retention settings.
+//   forward                   the next seq to send to the organization while it locks forwarding
+//                             on; absent otherwise. Kept here so a wiped log takes it along, and
+//                             while it exists no seq at or above it is handed out twice.
 import { prefixRange } from '../core/bee-keys.js'
 
 const SEQ_WIDTH = 16
@@ -24,6 +27,7 @@ export const SEEN = 'seen/'
 export const PSTATE = 'pstate/'
 export const NSTATE = 'nstate'
 export const CONFIG_KEY = 'config'
+export const FORWARD_KEY = 'forward'
 
 export const pad = (seq) => String(seq).padStart(SEQ_WIDTH, '0')
 export const evtKey = (seq) => EVT + pad(seq)
