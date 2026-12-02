@@ -1,0 +1,137 @@
+name: Publish GitHub release
+
+# Attaches a released version's installers to its GitHub release, with a SHA256SUMS file, so
+# package managers and release trackers that read GitHub releases can find them.
+#
+# Dispatched by hand once the Windows MSIX is signed and uploaded (build-process.md, Windows),
+# from the release's tag:
+#
+#   gh workflow run publish-github-release.yml --ref v1.14.0            # attach, leave a draft as is
+#   gh workflow run publish-github-release.yml --ref v1.14.0 -f publish=true
+#
+# The installers are read from their write-once release paths on dl.mirall.app, so this needs
+# no storage credentials and attaches exactly the bytes the download page serves.
+#
+# This is the one workflow whose token may write the repo, and only so that this job can create
+# the release or add files to it. build-electron.yml stays read-only (MIR-56). The job runs in the
+# `release` environment, which accepts only v* tags and has a required reviewer, so it waits for
+# the same approval as a prod build. test/invariants/github-release-workflow.test.js pins this.
+#
+# Values from expressions reach `run:` scripts only through `env:`.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish the release once the files are attached (a draft stays a draft otherwise)'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    environment: release
+    # Job permissions replace the workflow's: this job alone may write releases.
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PUBLISH: ${{ inputs.publish }}
+    steps:
+      - name: Require a release tag
+        shell: bash
+        run: |
+          # A version's files are attached from its own tag, never from a branch: the tag names the
+          # version, and the release environment refuses any other ref anyway.
+          if [ "$GITHUB_REF_TYPE" != "tag" ] || ! [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Dispatch from a release tag: gh workflow run publish-github-release.yml --ref v<version>"
+            exit 1
+          fi
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the released installers
+        shell: bash
+        run: |
+          # Stored path → the name it gets on the release. Names carry the version and the
+          # architecture, as AppImage and package trackers expect (x86_64/aarch64 for AppImages,
+          # amd64/arm64 for Debian packages).
+          BASE="https://dl.mirall.app/desktop/releases/v$VERSION"
+          mkdir -p files
+          while read -r FROM TO; do
+            echo "$BASE/$FROM -> $TO"
+            if ! curl --fail --silent --show-error --location --proto '=https' --retry 3 \
+                 --output "files/$TO" "$BASE/$FROM"; then
+              case "$FROM" in
+                win32-x64/signed/*) echo "::error::No signed MSIX for v$VERSION yet. Sign and upload it first (build-process.md, Windows)." ;;
+                *) echo "::error::$FROM is missing for v$VERSION" ;;
+              esac
+              exit 1
+            fi
+          done <<EOF
+          darwin-arm64/Mirall.dmg Mirall-$VERSION-mac-arm64.dmg
+          darwin-x64/Mirall.dmg Mirall-$VERSION-mac-x64.dmg
+          win32-x64/signed/Mirall.msix Mirall-$VERSION-windows-x64.msix
+          linux-x64/Mirall.AppImage Mirall-$VERSION-linux-x86_64.AppImage
+          linux-arm64/Mirall.AppImage Mirall-$VERSION-linux-aarch64.AppImage
+          linux-x64/Mirall.deb Mirall-$VERSION-linux-amd64.deb
+          linux-arm64/Mirall.deb Mirall-$VERSION-linux-arm64.deb
+          EOF
+          ls -la files/
+
+      - name: Check the installers
+        shell: bash
+        run: |
+          # Cheap checks that the right bytes were fetched, not a substitute for the build's own.
+          # The signed MSIX carries its signature as AppxSignature.p7x; the unsigned build has none.
+          unzip -l "files/Mirall-$VERSION-windows-x64.msix" | grep -q 'AppxSignature.p7x' \
+            || { echo "::error::The MSIX at win32-x64/signed/ has no signature"; exit 1; }
+          for ARCH in amd64 arm64; do
+            DEB="files/Mirall-$VERSION-linux-$ARCH.deb"
+            GOT="$(dpkg-deb --field "$DEB" Version) $(dpkg-deb --field "$DEB" Architecture)"
+            [ "$GOT" = "$VERSION $ARCH" ] || { echo "::error::$DEB is '$GOT', expected '$VERSION $ARCH'"; exit 1; }
+          done
+          (cd files && sha256sum Mirall-* > SHA256SUMS && cat SHA256SUMS)
+
+      - name: Write the release notes
+        shell: bash
+        run: |
+          # The version's CHANGELOG.md entry without its two headings (version and date), which is
+          # what the releases have carried so far. Used only when this job creates the release.
+          awk -v head="## v$VERSION" '
+            $0 == head { on = 1; next }
+            on && /^## v[0-9]/ { exit }
+            on && !dated && /^### [0-9]{4}-[0-9]{2}-[0-9]{2}$/ { dated = 1; next }
+            on { print }
+          ' CHANGELOG.md | sed -e '/./,$!d' > notes.md
+          [ -s notes.md ] || { echo "::error::CHANGELOG.md has no entry for v$VERSION"; exit 1; }
+          head -20 notes.md
+
+      - name: Create the release or add the files to it
+        shell: bash
+        run: |
+          TAG="v$VERSION"
+          if gh release view "$TAG" --json tagName >/dev/null 2>&1; then
+            # Files are attached once, as the download paths are written once: never replaced.
+            EXISTING=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+            for FILE in files/*; do
+              if grep -qxF "$(basename "$FILE")" <<<"$EXISTING"; then
+                echo "::error::$TAG already has $(basename "$FILE"); release files are never replaced."
+                exit 1
+              fi
+            done
+            gh release upload "$TAG" files/*
+          else
+            gh release create "$TAG" --verify-tag --draft --title "$TAG" --notes-file notes.md files/*
+          fi
+          if [ "$PUBLISH" = "true" ] && [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = "true" ]; then
+            gh release edit "$TAG" --draft=false
+          fi
+          gh release view "$TAG" --json url,isDraft,assets --jq '{url, isDraft, assets: [.assets[].name]}'

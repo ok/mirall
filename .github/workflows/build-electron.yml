@@ -474,4 +474,8 @@ jobs:
               echo ""
             fi
             echo "Next step (Windows): sign the MSIX out-of-band ($SIGN_ARGS; see .claude/build-process.md, Windows) and upload it to win32-x64/signed/"
+            if [ "$CHANNEL" = "prod" ]; then
+              echo ""
+              echo "Then attach the installers to the GitHub release: \`gh workflow run publish-github-release.yml --ref v$VERSION\`"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
