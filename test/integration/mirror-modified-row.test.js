@@ -228,7 +228,9 @@ test('a listed edit on a live, converged mirror is walked without waiting for th
   const abs = path.join(ctx.mirrorPath, 'a.txt')
   editSameSize(abs, 'cccc')
   t.is((await mirrorRow(ctx, 'a.txt')).status, 'modified')
+  // The walk moves the edit aside before it fetches the owner's version, so the path is briefly empty.
   await waitFor(() => fs.existsSync(path.join(ctx.mirrorPath, 'a (conflicted copy).txt')), 5000, { label: 'the poked walk' })
+  await waitFor(() => fs.existsSync(abs), 5000, { label: 'the restored file' })
   t.is(fs.readFileSync(abs, 'utf8'), 'aaaa', 'the owner’s version is back long before the next poll')
 })
 
