@@ -66,9 +66,12 @@ export function isAbsoluteDriveKey(key) {
 // list() serves it verbatim, so the consuming side re-validates here. Returns true
 // when the key is unsafe and must be rejected; callers raise AppError (this module
 // carries no error type of its own). A POSIX file literally named with a '\' is
-// rejected too — vanishingly rare, and worth far less than blocking traversal.
+// rejected too — vanishingly rare, and worth far less than blocking traversal. So is a key holding
+// a NUL: the file system reads a path as a C string, so such a key names another file than the one
+// it spells, or is refused with an error that carries no code.
 export function relKeyEscapes(relPath) {
   if (isAbsoluteDriveKey(relPath)) return true
+  if (relPath.includes('\u0000')) return true
   for (const seg of relPath.split('/')) {
     if (seg === '' || seg === '.' || seg === '..') return true
     if (seg.includes('\\')) return true

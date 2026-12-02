@@ -36,6 +36,13 @@ test('pathFromMount — rejects backslash segments (Windows-style escape)', (t) 
   t.exception(() => pathFromMount(MOUNT, 'dir\\file.txt'))
 })
 
+// REGRESSION (FIX-NUL-PATH): a key holding a NUL joined to a path the file system reads only up to
+// the NUL, or refuses outright.
+test('REGRESSION (FIX-NUL-PATH): pathFromMount rejects a key that holds a NUL', (t) => {
+  t.exception(() => pathFromMount(MOUNT, 'evil\u0000.txt'))
+  t.exception(() => pathFromMount(MOUNT, 'sub/\u0000leaf'))
+})
+
 test('pathFromMount — result always stays under the mount', (t) => {
   const abs = pathFromMount(MOUNT, 'sub/leaf.txt')
   const rel = path.relative(MOUNT, abs)

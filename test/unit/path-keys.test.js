@@ -644,6 +644,14 @@ test('relKeyEscapes rejects traversal / absolute / empty keys, accepts clean rel
   }
 })
 
+// REGRESSION (FIX-NUL-PATH): a peer key holding a NUL passed the guard. The file system takes a path
+// as a C string, so such a key names another file than the one it spells, or no file at all.
+test('REGRESSION (FIX-NUL-PATH): relKeyEscapes rejects a key that holds a NUL', (t) => {
+  for (const bad of ['evil\u0000.txt', 'a\u0000/b.txt', 'sub/\u0000', '\u0000']) {
+    t.ok(relKeyEscapes(bad), `rejects ${JSON.stringify(bad)}`)
+  }
+})
+
 // REGRESSION (MIR-06): the exact PoC keys that escaped the mount must be rejected,
 // and a legitimate sibling in the same share must still be accepted. Fails on the
 // unfixed tree (no relKeyEscapes), passes only with the containment guard.
