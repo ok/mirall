@@ -11,6 +11,12 @@ changes do not appear here.
 
 ## Unreleased
 
+### Changed
+
+- **Mirall stays responsive while it goes through a very large shared
+  folder.** Counting, checking and sharing tens of thousands of files no
+  longer holds up everything else Mirall does until the pass is done.
+
 ### Fixed
 
 - **A member who left a space and joins again is taken back when you approve
