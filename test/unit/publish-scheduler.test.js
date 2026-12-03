@@ -1,6 +1,6 @@
 import test from 'brittle'
 import { createPublishScheduler, publishSlotKey } from '../../src/shared/folders/publish-scheduler.js'
-import { OP, PRIORITY } from '../../src/shared/folders/work-item.js'
+import { OP, PRIORITY, CANCEL_REASON } from '../../src/shared/folders/work-item.js'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -438,7 +438,7 @@ test('cancelPath drops a queued item and signals a running one', async (t) => {
   const item = [...s._running][0]
   t.ok(item.signal.aborted, 'the running hash is told to stop')
   t.ok(s.isPending('A', 'sh', 'slow'), 'and keeps its place until the executor returns')
-  t.is((await running.settled).outcome, 'cancelled', 'the caller is released at once')
+  t.alike(await running.settled, { outcome: 'cancelled' }, 'the caller is released at once, with no reason: it asked')
   let exited = false
   runningCancel.exited.then(() => { exited = true })
   await sleep(10)
@@ -638,7 +638,7 @@ test('an evicted item keeps its path guarded until its executor returns', async 
   await sleep(10)
 
   t.is(s.evict(publishSlotKey('A', 'sh', 'a')), true)
-  t.alike(await ticket.settled, { outcome: 'cancelled' }, 'callers waiting on this run are released now')
+  t.alike(await ticket.settled, { outcome: 'cancelled', reason: CANCEL_REASON.STALLED }, 'callers waiting on this run are released now, told why')
 
   s.enqueue(spec('A', 'a'))
   await sleep(10)
