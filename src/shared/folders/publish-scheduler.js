@@ -5,7 +5,7 @@
 // hash holds its slot — so interactive items (a watcher event: the user just did this) get an
 // EXPRESS lane on top of the bulk slots: one may always start, even while every bulk slot is
 // held by a multi-minute hash, and an eligible interactive head is always picked before bulk.
-import { OP, PRIORITY, itemKey, promiseOf } from './work-item.js'
+import { OP, PRIORITY, CANCEL_REASON, itemKey, promiseOf } from './work-item.js'
 import { createPublishQueue } from './publish-queue.js'
 import { createPassLiveness } from '../core/pass-liveness.js'
 
@@ -222,7 +222,7 @@ function createSlotWatch({ running, queues, pump, concurrency }) {
         // Through the queue rather than by hand: it releases the callers waiting on this run,
         // drops a queued publish rerun (but never a queued retire, which is disk state), and sets
         // the abort the executor will honour if it ever reaches a checkpoint.
-        queues.get(item.spaceId)?.cancel((it) => it === item)
+        queues.get(item.spaceId)?.cancel((it) => it === item, CANCEL_REASON.STALLED)
         running.delete(item)
         evicted.add(item)
         liveness.forget(slotKey(item))

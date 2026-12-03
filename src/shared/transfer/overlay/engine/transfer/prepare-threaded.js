@@ -85,6 +85,8 @@ async function readCutDispatch(run, job, fd) {
       offset += len
       cutEnd += len
       job.onProgress?.(len)
+      job.onAlive?.()
+      threads.advanced()
     }
     tailLen = end - cutEnd
     if (!atEnd && tailLen > 0) buf.copy(views[next], SLOT_RESERVE - tailLen, cutEnd, end)
@@ -177,7 +179,8 @@ async function runPass(threads, job) {
 
 // { chunks, bytes, contentHash } for job = { filePath, size, tier, blockSize, signal, onProgress },
 // or null when the threads are unavailable or stopped during the pass. Rejects as the
-// worker-thread pass does: ECANCELLED on job.signal, a read error as it is.
+// worker-thread pass does: ECANCELLED on job.signal, a read error as it is. job.onAlive() is called
+// per chunk, and while the pass waits for its turn each time the pass ahead advances.
 export function prepareOnThreads(hashThreads, job) {
-  return hashThreads.run((threads) => runPass(threads, job), job.signal)
+  return hashThreads.run((threads) => runPass(threads, job), job.signal, job.onAlive)
 }

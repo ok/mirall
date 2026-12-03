@@ -164,8 +164,9 @@ export function createPublishQueue({ order = 'fifo' } = {}) {
   // signalled: it stays the path's one live item — still counted as running, still pending for
   // the sweep's probe — until its executor returns, so a request arriving meanwhile supersedes it
   // into one rerun instead of starting a second executor whose tail the first one's revert would
-  // then overwrite. Returns the items it cancelled.
-  function cancel(pred) {
+  // then overwrite. Returns the items it cancelled. `reason` (a CANCEL_REASON) rides on the
+  // settlement the released callers see.
+  function cancel(pred, reason = null) {
     const out = []
     for (const item of [...byKey.values()]) {
       if (!pred(item)) continue
@@ -177,7 +178,7 @@ export function createPublishQueue({ order = 'fifo' } = {}) {
         item.dirty = false
         item.next = null
       }
-      const cancelled = { outcome: 'cancelled' }
+      const cancelled = reason ? { outcome: 'cancelled', reason } : { outcome: 'cancelled' }
       if (item.state === STATE.QUEUED) {
         release(item)
         item.state = STATE.CANCELLED
