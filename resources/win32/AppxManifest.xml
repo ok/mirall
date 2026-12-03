@@ -17,7 +17,7 @@
 
   <Properties>
     <DisplayName>Mirall</DisplayName>
-    <PublisherDisplayName>Mirall</PublisherDisplayName>
+    <PublisherDisplayName>Zsapping Software</PublisherDisplayName>
     <Description>Mirall - Peer-to-peer file sharing</Description>
     <Logo>assets\StoreLogo.png</Logo>
     <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>

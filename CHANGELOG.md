@@ -23,6 +23,8 @@ changes do not appear here.
 - **Mirall stays responsive while it goes through a very large shared
   folder.** Counting, checking and sharing tens of thousands of files no
   longer holds up everything else Mirall does until the pass is done.
+- **Windows lists Zsapping Software as Mirall's publisher.** It shows when
+  you install, in Settings → Apps and in Mirall's file properties.
 
 ### Fixed
 
