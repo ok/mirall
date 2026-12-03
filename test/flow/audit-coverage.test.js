@@ -68,6 +68,7 @@ const UNTRIGGERABLE = {
   'member.joined': 'only a co-member who did not approve records an arrival',
   'membership.approval_revoked': 'needs a leave learned through replication while offline',
   'transfer.failed': 'needs a transport failure mid-fetch',
+  'file.share_failed': 'needs a publish the supervisor evicts — covered in loose-publish-lane.test.js',
   'share.deleted': 'A deletes via owned-folder:delete; B exercises the plain share:delete path',
   'security.serve_denied': 'needs an unauthorized requester — unit-tested at the gate',
   'security.integrity_failure': 'needs bytes that fail their hash',
