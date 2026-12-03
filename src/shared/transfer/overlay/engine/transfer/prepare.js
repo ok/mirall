@@ -52,6 +52,7 @@ async function prepareOnWorkerThread(job) {
     fileHasher.update(c.data)
     chunks.push({ hash: c.hash, offset: c.offset, length: c.length })
     job.onProgress?.(c.length)
+    job.onAlive?.()
   }
   return { chunks, bytes: fileHasher.bytes, contentHash: fileHasher.digest() }
 }
@@ -83,6 +84,8 @@ async function readPass(job, hashThreads) {
 // or vanished during the read (the caller re-queues). Cut points are content-stable across block
 // sizes, and the hasher is given the size so the streaming digest matches hashChunk(buffer).
 // opts.signal aborts per chunk; opts.onProgress(bytes) reports each one, in file order.
+// opts.onAlive() is the pass's liveness: per chunk read, including a repeat whose bytes progress
+// does not report again, and while it waits for the hash threads behind a pass that advances.
 // opts.hashThreads moves the hashing of a large file off this thread. opts.tier overrides the
 // tier the size selects, for a test of a large file's chunk sizes on a small file.
 export async function prepareForServe(fileIndex, filePath, opts = {}) {
@@ -92,7 +95,7 @@ export async function prepareForServe(fileIndex, filePath, opts = {}) {
   const mtimeBefore = stat.mtimeMs
   const tier = opts.tier ?? selectTier(stat.size)
   const blockSize = Math.max(getTierParams(tier).maxSize, hostReadBlock())
-  const job = { filePath, size: stat.size, tier, blockSize, signal: opts.signal, onProgress: opts.onProgress }
+  const job = { filePath, size: stat.size, tier, blockSize, signal: opts.signal, onProgress: opts.onProgress, onAlive: opts.onAlive }
   const pass = await readPass(job, opts.hashThreads)
   // The open fd keeps a read alive across a same-volume rename, so it is this path stat that sees
   // a source moved away mid-read.

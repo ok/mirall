@@ -28,6 +28,10 @@ changes do not appear here.
 
 ### Fixed
 
+- **Several large files added at once are all shared.** Files waiting their
+  turn behind a slow one, such as a big video on a network share, could
+  silently disappear. If Mirall does have to stop adding a file, it now says
+  so and records it in the Activity Log.
 - **A member who left a space and joins again is taken back when you approve
   them.** While Mirall had stayed open since they left, your approval could
   be undone a moment later: they saw the space as joined, but your member

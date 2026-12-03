@@ -778,6 +778,12 @@ re-diffable against upstream while it was tracked. Categories:
     owns the threads (`hashThreads: false` turns them off, `onHashThreadsUnavailable` reports) and
     gains `close()`, which `HyperOverlayV2._close` calls. Chunk boundaries, chunk hashes and the
     content hash are unchanged. Covered by `test/integration/prepare-hash-threads.test.js`.
+31. **Prepare liveness (`transfer/prepare.js` + `transfer/prepare-threaded.js` +
+    `transfer/hash-threads.js` + `overlay-v2.js`).** `prepareForServe` takes `opts.onAlive()`, a
+    liveness tick apart from byte progress: per chunk read (including a repeat whose bytes
+    `onProgress` does not report again), and while the pass waits for its turn on the threads,
+    each time the pass ahead advances. `hashThreads.run` takes it as a third argument. Covered by
+    `test/integration/prepare-hash-threads.test.js`.
 
 ## Re-diffing against the snapshot (archaeology only)
 

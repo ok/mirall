@@ -13,6 +13,12 @@ import { LOOSE_SHARE_ID } from '../../src/shared/transfer/transfer-id.js'
 import { listFiles } from '../../src/shared/transfer/file-listing.js'
 import { initLooseIpc } from '../helpers/overlay-ipc.js'
 import { getPublishScheduler } from '../../src/shared/folders/publish-service.js'
+import { publishSlotKey } from '../../src/shared/folders/publish-scheduler.js'
+import { CODES } from '../../src/shared/contract/errors.js'
+import { setAuditConfig, flushAudit } from '../../src/shared/audit/audit-log.js'
+import { queryAudit } from '../../src/shared/audit/audit-query.js'
+import { registerFiles } from '../../src/worker/ipc/files.js'
+import { createFolderChooser } from '../../src/worker/download-folder-push.js'
 import { getOwnEntry, advertise } from '../../src/shared/shares/own-catalog.js'
 import { setRuntimeConfig, getRuntimeConfig } from '../../src/shared/core/runtime-config.js'
 import { scaled } from '../helpers/bare-timing.js'
@@ -263,6 +269,56 @@ test('REGRESSION (FIX-LOOSE-UNSHARE-TAIL): an unshare during a slow hash waits f
   t.absent(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'slow.bin'), 'no resurrection by the cancelled publish\'s revert')
   t.is(await getOwnedSourcePath(ctx.spaceId, '/slow.bin'), null)
   t.absent(looseSourceFor(abs, ctx.spaceId))
+})
+
+// REGRESSION (FIX-LOOSE-STALL-SILENT: a loose add whose slot the supervisor reclaimed settled as an
+// ordinary cancel, so files:add answered ok, the file vanished, and the user was told nothing.)
+test('REGRESSION (FIX-LOOSE-STALL-SILENT): a stalled loose add fails with its code, without waiting for the executor', { timeout: scaled(60000) }, async (t) => {
+  const ctx = await setup(t, { concurrency: 2 })
+  const abs = writeSource(ctx, 'wedged.bin', 'w'.repeat(4096))
+  const probe = slowHash(t, 1500, { only: ['wedged.bin'] })
+  const adding = looseShareFile(ctx.spaceId, abs, 'wedged.bin')
+  t.ok(await until(() => probe.calls.includes('wedged.bin')), 'precondition: the hash is running')
+
+  const t0 = Date.now()
+  t.is(getPublishScheduler().evict(publishSlotKey(ctx.spaceId, LOOSE_SHARE_ID, 'wedged.bin')), true)
+  try {
+    await adding
+    t.fail('the add did not fail')
+  } catch (err) {
+    t.is(err.code, CODES.PUBLISH_STALLED, 'the add fails with the stalled code')
+  }
+  t.ok(Date.now() - t0 < 1000, 'at once, not when the executor returns (' + (Date.now() - t0) + 'ms)')
+
+  t.ok(await until(async () => !(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'wedged.bin'))), 'once it returns, no entry')
+  t.ok(await until(async () => (await getOwnedSourcePath(ctx.spaceId, '/wedged.bin')) === null), 'no source link')
+  t.absent(looseSourceFor(abs, ctx.spaceId), 'no tracking')
+})
+
+test('REGRESSION (FIX-LOOSE-STALL-SILENT): a stalled files:add is told to the user and kept in the Activity Log', { timeout: scaled(60000) }, async (t) => {
+  const ctx = await setup(t, { concurrency: 2 })
+  await setAuditConfig({ enabled: true, retentionDays: 90, maxEntries: 200000 })
+  const quiet = { info() {}, warn() {}, debug() {}, error() {} }
+  registerFiles(ctx.fake.ipc, { log: quiet, chooseFolder: createFolderChooser({ ipc: ctx.fake.ipc, publishRevealRoots: () => {} }) })
+  const abs = writeSource(ctx, 'stuck.mov', 'm'.repeat(4096))
+  const probe = slowHash(t, 1500, { only: ['stuck.mov'] })
+  const adding = ctx.fake.call('files:add', { spaceId: ctx.spaceId, filePath: abs, fileName: 'stuck.mov', fileSize: 4096 })
+  t.ok(await until(() => probe.calls.includes('stuck.mov')), 'precondition: the hash is running')
+  getPublishScheduler().evict(publishSlotKey(ctx.spaceId, LOOSE_SHARE_ID, 'stuck.mov'))
+  try {
+    await adding
+    t.fail('files:add answered ok')
+  } catch (err) {
+    t.is(err.code, CODES.PUBLISH_STALLED, 'files:add rejects, which the renderer shows as a toast')
+  }
+  await flushAudit()
+  const { entries } = await queryAudit({})
+  const row = entries.find((e) => e.kind === 'file.share_failed')
+  t.ok(row, 'the failure is in the Activity Log')
+  t.is(row?.target?.name, 'stuck.mov')
+  t.is(row?.outcome, 'error')
+  t.is(row?.code, CODES.PUBLISH_STALLED)
+  t.absent(entries.some((e) => e.kind === 'file.shared'), 'and is not logged as shared')
 })
 
 // REGRESSION (FIX-LOOSE-LINK-HEAL: a watcher change no longer re-recorded the source link, so a

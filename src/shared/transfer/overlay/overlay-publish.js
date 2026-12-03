@@ -19,9 +19,11 @@ export function abortInFlightPublishes() { publishesAborting = true }
 export function resetOverlayPublish() { publishesAborting = false }
 
 // onAdvertised(size) fires right after the advertise, before the slow hash, so a caller can refresh
-// its UI at advertise-time; onProgress(len) gets the incremental hashed-byte count. Returns
+// its UI at advertise-time; onProgress(len) gets the incremental hashed-byte count, and onAlive()
+// the hash's liveness, which is what a heartbeat reads (it also ticks while the hash waits its
+// turn behind a file that is advancing, and through a repeat that reports no new bytes). Returns
 // { changed, contentHash } — contentHash null only when the source is gone / not a file.
-export async function publishContent(spaceId, shareId, relPath, absPath, { onAdvertised, onProgress, signal, catalog = ownCatalogWriter, force = false } = {}) {
+export async function publishContent(spaceId, shareId, relPath, absPath, { onAdvertised, onProgress, onAlive, signal, catalog = ownCatalogWriter, force = false } = {}) {
   let st
   try { st = fs.statSync(absPath) } catch { return { changed: false, contentHash: null } }
   if (!st.isFile()) return { changed: false, contentHash: null }
@@ -52,7 +54,7 @@ export async function publishContent(spaceId, shareId, relPath, absPath, { onAdv
   // null-hash entry is left for boot re-hash instead of unsharing the file.
   let contentHash
   try {
-    const prep = await getOverlay()?.prepareForServe(absPath, { onProgress, signal: { get aborted() { return publishesAborting || Boolean(signal?.aborted) } } })
+    const prep = await getOverlay()?.prepareForServe(absPath, { onProgress, onAlive, signal: { get aborted() { return publishesAborting || Boolean(signal?.aborted) } } })
     if (!prep?.contentHash) {
       if (!publishesAborting) await revertHalfAdvertised(spaceId, shareId, relPath, prev, catalog)
       return { changed: false, contentHash: null }

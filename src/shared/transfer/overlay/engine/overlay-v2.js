@@ -172,7 +172,7 @@ export class HyperOverlayV2 extends ReadyResource {
   // fetcher never waits on chunking.
   async prepareForServe(diskPath, opts = {}) {
     await this._ensure()
-    const prepared = await this._transfer.prepareFile(diskPath, { onProgress: opts.onProgress, signal: opts.signal })
+    const prepared = await this._transfer.prepareFile(diskPath, { onProgress: opts.onProgress, onAlive: opts.onAlive, signal: opts.signal })
     return prepared ? { contentHash: prepared.contentHash, size: prepared.size } : null
   }
 
