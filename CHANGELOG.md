@@ -26,7 +26,14 @@ changes do not appear here.
 - **Windows lists Zsapping Software as Mirall's publisher.** It shows when
   you install, in Settings → Apps and in Mirall's file properties.
 
-### Fixed
+## v1.14.1
+
+### 2026-12-03
+
+Several large files added at once are all shared again, and a member who
+rejoins a space stays in it once you approve them.
+
+#### Fixed
 
 - **Several large files added at once are all shared.** Files waiting their
   turn behind a slow one, such as a big video on a network share, could
