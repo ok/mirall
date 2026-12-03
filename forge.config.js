@@ -10,6 +10,11 @@ const appName = pkg.productName || pkg.name
 // a bare name (the About panel prints it that way), so the address is supplied here.
 const DEB_MAINTAINER = 'Oliver Kohl <hello@mirall.app>'
 
+// The company that publishes Mirall, shown in the Windows exe's file properties. Without it packager
+// takes CompanyName from package.json#author, which is a person. The copyright year is the build's,
+// as the About footer's is the running app's.
+const PUBLISHER = 'Zsapping Software'
+
 // The hicolor icon map for the deb, read from the directory so it is the single list of sizes.
 function linuxIconMap() {
   const dir = path.join(__dirname, 'resources', 'linux', 'icons')
@@ -110,6 +115,8 @@ let packagerConfig = {
   name: appName,
   executableName: appName,
   appBundleId: 'com.mirall.app',
+  appCopyright: `© ${new Date().getFullYear()} ${PUBLISHER}`,
+  win32metadata: { CompanyName: PUBLISHER },
   icon: iconBase,
   protocols: [{ name: appName, schemes: [pkg.name] }],
   derefSymlinks: true,
