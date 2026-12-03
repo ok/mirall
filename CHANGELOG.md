@@ -9,9 +9,14 @@ build-pipeline tweaks, and dependency bumps that don't change how the app
 behaves are intentionally omitted. Releases that contained only such
 changes do not appear here.
 
-## Unreleased
+## v1.14.1
 
-### Fixed
+### 2026-12-03
+
+Several large files added at once are all shared again, and a member who
+rejoins a space stays in it once you approve them.
+
+#### Fixed
 
 - **Several large files added at once are all shared.** Files waiting their
   turn behind a slow one, such as a big video on a network share, could
