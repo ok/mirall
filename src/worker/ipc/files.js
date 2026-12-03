@@ -7,7 +7,8 @@
 /** @import { Logger } from '../../shared/core/logger.js' */
 /** @import { FolderChooser } from '../download-folder-push.js' */
 import { getSpace } from '../../shared/spaces/space.js'
-import { errorMessage } from '../../shared/core/errors.js'
+import { AppError, errorMessage } from '../../shared/core/errors.js'
+import { CODES } from '../../shared/contract/errors.js'
 import { isSpaceLeaving } from '../../shared/network/leave-protocol.js'
 import { listFiles, removeFile, addFile } from '../../shared/transfer/file-listing.js'
 import { emptyListing } from '../../shared/transfer/listing-envelope.js'
@@ -21,7 +22,7 @@ import { listFileRecipients } from '../../shared/transfer/file-recipients.js'
 import { rescueStalledTransfers } from '../../shared/network/convergence-tick.js'
 import { record } from '../../shared/audit/audit-log.js'
 import { selfActor, targetRef } from '../../shared/audit/audit-record.js'
-import { TARGET_KIND } from '../../shared/contract/audit-kinds.js'
+import { OUTCOME, TARGET_KIND } from '../../shared/contract/audit-kinds.js'
 import { spaceRefOf, fileNameOf } from '../audit-refs.js'
 import { assertCatalogWritable } from '../../shared/core/restore-guard.js'
 
@@ -65,7 +66,23 @@ export function registerFiles(ipc, { log, chooseFolder }) {
   ipc.handle('files:add', async (msg) => {
     await assertCatalogWritable(msg.spaceId)
     log.info('adding file:', msg.fileName, 'from', msg.filePath)
-    const added = await addFile(msg.spaceId, msg.filePath, msg.fileName)
+    let added
+    try {
+      added = await addFile(msg.spaceId, msg.filePath, msg.fileName)
+    } catch (err) {
+      // An add Mirall gave up on is in the log beside the toast: the user may have walked away.
+      if (err instanceof AppError && err.code === CODES.PUBLISH_STALLED) {
+        record('file.share_failed', {
+          actor: selfActor(),
+          space: spaceRefOf(await getSpace(msg.spaceId)),
+          target: targetRef(TARGET_KIND.FILE, msg.fileName, msg.fileName),
+          subject: { size: msg.fileSize ?? null },
+          outcome: OUTCOME.ERROR,
+          code: CODES.PUBLISH_STALLED,
+        })
+      }
+      throw err
+    }
     // A file cancelled before it finished was never shared.
     if (added?.outcome !== 'cancelled') {
       record('file.shared', {

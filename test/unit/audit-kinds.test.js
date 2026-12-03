@@ -93,6 +93,7 @@ const NOT_SPACE_ACTIVITY = [
   'space.left',
   'invite.minted',
   'transfer.failed',
+  'file.share_failed',
   'serve.completed',
   'security.serve_denied',
   'security.integrity_failure',

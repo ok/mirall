@@ -43,6 +43,8 @@ export const KINDS = Object.freeze({
   'member.left': { category: CATEGORY.MEMBERS, tier: 'B' },
   'file.shared': { category: CATEGORY.FILES, tier: 'A' },
   'file.unshared': { category: CATEGORY.FILES, tier: 'A' },
+  // A file the user added that Mirall stopped adding because reading it made no progress.
+  'file.share_failed': { category: CATEGORY.FILES, tier: 'A' },
   'transfer.completed': { category: CATEGORY.FILES, tier: 'A' },
   'transfer.failed': { category: CATEGORY.FILES, tier: 'A' },
   'serve.completed': { category: CATEGORY.FILES, tier: 'B' },

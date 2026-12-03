@@ -16,7 +16,7 @@ import { AppError } from '../../core/errors.js'
 import { CODES } from '../../contract/errors.js'
 import { createKeyedLock } from '../../core/concurrency.js'
 import { getPublishScheduler, registerPublishChannel } from '../../folders/publish-service.js'
-import { OP, PRIORITY } from '../../folders/work-item.js'
+import { OP, PRIORITY, CANCEL_REASON } from '../../folders/work-item.js'
 import { fileStatPresent, statFacts } from '../../folders/disk-presence.js'
 import { createLogger } from '../../core/logger.js'
 import { markOwnedSource, getOwnedSourcePath, clearOwnedSource } from '../files.js'
@@ -144,9 +144,17 @@ async function enqueueLooseRetire(spaceId, relPath, priority) {
 // revert; the caller resolves only once that tail has exited. A cancel is not a failure (the user
 // stopped it); a real error propagates — and so does a publish that found no source link, because
 // the file was NOT shared. Either one drops the unhashed entry admission advertised: a run that
-// never reached the hash has no revert of its own.
+// never reached the hash has no revert of its own. A cancel by the supervisor (the item stopped
+// advancing) is a failure the user is told about, and it does not wait for an executor that may
+// never return: the same cleanup runs once it does.
 async function settledWithTail(spaceId, relPath, ticket, absPath) {
   const outcome = await ticket.settled
+  if (outcome.outcome === 'cancelled' && outcome.reason === CANCEL_REASON.STALLED) {
+    ticket.exited
+      .then(() => withSpaceLock(spaceId, () => clearOwnedSourceIfUnshared(spaceId, relPath, absPath, { unless: getPublishScheduler().isPending(spaceId, LOOSE_SHARE_ID, relPath) })))
+      .catch((err) => log.debug('stalled publish cleanup skipped:', relPath, '-', err.message))
+    throw new AppError(CODES.PUBLISH_STALLED, `Publishing ${relPath} made no progress and was stopped`)
+  }
   if (outcome.outcome === 'cancelled') {
     await ticket.exited
     await withSpaceLock(spaceId, () => clearOwnedSourceIfUnshared(spaceId, relPath, absPath, { unless: getPublishScheduler().isPending(spaceId, LOOSE_SHARE_ID, relPath) }))

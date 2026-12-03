@@ -38,6 +38,7 @@
   "fileNotOnDevice": "Questo file non è ancora su questo dispositivo.",
   "revealRefused": "Questa posizione non può essere aperta da qui.",
   "fileSourceMissing": "Mirall ha perso traccia di questo file sul disco, quindi non è più condiviso.",
+  "publishStalled": "Mirall ha interrotto l'aggiunta di un file perché la lettura non procedeva. Controlla il disco o la condivisione di rete, poi aggiungilo di nuovo.",
   "shareModeUnsupported": "Questa cartella è stata condivisa in un modo che questa versione di Mirall non può aprire.",
   "spaceIndexUnavailable": "Questo spazio non è ancora pronto. Riprova tra un momento.",
   "inviteInvalid": "Questo codice di invito non è valido.",

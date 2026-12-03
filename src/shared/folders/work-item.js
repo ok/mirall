@@ -5,6 +5,9 @@ export const OP = { PUBLISH: 'publish', RETIRE: 'retire' }
 export const STATE = { QUEUED: 'queued', RUNNING: 'running', DONE: 'done', FAILED: 'failed', CANCELLED: 'cancelled' }
 // INTERACTIVE = the user just did this (a watcher event); BULK = a reconcile backfill.
 export const PRIORITY = { BULK: 0, INTERACTIVE: 1 }
+// Why a cancel released its callers, when it was not the caller's own request. STALLED = the
+// supervisor reclaimed the slot of an item that stopped advancing.
+export const CANCEL_REASON = Object.freeze({ STALLED: 'stalled' })
 
 export function itemKey(shareId, relPath) {
   return shareId + '\0' + relPath
