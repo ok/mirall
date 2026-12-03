@@ -27,8 +27,9 @@ const SMALL_BLOCK_BYTES = 4 * 1024 * 1024
 // the worker thread.
 const MAX_STARTS = 3
 
-// How often a pass waiting for its turn reads its cancel signal, which is a plain boolean.
-const TURN_CANCEL_POLL_MS = 50
+// How often a pass waiting for its turn reads its cancel signal, which is a plain boolean, and
+// whether the pass ahead has advanced.
+const TURN_POLL_MS = 50
 
 const cancelled = () => codedError('publish aborted', 'ECANCELLED')
 
@@ -63,7 +64,7 @@ async function closeLink(link) {
   } catch {}
 }
 
-function startThreads(entry, blockSize) {
+function startThreads(entry, blockSize, advanced) {
   const slotCount = blockSize <= SMALL_BLOCK_BYTES ? SLOTS_SMALL_BLOCK : SLOTS_DEFAULT
   const slots = Array.from({ length: slotCount }, () => new SharedArrayBuffer(SLOT_RESERVE + blockSize))
   const control = new SharedArrayBuffer(4)
@@ -79,7 +80,7 @@ function startThreads(entry, blockSize) {
   }
   // livePass holds the id of the pass the threads may work on; 0 tells them to skip what is queued.
   // fault is set once either thread is gone, and onFault tells the pass in flight.
-  const threads = { content, chunks, views: slots.map((s) => Buffer.from(s)), livePass: new Int32Array(control), passes: 0, fault: null, onFault: null }
+  const threads = { content, chunks, views: slots.map((s) => Buffer.from(s)), livePass: new Int32Array(control), passes: 0, fault: null, onFault: null, advanced }
   for (const link of [content, chunks]) {
     link.stopped.then((err) => {
       threads.fault ??= err
@@ -96,6 +97,10 @@ export function createHashThreads({ blockSize, onUnavailable = null, entry = ENT
   let starts = 0
   let closed = false
   let queue = Promise.resolve()
+  // Bumped by the pass holding the threads each time it moves; a pass waiting for its turn is
+  // alive exactly while this moves.
+  let advances = 0
+  const advanced = () => { advances++ }
 
   const report = (err) => {
     try { onUnavailable?.({ reason: err.message, retry: starts < MAX_STARTS }) } catch {}
@@ -110,7 +115,7 @@ export function createHashThreads({ blockSize, onUnavailable = null, entry = ENT
     if (closed || starts >= MAX_STARTS) return null
     starts++
     try {
-      threads = startThreads(entry, blockSize)
+      threads = startThreads(entry, blockSize, advanced)
     } catch (err) {
       report(err)
       return null
@@ -152,8 +157,10 @@ export function createHashThreads({ blockSize, onUnavailable = null, entry = ENT
     // take turns. Resolves null when the threads are unavailable or stopped during the pass.
     // A pass waiting for its turn rejects as cancelled once signal.aborted is set: the pass ahead
     // can take minutes, and it never reads another pass's signal. Once it has the threads, the
-    // cancel is the pass's own to honour.
-    run(pass, signal = null) {
+    // cancel is the pass's own to honour. onWait() is called while it waits, each time the pass
+    // ahead has advanced: waiting behind a pass that moves is not a stall, behind one that does
+    // not it is.
+    run(pass, signal = null, onWait = null) {
       let waiting = true
       const result = queue.then(() => {
         waiting = false
@@ -161,14 +168,19 @@ export function createHashThreads({ blockSize, onUnavailable = null, entry = ENT
         return runPass(pass)
       })
       queue = result.catch(() => {})
-      if (!signal) return result
+      if (!signal && !onWait) return result
+      let seen = advances
       return new Promise((resolve, reject) => {
         const poll = setInterval(() => {
           if (!waiting) return clearInterval(poll)
-          if (!signal.aborted) return
-          clearInterval(poll)
-          reject(cancelled())
-        }, TURN_CANCEL_POLL_MS)
+          if (signal?.aborted) {
+            clearInterval(poll)
+            return reject(cancelled())
+          }
+          if (advances === seen) return
+          seen = advances
+          onWait?.()
+        }, TURN_POLL_MS)
         result.then(resolve, reject).finally(() => clearInterval(poll))
       })
     },

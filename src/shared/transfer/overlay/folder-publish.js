@@ -67,7 +67,8 @@ async function publishOne(spaceId, share, relPath, absPath, { catalog = ownCatal
       // Refresh the owner's view NOW (the `publishing` row) — the same instant the consumer's
       // peer-catalog append surfaces it.
       onAdvertised: (size) => { sharesRefresh.touch(spaceId, share.id); progress.onAdvertised(size) },
-      onProgress: (len) => { progress.onProgress(len); beat?.() },
+      onProgress: (len) => progress.onProgress(len),
+      onAlive: beat,
     })
     return changed
   } finally {

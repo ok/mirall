@@ -29,9 +29,9 @@ function writeFile(dir, name, size, fill = 'random') {
 // The threads behind a counter, so a test can assert that a file really went through them.
 function counted(hashThreads) {
   const seen = { runs: 0, carried: 0 }
-  const run = async (pass, signal) => {
+  const run = async (pass, signal, onWait) => {
     seen.runs++
-    const result = await hashThreads.run(pass, signal)
+    const result = await hashThreads.run(pass, signal, onWait)
     if (result) seen.carried++
     return result
   }
@@ -161,6 +161,51 @@ test('REGRESSION (FIX-HASH-TURN-CANCEL): a prepare cancelled while it waits for 
   const actual = await prepareForServe(index, filePath, { hashThreads: threads })
   t.is(actual.contentHash, expected.contentHash, 'the next file is hashed correctly')
   t.is(seen.carried, 1, 'and on the threads, which the cancelled pass never took')
+})
+
+// REGRESSION (FIX-HASH-TURN-BEAT: a pass waiting for its turn on the threads reported nothing, so
+// a publish queued behind a large file read as wedged once the file ahead took longer than the
+// stall window to hash, and the supervisor cancelled it.)
+test('REGRESSION (FIX-HASH-TURN-BEAT): a prepare waiting for the threads stays alive while the pass ahead advances', { timeout: scaled(15000) }, async (t) => {
+  const { index, dir, hashThreads, threads } = await setup(t)
+  const filePath = writeFile(dir, 'behind', 2 * BLOCK + 3)
+  const events = []
+  let release
+  const held = new Promise((resolve) => { release = resolve })
+  const ahead = hashThreads.run(async (live) => {
+    for (let i = 0; i < 6; i++) {
+      live.advanced()
+      await new Promise((resolve) => setTimeout(resolve, 60))
+    }
+    await held
+    return 'ahead'
+  })
+  const waiting = prepareForServe(index, filePath, {
+    hashThreads: threads,
+    onAlive: () => events.push('alive'),
+    onProgress: () => events.push('progress'),
+  })
+  await new Promise((resolve) => setTimeout(resolve, scaled(600)))
+  const whileAheadAdvanced = events.length
+  t.ok(whileAheadAdvanced > 0, `the waiting pass beat ${whileAheadAdvanced} times while the pass ahead advanced`)
+  t.absent(events.includes('progress'), 'without reporting bytes it has not read')
+
+  await new Promise((resolve) => setTimeout(resolve, scaled(300)))
+  t.is(events.length, whileAheadAdvanced, 'and is silent while the pass ahead is not advancing')
+
+  release()
+  t.is(await ahead, 'ahead')
+  const prepared = await waiting
+  t.ok(prepared.contentHash, 'the waiting file is prepared once its turn comes')
+})
+
+test('REGRESSION (FIX-HASH-TURN-BEAT): the worker-thread repeat of a stopped pass stays alive through the bytes it does not report', async (t) => {
+  const { index, dir, threads } = await setup(t, { entry: STOPPING_ENTRY })
+  const filePath = writeFile(dir, 'repeat', 4 * BLOCK + 11)
+  const expected = await prepareForServe(index, filePath)
+  let alive = 0
+  await prepareForServe(index, filePath, { hashThreads: threads, onAlive: () => { alive++ } })
+  t.ok(alive >= expected.chunks.length, `alive ${alive} times over a repeat of ${expected.chunks.length} chunks`)
 })
 
 test('the cancel error carries the code the publish path reads', async (t) => {

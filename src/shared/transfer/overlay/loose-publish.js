@@ -214,7 +214,8 @@ registerPublishChannel('loose', {
           progress.onAdvertised(size)
           filesUpdated(spaceId)
         },
-        onProgress: (len) => { progress.onProgress(len); beat?.() },
+        onProgress: (len) => progress.onProgress(len),
+        onAlive: beat,
       })
       return { changed, contentHash }
     } finally {
