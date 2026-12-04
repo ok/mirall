@@ -26,6 +26,12 @@ changes do not appear here.
 - **Windows lists Zsapping Software as Mirall's publisher.** It shows when
   you install, in Settings → Apps and in Mirall's file properties.
 
+### Fixed
+
+- **Mirall finds a new version when it checks for updates.** A check made
+  just as Mirall connected could miss the new version and say Mirall was up
+  to date, so the update could arrive much later or only after a restart.
+
 ## v1.14.1
 
 ### 2026-12-03

@@ -42,7 +42,8 @@ async function payloadBlocksHere(updater, seed) {
   return { here, total: blob.blockLength }
 }
 
-async function setup(t, { remote, mode, prestages = false }) {
+// `connected: false` leaves the reader without its peer until the test calls `connect`.
+async function setup(t, { remote, mode, prestages = false, connected = true }) {
   const seedStore = new Corestore(tmpDir('update-mode-seed', t))
   const seed = new Hyperdrive(seedStore)
   await seed.ready()
@@ -59,7 +60,8 @@ async function setup(t, { remote, mode, prestages = false }) {
   const app = path.join(dir, NAME)
   fs.writeFileSync(app, 'running build')
   const store = new Corestore(path.join(dir, 'pear-runtime', 'corestore'))
-  replicate(seedStore, store, t)
+  const connect = () => replicate(seedStore, store, t)
+  if (connected) connect()
 
   const config = new ConfigStore(tmpDir('update-mode-config', t)).load()
   config.set('updates.mode', mode)
@@ -85,7 +87,7 @@ async function setup(t, { remote, mode, prestages = false }) {
   // The updater's own pass at open ends, and the drive is level with the seed, before a test runs a
   // pass. In automatic mode that first pass may already stage the update.
   await updater._updating
-  await inSync()
+  if (connected) await inSync()
   control.syncStatus()
   const pass = async () => {
     await updater._debouncedUpdate()
@@ -94,7 +96,7 @@ async function setup(t, { remote, mode, prestages = false }) {
   const staged = (version) => waitFor(() => updater.updated && updater.nextVersion === version, 10000, { label: `${version} staged` })
   const apply = () => (control.mayApply() ? updater.applyUpdate() : null)
   const installed = () => fs.readFileSync(app, 'utf8') !== 'running build'
-  return { inSync, seed, publish, updater, control, status, config, pass, staged, apply, installed }
+  return { connect, inSync, seed, publish, updater, control, status, config, pass, staged, apply, installed }
 }
 
 test('notify reports a newer version and fetches none of it until it is approved', { timeout: scaled(60000) }, async (t) => {
@@ -213,4 +215,29 @@ test('a newer version published while one is staged takes its place', { timeout:
   await staged('3.0.0')
   t.is(status.get().state, 'ready')
   t.is(status.get().nextVersion, '3.0.0')
+})
+
+// Main starts a pass the moment the update drive gains a peer (`src/main/updater.js`), before that
+// peer has said how long the drive is.
+function passOnFirstPeer(updater) {
+  return new Promise((resolve) => updater.drive.core.once('peer-add', () => resolve(updater._debouncedUpdate())))
+}
+
+test('REGRESSION (FIX-UPDATE-PEER-RACE: a pass run as the update peer connected read the old head and found the build current): the pass on a new peer stages the newer version', { timeout: scaled(60000) }, async (t) => {
+  const { connect, updater, status } = await setup(t, { remote: '2.0.0', mode: 'automatic', connected: false })
+  const passed = passOnFirstPeer(updater)
+  connect()
+  await passed
+  t.is(updater.nextVersion, '2.0.0', 'the pass read the head the peer has')
+  t.ok(updater.updated, 'and staged it')
+  t.is(status.get().state, 'ready')
+})
+
+test('REGRESSION (FIX-UPDATE-PEER-RACE): in notify mode the pass on a new peer reports the newer version', { timeout: scaled(60000) }, async (t) => {
+  const { connect, updater, status } = await setup(t, { remote: '2.0.0', mode: 'notify', connected: false })
+  const passed = passOnFirstPeer(updater)
+  connect()
+  await passed
+  t.is(status.get().state, 'available')
+  t.is(status.get().nextVersion, '2.0.0')
 })
