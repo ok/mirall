@@ -52,7 +52,11 @@ function createUpdateModeControl({ running, config, status, getUpdater, prestage
     // through to download an approved version leaves the status as the approval set it. A pass with
     // nothing newer than the staged version to fetch stops here in every mode, unless it carries a
     // download the user approved: that one always runs to `ready`.
+    // Every pass first waits for the connected peers to say how long the drive is. A pass starts as a
+    // peer connects, before it has, and the updater's own update() does not wait: the pass would read
+    // the old head and report the running build as current.
     async gatePass() {
+      await getUpdater().drive.update({ wait: true })
       if ((await headIsStaged(getUpdater())) && passTarget === null) return true
       const decision = await policy.gate(getUpdater().drive)
       if (decision !== null && !decision.skip) {
