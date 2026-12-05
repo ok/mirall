@@ -87,6 +87,7 @@ test('REGRESSION (FIX-D11-1): a completed folder-share download records transfer
   t.is(found[0].outcome, 'ok')
   t.is(found[0].actor.type, 'self')
   t.is(found[0].space.name, 'Design Team', 'the space name is snapshotted, not joined')
+  t.is(found[0].subject.contentHash, 'h'.repeat(64), 'the receipt Check a File matches a local copy against')
 })
 
 // The recorder and the job builders disagreed on the field's spelling, so the holder was
@@ -135,6 +136,7 @@ test('REGRESSION (FIX-D11-3): a terminal failure records transfer.failed carryin
   t.is(found[0].code, 'TRANSFER_DISK_FULL')
   t.is(found[0].outcome, 'error')
   t.is(found[0].target.name, 'logo.svg')
+  t.is(found[0].subject.contentHash, null, 'a download that proved no bytes is no receipt')
 })
 
 test('a paused download records nothing — a pause is not an outcome', async (t) => {
