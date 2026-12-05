@@ -185,6 +185,18 @@ export async function auditStats() {
   }
 }
 
+// Every row, newest first. Unbounded like the export: it serves one explicit request (Check a
+// File), never a poll, and its caller keeps only the handful of rows it matches.
+/** @returns {AsyncGenerator<AuditEntry>} */
+export async function* everyRowNewestFirst() {
+  const bee = auditBee()
+  if (!bee) return
+  await flushAudit()
+  for await (const entry of bee.createReadStream(evtRange(), { reverse: true })) {
+    if (entry.value) yield atExportVersion(entry.value)
+  }
+}
+
 // Rows written before the install id got its own name spell it `device`. The export declares one
 // schema version for the whole file, so it must hand back one spelling: normalize on the way out
 // rather than leave a consumer to guess which rows predate the rename.

@@ -36,6 +36,9 @@ const REARM = {
   'src/worker/ipc/settings.js': 'src/renderer/platform/detailed-logging.ts',
 }
 const EXEMPT = {
+  'src/worker/ipc/file-check.js':
+    'a check dies with the worker and its request rejects; the dialog says the file could not be ' +
+    'read, and the person starts it again with one click',
   'src/worker/ipc/folder-preview.js':
     'a preview dies with the worker and its request rejects; the modal reports that failure to the ' +
     'user, and silently restarting a multi-second scan behind a message that already said it failed ' +

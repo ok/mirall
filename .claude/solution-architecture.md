@@ -1682,6 +1682,12 @@ they belong to.
 - `space:members` is the only payload that carries avatars; `spaces:list` rosters are slim.
 - `network:reconnect` ends the live connections, because a connected peer is never re-dialled.
 - A partial `audit:list` page with a non-null cursor is normal, because the scan is budgeted.
+- `audit:check-file { checkId, filePath }` hashes one local file and walks the whole log once
+  (`deadlineMs: 0`, cancelled with `audit:cancel-check`). Only rows that proved their bytes are
+  receipts: `serve.completed`, whose target is the content hash, and a completed download, which
+  carries it as `subject.contentHash`. The SHA-256 fingerprint it returns is computed from the
+  picked file on every check and stored nowhere. Known limits: a mirrored folder writes no row per
+  file, and downloads recorded before the hash was added carry none, so neither can be checked.
 - `shutdown` is host-only and is answered before teardown begins.
 - `transfers:list` is built from the download engine's pending rows and the serve ledger, never
   from `event:decoration`: a mirrored folder's fetches ride the same decoration channel and are not

@@ -80,6 +80,12 @@ export const REQUESTS = Object.freeze({
   } },
   'backup:status': { kind: 'query', args: {} },
   'backup:turn-off': { kind: 'command', args: {} },
+  'audit:cancel-check': { kind: 'command', args: { checkId: { type: ARG.string, max: ARG_MAX.key } } },
+  // Unbounded: it hashes a file of any size, then walks the whole log once.
+  'audit:check-file': { kind: 'query', deadlineMs: 0, args: {
+    checkId: { type: ARG.string, max: ARG_MAX.key },
+    filePath: { type: ARG.path, max: ARG_MAX.path },
+  } },
   'audit:configure': { kind: 'command', args: {
     enabled: { type: ARG.boolean, optional: true },
     maxEntries: { type: ARG.number, optional: true },

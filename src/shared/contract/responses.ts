@@ -13,7 +13,7 @@
 // until that callee is typed. The map at the bottom is total over RequestName by construction, so a
 // request with no response cannot compile.
 import type { FILE_STATUSES, OWNED_MOUNT_STATUSES, FOREIGN_MOUNT_STATUSES, MIRROR_STATES } from './statuses.js'
-import type { CATEGORIES, OUTCOMES, ACTOR_TYPES, TARGET_KINDS } from './audit-kinds.js'
+import type { CATEGORIES, OUTCOMES, ACTOR_TYPES, TARGET_KINDS, FILE_CHECK_VERDICTS } from './audit-kinds.js'
 import type { CANARY_STATES } from './reachability.js'
 import type { DENY_OUTCOMES } from './deny-outcome.js'
 import type { RESTORE_VERDICTS } from './restore-verdict.js'
@@ -288,6 +288,23 @@ export type ActivityEvent = Pick<AuditEntry, 'kind' | 'ts' | 'actor' | 'space' |
 export interface AuditPage {
   entries: AuditEntry[]
   nextCursor: number | null
+}
+
+// `audit:check-file`: what the Activity Log says about one local file. `matches` are the transfer
+// rows that decided the verdict, newest first; `sha256` is the fingerprint a person can reproduce
+// with any standard tool.
+export interface FileCheckResult {
+  verdict: (typeof FILE_CHECK_VERDICTS)[number]
+  sha256: string
+  size: number
+  modifiedAt: number
+  matches: AuditEntry[]
+}
+
+export interface FileCheckProgress {
+  checkId: string
+  bytes: number
+  total: number
 }
 
 export interface AuditConfig {
@@ -689,6 +706,8 @@ interface Responses {
   'backup:setup': BackupStatus
   'backup:status': BackupStatus
   'backup:turn-off': BackupStatus
+  'audit:cancel-check': Ack
+  'audit:check-file': FileCheckResult
   'audit:configure': AuditConfig
   'audit:export': AuditExport
   'audit:get-config': AuditConfig

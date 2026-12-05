@@ -17,6 +17,7 @@ import { createHealthMonitor } from '../shared/core/health.js'
 import { registerSpaceLeave } from './ipc/space-leave.js'
 import { registerWorkerProcess } from './ipc/worker-process.js'
 import { registerAudit } from './ipc/audit.js'
+import { registerFileCheck } from './ipc/file-check.js'
 import { registerNetwork } from './ipc/network.js'
 import { registerSettings } from './ipc/settings.js'
 import { registerStorage } from './ipc/storage.js'
@@ -419,6 +420,7 @@ function goLive(opened) {
   // === IPC: audit log ===
 
   registerAudit(ipc)
+  registerFileCheck(ipc)
 
   // === IPC: organization configuration ===
 

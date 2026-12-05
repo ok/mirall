@@ -150,6 +150,16 @@ export const TARGET_KINDS = Object.freeze(Object.values(TARGET_KIND))
 /** @typedef {(typeof ACTOR_TYPES)[number]} AuditActorType */
 /** @typedef {(typeof TARGET_KINDS)[number]} AuditTargetKind */
 
+// What "Check a File" concludes about a local file. IDENTICAL: a transfer row carries its content
+// hash. DIFFERENT: none does, but a transfer row names a file of the same name. NOT_FOUND: neither.
+export const FILE_CHECK_VERDICT = Object.freeze({
+  IDENTICAL: 'identical',
+  DIFFERENT: 'different',
+  NOT_FOUND: 'not-found',
+})
+export const FILE_CHECK_VERDICTS = Object.freeze(Object.values(FILE_CHECK_VERDICT))
+/** @typedef {(typeof FILE_CHECK_VERDICTS)[number]} FileCheckVerdict */
+
 /** @param {string} kind */
 export function isKnownKind(kind) {
   return Object.hasOwn(KINDS, kind)
