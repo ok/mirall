@@ -68,6 +68,7 @@ const TAXONOMY = {
   'event:worker-ready': 'signal',
   'event:owned-folder-preview-progress': 'signal',
   'event:foreign-folder-preview-progress': 'signal',
+  'event:file-check-progress': 'signal',
   'event:state': 'snapshot',
 }
 

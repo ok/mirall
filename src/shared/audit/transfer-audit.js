@@ -32,11 +32,14 @@ export function recordTransferOutcome(job, outcome, errorCode) {
       target: targetRef(TARGET_KIND.FILE, job.path ?? null, fileName || null),
       // `folder` is null for a loose file and is what lets the viewer name the folder without a
       // join — a row outlives its share.
+      // `contentHash` is the receipt "Check a File" matches a local copy against: only a completed
+      // download proved its bytes, so a failed one carries none.
       subject: {
         bytes: job.size ?? null,
         ownerKey: job.ownerKey ?? null,
         folder: job.folderName ?? null,
         shareId: job.shareId ?? null,
+        contentHash: outcome === OUTCOME.OK ? job.contentHash ?? null : null,
       },
       outcome: outcome === OUTCOME.OK ? OUTCOME.OK : OUTCOME.ERROR,
       code: errorCode || null,

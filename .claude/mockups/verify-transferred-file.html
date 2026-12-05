@@ -1,0 +1,855 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- Mockup scaffold. Copy this file to .claude/mockups/<name>.html and replace the title, the
+     intro and the example state. The token block, tailwind.config and radii mirror
+     src/renderer/styles/tailwind.css and tailwind.config.js: when those change, change this file. -->
+<title>Check a File — mockup</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        colors: {
+          'accent': 'var(--color-accent)',
+          'icon-tile': 'var(--color-icon-tile)',
+          'on-icon-tile': 'var(--color-on-icon-tile)',
+          'success': 'var(--color-success)',
+          'on-success': 'var(--color-on-success)',
+          'info': 'var(--color-info)',
+          'on-info': 'var(--color-on-info)',
+          'online': 'var(--color-online)',
+          'offline': 'var(--color-offline)',
+          'primary': 'var(--color-primary)',
+          'on-primary': 'var(--color-on-primary)',
+          'secondary': 'var(--color-secondary)',
+          'secondary-container': 'var(--color-secondary-container)',
+          'on-secondary': 'var(--color-on-secondary)',
+          'on-secondary-container': 'var(--color-on-secondary-container)',
+          'surface': 'var(--color-surface)',
+          'surface-container': 'var(--color-surface-container)',
+          'surface-container-low': 'var(--color-surface-container-low)',
+          'surface-container-high': 'var(--color-surface-container-high)',
+          'surface-container-highest': 'var(--color-surface-container-highest)',
+          'surface-container-lowest': 'var(--color-surface-container-lowest)',
+          'progress-track': 'var(--color-progress-track)',
+          'on-surface': 'var(--color-on-surface)',
+          'on-surface-variant': 'var(--color-on-surface-variant)',
+          'on-background': 'var(--color-on-background)',
+          'background': 'var(--color-background)',
+          'outline': 'var(--color-outline)',
+          'outline-variant': 'var(--color-outline-variant)',
+          'error': 'var(--color-error)',
+          'error-container': 'var(--color-error-container)',
+          'error-container-hover': 'var(--color-error-container-hover)',
+          'on-error-container': 'var(--color-on-error-container)',
+          'warning': 'var(--color-warning)',
+          'on-warning': 'var(--color-on-warning)',
+          'primary-hover': 'var(--color-primary-hover)',
+          'surface-control': 'var(--color-surface-control)',
+          'surface-control-hover': 'var(--color-surface-control-hover)',
+          'warning-container': 'var(--color-warning-container)',
+          'on-warning-container': 'var(--color-on-warning-container)',
+        },
+        fontFamily: {
+          headline: ['Plus Jakarta Sans', 'sans-serif'],
+          body: ['Manrope', 'sans-serif'],
+          label: ['Manrope', 'sans-serif'],
+        },
+        borderRadius: {
+          DEFAULT: '0.25rem',
+          lg: '0.5rem',
+          xl: '0.75rem',
+          '2xl': '1.5rem',
+          '3xl': '2rem',
+          full: '9999px',
+        },
+      },
+    },
+  }
+</script>
+
+<style>
+  :root {
+    --color-icon-tile: #fec78a;
+    --color-on-icon-tile: #0a4742;
+    --color-success: #c1ecc4;
+    --color-on-success: #0c4d20;
+    --color-info: #d6e6f5;
+    --color-on-info: #1f4a78;
+    --color-online: #0d8b80;
+    --color-offline: #a0a4ac;
+    --color-accent: #33253b;
+    --color-primary: #42304a;
+    --color-primary-hover: #52405b;
+    --color-on-primary: #ffffff;
+    --color-secondary: #904d00;
+    --color-secondary-container: #fd9c42;
+    --color-on-secondary: #ffffff;
+    --color-on-secondary-container: #6b3800;
+    --color-surface: #fbf9f5;
+    --color-surface-container: #efeeea;
+    --color-surface-container-low: #f5f3ef;
+    --color-surface-container-high: #eae8e4;
+    --color-surface-control: #eae8e4;
+    --color-surface-control-hover: #dcdad6;
+    --color-surface-container-highest: #e4e2de;
+    --color-surface-container-lowest: #ffffff;
+    --color-progress-track: #d0cec9;
+    --avatar-recess: rgb(0 0 0 / 0.36);
+    --color-on-surface: #1b1c1a;
+    --color-on-surface-variant: #4a454b;
+    --color-on-background: #1b1c1a;
+    --color-background: #fbf9f5;
+    --color-outline: #7c757c;
+    --color-outline-variant: #ccc4cc;
+    --color-error: #ba1a1a;
+    --color-error-container: #f6c8c4;
+    --color-error-container-hover: #e8bab6;
+    --color-on-error-container: #93000a;
+    --color-warning: #fcd34d;
+    --color-on-warning: #1b1c1a;
+    --color-warning-container: #fdefc6;
+    --color-on-warning-container: #6d4c00;
+  }
+  .dark {
+    --color-icon-tile: #fec78a;
+    --color-on-icon-tile: #0a4742;
+    --color-success: #20492a;
+    --color-on-success: #8fd99b;
+    --color-info: #1f3a52;
+    --color-on-info: #9bc6e8;
+    --color-online: #5cc4b8;
+    --color-offline: #5b6270;
+    --color-accent: #fce8d2;
+    --color-primary: #fd9c42;
+    --color-primary-hover: #dd8837;
+    --color-on-primary: #282c34;
+    --color-secondary: #e4bf7a;
+    --color-secondary-container: #4a3e28;
+    --color-on-secondary: #282c34;
+    --color-on-secondary-container: #ecd09a;
+    --color-surface: #282c34;
+    --color-surface-container: #2e323a;
+    --color-surface-container-low: #2e3239;
+    --color-surface-container-high: #5c6068;
+    --color-surface-control: #434955;
+    --color-surface-control-hover: #4f5561;
+    --color-surface-container-highest: #393f4a;
+    --color-surface-container-lowest: #21252b;
+    --color-progress-track: #4a5160;
+    --avatar-recess: rgb(0 0 0 / 0.62);
+    --color-on-surface: #fefaf3;
+    --color-on-surface-variant: #ebe2d2;
+    --color-on-background: #fefaf3;
+    --color-background: #282c34;
+    --color-outline: #5b6270;
+    --color-outline-variant: #393f4a;
+    --color-error: #ec9199;
+    --color-error-container: #6f3338;
+    --color-error-container-hover: #7c3f43;
+    --color-on-error-container: #ffd2cf;
+    --color-warning: #fbbf24;
+    --color-on-warning: #1b1c1a;
+    --color-warning-container: #4e4229;
+    --color-on-warning-container: #fbe3a4;
+  }
+
+  /* App rules from tailwind.css that the CDN build cannot express. */
+  .font-headline { font-family: 'Plus Jakarta Sans', sans-serif; }
+  .focus-ring:focus { outline: none; }
+  .focus-ring:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-secondary) 30%, transparent); }
+  .glass-modal { background: var(--color-surface-container-lowest); }
+  .avatar-recess { position: relative; }
+  .avatar-recess::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; box-shadow: inset 0 1px 2px var(--avatar-recess); pointer-events: none; }
+
+  /* Mockup canvas (not app UI). */
+  body { font-family: 'Manrope', sans-serif; background: #d8d4cc; }
+  .dark body, body.dark { background: #15171c; }
+
+  /* Mirall window frame. The title bar is hidden (titleBarStyle 'hiddenInset'), so the macOS
+     traffic lights sit over the top-left of the app's own header. */
+  .device-frame {
+    position: relative;
+    background: var(--color-background);
+    border-radius: 16px;
+    box-shadow: 0 30px 80px rgba(15, 12, 20, 0.18), 0 8px 24px rgba(15, 12, 20, 0.12);
+    overflow: hidden;
+  }
+  .traffic-lights { position: absolute; top: 20px; left: 20px; z-index: 60; display: inline-flex; gap: 8px; }
+  .traffic-lights span { width: 12px; height: 12px; border-radius: 9999px; display: inline-block; }
+  .traffic-lights .r { background: #ff5f57; }
+  .traffic-lights .y { background: #febc2e; }
+  .traffic-lights .g { background: #28c840; }
+
+  /* Header glass: bg-surface-container-lowest/70 backdrop-blur-xl plus the ambient shadow, which
+     both headers drop in dark mode (dark:shadow-none). The CDN build cannot apply an opacity
+     modifier to a var() colour, hence the color-mix. */
+  .nav-glass {
+    background: color-mix(in srgb, var(--color-surface-container-lowest) 70%, transparent);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    box-shadow: 0 12px 40px rgba(74, 59, 82, 0.06);
+  }
+  .dark .nav-glass { box-shadow: none; }
+
+  /* Modal backdrop (CrystalBackdrop approximation). */
+  .modal-scrim { background: rgba(51, 37, 59, 0.30); }
+  .dark .modal-scrim { background: rgba(20, 22, 28, 0.55); }
+
+  /* Annotation chrome (not app UI, so literal colours are fine here). */
+  .badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 9999px; padding: 3px 10px; font-size: 11px; font-weight: 800; letter-spacing: .01em; }
+  .badge-real { background: #d6e6f5; color: #1f4a78; }
+  .badge-proposed { background: #fce8d2; color: #6b3800; }
+  .badge-a11y { background: #ccebe6; color: #0d4d49; }
+  .anno-h { color: #33253b; }
+  .dark .anno-h { color: #f2ebe0; }
+  .anno { color: #4a454b; }
+  .anno code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: rgba(0,0,0,.05); padding: 1px 6px; border-radius: 6px; color: #4a454b; }
+  .dark .anno { color: #cfc8be; }
+  .dark .anno code { background: rgba(255,255,255,.08); color: #cfc8be; }
+</style>
+</head>
+<body class="min-h-screen pb-24">
+
+<!-- Shared markup, stamped into each state by the script at the end. -->
+<template id="topnav">      <nav class="absolute top-0 w-full z-50">
+        <div class="nav-glass">
+          <div class="flex items-center py-4 px-8 w-full max-w-7xl mx-auto relative">
+            <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <button type="button" aria-label="Home" title="Home" class="pointer-events-auto flex h-8 items-center text-black dark:text-white rounded-lg px-2 active:scale-95 transition-all focus-ring">
+                <svg viewBox="0 0 2835 844" class="h-5 w-auto" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" aria-hidden="true" focusable="false"><g transform="matrix(4.166667,0,0,4.166667,-356.081667,-1351.366667)"><path transform="matrix(1,0,0,1,251.3906,523.7084)" d="M0,-196.22L-62.292,-111.171L-126.424,-196.22L-165.931,-196.22L-165.931,0L-125.107,0L-125.107,-129.2L-65.846,-50.043L-60.578,-50.043L-1.317,-126.442L-1.317,0L39.507,0L39.507,-196.22L0,-196.22Z" /><rect transform="matrix(1,0,0,1,0,-155.911)" x="314.601" y="483.399" width="39.507" height="39.507" /><rect transform="matrix(1,0,0,1,0,53.215)" x="314.601" y="326.686" width="39.507" height="143.807" /><path transform="matrix(1,0,0,1,528.4458,424.5448)" d="M0,57.681C-2.725,62.512 -6.543,66.331 -11.457,69.138C-16.375,71.949 -22.083,73.352 -28.577,73.352C-33.495,73.352 -37.623,72.126 -40.956,69.665C-44.294,67.208 -45.96,63.784 -45.96,59.393C-45.96,54.652 -44.471,51.01 -41.483,48.463C-38.499,45.919 -34.199,44.117 -28.577,43.063L4.082,37.231L4.082,41.746C4.082,47.541 2.72,52.854 0,57.681M35.952,-18.305C30.857,-26.733 23.573,-33.227 14.091,-37.795C4.609,-42.359 -6.716,-44.643 -19.885,-44.643L-149.265,-44.643L-149.265,99.164L-109.758,99.164L-109.758,-10.404L-22.519,-10.404C-13.918,-10.404 -7.334,-8.206 -2.766,-3.819C0.584,-0.596 2.694,3.438 3.586,8.268L-35.689,14.618C-47.104,16.375 -56.627,19.359 -64.266,23.573C-71.904,27.787 -77.566,33.014 -81.254,39.244C-84.941,45.479 -86.785,52.636 -86.785,60.71C-86.785,69.315 -84.768,76.735 -80.727,82.966C-76.69,89.2 -70.895,93.987 -63.344,97.32C-55.796,100.653 -46.841,102.324 -36.479,102.324C-28.754,102.324 -21.729,101.312 -15.408,99.295C-9.087,97.279 -3.383,94.205 1.712,90.077C3.431,88.684 5.096,87.155 6.716,85.511L6.716,99.164L43.59,99.164L43.59,11.721C43.59,0.132 41.042,-9.877 35.952,-18.305" /><rect transform="matrix(1,0,0,1,0,-2.357)" x="598.477" y="326.685" width="39.507" height="199.381" /><rect transform="matrix(1,0,0,1,0,-2.357)" x="663.056" y="326.685" width="39.507" height="199.381" /><rect transform="matrix(1,0,0,1,0,157.259)" x="726.267" y="326.814" width="39.507" height="39.507" fill="#fd9c42" /></g></svg>
+              </button>
+            </div>
+            <div class="flex items-center gap-4 ml-auto">
+              <!-- Transfers (TransfersButton.tsx): a plain icon at rest; a pill with the rate while bytes move. -->
+              <button type="button" aria-label="Transfers" title="Transfers" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full hover:bg-surface-container-high active:scale-95 transition-all focus-ring">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 -960 960 960" fill="currentColor" class="text-accent" aria-hidden="true"><path d="M323-450v-316L202-645l-42-42 193-193 193 193-42 42-121-121v316h-60ZM607-80 414-273l42-42 121 121v-316h60v316l121-121 42 42L607-80Z"/></svg>
+              </button>
+              <button type="button" aria-label="Send Feedback" title="Send Feedback" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full hover:bg-surface-container-high active:scale-95 transition-all focus-ring">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 -960 960 960" fill="currentColor" class="text-accent" aria-hidden="true"><path d="M479.98-367q14.02 0 23.52-9.48t9.5-23.5q0-14.02-9.48-23.52t-23.5-9.5q-14.02 0-23.52 9.48t-9.5 23.5q0 14.02 9.48 23.52t23.5 9.5ZM450-509h60v-251h-60v251ZM80-80v-740q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H240L80-80Zm134-220h606v-520H140v600l74-80Zm-74 0v-520 520Z"/></svg>
+              </button>
+              <button type="button" aria-label="Settings" title="Settings" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full hover:bg-surface-container-high active:scale-95 transition-all focus-ring">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 -960 960 960" fill="currentColor" class="text-accent" aria-hidden="true"><path d="m388-80-20-126q-19-7-40-19t-37-25l-118 54-93-164 108-79q-2-9-2.5-20.5T185-480q0-9 .5-20.5T188-521L80-600l93-164 118 54q16-13 37-25t40-18l20-127h184l20 126q19 7 40.5 18.5T669-710l118-54 93 164-108 77q2 10 2.5 21.5t.5 21.5q0 10-.5 21t-2.5 21l108 78-93 164-118-54q-16 13-36.5 25.5T592-206L572-80H388Zm48-60h88l14-112q33-8 62.5-25t53.5-41l106 46 40-72-94-69q4-17 6.5-33.5T715-480q0-17-2-33.5t-7-33.5l94-69-40-72-106 46q-23-26-52-43.5T538-708l-14-112h-88l-14 112q-34 7-63.5 24T306-642l-106-46-40 72 94 69q-4 17-6.5 33.5T245-480q0 17 2.5 33.5T254-413l-94 69 40 72 106-46q24 24 53.5 41t62.5 25l14 112Zm44-210q54 0 92-38t38-92q0-54-38-92t-92-38q-54 0-92 38t-38 92q0 54 38 92t92 38Zm0-130Z"/></svg>
+              </button>
+              <!-- Avatar: md (36px), status ring. ok = surface-container-highest ring; connecting / offline swap in
+                   avatar-issue-pulse-warning / -error and the label "Profile — connection issue". -->
+              <button type="button" aria-label="Profile" title="Profile" class="w-10 h-10 rounded-full flex items-center justify-center hover:opacity-90 active:scale-95 transition-all focus-ring">
+                <div aria-hidden="true" class="avatar-recess rounded-full bg-progress-track flex items-center justify-center overflow-hidden" style="width:36px;height:36px;box-shadow:0 0 0 2px var(--color-surface-container-highest)">
+                  <span class="text-on-surface-variant font-bold" style="font-size:13px">AB</span>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </nav>
+</template>
+
+<!-- Log Settings screen (src/renderer/screens/settings/ActivityLogSettings.tsx, with
+     AuditRecordingCard.tsx) recreated; the only proposed element is the "Check a file" section. -->
+<template id="activity-page">
+  <div class="relative overflow-hidden pb-8 mr-2" style="height:620px">
+    <div class="pt-8 px-8 max-w-2xl mx-auto">
+      <div class="flex items-start gap-4 mb-8">
+        <button type="button" aria-label="Back" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full hover:bg-surface-container-high active:scale-95 transition-all focus-ring mt-1">
+          <svg viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" class="text-accent" aria-hidden="true"><path d="m274-450 248 248-42 42-320-320 320-320 42 42-248 248h526v60H274Z"/></svg>
+        </button>
+        <div>
+          <h1 class="text-4xl font-headline font-extrabold text-accent tracking-tight">Activity Log</h1>
+          <p class="text-on-surface-variant text-lg leading-relaxed">Choose what Mirall records on this device, and for how long.</p>
+        </div>
+      </div>
+
+      <div class="space-y-10">
+        <!-- AuditRecordingCard.tsx -->
+        <section>
+          <h2 class="text-xl font-headline font-bold text-accent mb-6">Recording</h2>
+          <div class="bg-surface-container-low rounded-xl overflow-hidden">
+            <div class="p-6 flex items-center justify-between">
+              <div class="pr-6">
+                <p class="font-semibold text-accent">Record activity</p>
+                <p class="text-xs text-on-surface-variant mt-0.5">Keep a local record of what happens in your spaces, including when this device loses its connection.</p>
+              </div>
+              <button type="button" role="switch" aria-checked="true" aria-label="Record activity" class="shrink-0 flex rounded-full focus-ring">
+                <span class="shrink-0 inline-flex items-center w-12 h-7 rounded-full p-1 border-2 bg-primary border-primary" aria-hidden="true"><span class="w-4 h-4 rounded-full bg-on-primary translate-x-5"></span></span>
+              </button>
+            </div>
+            <div class="px-6 py-5 border-t border-outline-variant/40 flex items-center justify-between gap-4">
+              <div class="min-w-0">
+                <p class="font-semibold text-accent">Keep events for</p>
+                <p class="text-xs text-on-surface-variant mt-0.5">Older events are deleted automatically.</p>
+              </div>
+              <div class="flex bg-surface-container-high dark:bg-surface-container-highest p-1 rounded-full shrink-0"><button type="button" aria-pressed="false" class="flex items-center gap-2 px-4 py-2 rounded-full text-sm transition-all focus-ring text-on-surface-variant hover:text-accent font-medium">30 days</button><button type="button" aria-pressed="true" class="flex items-center gap-2 px-4 py-2 rounded-full text-sm transition-all focus-ring bg-surface-container-lowest shadow-sm text-accent font-semibold">90 days</button><button type="button" aria-pressed="false" class="flex items-center gap-2 px-4 py-2 rounded-full text-sm transition-all focus-ring text-on-surface-variant hover:text-accent font-medium">365 days</button></div>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2 class="text-xl font-headline font-bold text-accent mb-6">Export</h2>
+          <div class="bg-surface-container-low rounded-xl p-6 flex items-center justify-between gap-4">
+            <div class="min-w-0">
+              <p class="font-semibold text-accent">Export as JSON</p>
+              <p class="text-xs text-on-surface-variant mt-0.5">Save every recorded event to a file. It includes when this device was offline.</p>
+            </div>
+            <button type="button" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 focus:outline-none focus-visible:ring-2 px-5 py-2.5 text-sm shrink-0 bg-surface-control text-on-surface-variant hover:bg-surface-control-hover focus-visible:ring-secondary">Export…</button>
+          </div>
+        </section>
+
+        <!-- PROPOSED: a section shaped exactly like Export. -->
+        <section class="check-row">
+          <h2 class="text-xl font-headline font-bold text-accent mb-6">Check a File</h2>
+          <div class="bg-surface-container-low rounded-xl p-6 flex items-center justify-between gap-4">
+            <div class="min-w-0">
+              <p class="font-semibold text-accent">Compare with a transfer</p>
+              <p id="check-desc-SLOT" class="text-xs text-on-surface-variant mt-0.5">See whether a file on this computer is identical to one that was sent or received.</p>
+            </div>
+            <button type="button" aria-describedby="check-desc-SLOT" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 focus:outline-none focus-visible:ring-2 px-5 py-2.5 text-sm shrink-0 bg-surface-control text-on-surface-variant hover:bg-surface-control-hover focus-visible:ring-secondary">Check…</button>
+          </div>
+        </section>
+
+        <section>
+          <h2 class="text-xl font-headline font-bold text-accent mb-6">Delete</h2>
+          <div class="bg-surface-container-low rounded-xl">
+            <div class="p-6 flex items-center justify-between gap-4">
+              <div class="min-w-0">
+                <p class="font-semibold text-accent">Delete the log</p>
+                <p class="text-xs text-on-surface-variant mt-0.5">Removes every recorded event. This can't be undone.</p>
+              </div>
+              <button type="button" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 focus:outline-none focus-visible:ring-2 px-5 py-2.5 text-sm shrink-0 bg-error-container text-on-error-container hover:bg-error-container-hover focus-visible:ring-error">Delete…</button>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <div class="bg-surface-container-low rounded-xl overflow-hidden">
+            <button type="button" aria-label="Open Activity Log" aria-describedby="open-desc-SLOT" class="w-full text-left p-6 flex items-center justify-between hover:bg-surface-container-high/50 active:scale-[0.99] transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-secondary cursor-pointer">
+              <div class="flex items-center gap-4 min-w-0">
+                <div class="w-10 h-10 rounded-full bg-icon-tile flex items-center justify-center text-on-icon-tile shrink-0"><svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M477-120q-149 0-253-105.5T120-481h60q0 125 86 213t211 88q127 0 215-89t88-216q0-124-89-209.5T477-780q-68 0-127.5 31T246-667h105v60H142v-208h60v106q52-61 123.5-96T477-840q75 0 141 28t115.5 76.5Q783-687 811.5-622T840-482q0 75-28.5 141t-78 115Q684-177 618-148.5T477-120Zm128-197L451-469v-214h60v189l137 134-43 43Z"/></svg></div>
+                <div class="min-w-0">
+                  <p class="font-semibold text-accent">Open Activity Log</p>
+                  <p id="open-desc-SLOT" class="text-xs text-on-surface-variant">1,284 events recorded</p>
+                </div>
+              </div>
+              <svg viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" class="text-secondary shrink-0" aria-hidden="true"><path d="M530-481 332-679l43-43 241 241-241 241-43-43 198-198Z"/></svg>
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- Title and theme toggle -->
+<div class="max-w-[1040px] mx-auto px-6 pt-10 pb-2 flex items-start justify-between gap-6">
+  <div class="anno">
+    <h1 class="anno-h font-headline font-extrabold text-2xl tracking-tight">Check a File — mockup</h1>
+    <p class="text-sm mt-1 max-w-2xl">Lets a sender or a receiver check, after the fact, that a file on this computer is byte-for-byte the one that was transferred, even after it has left its share or folder. It adds one card to Log Settings and one dialog; the Activity Log and the space, folder and file screens are unchanged. Baseline: <code>origin/main @ dca66aff</code>.</p>
+  </div>
+  <button id="theme-toggle" type="button" aria-pressed="false"
+    class="shrink-0 rounded-xl border border-black/10 px-3 py-2 text-sm font-bold bg-white shadow-sm hover:shadow"
+    style="color:#33253b">Toggle dark</button>
+</div>
+
+<!-- Legend -->
+<div class="max-w-[1040px] mx-auto px-6 pt-4">
+  <div class="anno rounded-2xl p-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm" style="background:var(--color-surface-container-lowest)">
+    <span class="flex items-center gap-2"><span class="badge badge-real">Recreated from code</span> reproduced from the shipped <code>.tsx</code></span>
+    <span class="flex items-center gap-2"><span class="badge badge-proposed">Proposed new</span> built from existing primitives and <code>design.md</code> tokens</span>
+    <span class="flex items-center gap-2"><span class="badge badge-a11y">a11y</span> name / role / state intent</span>
+  </div>
+</div>
+
+<!-- How it works -->
+<div class="max-w-[1040px] mx-auto px-6 pt-6">
+  <div class="anno rounded-2xl p-5 text-sm space-y-2" style="background:var(--color-surface-container-lowest)">
+    <p class="anno-h font-bold">What's behind it</p>
+    <ul class="list-disc pl-5 space-y-1">
+      <li>Mirall re-hashes the picked file with <code>overlayHashFile</code>, the same hash it uses for every shared file (BLAKE2b-256, <code>src/shared/transfer/overlay/overlay-hash.js:9</code>).</li>
+      <li>It searches the Activity Log for transfer events carrying that hash. The sender's <code>serve.completed</code> already carries it (<code>file-recipients.js:52-56</code>). The receiver's <code>transfer.completed</code> needs it added (F-1); that change has no visible UI.</li>
+      <li>Events outlive the share (<code>transfer-audit.js:33</code>) and are kept for the log's retention period, 90 days by default (<code>audit-retention.js:12</code>).</li>
+      <li>Whether a download arrived intact is already checked when it arrives (<code>security.integrity_failure</code>). This dialog answers a different question: is the copy on disk <em>now</em> still that file?</li>
+    </ul>
+  </div>
+</div>
+
+<!-- STATE 1 -->
+<section class="max-w-[1040px] mx-auto px-6 pt-12">
+  <h2 class="anno-h font-headline font-extrabold text-xl">1 — Entry point: Log Settings</h2>
+  <div class="anno flex flex-wrap items-center gap-2 mt-2 mb-3 text-sm">
+    <span class="badge badge-real">Recreated from code</span>
+    <code>src/renderer/screens/settings/ActivityLogSettings.tsx</code>
+    <span class="badge badge-proposed">Proposed new</span>
+    <span>A "Check a File" section between Export and Delete, built like the Export card. The Activity Log screen itself is unchanged. Reached via Activity Log → Log Settings, or Settings → Activity Log. Shown scrolled to its end.</span>
+  </div>
+
+  <div class="device-frame max-w-[860px] mx-auto">
+    <span class="traffic-lights" aria-hidden="true"><span class="r"></span><span class="y"></span><span class="g"></span></span>
+    <div class="nav-slot"></div>
+    <div class="bg-surface font-body overflow-hidden" style="height:860px">
+      <main class="pt-20 page-slot" data-scroll="end" data-highlight="true"></main>
+    </div>
+  </div>
+
+  <div class="anno text-sm mt-3 space-y-1">
+    <p><span class="badge badge-a11y">a11y</span> A secondary <code>Button</code> "Check…", described by the card's subline (<code>aria-describedby</code>), as the Export card's button is. It opens the OS file picker, then the dialog.</p>
+    <p><span class="badge badge-proposed">Also</span> Registered as a command (<code>useRegisterCommand</code>), so someone who knows it exists can find it in the command palette by typing "check". No visible element anywhere else.</p>
+  </div>
+</section>
+
+<!-- STATE 2: checking -->
+<section class="max-w-[1040px] mx-auto px-6 pt-12">
+  <h2 class="anno-h font-headline font-extrabold text-xl">2 — Checking</h2>
+  <div class="anno flex flex-wrap items-center gap-2 mt-2 mb-3 text-sm">
+    <span class="badge badge-proposed">Proposed new</span>
+    <span>A <code>Modal</code> (<code>max-w-xl</code>) with <code>ModalHeader</code>, <code>ProgressBar</code> and <code>ModalFooter</code>. Hashing a large file takes a while, so it shows progress and can be cancelled.</span>
+  </div>
+
+  <div class="device-frame max-w-[860px] mx-auto">
+    <span class="traffic-lights" aria-hidden="true"><span class="r"></span><span class="y"></span><span class="g"></span></span>
+    <div class="nav-slot"></div>
+    <div class="bg-surface font-body overflow-hidden relative" style="height:620px">
+      <main class="pt-20 page-slot" data-scroll="end" aria-hidden="true" inert></main>
+      <div class="absolute inset-0 z-50 flex items-center justify-center p-6">
+        <div class="absolute inset-0 modal-scrim"></div>
+        <div role="dialog" aria-modal="true" aria-labelledby="t2" class="glass-modal w-full max-w-xl rounded-3xl shadow-2xl shadow-black/30 overflow-hidden relative">
+          <div class="px-10 pt-10 pb-6">
+            <div class="flex justify-between items-start mb-2 gap-3">
+              <h1 id="t2" class="font-headline text-2xl font-extrabold text-accent tracking-tight">Check a File</h1>
+              <button type="button" aria-label="Close" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full hover:bg-surface-container-high active:scale-95 transition-all focus-ring"><svg viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" class="text-secondary" aria-hidden="true"><path d="m249-207-42-42 231-231-231-231 42-42 231 231 231-231 42 42-231 231 231 231-42 42-231-231-231 231Z"/></svg></button>
+            </div>
+            <p class="text-on-surface-variant font-medium">Mirall compares the file with every transfer in your Activity Log.</p>
+          </div>
+          <div class="px-10 pb-10 space-y-6">
+            <div class="bg-surface-container-low rounded-xl p-4 flex items-center gap-4">
+              <div class="w-10 h-10 rounded-full bg-icon-tile flex items-center justify-center text-on-icon-tile shrink-0"><svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M319-250h322v-60H319v60Zm0-170h322v-60H319v60ZM220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h361l219 219v521q0 24-18 42t-42 18H220Zm331-554v-186H220v680h520v-494H551ZM220-820v186-186 680-680Z"/></svg></div>
+              <div class="min-w-0 flex-1">
+                <p class="font-semibold text-accent truncate">report-q3.pdf</p>
+                <p class="text-xs text-on-surface-variant truncate">~/Downloads · 2.3 GB</p>
+                <div class="mt-2 w-60">
+                  <div role="progressbar" aria-label="Checking report-q3.pdf" aria-valuenow="61" aria-valuemin="0" aria-valuemax="100" class="h-1.5 bg-progress-track rounded-full overflow-hidden">
+                    <div class="h-full bg-on-info rounded-full" style="width:61%"></div>
+                  </div>
+                  <p class="text-[10px] text-on-surface-variant mt-1">1.4 GB of 2.3 GB</p>
+                </div>
+              </div>
+            </div>
+            <div class="pt-2 flex gap-4 [&>*]:flex-1">
+              <button type="button" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 focus:outline-none focus-visible:ring-2 bg-surface-control text-on-surface-variant hover:bg-surface-control-hover focus-visible:ring-secondary h-14 px-5 text-lg">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="anno text-sm mt-3"><span class="badge badge-a11y">a11y</span> <code>ProgressBar</code> carries <code>role="progressbar"</code> and its name, with no live region (its own rule: no announcement spam at the progress cadence). Escape and Cancel stop the hash (<code>overlayHashFile</code> takes an abort <code>signal</code>).</p>
+</section>
+
+<!-- STATE 3: identical -->
+<section class="max-w-[1040px] mx-auto px-6 pt-12">
+  <h2 class="anno-h font-headline font-extrabold text-xl">3 — Identical (sender's side)</h2>
+  <div class="anno flex flex-wrap items-center gap-2 mt-2 mb-3 text-sm">
+    <span class="badge badge-proposed">Proposed new</span>
+    <span>The result is one sentence, then the matching events as the feed draws them. The fingerprint block appears only if F-2 (store a SHA-256) is chosen.</span>
+  </div>
+
+  <div class="device-frame max-w-[860px] mx-auto">
+    <span class="traffic-lights" aria-hidden="true"><span class="r"></span><span class="y"></span><span class="g"></span></span>
+    <div class="nav-slot"></div>
+    <div class="bg-surface font-body overflow-hidden relative" style="height:860px">
+      <main class="pt-20 page-slot" data-scroll="end" aria-hidden="true" inert></main>
+      <div class="absolute inset-0 z-50 flex items-center justify-center p-6">
+        <div class="absolute inset-0 modal-scrim"></div>
+        <div role="dialog" aria-modal="true" aria-labelledby="t3" class="glass-modal w-full max-w-xl rounded-3xl shadow-2xl shadow-black/30 overflow-hidden relative">
+          <div class="px-10 pt-10 pb-6">
+            <div class="flex justify-between items-start mb-2 gap-3">
+              <h1 id="t3" class="font-headline text-2xl font-extrabold text-accent tracking-tight">Check a File</h1>
+              <button type="button" aria-label="Close" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full hover:bg-surface-container-high active:scale-95 transition-all focus-ring"><svg viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" class="text-secondary" aria-hidden="true"><path d="m249-207-42-42 231-231-231-231 42-42 231 231 231-231 42 42-231 231 231 231-42 42-231-231-231 231Z"/></svg></button>
+            </div>
+          </div>
+          <div class="px-10 pb-10 space-y-6">
+            <div role="status" class="flex items-start gap-3">
+              <svg viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" class="text-on-success shrink-0 mt-0.5" aria-hidden="true"><path d="m436-347 228-228-42-41-183 183-101-101-44 44 142 143Zm44 266q-140-35-230-162.5T160-523v-238l320-120 320 120v238q0 152-90 279.5T480-81Zm0-62q115-38 187.5-143.5T740-523v-196l-260-98-260 98v196q0 131 72.5 236.5T480-143Zm0-337Z"/></svg>
+              <div class="min-w-0">
+                <p class="font-bold text-on-surface">Identical</p>
+                <p class="text-sm text-on-surface-variant leading-relaxed mt-1"><span class="font-semibold text-accent">report-q3.pdf</span> is exactly the file Lena Vogt downloaded from you.</p>
+              </div>
+            </div>
+
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wide text-secondary mb-2">Matching events</p>
+              <div class="bg-surface-container-low rounded-xl overflow-hidden">
+                <ul>
+                  <li class="px-6 py-4 flex items-start gap-4">
+                    <span aria-hidden="true" class="w-8 h-8 rounded-full bg-progress-track text-accent flex items-center justify-center text-xs font-headline font-bold shrink-0 avatar-recess">LV</span>
+                    <div class="flex-1 min-w-0">
+                      <p class="text-sm text-on-surface-variant"><span class="font-semibold text-accent">Lena Vogt</span> downloaded <span class="font-semibold text-accent">report-q3.pdf</span> from you</p>
+                      <p class="text-xs text-on-surface-variant mt-0.5 truncate">Project Atlas · 2.3 GB</p>
+                    </div>
+                    <span class="text-xs text-on-surface-variant tabular-nums shrink-0 pt-0.5">12/4/2026 14:02</span>
+                  </li>
+                  <li class="px-6 py-4 flex items-start gap-4">
+                    <span aria-hidden="true" class="w-8 h-8 rounded-full bg-progress-track text-accent flex items-center justify-center text-xs font-headline font-bold shrink-0 avatar-recess">MK</span>
+                    <div class="flex-1 min-w-0">
+                      <p class="text-sm text-on-surface-variant"><span class="font-semibold text-accent">Max Keller</span> downloaded <span class="font-semibold text-accent">Q3 report final.pdf</span> from you</p>
+                      <p class="text-xs text-on-surface-variant mt-0.5 truncate">Finance · Board pack · 2.3 GB</p>
+                    </div>
+                    <span class="text-xs text-on-surface-variant tabular-nums shrink-0 pt-0.5">11/28/2026 09:15</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- F-2 only -->
+            <div class="bg-surface-container-low rounded-xl p-4" style="outline:2px dashed #fd9c42; outline-offset:4px">
+              <div class="flex items-center justify-between gap-3">
+                <p class="text-xs font-bold uppercase tracking-wide text-secondary">Fingerprint (SHA-256)</p>
+                <button type="button" class="inline-flex items-center gap-1.5 text-sm font-semibold text-secondary hover:underline focus-ring rounded-lg px-2 py-1">
+                  <svg viewBox="0 -960 960 960" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M300-200q-24 0-42-18t-18-42v-560q0-24 18-42t42-18h440q24 0 42 18t18 42v560q0 24-18 42t-42 18H300Zm0-60h440v-560H300v560ZM180-80q-24 0-42-18t-18-42v-620h60v620h500v60H180Zm120-180v-560 560Z"/></svg>Copy
+                </button>
+              </div>
+              <p class="font-mono text-sm text-on-surface mt-2 break-all leading-relaxed" aria-label="SHA-256 fingerprint">3a7f 0c91 e4b2 58d6 1f03 9bce 77a4 d215 6e80 c3f9 0b5d a1e7 4c26 98fb 2d10 e65a</p>
+              <p class="text-xs text-on-surface-variant mt-2">The other person sees the same value for their copy in Mirall, or with any SHA-256 tool. See state 6.</p>
+            </div>
+
+            <div class="pt-2 flex gap-4 [&>*]:flex-1">
+              <button type="button" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 focus:outline-none focus-visible:ring-2 bg-surface-control text-on-surface-variant hover:bg-surface-control-hover focus-visible:ring-secondary h-14 px-5 text-lg">Check Another File</button>
+              <button type="button" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 focus:outline-none focus-visible:ring-2 bg-primary text-on-primary shadow-lg shadow-primary/10 hover:bg-primary-hover focus-visible:ring-secondary h-14 px-5 text-lg">Done</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="anno text-sm mt-3 space-y-1">
+    <p><span class="badge badge-a11y">a11y</span> The verdict is a <code>role="status"</code> region, announced once when the check ends. The word "Identical" carries the meaning, not the green (<code>verified_user</code> in <code>text-on-success</code>, as <code>VerifiedCheck.tsx</code> uses for "Verified — content hash matches"). The event rows are plain list items with no tab stops, like the feed's.</p>
+    <p><span class="badge badge-proposed">Note</span> The second event shows the hash finds the file under any name or in any space: Max received it renamed, in another space. The footer follows <code>ModalFooter</code>: secondary first, primary last, Enter confirms Done.</p>
+    <p><span class="badge badge-proposed">F-2 only</span> The dashed block. The fingerprint is grouped in fours so it can be read out on a call. <code>CopyButton</code> with <code>showLabel</code> provides the "Copied!" live region.</p>
+  </div>
+</section>
+
+<!-- STATE 4: different -->
+<section class="max-w-[1040px] mx-auto px-6 pt-12">
+  <h2 class="anno-h font-headline font-extrabold text-xl">4 — Different (receiver's side)</h2>
+  <div class="anno flex flex-wrap items-center gap-2 mt-2 mb-3 text-sm">
+    <span class="badge badge-proposed">Proposed new</span>
+    <span>No event has this hash, but a received file had the same name. A <code>Callout tone="warning"</code>, because it describes a condition that holds now.</span>
+  </div>
+
+  <div class="device-frame max-w-[860px] mx-auto">
+    <span class="traffic-lights" aria-hidden="true"><span class="r"></span><span class="y"></span><span class="g"></span></span>
+    <div class="nav-slot"></div>
+    <div class="bg-surface font-body overflow-hidden relative" style="height:620px">
+      <main class="pt-20 page-slot" data-scroll="end" aria-hidden="true" inert></main>
+      <div class="absolute inset-0 z-50 flex items-center justify-center p-6">
+        <div class="absolute inset-0 modal-scrim"></div>
+        <div role="dialog" aria-modal="true" aria-labelledby="t4" class="glass-modal w-full max-w-xl rounded-3xl shadow-2xl shadow-black/30 overflow-hidden relative">
+          <div class="px-10 pt-10 pb-6">
+            <div class="flex justify-between items-start mb-2 gap-3">
+              <h1 id="t4" class="font-headline text-2xl font-extrabold text-accent tracking-tight">Check a File</h1>
+              <button type="button" aria-label="Close" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full hover:bg-surface-container-high active:scale-95 transition-all focus-ring"><svg viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" class="text-secondary" aria-hidden="true"><path d="m249-207-42-42 231-231-231-231 42-42 231 231 231-231 42 42-231 231 231 231-42 42-231-231-231 231Z"/></svg></button>
+            </div>
+          </div>
+          <div class="px-10 pb-10 space-y-6">
+            <div role="status" class="bg-warning-container rounded-xl p-4 flex items-start gap-3">
+              <svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" class="text-on-warning-container shrink-0 mt-0.5" aria-hidden="true"><path d="m40-120 440-760 440 760H40Zm104-60h672L480-760 144-180Zm361.5-65.68q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68ZM454-348h60v-224h-60v224Zm26-122Z"/></svg>
+              <div class="min-w-0">
+                <p class="font-bold text-on-warning-container">This copy is different</p>
+                <div class="text-sm leading-relaxed text-on-warning-container mt-1">It doesn't match the <strong>report-q3.pdf</strong> you downloaded on 12/4/2026. It was changed after it arrived, or it is another file with the same name.</div>
+              </div>
+            </div>
+
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wide text-secondary mb-2">Same name, different content</p>
+              <div class="bg-surface-container-low rounded-xl overflow-hidden">
+                <ul>
+                  <li class="px-6 py-4 flex items-start gap-4">
+                    <span aria-hidden="true" class="w-8 h-8 rounded-full bg-progress-track text-accent flex items-center justify-center text-xs font-headline font-bold shrink-0 avatar-recess">You</span>
+                    <div class="flex-1 min-w-0">
+                      <p class="text-sm text-on-surface-variant">You downloaded <span class="font-semibold text-accent">report-q3.pdf</span></p>
+                      <p class="text-xs text-on-surface-variant mt-0.5 truncate">Project Atlas · Reports · 2.3 GB</p>
+                    </div>
+                    <span class="text-xs text-on-surface-variant tabular-nums shrink-0 pt-0.5">12/4/2026 14:02</span>
+                  </li>
+                </ul>
+              </div>
+              <p class="text-xs text-on-surface-variant mt-2">This copy: 2.4 GB, modified 12/4/2026 16:31.</p>
+            </div>
+
+            <div class="pt-2 flex gap-4 [&>*]:flex-1">
+              <button type="button" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 focus:outline-none focus-visible:ring-2 bg-surface-control text-on-surface-variant hover:bg-surface-control-hover focus-visible:ring-secondary h-14 px-5 text-lg">Check Another File</button>
+              <button type="button" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 focus:outline-none focus-visible:ring-2 bg-primary text-on-primary shadow-lg shadow-primary/10 hover:bg-primary-hover focus-visible:ring-secondary h-14 px-5 text-lg">Done</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="anno text-sm mt-3 space-y-1">
+    <p><span class="badge badge-a11y">a11y</span> Same status region; the title "This copy is different" is the verdict, the amber only reinforces it (<code>Callout</code>: "the words carry the kind, never the colour alone").</p>
+    <p><span class="badge badge-proposed">Note</span> Matching by name is only a hint for finding the original. The verdict comes from the hash alone. No danger styling: nothing is being deleted.</p>
+  </div>
+</section>
+
+<!-- STATE 5: no match -->
+<section class="max-w-[1040px] mx-auto px-6 pt-12">
+  <h2 class="anno-h font-headline font-extrabold text-xl">5 — Not found</h2>
+  <div class="anno flex flex-wrap items-center gap-2 mt-2 mb-3 text-sm">
+    <span class="badge badge-proposed">Proposed new</span>
+    <span>Neither the hash nor the name matches. A <code>Callout tone="note"</code>: nothing is wrong, the log simply has no record of it.</span>
+  </div>
+
+  <div class="device-frame max-w-[860px] mx-auto">
+    <span class="traffic-lights" aria-hidden="true"><span class="r"></span><span class="y"></span><span class="g"></span></span>
+    <div class="nav-slot"></div>
+    <div class="bg-surface font-body overflow-hidden relative" style="height:560px">
+      <main class="pt-20 page-slot" data-scroll="end" aria-hidden="true" inert></main>
+      <div class="absolute inset-0 z-50 flex items-center justify-center p-6">
+        <div class="absolute inset-0 modal-scrim"></div>
+        <div role="dialog" aria-modal="true" aria-labelledby="t5" class="glass-modal w-full max-w-xl rounded-3xl shadow-2xl shadow-black/30 overflow-hidden relative">
+          <div class="px-10 pt-10 pb-6">
+            <div class="flex justify-between items-start mb-2 gap-3">
+              <h1 id="t5" class="font-headline text-2xl font-extrabold text-accent tracking-tight">Check a File</h1>
+              <button type="button" aria-label="Close" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full hover:bg-surface-container-high active:scale-95 transition-all focus-ring"><svg viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" class="text-secondary" aria-hidden="true"><path d="m249-207-42-42 231-231-231-231 42-42 231 231 231-231 42 42-231 231 231 231-42 42-231-231-231 231Z"/></svg></button>
+            </div>
+          </div>
+          <div class="px-10 pb-10 space-y-6">
+            <div role="status" class="bg-surface-container-low rounded-xl p-4 flex items-start gap-3">
+              <svg viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" class="text-secondary shrink-0 mt-0.5" aria-hidden="true"><path d="M453-280h60v-240h-60v240Zm50.5-323.2q9.5-9.2 9.5-22.8 0-14.45-9.48-24.22-9.48-9.78-23.5-9.78t-23.52 9.78Q447-640.45 447-626q0 13.6 9.48 22.8 9.48 9.2 23.5 9.2t23.52-9.2ZM480.27-80q-82.74 0-155.5-31.5Q252-143 197.5-197.5t-86-127.34Q80-397.68 80-480.5t31.5-155.66Q143-709 197.5-763t127.34-85.5Q397.68-880 480.5-880t155.66 31.5Q709-817 763-763t85.5 127Q880-563 880-480.27q0 82.74-31.5 155.5Q817-252 763-197.68q-54 54.31-127 86Q563-80 480.27-80Zm.23-60Q622-140 721-239.5t99-241Q820-622 721.19-721T480-820q-141 0-240.5 98.81T140-480q0 141 99.5 240.5t241 99.5Zm-.5-340Z"/></svg>
+              <div class="min-w-0">
+                <p class="font-bold text-on-surface">No transfer of this file found</p>
+                <div class="text-sm leading-relaxed text-on-surface-variant mt-1">The Activity Log keeps events for 90 days. A file sent or received before that, or on another device, can't be checked here.</div>
+              </div>
+            </div>
+            <div class="pt-2 flex gap-4 [&>*]:flex-1">
+              <button type="button" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 focus:outline-none focus-visible:ring-2 bg-surface-control text-on-surface-variant hover:bg-surface-control-hover focus-visible:ring-secondary h-14 px-5 text-lg">Check Another File</button>
+              <button type="button" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 focus:outline-none focus-visible:ring-2 bg-primary text-on-primary shadow-lg shadow-primary/10 hover:bg-primary-hover focus-visible:ring-secondary h-14 px-5 text-lg">Done</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="anno text-sm mt-3"><span class="badge badge-proposed">Note</span> "90 days" is the retention setting from Log Settings, not fixed copy. With recording turned off, this state says so instead.</p>
+</section>
+
+<!-- STATE 6: both sides -->
+<section class="max-w-[1440px] mx-auto px-6 pt-12">
+  <div class="max-w-[1040px] mx-auto">
+    <h2 class="anno-h font-headline font-extrabold text-xl">6 — Sender and receiver compare (F-2)</h2>
+    <div class="anno flex flex-wrap items-center gap-2 mt-2 mb-3 text-sm">
+      <span class="badge badge-proposed">Proposed new</span>
+      <span>Anna shared <code>report-q3.pdf</code>; Lena downloaded it and later moved it out of the share. Each runs <strong>Check a File</strong> on their own copy, on their own computer. Both dialogs show the same SHA-256 fingerprint, so they can read it out on a call or send it by email. Lena pastes Anna's fingerprint and Mirall compares the two, so nobody has to compare 64 characters by eye.</span>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-2 gap-6 mt-4">
+    <!-- Sender -->
+    <div>
+      <p class="anno text-sm font-bold mb-2 text-center">Anna's computer: the sender</p>
+      <div class="device-frame">
+        <span class="traffic-lights" aria-hidden="true"><span class="r"></span><span class="y"></span><span class="g"></span></span>
+        <div class="nav-slot" data-initials="AB"></div>
+        <div class="bg-surface font-body overflow-hidden relative" style="height:1000px">
+          <main class="pt-20 page-slot" data-scroll="end" aria-hidden="true" inert></main>
+          <div class="absolute inset-0 z-50 flex items-center justify-center p-6">
+            <div class="absolute inset-0 modal-scrim"></div>
+            <div role="dialog" aria-modal="true" aria-labelledby="t6a" class="glass-modal w-full max-w-xl rounded-3xl shadow-2xl shadow-black/30 overflow-hidden relative">
+              <div class="px-10 pt-10 pb-6">
+                <div class="flex justify-between items-start mb-2 gap-3">
+                  <h1 id="t6a" class="font-headline text-2xl font-extrabold text-accent tracking-tight">Check a File</h1>
+                  <button type="button" aria-label="Close" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full hover:bg-surface-container-high active:scale-95 transition-all focus-ring"><svg viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" class="text-secondary" aria-hidden="true"><path d="m249-207-42-42 231-231-231-231 42-42 231 231 231-231 42 42-231 231 231 231-42 42-231-231-231 231Z"/></svg></button>
+                </div>
+              </div>
+              <div class="px-10 pb-10 space-y-6">
+                <div role="status" class="flex items-start gap-3">
+                  <svg viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" class="text-on-success shrink-0 mt-0.5" aria-hidden="true"><path d="m436-347 228-228-42-41-183 183-101-101-44 44 142 143Zm44 266q-140-35-230-162.5T160-523v-238l320-120 320 120v238q0 152-90 279.5T480-81Zm0-62q115-38 187.5-143.5T740-523v-196l-260-98-260 98v196q0 131 72.5 236.5T480-143Zm0-337Z"/></svg>
+                  <div class="min-w-0">
+                    <p class="font-bold text-on-surface">Identical</p>
+                    <p class="text-sm text-on-surface-variant leading-relaxed mt-1"><span class="font-semibold text-accent">report-q3.pdf</span> is exactly the file you shared in Project Atlas.</p>
+                  </div>
+                </div>
+
+                <div>
+                  <p class="text-xs font-bold uppercase tracking-wide text-secondary mb-2">Matching events</p>
+                  <div class="bg-surface-container-low rounded-xl overflow-hidden">
+                    <ul>
+                      <li class="px-6 py-4 flex items-start gap-4">
+                        <span aria-hidden="true" class="w-8 h-8 rounded-full bg-progress-track text-accent flex items-center justify-center text-xs font-headline font-bold shrink-0 avatar-recess">LV</span>
+                        <div class="flex-1 min-w-0">
+                          <p class="text-sm text-on-surface-variant"><span class="font-semibold text-accent">Lena Vogt</span> downloaded <span class="font-semibold text-accent">report-q3.pdf</span> from you</p>
+                          <p class="text-xs text-on-surface-variant mt-0.5 truncate">Project Atlas · 2.3 GB</p>
+                        </div>
+                        <span class="text-xs text-on-surface-variant tabular-nums shrink-0 pt-0.5">12/4/2026 14:02</span>
+                      </li>
+                      <li class="px-6 py-4 flex items-start gap-4">
+                        <span aria-hidden="true" class="w-8 h-8 rounded-full bg-progress-track text-accent flex items-center justify-center text-xs font-headline font-bold shrink-0 avatar-recess">You</span>
+                        <div class="flex-1 min-w-0">
+                          <p class="text-sm text-on-surface-variant">You shared <span class="font-semibold text-accent">report-q3.pdf</span></p>
+                          <p class="text-xs text-on-surface-variant mt-0.5 truncate">Project Atlas · 2.3 GB</p>
+                        </div>
+                        <span class="text-xs text-on-surface-variant tabular-nums shrink-0 pt-0.5">12/4/2026 13:40</span>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+
+                <div class="bg-surface-container-low rounded-xl p-4">
+                  <div class="flex items-center justify-between gap-3">
+                    <p class="text-xs font-bold uppercase tracking-wide text-secondary">Fingerprint (SHA-256)</p>
+                    <button type="button" class="inline-flex items-center gap-1.5 text-sm font-semibold text-secondary hover:underline focus-ring rounded-lg px-2 py-1">
+                      <svg viewBox="0 -960 960 960" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M300-200q-24 0-42-18t-18-42v-560q0-24 18-42t42-18h440q24 0 42 18t18 42v560q0 24-18 42t-42 18H300Zm0-60h440v-560H300v560ZM180-80q-24 0-42-18t-18-42v-620h60v620h500v60H180Zm120-180v-560 560Z"/></svg>Copy
+                    </button>
+                  </div>
+                  <p class="fp font-mono text-sm text-on-surface mt-2 break-all leading-relaxed" aria-label="SHA-256 fingerprint">3a7f 0c91 e4b2 58d6 1f03 9bce 77a4 d215 6e80 c3f9 0b5d a1e7 4c26 98fb 2d10 e65a</p>
+                  <p class="text-xs text-on-surface-variant mt-2">Send this to the person who has the other copy. Their Mirall shows the same value for an identical file.</p>
+                </div>
+
+                <div class="pt-2 flex gap-4 [&>*]:flex-1">
+                  <button type="button" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 focus:outline-none focus-visible:ring-2 bg-surface-control text-on-surface-variant hover:bg-surface-control-hover focus-visible:ring-secondary h-14 px-5 text-lg">Check Another File</button>
+                  <button type="button" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 focus:outline-none focus-visible:ring-2 bg-primary text-on-primary shadow-lg shadow-primary/10 hover:bg-primary-hover focus-visible:ring-secondary h-14 px-5 text-lg">Done</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Receiver -->
+    <div>
+      <p class="anno text-sm font-bold mb-2 text-center">Lena's computer: the receiver</p>
+      <div class="device-frame">
+        <span class="traffic-lights" aria-hidden="true"><span class="r"></span><span class="y"></span><span class="g"></span></span>
+        <div class="nav-slot" data-initials="LV"></div>
+        <div class="bg-surface font-body overflow-hidden relative" style="height:1000px">
+          <main class="pt-20 page-slot" data-scroll="end" aria-hidden="true" inert></main>
+          <div class="absolute inset-0 z-50 flex items-center justify-center p-6">
+            <div class="absolute inset-0 modal-scrim"></div>
+            <div role="dialog" aria-modal="true" aria-labelledby="t6b" class="glass-modal w-full max-w-xl rounded-3xl shadow-2xl shadow-black/30 overflow-hidden relative">
+              <div class="px-10 pt-10 pb-6">
+                <div class="flex justify-between items-start mb-2 gap-3">
+                  <h1 id="t6b" class="font-headline text-2xl font-extrabold text-accent tracking-tight">Check a File</h1>
+                  <button type="button" aria-label="Close" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full hover:bg-surface-container-high active:scale-95 transition-all focus-ring"><svg viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" class="text-secondary" aria-hidden="true"><path d="m249-207-42-42 231-231-231-231 42-42 231 231 231-231 42 42-231 231 231 231-42 42-231-231-231 231Z"/></svg></button>
+                </div>
+              </div>
+              <div class="px-10 pb-10 space-y-6">
+                <div role="status" class="flex items-start gap-3">
+                  <svg viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" class="text-on-success shrink-0 mt-0.5" aria-hidden="true"><path d="m436-347 228-228-42-41-183 183-101-101-44 44 142 143Zm44 266q-140-35-230-162.5T160-523v-238l320-120 320 120v238q0 152-90 279.5T480-81Zm0-62q115-38 187.5-143.5T740-523v-196l-260-98-260 98v196q0 131 72.5 236.5T480-143Zm0-337Z"/></svg>
+                  <div class="min-w-0">
+                    <p class="font-bold text-on-surface">Identical</p>
+                    <p class="text-sm text-on-surface-variant leading-relaxed mt-1"><span class="font-semibold text-accent">report-q3.pdf</span> is exactly the file you downloaded from Anna Brandt.</p>
+                  </div>
+                </div>
+
+                <div>
+                  <p class="text-xs font-bold uppercase tracking-wide text-secondary mb-2">Matching events</p>
+                  <div class="bg-surface-container-low rounded-xl overflow-hidden">
+                    <ul>
+                      <li class="px-6 py-4 flex items-start gap-4">
+                        <span aria-hidden="true" class="w-8 h-8 rounded-full bg-progress-track text-accent flex items-center justify-center text-xs font-headline font-bold shrink-0 avatar-recess">You</span>
+                        <div class="flex-1 min-w-0">
+                          <p class="text-sm text-on-surface-variant">You downloaded <span class="font-semibold text-accent">report-q3.pdf</span></p>
+                          <p class="text-xs text-on-surface-variant mt-0.5 truncate">Project Atlas · Reports · 2.3 GB</p>
+                        </div>
+                        <span class="text-xs text-on-surface-variant tabular-nums shrink-0 pt-0.5">12/4/2026 14:02</span>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+
+                <div class="bg-surface-container-low rounded-xl p-4">
+                  <div class="flex items-center justify-between gap-3">
+                    <p class="text-xs font-bold uppercase tracking-wide text-secondary">Fingerprint (SHA-256)</p>
+                    <button type="button" class="inline-flex items-center gap-1.5 text-sm font-semibold text-secondary hover:underline focus-ring rounded-lg px-2 py-1">
+                      <svg viewBox="0 -960 960 960" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M300-200q-24 0-42-18t-18-42v-560q0-24 18-42t42-18h440q24 0 42 18t18 42v560q0 24-18 42t-42 18H300Zm0-60h440v-560H300v560ZM180-80q-24 0-42-18t-18-42v-620h60v620h500v60H180Zm120-180v-560 560Z"/></svg>Copy
+                    </button>
+                  </div>
+                  <p class="fp font-mono text-sm text-on-surface mt-2 break-all leading-relaxed" aria-label="SHA-256 fingerprint">3a7f 0c91 e4b2 58d6 1f03 9bce 77a4 d215 6e80 c3f9 0b5d a1e7 4c26 98fb 2d10 e65a</p>
+                </div>
+
+                <!-- TextField (mono) + a status line under it -->
+                <div class="space-y-3">
+                  <label for="paste-fp" class="font-headline text-sm font-bold text-accent px-1">Compare with a fingerprint</label>
+                  <input id="paste-fp" aria-describedby="paste-fp-status" value="3a7f0c91e4b258d61f039bce77a4d2156e80c3f90b5da1e74c2698fb2d10e65a" class="w-full bg-surface-container-low border-none focus-ring rounded-xl px-6 py-4 text-accent font-medium placeholder:text-on-surface-variant transition-all font-mono text-sm" placeholder="Paste the fingerprint you were sent" />
+                  <p id="paste-fp-status" role="status" class="text-xs text-on-surface-variant px-1 flex items-center gap-1.5">
+                    <svg viewBox="0 -960 960 960" width="16" height="16" fill="currentColor" class="text-on-success shrink-0" aria-hidden="true"><path d="M378-246 154-470l43-43 181 181 384-384 43 43-427 427Z"/></svg>
+                    Matches this file's fingerprint.
+                  </p>
+                </div>
+
+                <div class="pt-2 flex gap-4 [&>*]:flex-1">
+                  <button type="button" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 focus:outline-none focus-visible:ring-2 bg-surface-control text-on-surface-variant hover:bg-surface-control-hover focus-visible:ring-secondary h-14 px-5 text-lg">Check Another File</button>
+                  <button type="button" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 focus:outline-none focus-visible:ring-2 bg-primary text-on-primary shadow-lg shadow-primary/10 hover:bg-primary-hover focus-visible:ring-secondary h-14 px-5 text-lg">Done</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-[1040px] mx-auto anno text-sm mt-4 space-y-1">
+    <p><span class="badge badge-proposed">How it works</span> Each side works out the fingerprint from its own copy, during the same read as Mirall's own hash. Nothing extra is sent between the two computers, and the fingerprint appears only in the dialog of whoever runs the check.</p>
+    <p><span class="badge badge-proposed">Paste</span> Spaces and upper or lower case don't matter. If the pasted value differs: <em>"Doesn't match this file's fingerprint. Check that the whole value was pasted."</em> in the error style (<code>InlineError</code>). A value that isn't 64 hex characters is rejected before it is compared.</p>
+    <p><span class="badge badge-proposed">Outside Mirall</span> Anyone without Mirall can check the same value: <code>shasum -a 256 report-q3.pdf</code> on macOS, <code>Get-FileHash report-q3.pdf</code> on Windows, <code>sha256sum report-q3.pdf</code> on Linux.</p>
+    <p><span class="badge badge-a11y">a11y</span> The paste field is a labelled <code>TextField</code> (<code>mono</code>). Its result is a <code>role="status"</code> line linked with <code>aria-describedby</code>, and it says "Matches" in words, with the check icon as decoration. The fingerprint has an accessible name, so a screen reader reads the value as one item.</p>
+    <p><span class="badge badge-proposed">Open question</span> If Anna no longer has the original, she can't run a check, and her fingerprint is gone with the file. Lena's check on its own still proves her copy is identical to what Anna sent, because her receipt holds the hash that was verified on arrival. To also give Anna the fingerprint without the file, Mirall would have to save it when the file is shared and show it on that event, which needs a new place to show it. Proposed as F-5.</p>
+  </div>
+</section>
+
+<!-- Rejected -->
+<section class="max-w-[1040px] mx-auto px-6 pt-12">
+  <h2 class="anno-h font-headline font-extrabold text-xl">Rejected alternatives</h2>
+  <div class="anno rounded-2xl p-5 mt-3 text-sm" style="background:var(--color-surface-container-lowest)">
+    <ul class="list-disc pl-5 space-y-2">
+      <li><strong>A hash column or a "Verify" button on every file row.</strong> It adds noise to the screen everyone uses, and it fails exactly the case the customer asked about: the file is no longer in a share, so there is no row.</li>
+      <li><strong>A "Check" button on each Activity Log event.</strong> The feed's rows are deliberately non-interactive <code>li</code>s. A button on each would add a tab stop per event in a 90-day log, and the user would first have to find the right event. Searching by hash finds it for them.</li>
+      <li><strong>Showing Mirall's own BLAKE2b hash as the fingerprint.</strong> No standard tool reproduces it (it hashes a <code>0x00</code> byte and the size before the content), so it would look checkable without being checkable: the "data the user can't act on" anti-pattern. If F-2 is declined, the dialog shows no fingerprint at all.</li>
+      <li><strong>A "Check a file" row on the Activity Log screen</strong> (first draft). It sat at the same level as Log Settings, which is too prominent for an edge case. One level deeper, beside Export, it is where someone doing an audit will look, and nobody else sees it.</li>
+      <li><strong>A "Check a File" entry on the home or space screens.</strong> It is an audit task. It belongs where auditors already look, and keeping it there leaves the everyday screens unchanged.</li>
+    </ul>
+  </div>
+</section>
+
+<script>
+  const nav = document.getElementById('topnav').innerHTML
+  document.querySelectorAll('.nav-slot').forEach((el) => { el.outerHTML = nav.replace('>AB<', '>' + (el.dataset.initials || 'AB') + '<') })
+  const page = document.getElementById('activity-page').innerHTML
+  document.querySelectorAll('.page-slot').forEach((el, i) => {
+    el.innerHTML = page.replaceAll('SLOT', String(i))
+    const pane = el.firstElementChild
+    // Shown scrolled to its end: the pane anchors its content to the bottom edge.
+    if (el.dataset.scroll === 'end') {
+      pane.style.display = 'flex'
+      pane.style.flexDirection = 'column'
+      pane.style.justifyContent = 'flex-end'
+      pane.style.height = (el.parentElement.clientHeight || 620) - 80 + 'px'
+    }
+    if (el.dataset.highlight) {
+      const r = el.querySelector('.check-row'); r.style.outline = '2px dashed #fd9c42'; r.style.outlineOffset = '8px'; r.style.borderRadius = '12px'
+    }
+  })
+
+  const toggle = document.getElementById('theme-toggle')
+  toggle.addEventListener('click', () => {
+    const dark = document.documentElement.classList.toggle('dark')
+    document.body.classList.toggle('dark', dark)
+    toggle.setAttribute('aria-pressed', String(dark))
+  })
+</script>
+
+</body>
+</html>

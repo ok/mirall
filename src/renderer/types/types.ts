@@ -214,6 +214,6 @@ export type {
   OwnedMountStatus, OwnedFolderMount, ForeignMountStatus, ForeignFolderMount,
   MountValidationResult, ScanPreview,
   CanaryState, CanaryResult,
-  AuditCategory, AuditSpaceRef, AuditEntry, AuditPage, AuditConfig, AuditStats, AuditActorRef,
+  AuditCategory, AuditSpaceRef, AuditEntry, AuditPage, AuditConfig, AuditStats, AuditActorRef, FileCheckResult, FileCheckProgress,
   StorageInfo, SpaceStorageUsage, SpaceRecord,
 } from '../../shared/contract/responses.js'

@@ -212,6 +212,7 @@ These drive the real *filesystem → watcher → publish → replicate → mater
 | s115 | `s115-activity-log-network.mjs` | The Network category chip is targetable by name / role / pressed state, an empty network log reads as good news, Clear all restores the list, all six chips are reachable, Network status cross-links in pre-filtered. |
 | s125 | `s125-activity-log-folder-download.mjs` | A download out of a folder share appears in the Activity Log as a Files row that names the folder as well as the space. |
 | s132 | `s132-activity-log-settings-parity.mjs` | The Account screen and the Activity Log settings screen report the same event count and recording state, from one store entry. |
+| s205 | `s205-check-a-file.mjs` | Two peers: after a transfer, the receiver checks its moved and renamed copy and the sender its original; both read Identical with the same SHA-256 fingerprint; a pasted fingerprint matches or not; an edited copy is different, an unrelated file not found. |
 | s128 | `s128-localized-errors.mjs` | In German, a malformed and an expired invite are rejected in German — the worker's code rendered through the errors catalog, never its English message. |
 ---
 

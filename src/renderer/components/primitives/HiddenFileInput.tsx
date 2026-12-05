@@ -6,13 +6,13 @@ import { forwardRef } from 'react'
  * The value is cleared on every change so that picking the same file twice in a row still fires —
  * without it the second pick is a no-op, because the input's value has not changed.
  */
-const HiddenFileInput = forwardRef<HTMLInputElement, { onFiles: (files: File[]) => void }>(
-  function HiddenFileInput({ onFiles }, ref) {
+const HiddenFileInput = forwardRef<HTMLInputElement, { onFiles: (files: File[]) => void; multiple?: boolean }>(
+  function HiddenFileInput({ onFiles, multiple = true }, ref) {
     return (
       <input
         ref={ref}
         type="file"
-        multiple
+        multiple={multiple}
         className="hidden"
         onChange={(e) => {
           const list = Array.from(e.target.files ?? [])

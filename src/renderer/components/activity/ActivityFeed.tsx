@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import Icon from '../primitives/Icon.js'
 import Button from '../primitives/Button.js'
 import InlineError from '../primitives/InlineError.js'
+import { formatDateTime } from '../../format/utils.js'
 import { actorInitials, avatarKind, denialReasonKey, metaParts, rowBadge, sentenceKey, sentenceValues, sentinelValues, splitSentence, systemIcon } from '../../model/audit-row.js'
 import type { AuditEntry } from '../../types/types.js'
 import type { emptyStateFor, groupByDay } from '../../model/audit-row.js'
@@ -10,7 +11,8 @@ function timeOf(ts: number): string {
   return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
-function AuditRow({ entry }: { entry: AuditEntry }) {
+// `withDate`: a row shown outside the feed has no day heading above it, so it carries its own date.
+export function AuditRow({ entry, withDate = false }: { entry: AuditEntry; withDate?: boolean }) {
   const { t, i18n } = useTranslation()
   const badge = rowBadge(entry)
   // The reason trails the row's own context (space, totals): "DENIED" says something was refused,
@@ -58,7 +60,7 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
         </div>
         {meta && <p className="text-xs text-on-surface-variant mt-0.5 truncate">{meta}</p>}
       </div>
-      <span className="text-xs text-on-surface-variant tabular-nums shrink-0 pt-0.5">{timeOf(entry.ts)}</span>
+      <span className="text-xs text-on-surface-variant tabular-nums shrink-0 pt-0.5">{withDate ? formatDateTime(entry.ts) : timeOf(entry.ts)}</span>
     </li>
   )
 }
