@@ -13,6 +13,10 @@ changes do not appear here.
 
 ### Added
 
+- **Check that a file is identical to one that was sent or received.**
+  Activity Log settings → Check a File compares a file on your computer
+  with your transfers, even after it left the space, and shows a SHA-256
+  fingerprint the other person can compare with their copy.
 - **An organization can have its managed computers send their activity to
   it.** Mirall shows when this is on and to whom, in Activity Log settings
   and on the Organization page. Only what happened and when is sent; the

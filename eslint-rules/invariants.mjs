@@ -144,6 +144,12 @@ export const swallowedRejectionExemptions = Object.freeze({
       'useFiles > refresh > useCallback: refetchQuery<LooseFileListing>(\'files:list\', { spaceId }, filesScopes(spaceId)).',
     ],
   },
+  'src/renderer/hooks/useFileCheck.ts': {
+    why: 'Cancelling a file check the dialog has already closed or replaced; the hook ignores its result.',
+    sites: [
+      'useFileCheck > cancelRunning > useCallback: request(\'audit:cancel-check\', { checkId }).catch(() => undefined)',
+    ],
+  },
   'src/renderer/hooks/useFolderMount.ts': {
     why: 'Cancelling a folder scan preview; the screen has already left the preview and ignores its result.',
     sites: [

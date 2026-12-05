@@ -12,6 +12,7 @@ import ActionRow, { ROW_GROUP } from '../../components/layout/ActionRow.js'
 import AuditRecordingCard from './AuditRecordingCard.js'
 import SectionHeading from '../../components/layout/SectionHeading.js'
 import Button from '../../components/primitives/Button.js'
+import CheckFileSection from './CheckFileSection.js'
 import { useErrorText } from '../../hooks/useErrorText.js'
 import { useRunAction } from '../../hooks/useRunAction.js'
 import { MANAGED_SCOPES } from '../../store/scopes.js'
@@ -124,6 +125,8 @@ export default function ActivityLogSettings({ onBack, onOpenLog }: ActivityLogSe
             </div>
             {status && <p role="status" aria-live="polite" className="mt-3 text-xs text-on-surface-variant">{status}</p>}
           </section>
+
+          <CheckFileSection config={config} />
 
           <section>
             <SectionHeading>{t('activityLogSettings.delete')}</SectionHeading>
