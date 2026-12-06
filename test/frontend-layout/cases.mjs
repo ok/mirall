@@ -1,6 +1,9 @@
 // One row per harness. Adding a harness is one row plus one entry .tsx: the HTML, the bundle and
 // the npm script all follow from here. The HTML used to be 19 committed files that differed only
 // in <title> and the bundle src.
+// A 1x1 PNG, for the harnesses whose canned worker hands out an avatar.
+const PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+
 export const CASES = [
   {
     name: "approval",
@@ -21,7 +24,13 @@ export const CASES = [
       delayTypes: ['space:deny-member'],`,
   },
   // Mounts every avatar the app draws and sweeps for one that is not recessed.
-  { name: "avatars", title: "Mirall avatar recess harness" },
+  // The Activity Log reads its faces from the profile and the space roster, so both carry one here.
+  {
+    name: "avatars",
+    title: "Mirall avatar recess harness",
+    cfg: `      profile: { displayName: 'You', avatar: '${PIXEL}', personKey: 'self', deviceKey: 'self', orgKey: null },
+      members: [{ publicKey: 'owner-pk-0000000000000000000000000000000000000000000000000000000000', displayName: 'Vhinz', avatar: '${PIXEL}' }],`,
+  },
   // This one sweeps computed box-shadows in both themes.
   { name: "darkshadow", title: "Mirall dark-mode chrome shadow harness" },
   // This one compares computed backgrounds against token probes in both themes.

@@ -68,9 +68,9 @@
       case 'share:list-files': return listing((window.__HARNESS_CFG && window.__HARNESS_CFG.shareFiles) || files)
       case 'share:folder-info': return folderInfo()
       case 'spaces:list': return (window.__HARNESS_CFG && window.__HARNESS_CFG.spaces) || [space]
-      case 'space:members': return members
+      case 'space:members': return (window.__HARNESS_CFG && window.__HARNESS_CFG.members) || members
       case 'space:mirrors': return (window.__HARNESS_CFG && window.__HARNESS_CFG.mirrors) || []
-      case 'profile:get': return profile
+      case 'profile:get': return (window.__HARNESS_CFG && window.__HARNESS_CFG.profile) || profile
       case 'members:online': return [OWNER_PK, SELF_PK]
       case 'members:reach': return (window.__HARNESS_CFG && window.__HARNESS_CFG.reach) || { members: {} }
       case 'foreign-folder:get': return foreignMount
