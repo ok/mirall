@@ -2,7 +2,9 @@
 // worker's audit modules.
 //
 // Every field it reads is snapshotted in the record itself — nothing here joins against live
-// state, because a row routinely outlives the space, share or peer it describes.
+// state, because a row routinely outlives the space, share or peer it describes. The one exception
+// is the actor's face: the record carries none, so the caller hands in the live profile and roster,
+// and a face that is gone falls back to the initials.
 import { formatDuration } from './connectivity.js'
 import { formatSize } from '../format/bytes.js'
 import { RELAY_MODES } from '../../shared/contract/relay-apply.js'
@@ -36,6 +38,21 @@ export function avatarKind(entry) {
   if (!entry.actor || entry.actor.type === 'system') return 'system'
   if (entry.actor.type === 'self') return 'self'
   return 'peer'
+}
+
+// The image for the row's avatar disc, or null for the initials / "You" fallback. A peer's face is
+// read from the CURRENT roster of the row's own space, so it shows only while that peer is still a
+// member there with an avatar set.
+/**
+ * @param {AuditEntry} entry
+ * @param {{ selfAvatar: string | null, members: readonly { publicKey: string, avatar?: string | null }[] }} live
+ * @returns {string | null}
+ */
+export function actorAvatar(entry, { selfAvatar, members }) {
+  const kind = avatarKind(entry)
+  if (kind === 'self') return selfAvatar || null
+  if (kind !== 'peer' || !entry.actor?.key) return null
+  return members.find((m) => m.publicKey === entry.actor?.key)?.avatar || null
 }
 
 /** @param {AuditEntry} entry */

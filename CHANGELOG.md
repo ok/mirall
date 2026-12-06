@@ -29,6 +29,9 @@ changes do not appear here.
   longer holds up everything else Mirall does until the pass is done.
 - **Windows lists Zsapping Software as Mirall's publisher.** It shows when
   you install, in Settings → Apps and in Mirall's file properties.
+- **The Activity Log shows people's pictures.** Your own rows show your
+  profile picture, and a member's rows show theirs while they are still in
+  the space; everyone else keeps their initials.
 
 ### Fixed
 

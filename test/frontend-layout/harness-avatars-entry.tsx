@@ -2,8 +2,8 @@
 // The recess is what makes a face read as the same object on every screen, so it is a property of
 // the AVATAR rather than of any one screen: this mounts the primitive in all nine shapes plus the
 // real hosts that surround it differently — a member row with a presence dot overlaid, the top bar
-// with its status ring, the Activity Log's actor disc (an avatar in everything but the primitive)
-// and the first-run picker, which is how an avatar is CHOSEN.
+// with its status ring, the Activity Log's actor disc (initials on a peer row, your own face on a
+// self row) and the first-run picker, which is how an avatar is CHOSEN.
 //
 // The sweep at the end is the part that catches a screen nobody thought of: every round disc in
 // the tree big enough to be an avatar and carrying an image is expected to be recessed, so a new
@@ -81,6 +81,16 @@ const ENTRY: AuditEntry = {
   search: '',
 }
 
+// The canned worker (cases.mjs) gives the profile and the space's owner a face: the peer row above
+// has none and keeps its initials, these two draw the primitive.
+const SELF_ENTRY: AuditEntry = { ...ENTRY, seq: 2, actor: { type: 'self', key: null, name: null } }
+const MEMBER_ENTRY: AuditEntry = {
+  ...ENTRY,
+  seq: 3,
+  actor: { type: 'peer', key: 'owner-pk-0000000000000000000000000000000000000000000000000000000000', name: 'Vhinz' },
+  space: { id: 'space1', name: 'Aurora' },
+}
+
 const noop = () => {}
 const noopAsync = async () => {}
 
@@ -114,8 +124,8 @@ createRoot(document.getElementById('root') as HTMLElement).render(
       </div>
       <div data-probe="activity" className="bg-surface-container-low rounded-xl">
         <ActivityFeed
-          groups={groupByDay([ENTRY])}
-          entries={[ENTRY]}
+          groups={groupByDay([ENTRY, SELF_ENTRY, MEMBER_ENTRY])}
+          entries={[ENTRY, SELF_ENTRY, MEMBER_ENTRY]}
           loading={false}
           loadingMore={false}
           error={null}
@@ -185,6 +195,8 @@ const PROBES: { where: string; selector: string }[] = [
   { where: 'member row', selector: '[data-probe="member"] img' },
   { where: 'top bar', selector: '[data-probe="topnav"] img' },
   { where: 'activity log actor', selector: '[data-probe="activity"] li > span:first-child' },
+  { where: 'activity log own face', selector: '[data-probe="activity"] li:nth-child(2) img' },
+  { where: 'activity log member face', selector: '[data-probe="activity"] li:nth-child(3) img' },
   { where: 'first-run picker', selector: '[data-probe="onboarding"] button[aria-label] > :first-child' },
 ]
 

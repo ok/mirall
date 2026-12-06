@@ -1,6 +1,6 @@
 import test from 'brittle'
 import {
-  actorInitials, actorLabel, avatarKind, dayKey, denialReasonKey, formatBytes, formatCount,
+  actorAvatar, actorInitials, actorLabel, avatarKind, dayKey, denialReasonKey, formatBytes, formatCount,
   groupByDay, isSystemRow, metaParts, rowBadge, sentenceKey, sentenceValues,
   splitSentence, sentinelValues, systemIcon, emptyStateFor, searchKindsFor, FIELD_SENTINEL, SENTENCE_FIELDS,
 } from '../../src/renderer/model/audit-row.js'
@@ -90,6 +90,20 @@ test('REGRESSION (FIX-2): an own action renders as "You", never a bare "?" avata
   const bare = row({ actor: { type: 'self', key: null, name: null } })
   t.is(avatarKind(bare), 'self')
   t.is(actorInitials(bare), null)
+})
+
+test('the actor face is the own avatar, or a peer\'s while the row\'s space still lists one', (t) => {
+  const members = [{ publicKey: 'aa', avatar: 'data:anna' }, { publicKey: 'bb', avatar: null }]
+  const live = { selfAvatar: 'data:me', members }
+
+  t.is(actorAvatar(row({ actor: { type: 'self', key: null, name: null } }), live), 'data:me', 'own rows show the profile avatar')
+  t.is(actorAvatar(row({ actor: { type: 'self', key: null, name: null } }), { ...live, selfAvatar: null }), null, 'no own avatar: the "You" disc')
+  t.is(actorAvatar(row(), live), 'data:anna', 'a current member with an avatar shows it')
+  t.is(actorAvatar(row({ actor: { type: 'peer', key: 'bb', name: 'Ben' } }), live), null, 'a member without one falls back to initials')
+  t.is(actorAvatar(row({ actor: { type: 'peer', key: 'cc', name: 'Cleo' } }), live), null, 'a peer no longer in the roster falls back')
+  t.is(actorAvatar(row({ actor: { type: 'peer', key: null, name: null } }), live), null, 'an unknown peer never matches')
+  t.is(actorAvatar(row({ actor: { type: 'system', key: null, name: null } }), live), null, 'the app itself keeps its icon')
+  t.is(actorAvatar(row({ actor: null }), live), null)
 })
 
 test('avatar kind separates self, peer and system', (t) => {

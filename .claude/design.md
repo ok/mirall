@@ -953,8 +953,10 @@ The overlay is an `::after` because an inset shadow on an `<img>` is painted *un
 content and is never seen; that is also why an image avatar is wrapped in a span, which then carries
 the box, the ring and the caller's `className`. `MemberCard`'s presence dot is positioned against
 that box, so the wrapper is pinned there too. The Activity Log's actor disc
-(`activity/ActivityFeed.tsx`) is an avatar in everything but the primitive — it carries an icon or
-initials rather than a face — so it wears the same fill and the same class by hand. Pinned by
+(`activity/ActivityFeed.tsx`) is the primitive when the actor has a face — your own profile avatar,
+or a peer's while the row's space still lists them with one (`actorAvatar` in `model/audit-row.js`)
+— and otherwise an avatar in everything but the primitive: it carries an icon, "You" or initials,
+so it wears the same fill and the same class by hand. Pinned by
 `npm run test:layout:case -- avatars`, which mounts the primitive in all nine shapes plus the real
 hosts and sweeps the tree for a round, avatar-sized disc that is not recessed.
 

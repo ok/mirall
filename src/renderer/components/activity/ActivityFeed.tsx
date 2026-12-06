@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next'
 import Icon from '../primitives/Icon.js'
 import Button from '../primitives/Button.js'
 import InlineError from '../primitives/InlineError.js'
+import Avatar from '../primitives/Avatar.js'
+import { useActorAvatar } from '../../hooks/useActorAvatar.js'
 import { formatDateTime } from '../../format/utils.js'
 import { actorInitials, avatarKind, denialReasonKey, metaParts, rowBadge, sentenceKey, sentenceValues, sentinelValues, splitSentence, systemIcon } from '../../model/audit-row.js'
 import type { AuditEntry } from '../../types/types.js'
@@ -23,20 +25,26 @@ export function AuditRow({ entry, withDate = false }: { entry: AuditEntry; withD
     ...(reasonKey ? [t(reasonKey)] : []),
   ].join(' · ')
   const avatar = avatarKind(entry)
+  const face = useActorAvatar(entry)
   const badgeClasses = badge?.tone === 'error'
     ? 'bg-error-container text-on-error-container'
     : 'bg-surface-container-highest text-on-surface-variant'
 
   return (
     <li className="px-6 py-4 flex items-start gap-4 hover:bg-surface-container-high/50 transition-colors">
-      {/* The actor disc is an avatar in everything but the primitive — it carries an icon or
-          initials rather than a face — so it wears the same hover-proof fill and the same recess. */}
-      <span
-        aria-hidden="true"
-        className="w-8 h-8 rounded-full bg-progress-track text-accent flex items-center justify-center text-xs font-headline font-bold shrink-0 avatar-recess"
-      >
-        {avatar === 'system' ? <Icon name={systemIcon(entry)} size={16} /> : avatar === 'self' ? t('activityLog.actorSelf') : actorInitials(entry)}
-      </span>
+      {/* A face when there is one; otherwise the disc is an avatar in everything but the primitive
+          — it carries an icon, "You" or initials — so it wears the same hover-proof fill and the
+          same recess. Either way it is decorative: the sentence beside it names the actor. */}
+      {face ? (
+        <Avatar src={face} size="sm" className="shrink-0" decorative />
+      ) : (
+        <span
+          aria-hidden="true"
+          className="w-8 h-8 rounded-full bg-progress-track text-accent flex items-center justify-center text-xs font-headline font-bold shrink-0 avatar-recess"
+        >
+          {avatar === 'system' ? <Icon name={systemIcon(entry)} size={16} /> : avatar === 'self' ? t('activityLog.actorSelf') : actorInitials(entry)}
+        </span>
+      )}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           {/* Entity names get weight + accent (the app's in-body emphasis; a fill would collide with
