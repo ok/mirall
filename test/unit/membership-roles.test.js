@@ -45,7 +45,7 @@ test('the creator is the owner with no record saying so', (t) => {
 
 test('a creator who left is not listed as an owner', (t) => {
   const r = fold(space({ [A]: rec() }, { active: false, memberSeq: 99 }))
-  t.alike(sorted(r.owners), [])
+  t.absent(r.owners.has(C))
   t.alike(sorted(r.members), [A])
 })
 
@@ -326,4 +326,114 @@ test('the fold names the joinings each peer is vouched for', (t) => {
   t.alike([...r.vouchedJoinings.get(A)], ['j1'])
   t.alike([...r.vouchedJoinings.get(B)].map(String).sort(), ['j9', 'null'], 'a vouch that names none is listed as null')
   t.absent(r.vouchedJoinings.has(C), 'nobody vouches for the creator')
+})
+
+// A space without an owner (F-9): the creator left and named nobody who still stands.
+const gone = { active: false, memberSeq: 99 }
+
+test('when the creator left, every member is an owner', (t) => {
+  const r = fold(space({ [A]: rec(), [B]: rec(), [D]: rec({ active: false }) }, gone))
+  t.alike(sorted(r.owners), [A, B])
+  t.alike(sorted(r.members), [A, B], 'the member set is what it was')
+})
+
+test('a creator whose record is not read leaves no stand-ins', (t) => {
+  const r = fold({ [A]: rec(), [B]: rec() })
+  t.alike(sorted(r.owners), [], 'unread is not departed')
+})
+
+test('a creator who stepped down with no other owner leaves every member an owner', (t) => {
+  const r = fold(space({ [A]: rec() }, { roles: { [C]: member(50) } }))
+  t.alike(sorted(r.owners), [A])
+})
+
+test('an owner the departed creator named keeps the space to themselves', (t) => {
+  const r = fold(space({ [A]: rec(), [B]: rec() }, { ...gone, roles: { [A]: owner(20) } }))
+  t.alike(sorted(r.owners), [A])
+})
+
+test('when the named owner left too, every member is an owner', (t) => {
+  const r = fold(space({ [A]: rec({ active: false }), [B]: rec(), [D]: rec() }, { ...gone, roles: { [A]: owner(20) } }))
+  t.alike(sorted(r.owners), [B, D])
+})
+
+test('a member the departed creator demoted is not a stand-in', (t) => {
+  const r = fold(space({ [A]: rec(), [B]: rec() }, { ...gone, roles: { [A]: member(20) } }))
+  t.alike(sorted(r.owners), [B])
+})
+
+test('a stand-in who stepped down is not an owner, and one who joins later is', (t) => {
+  const r = fold(space(
+    { [A]: rec({ roles: { [A]: member(5) } }), [B]: rec({ approvals: { [E]: 7 } }), [E]: rec() },
+    gone,
+  ))
+  t.alike(sorted(r.owners), [B, E])
+})
+
+// B is one approval from the creator, E two (through B), whatever their keys.
+const twoDeep = (b = {}, e = {}) => ({
+  [C]: rec({ ...gone, approvals: { [B]: 10 } }),
+  [B]: rec({ approvals: { [E]: 7 }, ...b }),
+  [E]: rec(e),
+})
+
+test('a stand-in removes one further from the creator', (t) => {
+  const r = fold(twoDeep({ removals: { [E]: { seq: 8, cut: cut(3) } } }))
+  t.alike(sorted(r.removed), [E])
+  t.alike(sorted(r.owners), [B])
+  t.alike(sorted(r.members), [B])
+})
+
+test('a stand-in cannot remove or demote one nearer the creator', (t) => {
+  const removal = fold(twoDeep({}, { removals: { [B]: { seq: 4, cut: cut(3) } } }))
+  t.alike(sorted(removal.removed), [])
+  t.alike(sorted(removal.owners), [B, E])
+
+  const demotion = fold(twoDeep({}, { roles: { [B]: member(4) } }))
+  t.alike(sorted(demotion.owners), [B, E])
+})
+
+test('an account a member let in cannot outrank that member\'s peers by its key', (t) => {
+  const low = '0'.repeat(64)
+  const r = fold({
+    [C]: rec({ ...gone, approvals: { [A]: 10, [B]: 11 } }),
+    [A]: rec(),
+    [B]: rec({ approvals: { [low]: 7 } }),
+    [low]: rec({ removals: { [A]: { seq: 2, cut: cut(1) }, [B]: { seq: 3, cut: cut(1) } } }),
+  })
+  t.alike(sorted(r.removed), [])
+  t.alike(sorted(r.owners), [low, A, B])
+})
+
+test('stand-ins at the same distance: the lower key removes the higher, never the reverse', (t) => {
+  const r = fold(space({
+    [A]: rec({ removals: { [B]: { seq: 4, cut: cut(2) } } }),
+    [B]: rec({ removals: { [A]: { seq: 4, cut: cut(2) } } }),
+  }, gone))
+  t.alike(sorted(r.removed), [B], 'two who remove each other leave one')
+  t.alike(sorted(r.owners), [A])
+})
+
+test('a stand-in demotes one junior to it', (t) => {
+  const r = fold(twoDeep({ roles: { [E]: member(8) } }))
+  t.alike(sorted(r.owners), [B])
+  t.alike(sorted(r.members), [B, E])
+})
+
+test('when the creator comes back, the creator is the only owner', (t) => {
+  const r = fold(space({ [A]: rec(), [B]: rec() }, { active: true, memberSeq: 120 }))
+  t.alike(sorted(r.owners), [C])
+})
+
+test('a space without an owner folds the same in any record order', (t) => {
+  const spec = {
+    ...twoDeep({ removals: { [D]: { seq: 9, cut: cut(1) } }, approvals: { [E]: 7, [D]: 6, [A]: 5 } }),
+    [A]: rec({ removals: { [E]: { seq: 3, cut: cut(2) } } }),
+    [D]: rec(),
+  }
+  const forward = fold(spec)
+  const backward = foldMembership(new Map(Object.entries(spec).reverse()), C)
+  for (const field of ['members', 'owners', 'removed']) t.alike(sorted(backward[field]), sorted(forward[field]), field)
+  t.alike(sorted(forward.owners), [A, B])
+  t.alike(sorted(forward.removed), [D, E])
 })

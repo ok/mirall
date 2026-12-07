@@ -54,15 +54,48 @@ export function foldMembership(records, creatorKey) {
   const norm = new Map()
   for (const [k, rec] of records) norm.set(k, normalizeRecord(rec))
 
-  const roles = foldRoles(norm, creatorKey)
-  const { authorized, approved, admitted, vouchedJoinings } = reach(norm, creatorKey, roles.removed)
-
-  const members = new Set()
-  for (const k of admitted) if (norm.get(k)?.active && !roles.removed.has(k)) members.add(k)
-  const owners = new Set()
-  for (const k of roles.owners) if (members.has(k)) owners.add(k)
+  let { roles, tree, members, owners } = settle(norm, creatorKey, null)
+  // A space without an owner: every member stands in, and what they say as owners is folded.
+  if (!owners.size && norm.has(creatorKey)) {
+    ({ roles, tree, members, owners } = settle(norm, creatorKey, distances(norm, creatorKey, members, roles.removed)))
+  }
+  const { authorized, approved, vouchedJoinings } = tree
 
   return { members, authorized, approved, vouchedJoinings, owners, removed: new Set(roles.removed.keys()), cuts: roles.cuts, authors: roles.authors }
+}
+
+function settle(norm, creatorKey, standIns) {
+  const roles = foldRoles(norm, creatorKey, standIns)
+  const tree = reach(norm, creatorKey, roles.removed)
+  const members = new Set()
+  for (const k of tree.admitted) if (norm.get(k)?.active && !roles.removed.has(k)) members.add(k)
+  const owners = new Set()
+  for (const k of roles.owners) if (members.has(k)) owners.add(k)
+  return { roles, tree, members, owners }
+}
+
+// Each member's distance from the creator along the vouches that admit it: the shortest, so the
+// order the records arrived in does not matter.
+function distances(norm, creatorKey, members, removed) {
+  const dist = new Map()
+  const seen = new Set([creatorKey])
+  for (let depth = 1, frontier = [creatorKey]; frontier.length; depth++) {
+    const next = []
+    for (const key of frontier) {
+      const rec = norm.get(key)
+      if (!rec) continue
+      const standing = { admitted: true, cut: removed.get(key)?.cut ?? null }
+      for (const j of rec.approvals) {
+        if (seen.has(j) || !vouchStands(rec, j, standing)) continue
+        if (!sameJoining(rec.approvalJoinings?.get(j), norm.get(j)?.joining)) continue
+        seen.add(j)
+        if (members.has(j)) dist.set(j, depth)
+        next.push(j)
+      }
+    }
+    frontier = next
+  }
+  return dist
 }
 
 // Reachability from the root through standing approval edges, ignoring `active`. Seeded with

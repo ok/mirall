@@ -3,7 +3,7 @@ import { freshPeer } from '../helpers/store.js'
 import { makePeer, replicate, waitFor } from '../helpers/peer-bee.js'
 import { getStore } from '../../src/shared/core/store.js'
 import {
-  getLocalPublicKeyHex, getProfileBee, markOwnMembership, markApproval, readMembershipRecord,
+  getLocalPublicKeyHex, getProfileBee, markOwnMembership, clearOwnMembership, markApproval, readMembershipRecord,
 } from '../../src/shared/spaces/profile.js'
 import { deriveMemberSet } from '../../src/shared/spaces/member-view.js'
 
@@ -106,4 +106,29 @@ test('the walk over real profiles drops a removed member and what they vouched f
   t.alike(sorted(removed), [B.key])
   t.alike(sorted(members), [early.key, me].sort(), 'the member vouched for before the cut stays')
   t.absent(considered.has(late.key), 'the one vouched for after it is never fetched')
+})
+
+test('the walk over real profiles makes every member an owner once the creator has left', async (t) => {
+  await freshPeer(t)
+  const S = 'space-ownerless-walk'
+  const me = getLocalPublicKeyHex()
+  await markOwnMembership(S)
+  const B = await memberPeer(t, S)
+  const E = await memberPeer(t, S)
+  await B.bee.put('approved/' + S + '/' + E.key, { ts: 1 })
+  await markApproval(S, B.key)
+  t.ok(await vouchArrived(B, S, E.key), 'the member’s log replicated')
+  t.ok(await waitFor(async () => (await readMembershipRecord(E.key, S))?.active), 'and the one they let in')
+  const walk = () => deriveMemberSet({
+    creatorKey: me,
+    selfKey: me,
+    readRecord: (key, cuts) => readMembershipRecord(key, S, { cuts }),
+  })
+
+  t.alike(sorted((await walk()).owners), [me], 'the creator alone while they are in the space')
+
+  await clearOwnMembership(S)
+  const { members, owners } = await walk()
+  t.alike(sorted(members), [B.key, E.key].sort())
+  t.alike(sorted(owners), [B.key, E.key].sort())
 })
