@@ -70,6 +70,18 @@ export interface JoinRequest {
   publicKey: PersonKey
   displayName: string
   avatar?: string | null
+  /** Set when an owner removed this person and they ask to come back; only owners are shown it. */
+  removedBy?: { publicKey: PersonKey, displayName: string | null }
+}
+
+// A space an owner removed this person from. It is on this device as a notice only, until seen.
+export interface RemovedSpace {
+  spaceId: string
+  name: string
+  icon: string | null
+  /** Epoch ms this device learned of the removal. */
+  at: number
+  removedBy: { publicKey: PersonKey, displayName: string | null, avatar: string | null } | null
 }
 
 // The answer `members:reach` gives, folded per person by network/member-reach.js.
@@ -363,6 +375,23 @@ export interface SpaceRecord {
   downloadFolder: string
   status?: 'pending' | 'approved'
 }
+
+// Why an owner action on a member is not available, as the member list and the commands both
+// answer it: the viewer holds no owner role, a more senior owner (`by`) stands in the way, the space
+// would be left without an owner, or the action does not apply to oneself.
+export type MemberActionBlock = { block: 'not-owner' | 'senior' | 'last-owner' | 'self', by?: PersonKey }
+
+// Roles in one space, as this device has settled them. Null while the space's records have not been
+// read yet. `enforcesRemoval` is false for a member on a build that does not apply removals; the
+// blocks say what the viewer may do about each member, null meaning the action is open.
+export interface SpaceMemberRole {
+  publicKey: PersonKey
+  role: 'owner' | 'member'
+  enforcesRemoval: boolean
+  roleChange: MemberActionBlock | null
+  removal: MemberActionBlock | null
+}
+export type SpaceMemberRoles = { viewerIsOwner: boolean, leave: MemberActionBlock | null, members: SpaceMemberRole[] } | null
 
 /** `false` when there is no key to grant with; otherwise whether the grant reached the peer. */
 export type ApproveMemberResult = false | { granted: true, delivered: boolean }
@@ -824,14 +853,19 @@ interface Responses {
   'space:deny-member': DenyMemberResult
   'space:invite': string
   'space:join': SpaceRecord
+  'space:dismiss-removed': Ack
   'space:leave': Ack
+  'space:member-roles': SpaceMemberRoles
   'space:members': SpaceMember[]
   'space:mirrors': MirrorParticipant[]
   'space:pending-requests': JoinRequest[]
+  'space:remove-member': Ack
+  'space:set-member-role': Ack
   'space:storage-summary': SpaceStorageSummary
   'space:toggle-favorite': SpaceRecord | null
   'space:update': SpaceRecord | null
   'spaces:list': Space[]
+  'spaces:removed': RemovedSpace[]
   'storage:free-up': FreeUpResult
   'storage:info': StorageInfo
   'storage:measure': StorageInfo

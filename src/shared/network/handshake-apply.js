@@ -23,6 +23,8 @@ import { flushShareReceived } from './share-received.js'
 import { clearWaitingFor } from '../transfer/serve-ledger.js'
 import { replicateOn } from './replication-gate.js'
 import { servePendingLeave } from './leave-protocol.js'
+import { sendMembershipRemoved } from './membership-frames.js'
+import { removalOf } from '../spaces/member-registry.js'
 import {
   connectedPeers, socketToPeers, socketMsgHandlers, pendingRequesters, announceLedger,
   forgetBoundSignerKey,
@@ -237,7 +239,9 @@ export async function handleHandshake(socket, msg, spaceId, { park = null, bound
 
   // Read gate: only admit a peer we (or a co-member) approved; everyone else is recorded as a
   // converging join request and the handshake stops here.
-  if (!(await gates.admitMember(spaceId, space, msg, { onDeferred: park }))) return
+  // A removed peer that proved its key is told so here: refused, it can read the removal nowhere.
+  const onRemoved = bound ? () => sendMembershipRemoved(msg.profileKey, spaceId, removalOf(spaceId, msg.profileKey), socket) : null
+  if (!(await gates.admitMember(spaceId, space, msg, { onDeferred: park, onRemoved }))) return
 
   const personKey = msg.profileKey
   const isNewToSpace = trackPeerConnection(socket, spaceId, msg)

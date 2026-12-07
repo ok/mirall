@@ -39,6 +39,7 @@ export const PEER_FRAME = Object.freeze({
   MEMBERSHIP_DENY: 'membership:deny',
   MEMBERSHIP_CANCEL: 'membership:cancel',
   MEMBERSHIP_CANCEL_ACK: 'membership:cancel-ack',
+  MEMBERSHIP_REMOVED: 'membership:removed',
   SHARE_INDEX_PROGRESS: 'share-index-progress',
   SHARE_PREPARE_PROGRESS: 'share-prepare-progress',
   SHARE_WAIT: 'share-wait',
@@ -63,4 +64,5 @@ export const MEMBERSHIP_CONTROL_FRAMES = Object.freeze([
   PEER_FRAME.MEMBERSHIP_GRANT,
   PEER_FRAME.MEMBERSHIP_DENY,
   PEER_FRAME.MEMBERSHIP_CANCEL,
+  PEER_FRAME.MEMBERSHIP_REMOVED,
 ])

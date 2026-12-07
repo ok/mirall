@@ -22,7 +22,8 @@ import { scaled } from '../helpers/timing.js'
 // up in a space whose existing members are invisible to him. Do not drop that assertion.
 
 const kekHex = () => crypto.randomBytes(32).toString('hex')
-const flags = () => ({ identityKEK: kekHex() })
+// The creator leaves with members still in the space, as a release that predates owners lets it.
+const flags = () => ({ identityKEK: kekHex(), testLegacyOwnerLeave: true })
 const idStore = (t) => path.join(mkTmpDir(t), 'app-storage')
 const memberKeys = (list, spaceId) =>
   new Set((list.find((s) => s.spaceId === spaceId)?.members || []).map((m) => m.publicKey))

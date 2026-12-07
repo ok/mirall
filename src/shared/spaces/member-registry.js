@@ -1,6 +1,6 @@
-import { getSpace, listSpaces, mutateMembers } from './space.js'
+import { getSpace, listSpaces, mutateMembers, removeMember } from './space.js'
 import { setDerivedRequests, clearJoinRequest, getConvergingMember } from './join-requests.js'
-import { loadLeftTombstones, clearLeftTombstone, persistLeftTombstone, loadAppliedLeaves, persistAppliedLeave } from './leave-records.js'
+import { loadLeftTombstones, clearLeftTombstone, persistLeftTombstone, loadAppliedLeaves, persistAppliedLeave, loadAppliedRemovals, persistAppliedRemoval, clearAppliedRemoval } from './leave-records.js'
 import { getLocalPublicKeyHex, revokeApproval, readMembershipRecord, capturePeerBee, peerBeeLength, hasOwnApproval, markApproval } from './profile.js'
 import { createMemberView } from './member-view.js'
 import { makeCaptureScheduler } from './peer-bee.js'
@@ -16,6 +16,7 @@ import { recordResolved } from '../audit/audit-log.js'
 import { TARGET_KIND } from '../contract/audit-kinds.js'
 import { systemActor, spaceRef, targetRef } from '../audit/audit-record.js'
 import { verifiedMembersOf, rosterEntryOf } from './membership/read.js'
+import { allLifted } from './membership/removal-notice.js'
 
 // Set by the worker. A hook, not an import: the overlay reaches back into spaces/ for the
 // membership gate, so importing it here would close the cycle.
@@ -96,6 +97,10 @@ const DEFAULT_DEPS = {
   profileFor: async () => null,     // (spaceId, key) => { displayName, avatar } | null (replicated bee)
   readmitConnected: () => {},       // (spaceId, keys[]) => void (admit derived peers we have a socket with)
   emitMembersUpdated: () => {},     // (spaceId) => void
+  emitRolesUpdated: () => {},       // (spaceId) => void — who owns the space, or what an owner may do, changed
+  rolesSettled: () => {},           // (spaceId, roles) => void — a fold that read every record it reaches
+  memberRemoved: () => {},          // (spaceId, key, { by, name, first }) => void — an owner's removal of this member is applied here
+  selfRemoved: () => {},            // (spaceId, { by, removals, roles }) => void — the fold says an owner removed this device's person
   emitJoinRequest: () => {},        // (spaceId, { publicKey, displayName, avatar }) => void
   emitJoinRequestsUpdated: () => {},// (spaceId) => void
   memberFollowed: () => {},         // (spaceId, key) => void — this member's profile is now kept arriving
@@ -117,7 +122,7 @@ export async function openMemberView(spaceId) {
   // Claim the slot SYNCHRONOUSLY before any await so two concurrent opens can't both build a view
   // (the second would orphan the first's live bee-follow downloads). On any failure below we delete
   // the slot again, so a read throw never strands a poisoned `{view:null}` entry.
-  const entry = { view: null, members: new Set(), pending: new Map(), prior: new Map(), unread: new Set(), creatorKey: null }
+  const entry = { view: null, members: new Set(), pending: new Map(), prior: new Map(), unread: new Set(), creatorKey: null, removalsApplied: new Map(), lifted: new Map() }
   views.set(spaceId, entry)
   try {
     const space = await getSpace(spaceId)
@@ -126,6 +131,8 @@ export async function openMemberView(spaceId) {
       return
     }
     entry.creatorKey = space.creatorKey
+    // First, so a removed peer that announces itself before the first fold is still refused.
+    entry.removalsApplied = await loadAppliedRemovals(spaceId)
 
     // Seed the tombstone set from durable storage so an applied leave keeps suppressing the leaver
     // across a restart (the in-memory Map alone would be gone). Merge, never clobber, in case a leave
@@ -155,23 +162,17 @@ export async function openMemberView(spaceId) {
       spaceId,
       creatorKey: space.creatorKey,
       selfKey: getLocalPublicKeyHex(),
-      onMembers: ({ members, considered, approved, vouchedJoinings, requests, denied, memberTs, inactive, unread, departedTs }) => {
+      onMembers: ({ members, considered, approved, vouchedJoinings, requests, denied, memberTs, inactive, unread, departedTs, ...folded }) => {
+        const roles = withLocalLifts(entry, folded)
         entry.unread = unread || new Set()
         entry.vouchedJoinings = vouchedJoinings || null
+        noteRoles(spaceId, entry, roles)
+        applyRemovals(spaceId, entry, roles)
         // Subtract leavers (see `lefts`): without this the fold re-adds a member whose del-record
         // hasn't replicated yet from their stale active copy. A tombstone self-clears once the leaver
         // re-asserts a newer member/<S> (tombstoneActive), covering the creator/root too.
         const left = lefts.get(spaceId)
-        let eff = members
-        if (left && left.size) {
-          eff = new Set()
-          for (const k of members) {
-            const leaveTs = left.get(k)
-            if (tombstoneActive(leaveTs, memberTs?.get(k) || 0)) continue
-            if (leaveTs != null) dropTombstone(spaceId, k)
-            eff.add(k)
-          }
-        }
+        const eff = withoutLeavers(spaceId, members, left, memberTs)
         // The observed-leave decision reads `prior` (was a member, now reads active:false) before
         // the merge below; a leaver is never in `eff`, so its last-seen ts is retained. `prior` is
         // monotonic (bounded like the tombstones: distinct keys ever held), so an acted-on leaver
@@ -182,8 +183,10 @@ export async function openMemberView(spaceId) {
         for (const k of eff) entry.prior.set(k, memberTs?.get(k) ?? entry.prior.get(k) ?? 0)
         // Settled: nothing the tree reaches is unread, and the chain reaches our own approval.
         const settled = !entry.unread.size && eff.has(getLocalPublicKeyHex())
-        reconcile(spaceId, eff, considered, settled).catch((err) => log.warn('reconcile failed:', spaceId, err.message))
+        if (settled) deps.rolesSettled(spaceId, roles)
+        reconcile(spaceId, eff, considered, settled, roles.removed).catch((err) => log.warn('reconcile failed:', spaceId, err.message))
         reconcilePending(spaceId, entry, { requests, denied, members: eff, approved, lefts: left })
+        noteOwnRemoval(spaceId, entry, roles)
       },
       onError: (err) => log.warn('member view error:', spaceId, err.message),
       onFollow: (key) => { trackCapture(spaceId, key); deps.memberFollowed(spaceId, key) },
@@ -193,6 +196,26 @@ export async function openMemberView(spaceId) {
     throw err
   }
   log.info('opened member view for space', spaceId)
+}
+
+function withoutLeavers(spaceId, members, left, memberTs) {
+  if (!left || !left.size) return members
+  const eff = new Set()
+  for (const k of members) {
+    const leaveTs = left.get(k)
+    if (tombstoneActive(leaveTs, memberTs?.get(k) || 0)) continue
+    if (leaveTs != null) dropTombstone(spaceId, k)
+    eff.add(k)
+  }
+  return eff
+}
+
+// Our own removal is acted on only once every record the fold reaches has been read.
+function noteOwnRemoval(spaceId, entry, roles) {
+  const self = getLocalPublicKeyHex()
+  if (!roles.removed?.has(self) || entry.unread.size) return
+  const held = roles.removals?.get(self)
+  deps.selfRemoved(spaceId, { by: held?.by ?? null, removals: held?.standing ?? [], roles })
 }
 
 export function closeMemberView(spaceId) {
@@ -395,6 +418,107 @@ async function applyObservedLeave(spaceId, key, { leaveTs, departed }, authorize
   log.info('observed leave via replication — revoked + tombstoned:', key.slice(0, 12) + '...', '→', spaceId)
 }
 
+// An owner's removal takes effect on this device: the peer leaves the roster even while connected,
+// loses its serve grants and its connection, and stays refused at every gate (isRemoved). The
+// roster and the connection are put right on every fold, since a peer admitted in the moment
+// before a view's first fold is found only then; the Activity Log row and the stamp are written
+// once. Our own vouch is left standing: the fold counts no approval of a removed peer, and a
+// removal that a more senior owner's statement later undoes then heals by itself.
+function applyRemovals(spaceId, entry, { removed, removals }) {
+  const now = removed || EMPTY
+  for (const key of entry.removalsApplied.keys()) {
+    if (now.has(key)) continue
+    entry.removalsApplied.delete(key)
+    clearAppliedRemoval(spaceId, key).catch((err) => log.warn('applied-removal stamp not cleared:', spaceId, key.slice(0, 12), err.message))
+  }
+  const self = getLocalPublicKeyHex()
+  const fresh = new Set()
+  for (const key of now) {
+    if (key === self || entry.removalsApplied.has(key)) continue
+    const ts = Date.now()
+    fresh.add(key)
+    entry.removalsApplied.set(key, ts)
+    persistAppliedRemoval(spaceId, key, ts).catch((err) => log.warn('applied-removal stamp not kept:', spaceId, key.slice(0, 12), err.message))
+  }
+  const others = [...now].filter((key) => key !== self)
+  if (others.length) enforceRemovals(spaceId, others, { fresh, removals }).catch((err) => log.warn('removals not applied:', spaceId, err.message))
+}
+
+async function enforceRemovals(spaceId, keys, { fresh, removals }) {
+  // Read before the roster drops anyone: the Activity Log row keeps the name.
+  const space = await getSpace(spaceId)
+  let dropped = false
+  for (const key of keys) {
+    const held = rosterEntryOf(space, key)
+    const first = fresh.has(key)
+    if (!first && !held && !deps.isConnected(spaceId, key)) continue
+    if (first) clearJoinRequest(spaceId, key)
+    if (held && await removeMember(spaceId, key)) dropped = true
+    membershipRevokedHook?.(spaceId, key)
+    deps.memberRemoved(spaceId, key, { by: removals?.get(key)?.by ?? null, name: held?.displayName ?? null, first })
+    log.info('removal applied:', key.slice(0, 12) + '...', '→', spaceId)
+  }
+  if (dropped) deps.emitMembersUpdated(spaceId)
+}
+
+// True iff an owner's removal of `key` stands in this space, by the last fold or, before a view's
+// first fold, by the removals this device applied in an earlier session.
+export function isRemoved(spaceId, key) {
+  const entry = views.get(spaceId)
+  if (!entry) return false
+  return entry.roles?.removed ? entry.roles.removed.has(key) : entry.removalsApplied.has(key)
+}
+
+// Who removed `key`, and every removal of theirs that stands: what a refused peer is told, and what
+// a readmission has to lift. Null and none when the fold has not said.
+export function removalOf(spaceId, key) {
+  const held = views.get(spaceId)?.roles?.removals?.get(key)
+  return { by: held?.by ?? null, removals: held?.standing ?? [] }
+}
+
+// When this device first applied the removal of `key`, or null.
+export function removalAppliedAt(spaceId, key) {
+  return views.get(spaceId)?.removalsApplied.get(key) ?? null
+}
+
+// The removals of `key` that a readmission lifted, ours of a moment ago included.
+export function liftedRemovalsOf(spaceId, key) {
+  const entry = views.get(spaceId)
+  return entry?.lifted.get(key) ?? entry?.roles?.lifted?.get(key) ?? []
+}
+
+// This device's own readmission, applied to the live entry in the same step as the durable write:
+// the peer is let in by the grant that follows, before the fold has confirmed it.
+export function applyLocalReadmission(spaceId, key, lifts) {
+  const entry = views.get(spaceId)
+  if (!entry) return
+  entry.lifted.set(key, lifts)
+  if (entry.roles?.removed) entry.roles = withLocalLifts(entry, entry.roles)
+  if (entry.removalsApplied.delete(key)) {
+    clearAppliedRemoval(spaceId, key).catch((err) => log.warn('applied-removal stamp not cleared:', spaceId, key.slice(0, 12), err.message))
+  }
+  entry.view?.recompute()
+}
+
+// A fold that was already running when this device lifted a removal still reports it. Such a result
+// must not remove the peer again, so the removals we lifted are held out of it until a fold shows
+// the readmission, or shows a removal we did not lift.
+function withLocalLifts(entry, roles) {
+  if (!entry.lifted.size) return roles
+  const removed = new Set(roles.removed)
+  for (const [key, lifts] of entry.lifted) {
+    const standing = roles.removals?.get(key)?.standing
+    if (standing && allLifted(standing, lifts)) removed.delete(key)
+    else if (standing || roles.lifted?.has(key)) entry.lifted.delete(key)
+  }
+  return { ...roles, removed }
+}
+
+// True iff this device's own person is an owner of the space by the last fold.
+function selfIsOwner(entry) {
+  return !!entry.roles?.owners?.has(getLocalPublicKeyHex())
+}
+
 async function openMemberViewsForKnownSpaces() {
   for (const space of await listSpaces()) {
     try { await openMemberView(space.spaceId) } catch (err) { log.warn('open view failed:', space.spaceId, err.message) }
@@ -413,6 +537,38 @@ export async function closeAllMemberViews() {
 /** @internal */
 export function isMember(spaceId, key) {
   return views.get(spaceId)?.members.has(key) || false
+}
+
+// A role can change hands with the roster unmoved, so the roles are compared on their own.
+function noteRoles(spaceId, entry, roles) {
+  const keys = (set) => [...(set || [])].sort().join(',')
+  const sig = keys(roles.owners) + '|' + keys(roles.removed) + '|' + keys(roles.enforcing) + '|' + (roles.seniority || []).join(',')
+    + '|' + [...(roles.roleBy || [])].map(([k, by]) => k + ':' + by).sort().join(',')
+  entry.roles = roles
+  if (sig === entry.rolesSig) return
+  const first = entry.rolesSig === undefined
+  entry.rolesSig = sig
+  if (!first) deps.emitRolesUpdated(spaceId)
+}
+
+// The owners, removals and seniority the last fold settled, for whoever asks what an owner may do.
+// Null until a view has folded once. `members` is the fold's own set, this device included.
+/** @param {string} spaceId @returns {import('./membership/owner-actions.js').Standing & { removed: Set<string>, removals: Map<string, { by: string, standing: { by: string, seq: number | null }[] }>, enforcing: Set<string>, joinings: Map<string, string | null> } | null} */
+export function roleStanding(spaceId) {
+  const entry = views.get(spaceId)
+  const roles = entry?.roles
+  if (!roles?.owners) return null
+  return {
+    owners: roles.owners,
+    members: entry.members,
+    seniority: roles.seniority || [],
+    roleBy: roles.roleBy || new Map(),
+    creatorKey: entry.creatorKey,
+    removed: roles.removed || new Set(),
+    removals: roles.removals || new Map(),
+    enforcing: roles.enforcing || new Set(),
+    joinings: roles.joinings || new Map(),
+  }
 }
 
 // True iff the fold currently holds an approved/<S>/<key> receipt from some member. The
@@ -482,7 +638,7 @@ function forgetPending(spaceId, entry, key) {
 // live handshake contradicts it) — mere absence never removes anyone, so no flicker. Identity
 // (displayName/avatar/loose-catalog key) is hydrated from the replicated profile bee as well as live
 // swarm meta, so a member we have no live handshake with still shows their real name and photo.
-async function reconcile(spaceId, members, considered, settled) {
+async function reconcile(spaceId, members, considered, settled, removed = EMPTY) {
   // space.members is the OTHER members (the renderer shows self separately; every consumer
   // — isApprovedByPeers among them — skips self). The fold's
   // set includes self, so exclude self throughout.
@@ -507,7 +663,9 @@ async function reconcile(spaceId, members, considered, settled) {
         // The fold never considers an unverified invite seed; a settled fold that does not hold it
         // is the positive evidence that it is not a member.
         const determined = m.unverified ? settled : considered.has(m.publicKey)
-        if (!determined || deps.isConnected(spaceId, m.publicKey)) { next.push(m); continue } // keep
+        // A removed member is dropped whatever its connection says: an owner's statement is the evidence.
+        const kept = !removed.has(m.publicKey) && (!determined || deps.isConnected(spaceId, m.publicKey))
+        if (kept) { next.push(m); continue }                                                 // keep
         dirty = true; continue                                                                // left → drop
       }
       const { entry, changed: chg } = mergeMemberIdentity({
@@ -570,6 +728,12 @@ function clearResolvedRequests(spaceId, { members, approved, lefts, denied }) {
 // changed (refreshes banner + list pill + modal). Idempotent: no churn when nothing changed.
 function reconcilePending(spaceId, entry, { requests, denied, members, approved, lefts }) {
   const pending = foldPendingSet({ requests, denied, members, approved, lefts })
+  // A removed peer's request to come back is an owner's to answer, so only an owner is shown it,
+  // and only one heard after the removal was applied here: an older receipt is from its first joining.
+  for (const [k, meta] of [...pending]) {
+    if (!isRemoved(spaceId, k)) continue
+    if (!selfIsOwner(entry) || meta.ts <= (entry.removalsApplied.get(k) ?? Infinity)) pending.delete(k)
+  }
 
   // Retain the fold's approval receipts and denial tombstones on the live entry: the
   // join-request gate consults them (isApprovedJoiner / isDeniedJoiner) to converge a

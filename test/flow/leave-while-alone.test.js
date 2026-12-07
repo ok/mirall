@@ -7,7 +7,8 @@ import { mkTmpDir } from '../helpers/fixtures.js'
 import { scaled } from '../helpers/timing.js'
 
 const kekHex = () => crypto.randomBytes(32).toString('hex')
-const v2flags = (kek) => ({ identityKEK: kek })
+// The creator leaves with members still in the space, as a release that predates owners lets it.
+const v2flags = (kek) => ({ identityKEK: kek, testLegacyOwnerLeave: true })
 const hasMember = (sid, key) => (list) => {
   const s = list.find((x) => x.spaceId === sid)
   return !!(s && (s.members || []).some((m) => m.publicKey === key))

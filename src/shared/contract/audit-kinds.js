@@ -34,13 +34,22 @@ export const KINDS = Object.freeze({
   'membership.approved': { category: CATEGORY.MEMBERS, tier: 'A' },
   'membership.denied': { category: CATEGORY.MEMBERS, tier: 'A' },
   'membership.granted': { category: CATEGORY.MEMBERS, tier: 'B' },
-  // NOT an eject: this device withdrawing its own vouch, which in practice follows from
-  // observing a leave. The app has no member-removal capability — approvals are grow-only in
-  // the OR-Set fold, and the space content key is already handed out — so copy for this kind
-  // must never imply someone was removed.
+  // What this device did as an owner of the space.
+  'membership.removed': { category: CATEGORY.MEMBERS, tier: 'A' },
+  'membership.owner_granted': { category: CATEGORY.MEMBERS, tier: 'A' },
+  'membership.owner_withdrawn': { category: CATEGORY.MEMBERS, tier: 'A' },
+  'membership.stepped_down': { category: CATEGORY.MEMBERS, tier: 'A' },
+  // NOT a removal: this device withdrawing its own vouch, which in practice follows from
+  // observing a leave. Removing a member is `membership.removed`, so copy for this kind must
+  // never imply someone was removed.
   'membership.approval_revoked': { category: CATEGORY.MEMBERS, tier: 'C' },
   'member.joined': { category: CATEGORY.MEMBERS, tier: 'B' },
   'member.left': { category: CATEGORY.MEMBERS, tier: 'B' },
+  // Another owner's removal of a member, read from that owner's replicated record.
+  'member.removed': { category: CATEGORY.MEMBERS, tier: 'C' },
+  // This device's own person was removed: read from the owner's record, or told by a member that
+  // refused us, whose identity is bound to the connection.
+  'space.removed_from': { category: CATEGORY.MEMBERS, tier: 'B' },
   'file.shared': { category: CATEGORY.FILES, tier: 'A' },
   'file.unshared': { category: CATEGORY.FILES, tier: 'A' },
   // A file the user added that Mirall stopped adding because reading it made no progress.
@@ -193,13 +202,14 @@ export const NOTIFIABLE_KINDS = Object.freeze(Object.values(NOTIFIABLE_KIND))
 
 // The kinds that make a space active, which orders the spaces list. They count whether or not the
 // log records them. Content and membership count; connectivity, security and settings do not, or a
-// member's connection dropping would reorder the list all day. space.left counts for nothing: the
-// space is going away.
+// member's connection dropping would reorder the list all day. space.left and space.removed_from count
+// for nothing: the space is going away.
 export const SPACE_ACTIVITY_KINDS = Object.freeze([
   'space.created', 'space.joined', 'space.updated',
   'membership.requested', 'membership.approved', 'membership.denied', 'membership.granted',
   'membership.approval_revoked',
-  'member.joined', 'member.left',
+  'membership.removed', 'membership.owner_granted', 'membership.owner_withdrawn', 'membership.stepped_down',
+  'member.joined', 'member.left', 'member.removed',
   'file.shared', 'file.unshared', 'transfer.completed',
   'peer.file_shared', 'peer.file_unshared',
   'share.created', 'share.deleted', 'share.mounted', 'share.relocated', 'share.renamed',

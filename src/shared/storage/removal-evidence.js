@@ -5,7 +5,7 @@
 // counts and is dropped at the next write, which outlasts the loss check's week of acceptance and
 // retention's month-long pin.
 //
-// Entry: { at, kind: 'space-left' | 'join-discarded' | 'join-denied', spaceId, name }
+// Entry: { at, kind: 'space-left' | 'space-removed' | 'join-discarded' | 'join-denied', spaceId, name }
 // Key:   removal/<at, 16 digits>-<seq, 4 digits>, chronological
 import { createLogger } from '../core/logger.js'
 import { journalKey, withReclaimMeta, readJournal } from './reclaim-journal.js'

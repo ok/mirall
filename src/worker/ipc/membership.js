@@ -1,5 +1,5 @@
 // @ts-check
-// Membership: the four peer-frame handlers behind mirall/handshake's membership control channel,
+// Membership: the five peer-frame handlers behind mirall/handshake's membership control channel,
 // the durable member registry the composition root folds with, and the approve/deny surface the
 // renderer drives. One module because a knock reaches us on both paths and must resolve the same
 // way whichever arrives first.
@@ -23,12 +23,14 @@ import { peerReadTimeoutMs } from '../../shared/core/with-timeout.js'
 import { sanitizeAvatar } from '../../shared/contract/identity-limits.js'
 import { reconcileAssertedRoot } from '../../shared/spaces/creator-root.js'
 import { classifyInvite } from '../../shared/spaces/invites.js'
-import { applyLocalApproval, applyLocalDenial, closeMemberView, dropTombstone, isApprovedJoiner, isDeniedJoiner, isLeft, keepVouchOnJoining, openMemberView } from '../../shared/spaces/member-registry.js'
+import { applyLocalApproval, applyLocalDenial, applyLocalReadmission, closeMemberView, dropTombstone, isApprovedJoiner, isDeniedJoiner, isLeft, isRemoved, keepVouchOnJoining, liftedRemovalsOf, openMemberView, recomputeMemberView, removalAppliedAt, removalOf, roleStanding } from '../../shared/spaces/member-registry.js'
+import { BLOCK, leaveBlock, removalBlock, roleChangeBlock } from '../../shared/spaces/membership/owner-actions.js'
+import { namedRemovals } from '../../shared/spaces/membership/removal-notice.js'
 import { isParticipationId } from '../../shared/spaces/participation.js'
 import { ASK_PEERS, cancelVerdict, denierVerdict, denyVerdict, granterVerdict, knockSettledByRecords, knockInviteVerdict } from '../../shared/spaces/knock-policy.js'
 import { approvalPath, foldHoldsMember } from '../../shared/spaces/member-view.js'
-import { captureJoinerMembership, getIdentitySigner, getLocalPublicKeyHex, markRequest, markRequestDenied, ownDenialStands, readMembershipRecord, readProfileRecord } from '../../shared/spaces/profile.js'
-import { getSpace, getSpaceContentKey, spaceEpoch } from '../../shared/spaces/space.js'
+import { captureJoinerMembership, getIdentitySigner, getLocalPublicKeyHex, requireLocalPublicKeyHex, markOwnerRole, markReadmission, markRemoval, markRequest, markRequestDenied, ownDenialStands, peerBeeCut, readMembershipRecord, readProfileRecord } from '../../shared/spaces/profile.js'
+import { getSpace, getSpaceContentKey, mutateSpace, spaceEpoch } from '../../shared/spaces/space.js'
 import { claimJoinRequestAudit, clearJoinRequest, firstSightOfJoinRequest, forgetJoinRequestAudit, hasApprovedVerdict, listJoinRequests, listPendingRequests, recordJoinRequest, releaseJoinRequestAudit, rememberApprovedVerdict } from '../../shared/spaces/join-requests.js'
 import { clearCreatorDivergence, markCreatorDivergence, pinCreatorKey } from '../../shared/spaces/creator-pin.js'
 import { materializeSpace, recordApproval } from '../../shared/spaces/space-lifecycle.js'
@@ -40,13 +42,14 @@ import { openSealedSck } from '../../shared/spaces/sck-seal.js'
 import { broadcastProfileUpdate } from '../../shared/network/identity-frames.js'
 import { disconnectPeersFromSpace, leaveSpaceTopic } from '../../shared/network/space-topics.js'
 import { getAdmissionGates, resolveInvite } from '../../shared/network/handshake-apply.js'
-import { markSpaceLeaving, unmarkSpaceLeaving } from '../../shared/network/leave-protocol.js'
+import { dropRemovedPeer, markSpaceLeaving, unmarkSpaceLeaving } from '../../shared/network/leave-protocol.js'
 import { readmitConnectedMembers } from '../../shared/network/deferred-admission.js'
 import { channelForPeer, getBoundSignerKey, getConnectedMemberMeta } from '../../shared/network/swarm-registries.js'
-import { broadcastMembershipCancel, sendMembershipDeny, sendMembershipGrant } from '../../shared/network/membership-frames.js'
+import { broadcastMembershipCancel, sendMembershipDeny, sendMembershipGrant, sendMembershipRemoved } from '../../shared/network/membership-frames.js'
 import { topicField } from '../../shared/network/topic-refs.js'
 import { attachPeerCore, closeIfUnadmitted, lendPeerCores, replicateOn } from '../../shared/network/replication-gate.js'
 import { peerActorIn, spaceRefOf } from '../audit-refs.js'
+import { applyOwnRemoval } from './space-removed.js'
 import { createShareDiscovery } from '../../shared/shares/share-discovery.js'
 import b4a from 'b4a'
 import { assertProfileWritable } from '../../shared/core/restore-guard.js'
@@ -103,6 +106,10 @@ const memberRegistry = {
     ipc.emit('event:shares-updated', { spaceId })
     ipc.emit('event:files-updated', { spaceId })
   },
+  emitRolesUpdated: (/** @type {string} */ spaceId) => ipc.emit('event:members-updated', { spaceId }),
+  rolesSettled: (/** @type {string} */ spaceId, /** @type {any} */ roles) => { void keepStandIns(spaceId, roles) },
+  memberRemoved: onMemberRemoved,
+  selfRemoved: (/** @type {string} */ spaceId, /** @type {import('./space-removed.js').OwnRemoval} */ removal) => { void applyOwnRemoval(spaceId, removal) },
   emitJoinRequest: (/** @type {string} */ spaceId, /** @type {JoinRequest} */ req) => {
     ipc.emit('event:member-join-request', { spaceId, ...req })
     auditJoinRequest(spaceId, req.publicKey, req.displayName)
@@ -118,6 +125,7 @@ const MEMBERSHIP_HANDLERS = Object.freeze({
   [PEER_FRAME.MEMBERSHIP_GRANT]: (msg, ctx) => onGrant(msg, ctx),
   [PEER_FRAME.MEMBERSHIP_DENY]: (msg, ctx) => onDeny(msg, ctx),
   [PEER_FRAME.MEMBERSHIP_CANCEL]: (msg, ctx) => onCancel(msg, ctx),
+  [PEER_FRAME.MEMBERSHIP_REMOVED]: (msg, ctx) => onRemovedNotice(msg, ctx),
 })
 
 /** @param {PeerFrame} msg @param {Partial<PeerFrameContext>} [ctx] */
@@ -147,11 +155,13 @@ async function onJoinRequest(msg, ctx = {}) {
   const hadLeft = isLeft(spaceId, profileKey)
   // Read like the key: a peer's frame is untrusted, and an older build names no joining.
   const joining = isParticipationId(msg.joining) ? msg.joining : null
+  const removed = isRemoved(spaceId, profileKey)
   const settled = knockSettledByRecords({
     selfPending: space.status === 'pending',
     isMember: isVerifiedMemberOf(space, profileKey),
     hadLeft,
     isApproved: isApprovedJoiner(spaceId, profileKey),
+    isRemoved: removed,
   })
   if (settled === 'ignore') return
   // A fresh request means they want back in — lift any leave-tombstone (in-memory + durable) so the
@@ -164,27 +174,14 @@ async function onJoinRequest(msg, ctx = {}) {
     // joiner's FIRST SCK delivery under the disputed trust anchor.
     if (space.creatorDivergence) { log.warn('re-grant blocked — creator root divergence unresolved:', spaceId); return }
     const sck = getSpaceContentKey(spaceId, space)
-    if (sck) sendMembershipGrant(profileKey, spaceId, b4a.toString(sck, 'hex'), space.creatorKey, boundSignerPk(profileKey), { epoch: spaceEpoch(space) })
+    if (sck) sendMembershipGrant(profileKey, spaceId, b4a.toString(sck, 'hex'), space.creatorKey, boundSignerPk(profileKey), { epoch: spaceEpoch(space), lifted: liftedRemovalsOf(spaceId, profileKey) })
   }
   if (settled === 'regrant') {
     await keepVouchOnJoining(spaceId, profileKey, joining)
     return grant()
   }
 
-  // Resolving the invite is deferred past the settled verdicts on purpose: resolveInvite REVOKES
-  // an expired link, so reading one for a peer we are about to re-grant retires a link nobody used.
-  let inviteRec = null
-  let inviteVerdict = null
-  if (msg.inviteId) {
-    inviteRec = await resolveInvite(space, msg.inviteId)
-    inviteVerdict = classifyInvite(inviteRec)
-  }
-  const verdict = knockInviteVerdict({
-    inviteVerdict,
-    hasInviteRecord: !!inviteRec,
-    hadLeft,
-    isDenied: isDeniedJoiner(spaceId, profileKey) || await ownDenialStands(spaceId, profileKey),
-  })
+  const verdict = await knockVerdict(space, msg, profileKey, { hadLeft, removed })
   if (verdict === 'deny-expired' || verdict === 'deny-replay') {
     await sendVettableDeny(space, profileKey)
     return
@@ -194,7 +191,37 @@ async function onJoinRequest(msg, ctx = {}) {
     await resolveJoinRequest(space, profileKey, 'approve', joining)
     return
   }
+  // A removed peer may not know it was removed: refused everywhere, it reads the removal nowhere.
+  if (removed) sendMembershipRemoved(profileKey, spaceId, removalOf(spaceId, profileKey))
+  await recordKnock(spaceId, profileKey, msg, { hadLeft, joining, shown: verdict !== 'carry' })
+}
 
+// Resolving the invite is deferred past the settled verdicts on purpose: resolveInvite REVOKES
+// an expired link, so reading one for a peer we are about to re-grant retires a link nobody used.
+/** @param {StoredSpace} space @param {PeerFrame} msg @param {string} profileKey @param {{ hadLeft: boolean, removed: boolean }} facts */
+async function knockVerdict(space, msg, profileKey, { hadLeft, removed }) {
+  const { spaceId } = space
+  let inviteRec = null
+  let inviteVerdict = null
+  if (msg.inviteId) {
+    inviteRec = await resolveInvite(space, msg.inviteId)
+    inviteVerdict = classifyInvite(inviteRec)
+  }
+  return knockInviteVerdict({
+    inviteVerdict,
+    hasInviteRecord: !!inviteRec,
+    hadLeft,
+    isDenied: isDeniedJoiner(spaceId, profileKey) || await ownDenialStands(spaceId, profileKey),
+    isRemoved: removed,
+    selfIsOwner: !!roleStanding(spaceId)?.owners.has(requireLocalPublicKeyHex()),
+  })
+}
+
+// `shown` is false for a removed peer's request on a device that is not an owner's: the request is
+// an owner's to answer, so everyone else keeps the receipt, for an owner who is offline now to
+// hear of it, and shows nothing.
+/** @param {string} spaceId @param {string} profileKey @param {PeerFrame} msg @param {{ hadLeft: boolean, joining: string | null, shown: boolean }} how */
+async function recordKnock(spaceId, profileKey, msg, { hadLeft, joining, shown }) {
   const displayName = clampDisplayName(msg.displayName)
   // The frame budget already bounded the SIZE of what arrived; what it cannot check is the shape.
   // Every other avatar ingress sanitizes, and this one writes durably into the replicated profile
@@ -202,7 +229,7 @@ async function onJoinRequest(msg, ctx = {}) {
   // and reach the renderer. Bounded by the storage cap, not the frame budget: an arrived frame is
   // by definition already under the frame cap.
   const avatar = sanitizeAvatar(msg.avatar, getMembershipCaps().maxAvatarBytes)
-  const changed = recordJoinRequest(spaceId, profileKey, displayName, avatar, null, joining)
+  const changed = shown && recordJoinRequest(spaceId, profileKey, displayName, avatar, null, joining)
   // The durable receipt runs on EVERY knock — markRequest short-circuits on an existing one,
   // so a re-announced (heartbeat) request is nearly free while a first write that failed
   // self-heals. A departed peer (hadLeft) that re-requests must write a FRESH receipt ts, so
@@ -212,7 +239,8 @@ async function onJoinRequest(msg, ctx = {}) {
   // re-knock still replays a lost grant/deny.
   // A held profile cannot take the receipt; the knock repeats on a heartbeat and the first one after the
   // restore is confirmed writes it.
-  if (!profileHeld()) await markRequest(spaceId, profileKey, { displayName, avatar, refresh: hadLeft, joining })
+  if (!profileHeld()) await markRequest(spaceId, profileKey, { displayName, avatar, refresh: hadLeft, joining, newerThan: removalAppliedAt(spaceId, profileKey) })
+  if (!shown) return
   if (changed || hadLeft) ipc.emit('event:member-join-request', { spaceId, publicKey: profileKey, displayName, avatar })
   // Every knock, not only a changed one: the audit dedupes itself, and a row the log did not take is
   // retried by the next heartbeat knock.
@@ -318,6 +346,10 @@ async function onGrant(msg, ctx = {}) {
   if (!sckBuf || sckBuf.length !== 32) return
 
   await materializeSpace(spaceId, sckBuf, { epoch })
+  // Kept before the member view opens: a member that has not read our readmission yet will still
+  // tell us we are removed, and so will our own records until the readmission arrives.
+  const lifted = namedRemovals(msg.lifted)
+  if (lifted.length) await mutateSpace(spaceId, (s) => ({ ...s, readmittedOver: lifted }))
   if (ctx.socket) replicateOn(ctx.socket)
   if (verdict.creator && (decision === 'adopt' || decision === 'confirm')) await pinCreatorKey(spaceId, verdict.creator)
   await broadcastProfileUpdate()
@@ -503,6 +535,7 @@ async function resolveJoinRequest(space, joinerKey, outcome, heard = undefined) 
     }
     const sck = getSpaceContentKey(spaceId, space)
     if (!sck) return false
+    const lifted = isRemoved(spaceId, joinerKey) ? await readmit(spaceId, joinerKey) : liftedRemovalsOf(spaceId, joinerKey)
     await recordApproval(spaceId, joinerKey, heard)
     applyLocalApproval(spaceId, joinerKey)
     // The read-model is already correct here (member approved, request cleared), so clear the
@@ -516,7 +549,7 @@ async function resolveJoinRequest(space, joinerKey, outcome, heard = undefined) 
       // (the joiner must be connected to be granted). Surface a failure loudly rather than leaving
       // the joiner silently stuck on "waiting for approval".
       const signerPk = boundSignerPk(joinerKey)
-      delivered = sendMembershipGrant(joinerKey, spaceId, b4a.toString(sck, 'hex'), space.creatorKey, signerPk, { epoch: spaceEpoch(space) })
+      delivered = sendMembershipGrant(joinerKey, spaceId, b4a.toString(sck, 'hex'), space.creatorKey, signerPk, { epoch: spaceEpoch(space), lifted })
       if (!delivered) log.warn('approval grant not delivered —', joinerKey.slice(0, 8), '— signer key', signerPk ? 'present' : 'missing')
     }
     // THEN durably capture the joiner's OWN profile core while it is still connected (it stays
@@ -536,6 +569,19 @@ async function resolveJoinRequest(space, joinerKey, outcome, heard = undefined) 
   if (space.topic) broadcastMembershipCancel(spaceId, joinerKey)   // co-members drop the banner
   ipc.emit('event:join-requests-updated', { spaceId })
   if (space.topic) await sendVettableDeny(space, joinerKey)
+}
+
+// Letting a removed member back in is an owner's statement: it names every removal that stands and
+// where the member's log stood as this device knows it. What they wrote before that while they were
+// out stays uncounted. Written before the approval, so the vouch counts from its first fold.
+/** @param {string} spaceId @param {string} memberKey */
+async function readmit(spaceId, memberKey) {
+  const standing = settledRoles(spaceId)
+  if (!standing.owners.has(requireLocalPublicKeyHex())) refuseIfBlocked({ block: BLOCK.NOT_OWNER })
+  const lifts = namedRemovals(standing.removals.get(memberKey)?.standing)
+  await markReadmission(spaceId, memberKey, { lifts, resume: await peerBeeCut(memberKey) })
+  applyLocalReadmission(spaceId, memberKey, lifts)
+  return lifts
 }
 
 // A joiner vets a deny from anyone but its inviter or the creator against the roster, which it can
@@ -573,6 +619,8 @@ const approvedVerdictTtlMs = () => getDeriveDebounceMs() + peerReadTimeoutMs()
 /** @param {StoredSpace} space @param {string} joinerKey */
 async function decideDeny(space, joinerKey) {
   const spaceId = space.spaceId
+  // A removed peer's request is shown to owners only, and so is answered by one.
+  if (isRemoved(spaceId, joinerKey) && !roleStanding(spaceId)?.owners.has(requireLocalPublicKeyHex())) refuseIfBlocked({ block: BLOCK.NOT_OWNER })
   let current = space
   let verdict = denyVerdict(denyFacts(current, joinerKey))
   if (verdict === ASK_PEERS) {
@@ -641,6 +689,156 @@ async function joinedSpace(spaceId) {
   return space
 }
 
+// A creator who comes back to a space that ran without them outranks everyone who stood in as an
+// owner meanwhile, so what the stand-ins did would stop counting. The creator's app therefore says it
+// again in the creator's name, once: it makes each stand-in an owner and repeats their removals.
+const keepingStandIns = new Set()
+
+/** @param {string} spaceId @param {{ ownerless?: { owners: Set<string>, removals: Map<string, { length: number, fork: number | null }> } | null, owners: Set<string>, joinings: Map<string, string | null> }} roles */
+async function keepStandIns(spaceId, roles) {
+  if (keepingStandIns.has(spaceId) || profileHeld()) return
+  const space = await getSpace(spaceId)
+  if (!space?.keepStandIns) return
+  keepingStandIns.add(spaceId)
+  try {
+    const self = getLocalPublicKeyHex()
+    for (const [key, cut] of roles.ownerless?.removals || []) await markRemoval(spaceId, key, cut)
+    for (const key of roles.ownerless?.owners || []) {
+      if (key !== self && !roles.owners.has(key)) await markOwnerRole(spaceId, key, 'owner', { joining: roles.joinings.get(key) ?? null })
+    }
+    await mutateSpace(spaceId, ({ keepStandIns: _done, ...rest }) => rest)
+    recomputeMemberView(spaceId)
+  } catch (err) {
+    log.warn('keeping the stand-in owners failed:', spaceId, errorMessage(err))
+  } finally {
+    keepingStandIns.delete(spaceId)
+  }
+}
+
+// An owner's removal of a member took effect on this device. The peer is told before its connection
+// goes: refused from here on, it could read the removal nowhere. Our own removal was recorded when
+// we made it; another owner's is recorded here, once.
+/** @param {string} spaceId @param {string} key @param {{ by: string | null, name: string | null, first: boolean }} applied */
+function onMemberRemoved(spaceId, key, { by, name, first }) {
+  sendMembershipRemoved(key, spaceId, removalOf(spaceId, key))
+  dropRemovedPeer(spaceId, key)
+  if (!first) return
+  ipc.emit('event:member-removed', { spaceId, publicKey: key, removedBy: by })
+  if (!by || by === getLocalPublicKeyHex()) return
+  recordResolved('member.removed', async () => {
+    const space = await getSpace(spaceId)
+    return { actor: peerActorIn(space, by), space: spaceRefOf(space), target: targetRef(TARGET_KIND.MEMBER, key, name) }
+  }, { context: { space: spaceId.slice(0, 12) }, spaceId })
+}
+
+// A member that refuses us says an owner removed us. Believed from a peer we hold as a member, as a
+// denial is; what our own records say against it is weighed where the removal is applied.
+/** @param {PeerFrame} msg @param {Partial<PeerFrameContext>} [ctx] */
+async function onRemovedNotice(msg, ctx = {}) {
+  const { spaceId } = ctx
+  if (!spaceId) return
+  const space = await getSpace(spaceId)
+  if (!space || space.status === 'pending') return
+  const sender = checkControlSender(ctx.peerInfo, msg)
+  if (!sender.ok || !sender.senderKey || !isVerifiedMemberOf(space, sender.senderKey)) {
+    log.warn('ignored membership:removed — sender is not a member we hold:', sender.senderKey?.slice(0, 12) ?? 'unnamed')
+    return
+  }
+  const by = typeof msg.by === 'string' && isPersonKey(msg.by) ? msg.by : null
+  await applyOwnRemoval(spaceId, { by, removals: namedRemovals(msg.removals), roles: roleStanding(spaceId) })
+}
+
+const BLOCK_CODE = {
+  [BLOCK.NOT_OWNER]: [CODES.NOT_AN_OWNER, 'Only an owner of the space can do this'],
+  [BLOCK.SENIOR]: [CODES.MEMBER_SENIOR, 'A more senior owner decided this'],
+  [BLOCK.LAST_OWNER]: [CODES.LAST_OWNER, 'The space would be left without an owner'],
+  [BLOCK.SELF]: [CODES.INVALID_ARGUMENT, 'An owner leaves a space; they do not remove themselves'],
+}
+
+// A statement the fold would count for nothing is refused here, so the caller is told instead of
+// seeing nothing happen. Roles that have not been read yet answer as "not an owner".
+/** @param {import('../../shared/spaces/membership/owner-actions.js').Verdict} verdict */
+function refuseIfBlocked(verdict) {
+  if (!verdict) return
+  const [code, message] = BLOCK_CODE[verdict.block]
+  throw new AppError(code, message)
+}
+
+/** @param {string} spaceId */
+function settledRoles(spaceId) {
+  const standing = roleStanding(spaceId)
+  if (!standing) throw new AppError(CODES.NOT_AN_OWNER, 'The roles of this space have not been read yet')
+  return standing
+}
+
+/** @param {string} kind @param {any} space @param {string} memberKey */
+function auditOwnerAct(kind, space, memberKey) {
+  record(kind, {
+    actor: selfActor(),
+    space: spaceRefOf(space),
+    target: targetRef(TARGET_KIND.MEMBER, memberKey, peerActorIn(space, memberKey).name),
+  })
+}
+
+/** @param {{ spaceId: string, publicKey: string }} msg */
+async function removeMember(msg) {
+  assertProfileWritable()
+  const space = await joinedSpace(msg.spaceId)
+  const standing = settledRoles(msg.spaceId)
+  refuseIfBlocked(removalBlock(standing, requireLocalPublicKeyHex(), msg.publicKey))
+  if (!standing.members.has(msg.publicKey) && !isApprovedJoiner(msg.spaceId, msg.publicKey)) {
+    throw new AppError(CODES.NOT_A_MEMBER, 'Not a member of this space')
+  }
+  await markRemoval(msg.spaceId, msg.publicKey, await peerBeeCut(msg.publicKey))
+  recomputeMemberView(msg.spaceId)
+  auditOwnerAct('membership.removed', space, msg.publicKey)
+  return { ok: /** @type {const} */ (true) }
+}
+
+/** @param {{ spaceId: string, publicKey: string, owner: boolean }} msg */
+async function setMemberRole(msg) {
+  assertProfileWritable()
+  const space = await joinedSpace(msg.spaceId)
+  const standing = settledRoles(msg.spaceId)
+  const self = requireLocalPublicKeyHex()
+  const stepsDown = msg.publicKey === self
+  if (!standing.owners.has(self)) refuseIfBlocked({ block: BLOCK.NOT_OWNER })
+  if (stepsDown && msg.owner) return { ok: /** @type {const} */ (true) }
+  refuseIfBlocked(roleChangeBlock(standing, self, msg.publicKey))
+  if (!standing.members.has(msg.publicKey)) throw new AppError(CODES.NOT_A_MEMBER, 'Not a member of this space')
+  if (msg.owner) {
+    await markOwnerRole(msg.spaceId, msg.publicKey, 'owner', { joining: standing.joinings.get(msg.publicKey) ?? null })
+  } else {
+    // Stepping down ends at the statement itself; taking the role from someone else names where
+    // their log stood, since their own log is what their owner statements are positions in.
+    await markOwnerRole(msg.spaceId, msg.publicKey, 'member', { cut: stepsDown ? null : await peerBeeCut(msg.publicKey) })
+  }
+  recomputeMemberView(msg.spaceId)
+  if (stepsDown) record('membership.stepped_down', { actor: selfActor(), space: spaceRefOf(space), target: targetRef(TARGET_KIND.SPACE, space.spaceId, space.name) })
+  else auditOwnerAct(msg.owner ? 'membership.owner_granted' : 'membership.owner_withdrawn', space, msg.publicKey)
+  return { ok: /** @type {const} */ (true) }
+}
+
+// What the member list shows and offers: each member's role, whether their build applies removals,
+// and what this device may do about them. Null until the space's records have been read.
+/** @param {string} spaceId */
+function memberRoles(spaceId) {
+  const standing = roleStanding(spaceId)
+  if (!standing) return null
+  const self = requireLocalPublicKeyHex()
+  return {
+    viewerIsOwner: standing.owners.has(self),
+    leave: leaveBlock(standing, self),
+    members: [...standing.members].map((publicKey) => ({
+      publicKey,
+      role: standing.owners.has(publicKey) ? /** @type {const} */ ('owner') : /** @type {const} */ ('member'),
+      enforcesRemoval: standing.enforcing.has(publicKey),
+      roleChange: roleChangeBlock(standing, self, publicKey),
+      removal: removalBlock(standing, self, publicKey),
+    })),
+  }
+}
+
 // Returns the collaborators boot() needs, and `serve`, which registers the renderer-facing half:
 // called once the identity is open, so a decision never reaches a data layer that is still booting.
 /** @param {WorkerIpc} ipcRef @param {{ log: Logger, dropSpaceDownloadRoot: (spaceId: string) => void }} deps */
@@ -679,9 +877,16 @@ function serve() {
     }
     return { outcome }
   })
+  ipc.handle('space:remove-member', removeMember)
+  ipc.handle('space:set-member-role', setMemberRole)
+  ipc.handle('space:member-roles', (msg) => memberRoles(msg.spaceId))
   ipc.handle('space:pending-requests', async (msg) => {
     const space = await getSpace(msg.spaceId)
     const memberKeys = new Set(verifiedMembersOf(space).map(m => m.publicKey))
-    return listPendingRequests(msg.spaceId, memberKeys)
+    // An owner sees who removed a requester, so nobody is let back in unknowingly.
+    return listPendingRequests(msg.spaceId, memberKeys).map((req) => {
+      const { by } = removalOf(msg.spaceId, req.publicKey)
+      return by && isRemoved(msg.spaceId, req.publicKey) ? { ...req, removedBy: { publicKey: by, displayName: peerActorIn(space, by).name } } : req
+    })
   })
 }

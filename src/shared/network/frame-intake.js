@@ -237,7 +237,7 @@ const PEER_FRAME_HANDLERS = Object.freeze({
 })
 
 // The handler verifies a grant's identity binding and asserted root itself, which is why these
-// four leave the swarm rather than being answered here.
+// five leave the swarm rather than being answered here.
 function toMembershipControl(conn, msg, spaceId) {
   const { socket, peerInfo, msgHandler } = conn
   const reply = (payload) => { try { msgHandler.send(JSON.stringify(payload)) } catch {} }

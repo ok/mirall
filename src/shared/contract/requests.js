@@ -393,13 +393,26 @@ export const REQUESTS = Object.freeze({
     inviteCode: { type: ARG.string, max: ARG_MAX.text },
     name: { type: ARG.string, optional: true, max: ARG_MAX.name },
   } },
+  // The person has seen that an owner removed them: the space leaves their list.
+  'space:dismiss-removed': { kind: 'command', args: { spaceId: { type: ARG.spaceId } } },
   'space:leave': { kind: 'command', deadlineMs: 0, args: { spaceId: { type: ARG.spaceId } } },
+  'space:member-roles': { kind: 'query', args: { spaceId: { type: ARG.spaceId } } },
   'space:members': { kind: 'query', args: { spaceId: { type: ARG.spaceId } } },
   'space:mirrors': { kind: 'query', args: {
     shareId: { type: ARG.shareId },
     spaceId: { type: ARG.spaceId },
   } },
   'space:pending-requests': { kind: 'query', args: { spaceId: { type: ARG.spaceId } } },
+  'space:remove-member': { kind: 'command', args: {
+    publicKey: { type: ARG.personKey },
+    spaceId: { type: ARG.spaceId },
+  } },
+  // owner true gives the role, false takes it; naming yourself with false steps down.
+  'space:set-member-role': { kind: 'command', args: {
+    owner: { type: ARG.boolean },
+    publicKey: { type: ARG.personKey },
+    spaceId: { type: ARG.spaceId },
+  } },
   'space:storage-summary': { kind: 'query', args: { spaceId: { type: ARG.spaceId } } },
   'space:toggle-favorite': { kind: 'command', args: { spaceId: { type: ARG.spaceId } } },
   // A partial update: an absent field is left as it is. A download folder is validated and becomes
@@ -411,6 +424,8 @@ export const REQUESTS = Object.freeze({
     spaceId: { type: ARG.spaceId },
   } },
   'spaces:list': { kind: 'query', args: {} },
+  // Spaces an owner removed this person from, until each was seen. They are in no other list.
+  'spaces:removed': { kind: 'query', args: {} },
   'storage:free-up': { kind: 'command', args: {} },
   'storage:info': { kind: 'query', args: {} },
   'storage:measure': { kind: 'command', args: {} },

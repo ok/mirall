@@ -67,6 +67,12 @@ const UNTRIGGERABLE = {
   // the co-member case in audit-attribution.test.js.
   'member.joined': 'only a co-member who did not approve records an arrival',
   'membership.approval_revoked': 'needs a leave learned through replication while offline',
+  'membership.removed': 'an owner removes a member — covered in member-roles.test.js',
+  'membership.owner_granted': 'an owner names another — covered in member-roles.test.js',
+  'membership.owner_withdrawn': 'an owner takes the role back — covered in member-roles.test.js',
+  'membership.stepped_down': 'an owner steps down — covered in member-roles.test.js',
+  'member.removed': 'another owner removes a member — covered in member-removal.test.js',
+  'space.removed_from': 'an owner removes us — covered in member-removal.test.js',
   'transfer.failed': 'needs a transport failure mid-fetch',
   'file.share_failed': 'needs a publish the supervisor evicts — covered in loose-publish-lane.test.js',
   'share.deleted': 'A deletes via owned-folder:delete; B exercises the plain share:delete path',

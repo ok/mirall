@@ -17,7 +17,8 @@ import { scaled } from '../helpers/timing.js'
 
 const kekHex = () => crypto.randomBytes(32).toString('hex')
 const idStore = (t) => path.join(mkTmpDir(t), 'app-storage')
-const v2flags = () => ({ identityKEK: kekHex() })
+// The creator leaves with members still in the space, as a release that predates owners lets it.
+const v2flags = () => ({ identityKEK: kekHex(), testLegacyOwnerLeave: true })
 
 const memberKeys = async (peer, spaceId) => {
   const s = (await peer.request('spaces:list')).find((x) => x.spaceId === spaceId)

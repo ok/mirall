@@ -42,7 +42,19 @@ import { spaceRefOf } from '../audit-refs.js'
 import { fullRoster, stripWorkerFields, slimSpaces } from '../space-projection.js'
 
 import { openMemberView } from '../../shared/spaces/member-registry.js'
+import { dropRemovedNotice } from '../../shared/spaces/removed-notice.js'
 import { assertProfileWritable } from '../../shared/core/restore-guard.js'
+
+// Joining a space this device does not hold is coming back to it. A notice that an owner removed us
+// from it has been answered by asking again. And when it is the creator coming back to its own, what
+// the members who stood in as owners did is kept once the space's records are read (membership.js,
+// keepStandIns).
+/** @param {{ spaceId: string, creatorKey?: string }} space */
+async function noteComingBack(space) {
+  await dropRemovedNotice(space.spaceId)
+  if (!space.creatorKey || space.creatorKey !== getLocalPublicKeyHex()) return
+  await mutateSpace(space.spaceId, (s) => ({ ...s, keepStandIns: true }))
+}
 
 /** @param {WorkerIpc} ipc @param {{ log: Logger, chooseFolder: FolderChooser }} deps */
 export function registerSpaces(ipc, { log, chooseFolder }) {
@@ -112,6 +124,7 @@ export function registerSpaces(ipc, { log, chooseFolder }) {
       throw new AppError(CODES.LEAVE_IN_PROGRESS, 'A leave of this space is still finishing — try joining again in a moment')
     }
     const rejoinSpaceId = decoded.topic.slice(0, 16)
+    const comingBack = !(await getSpace(rejoinSpaceId))
     log.info('joining space', decoded.v === 1 ? '(envelope)' : '(legacy)')
     const { inviteId, creator, owner, ownerName } = envelope ?? {}
     const space = await joinSpace(decoded.topic, name, msg.icon ?? undefined, { inviteId, creator, owner, ownerName })
@@ -120,6 +133,7 @@ export function registerSpaces(ipc, { log, chooseFolder }) {
     // the flag tells to stamp it newer than any tombstone co-members hold.
     if (profileHeld()) await mutateSpace(space.spaceId, (s) => ({ ...s, membershipRefresh: true }))
     else await markOwnMembership(space.spaceId, { refresh: true, joining: joiningOf(space.spaceId, space) })
+    if (comingBack) await noteComingBack(space)
     // A genuine rejoin supersedes any pending outbound leave: the fresh member/<S> record (strictly
     // newer ts) outranks the old tombstone on co-members, so retire the marker + its replay topic.
     // Guard on an ACTIVE marker (never touch the shared topic maps otherwise — re-pasting an invite

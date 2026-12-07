@@ -46,7 +46,8 @@ test('REGRESSION: a peer\'s new share refreshes the other peer (event:shares-upd
 // shares-updated emission (the old reconcile prune used to).
 test('REGRESSION: a leaving member\'s shares drop from the other peer\'s list', { timeout: scaled(120000) }, async (t) => {
   const bootstrap = await localTestnet(t)
-  const A = await launchPeer(t, { bootstrap, displayName: 'Alice' })
+  // The creator leaves with a member still in the space, as a release that predates owners lets it.
+  const A = await launchPeer(t, { bootstrap, displayName: 'Alice', flags: { testLegacyOwnerLeave: true } })
   const B = await launchPeer(t, { bootstrap, displayName: 'Bob' })
   const spaceId = await connectInSpace(t, A, B)
 

@@ -11,9 +11,11 @@ import { DENY_OUTCOME } from '../contract/deny-outcome.js'
 
 // Verdicts the records settle on their own, before any invite is read.
 // `null` means the invite has to be resolved to decide.
-export function knockSettledByRecords({ selfPending, isMember, hadLeft, isApproved }) {
+export function knockSettledByRecords({ selfPending, isMember, hadLeft, isApproved, isRemoved = false }) {
   // We hold no content key ourselves, so we can neither grant nor meaningfully approve.
   if (selfPending) return 'ignore'
+  // An owner removed this peer: no standing record lets it back in, only an owner's answer.
+  if (isRemoved) return null
   // Still a member with no leave observed: re-grant idempotently. A peer we saw leave falls
   // through to fresh approval instead.
   if (reconnectGrantAllowed(isMember, hadLeft)) return 'regrant'
@@ -26,9 +28,15 @@ export function knockSettledByRecords({ selfPending, isMember, hadLeft, isApprov
 
 // The verdict once the invite (if any) has been resolved. `inviteVerdict` is classifyInvite's
 // answer, or null when the knock carried no invite id.
-export function knockInviteVerdict({ inviteVerdict, hasInviteRecord, hadLeft, isDenied }) {
+export function knockInviteVerdict({ inviteVerdict, hasInviteRecord, hadLeft, isDenied, isRemoved = false, selfIsOwner = false }) {
   // The replicated record is authoritative, so a stripped or forged expiry hint cannot bypass it.
   if (inviteVerdict === 'expired') return 'deny-expired'
+  // A removed peer comes back only by an owner's answer: no link admits it by itself, an owner
+  // reviews its request, and everyone else carries the request to the owners without showing it.
+  if (isRemoved) {
+    if (isDenied && !hasInviteRecord) return 'deny-replay'
+    return selfIsOwner ? 'review' : 'carry'
+  }
   if (inviteVerdict === 'auto') return 'auto-approve'
   // Denied while offline: the tombstone converged among members but the joiner never got the live
   // frame, so it is stuck pending and re-knocks. Re-send the deny so it can discard the space —

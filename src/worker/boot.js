@@ -20,7 +20,7 @@ import { unlockProviderFor } from '../shared/core/unlock-provider.js'
 import { runMigrations, stageCompacted } from '../shared/storage/migrations/index.js'
 import { maintainLocalBees } from '../shared/storage/local-bee-rewrite.js'
 import { SpaceKeysVault } from '../shared/spaces/space-keys.js'
-import { ProfileBee, markOwnMembership, ensureMembershipManifestCap } from '../shared/spaces/profile.js'
+import { ProfileBee, markOwnMembership, ensureMembershipManifestCap, ensureRolesCap } from '../shared/spaces/profile.js'
 import { SpacesBee, listSpaces, getSpace, isLegacySpace, mutateSpace } from '../shared/spaces/space.js'
 import { announceParticipation, joiningOf } from '../shared/spaces/participation.js'
 import { backfillCreatedBySelf, backfillSelfCreatedCreatorKey, flagUnverifiedJoinedCreators } from '../shared/spaces/creator-pin.js'
@@ -250,6 +250,7 @@ export async function boot(bootstrap, {
     const restoring = profileHeld()
     if (!restoring) {
       await ensureMembershipManifestCap()
+      await ensureRolesCap()
       await ensureSharesCap()
       await ensureFolderMirrorsCap()
     }

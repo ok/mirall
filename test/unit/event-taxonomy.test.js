@@ -53,6 +53,10 @@ const TAXONOMY = {
   'event:activity': 'signal',
   'event:membership-granted': 'signal',
   'event:membership-denied': 'signal',
+  // The roster change itself rides event:members-updated; this names who removed whom, for a toast.
+  'event:member-removed': 'signal',
+  // Backstopped by spaces:removed, which holds the notice until it was seen.
+  'event:membership-removed': 'signal',
   'event:membership-creator-divergence': 'signal',
   'event:owned-folder-scan-completed': 'signal',
   'event:transfer-complete': 'signal',

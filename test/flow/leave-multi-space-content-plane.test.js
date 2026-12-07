@@ -15,7 +15,8 @@ import { scaled } from '../helpers/timing.js'
 // peer we still share another space with, which no other test would catch.
 const kekHex = () => crypto.randomBytes(32).toString('hex')
 const idStore = (t) => path.join(mkTmpDir(t), 'app-storage')
-const v2flags = () => ({ identityKEK: kekHex() })
+// The creator leaves with members still in the space, as a release that predates owners lets it.
+const v2flags = () => ({ identityKEK: kekHex(), testLegacyOwnerLeave: true })
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex')
 
 test('leaving one shared space does not disturb an in-flight transfer in another',
