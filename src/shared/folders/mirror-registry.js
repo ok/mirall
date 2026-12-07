@@ -5,6 +5,7 @@ import { getLocalPublicKeyHex } from '../spaces/profile.js'
 import { getSpace } from '../spaces/space.js'
 import { readOwnMirrors, readPeerMirrors, readOwnMirror, readPeerMirror } from './mirror-records.js'
 import { peerMembersOf, readEachPeer } from '../spaces/member-fanout.js'
+import { rosterOf } from '../spaces/membership/read.js'
 
 export async function listMirrorsForSpace(spaceId) {
   const space = await getSpace(spaceId)
@@ -13,7 +14,7 @@ export async function listMirrorsForSpace(spaceId) {
   const me = getLocalPublicKeyHex()
   const own = (await readOwnMirrors(spaceId)).map((m) => ({ ...m, mirrorer: me }))
 
-  const peerLists = await readEachPeer(peerMembersOf(space.members, me), async (member, budget) => {
+  const peerLists = await readEachPeer(peerMembersOf(rosterOf(space), me), async (member, budget) => {
     const mirrors = await readPeerMirrors(member.publicKey, spaceId, budget)
     return mirrors ? mirrors.map((m) => ({ ...m, mirrorer: member.publicKey })) : []
   })
@@ -31,7 +32,7 @@ export async function listMirrorsForShare(spaceId, shareId) {
   const own = await readOwnMirror(spaceId, shareId)
   const ownTagged = own ? [{ ...own, mirrorer: me }] : []
 
-  const peerRecs = await readEachPeer(peerMembersOf(space.members, me), async (member, budget) => {
+  const peerRecs = await readEachPeer(peerMembersOf(rosterOf(space), me), async (member, budget) => {
     const rec = await readPeerMirror(member.publicKey, spaceId, shareId, budget)
     return rec ? { ...rec, mirrorer: member.publicKey } : null
   })

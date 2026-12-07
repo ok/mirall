@@ -22,6 +22,7 @@ import { recordSweep } from './sweep-journal.js'
 import { getSweepPurgeGuard } from '../core/runtime-config.js'
 import { listContentKeys } from '../spaces/space-keys.js'
 import { dkOfKey, memberCatalogKeys } from './space-catalog-cores.js'
+import { rosterOf } from '../spaces/membership/read.js'
 
 const log = createLogger('leftover')
 
@@ -109,7 +110,7 @@ export async function buildWantedKeys({ openSystemBee = null } = {}) {
     }
 
     // Per member: one bad member must not stop every later space from reaching `wanted`.
-    for (const member of (space.members || [])) {
+    for (const member of rosterOf(space)) {
       try { await addMemberCores(wanted, member, space.spaceId) } catch (err) {
         gap('member-cores:' + space.spaceId, err.message)
       }
@@ -290,7 +291,7 @@ export async function forgetUnreferencedPeerCores(removedMembers) {
   for (const space of await listSpaces()) {
     // A peer we share ANOTHER space with keeps both cores — the catalog key is per (member,
     // space), so a member dropped from one space can still be advertising in the next.
-    for (const member of (space.members || [])) {
+    for (const member of rosterOf(space)) {
       for (const keyHex of peerCoreKeys(member)) stillReferenced.add(dkOfKey(keyHex))
     }
   }

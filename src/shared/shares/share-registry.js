@@ -4,6 +4,7 @@ import { getLocalPublicKeyHex } from '../spaces/profile.js'
 import { getSpace } from '../spaces/space.js'
 import { readOwnShares, readPeerShares } from './shares.js'
 import { peerMembersOf, readEachPeer } from '../spaces/member-fanout.js'
+import { rosterOf } from '../spaces/membership/read.js'
 
 export async function listSharesForSpace(spaceId) {
   const space = await getSpace(spaceId)
@@ -14,7 +15,7 @@ export async function listSharesForSpace(spaceId) {
   const ownTagged = own.map((s) => ({ ...s, owner: me, source: 'own' }))
 
   // The renderer refreshes on event:shares-updated when a peer's profile bee appends.
-  const peerLists = await readEachPeer(peerMembersOf(space.members, me), async (m, budget) => {
+  const peerLists = await readEachPeer(peerMembersOf(rosterOf(space), me), async (m, budget) => {
     const shares = await readPeerShares(m.publicKey, spaceId, budget)
     return shares ? shares.map((s) => ({ ...s, owner: m.publicKey, source: 'peer' })) : []
   })

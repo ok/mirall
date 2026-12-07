@@ -14,6 +14,7 @@ import { createLogger } from '../core/logger.js'
 import { peerMirrorsShare } from '../folders/mirror-records.js'
 import { getSpace } from '../spaces/space.js'
 import { noteFileRecipient } from './file-recipients.js'
+import { inRoster } from '../spaces/membership/read.js'
 
 const log = createLogger('serve-ledger')
 
@@ -156,7 +157,7 @@ async function requestedRef(from, refs) {
   const reachable = []
   for (const ref of refs) {
     const space = await getSpace(ref.spaceId)
-    if (space?.members?.some((m) => m.publicKey === from)) reachable.push(ref)
+    if (inRoster(space, from)) reachable.push(ref)
   }
   return reachable.length === 1 ? reachable[0] : null
 }

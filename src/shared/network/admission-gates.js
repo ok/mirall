@@ -8,7 +8,6 @@
 // `readApproval` and `isFoldApproved` default to the production readers and are test seams.
 import { getLocalPublicKeyHex, readPeerApproval, hasOwnApproval, readOwnInvite, readPeerInvite, readPeerInviteSnapshot, revokeInvite } from '../spaces/profile.js'
 import { getSpace } from '../spaces/space.js'
-import { verifiedMembers, isVerifiedMember } from '../spaces/member-standing.js'
 import { recordJoinRequest } from '../spaces/join-requests.js'
 import { pinCreatorKey, markCreatorDivergence, clearCreatorDivergence } from '../spaces/creator-pin.js'
 import { getAdmissionReadTimeoutMs } from '../core/runtime-config.js'
@@ -16,6 +15,7 @@ import { reconcileAssertedRoot } from '../spaces/creator-root.js'
 import { snapshotCandidates } from '../spaces/invites.js'
 import { isLeft, openMemberView, closeMemberView, isApprovedJoiner } from '../spaces/member-registry.js'
 import { someWithin } from '../core/concurrency.js'
+import { verifiedMembersOf, isVerifiedMemberOf } from '../spaces/membership/read.js'
 
 const MAX_APPROVAL_READS_IN_FLIGHT = 8
 
@@ -43,7 +43,7 @@ export function createAdmissionGates({
   // budget, so offline ones queued ahead of it cannot hold every read slot until the deadline.
   function approversToAsk(space, joinerKey) {
     const me = getLocalPublicKeyHex()
-    const others = verifiedMembers(space.members).map((m) => m.publicKey).filter((key) => key !== joinerKey && key !== me)
+    const others = verifiedMembersOf(space).map((m) => m.publicKey).filter((key) => key !== joinerKey && key !== me)
     const live = (key) => !!connectedPeers.get(key)?.spaces?.has(space.spaceId)
     return [...others.filter(live), ...others.filter((key) => !live(key))]
   }
@@ -51,7 +51,7 @@ export function createAdmissionGates({
   async function isApprovedMember(spaceId, joinerKey) {
     const space = await getSpace(spaceId)
     if (!space) return false
-    if (isVerifiedMember(space.members, joinerKey)) return true
+    if (isVerifiedMemberOf(space, joinerKey)) return true
     return await isApprovedByPeers(space, joinerKey)
   }
 
@@ -76,7 +76,7 @@ export function createAdmissionGates({
       }
       return own
     }
-    const peers = verifiedMembers(space.members).filter((m) => m.publicKey !== me).map((m) => m.publicKey)
+    const peers = verifiedMembersOf(space).filter((m) => m.publicKey !== me).map((m) => m.publicKey)
     const live = await Promise.all(peers.map((key) => readPeerInvite(key, space.spaceId, inviteId)))
     for (const rec of live) {
       if (rec?.resolved && rec.value) return rec.value   // an authoritative live read wins outright
@@ -136,7 +136,7 @@ export function createAdmissionGates({
     // A peer we just saw leave: ignore lingering handshakes (the connection often outlives the leave
     // frame during teardown). Cleared when they send a fresh join request.
     if (isLeft(spaceId, msg.profileKey)) return false
-    const known = isVerifiedMember(space.members, msg.profileKey)
+    const known = isVerifiedMemberOf(space, msg.profileKey)
     if (!known && !(await isApprovedByPeers(space, msg.profileKey))) {
       recordJoinRequest(spaceId, msg.profileKey, msg.displayName, null, msg.driveKey || null)
       onDeferred?.()

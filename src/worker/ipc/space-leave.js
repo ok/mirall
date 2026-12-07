@@ -33,6 +33,7 @@ import { compactStore } from '../../shared/storage/compaction.js'
 import { errorMessage } from '../../shared/core/errors.js'
 import { assertProfileWritable } from '../../shared/core/restore-guard.js'
 import { profileHeld } from '../../shared/core/restore-hold.js'
+import { rosterOf } from '../../shared/spaces/membership/read.js'
 
 // Persist a pending-leave marker BEFORE the record purge erases the topic, so the swarm can
 // re-announce the leave to members who were offline at leave time (and boot re-joins the topic)
@@ -44,7 +45,7 @@ import { profileHeld } from '../../shared/core/restore-hold.js'
 /** @param {string} spaceId @param {StoredSpace | null} space @param {Logger} log */
 async function armPendingLeaveIfUnwitnessed(spaceId, space, log) {
   if (!space?.topic) return false
-  const others = (space.members || []).map((m) => m.publicKey)
+  const others = rosterOf(space).map((m) => m.publicKey)
   if (others.length === 0) return false
   const acked = takeLeaveAckedKeys(spaceId)
   if (others.every((k) => acked.has(k))) return false
@@ -210,7 +211,7 @@ export function registerSpaceLeave(ipc, { log, mounts, overlayBackend, discardPe
         log.info('leave: flush done, gathering members...')
 
         space = await getSpace(msg.spaceId)
-        const members = space?.members || []
+        const members = rosterOf(space)
 
         await armPendingLeaveIfUnwitnessed(msg.spaceId, space, log)
 

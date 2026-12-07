@@ -25,6 +25,7 @@ import { selfActor, targetRef } from '../../shared/audit/audit-record.js'
 import { OUTCOME, TARGET_KIND } from '../../shared/contract/audit-kinds.js'
 import { spaceRefOf, fileNameOf } from '../audit-refs.js'
 import { assertCatalogWritable } from '../../shared/core/restore-guard.js'
+import { rosterOf } from '../../shared/spaces/membership/read.js'
 
 /** @param {WorkerIpc} ipc @param {{ log: Logger, chooseFolder: FolderChooser }} deps */
 export function registerFiles(ipc, { log, chooseFolder }) {
@@ -47,7 +48,7 @@ export function registerFiles(ipc, { log, chooseFolder }) {
   ipc.handle('files:list', async (msg) => {
     if (isSpaceLeaving(msg.spaceId)) return emptyListing() // teardown is purging the catalog — don't race it
     const space = await getSpace(msg.spaceId)
-    return await listFiles(msg.spaceId, space?.members || [], { space })
+    return await listFiles(msg.spaceId, rosterOf(space), { space })
   })
   ipc.handle('files:remove', async (msg) => {
     await assertCatalogWritable(msg.spaceId)

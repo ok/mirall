@@ -13,6 +13,7 @@ import { getAuditConfig, record } from '../audit/audit-log.js'
 import { peerActor, spaceRef, targetRef } from '../audit/audit-record.js'
 import { TARGET_KIND } from '../contract/audit-kinds.js'
 import { rendererPath } from './transfer-id.js'
+import { rosterEntryOf } from '../spaces/membership/read.js'
 /** @import { FileRecipient } from '../contract/responses.js' */
 
 const log = createLogger('file-recipients')
@@ -54,7 +55,7 @@ async function writeRecipient(key, note) {
   ipc?.emit('event:recipients-updated', { spaceId: note.spaceId })
   if (note.quiet) return true
   const space = await getSpace(note.spaceId)
-  const member = (space?.members || []).find((m) => m.publicKey === note.personKey)
+  const member = rosterEntryOf(space, note.personKey)
   record('serve.completed', {
     actor: peerActor(note.personKey, member?.displayName || null),
     space: spaceRef(note.spaceId, space?.name ?? null),

@@ -23,11 +23,11 @@ import { flushShareReceived } from './share-received.js'
 import { clearWaitingFor } from '../transfer/serve-ledger.js'
 import { replicateOn } from './replication-gate.js'
 import { servePendingLeave } from './leave-protocol.js'
-import { isUnverifiedMember } from '../spaces/member-standing.js'
 import {
   connectedPeers, socketToPeers, socketMsgHandlers, pendingRequesters, announceLedger,
   forgetBoundSignerKey,
 } from './swarm-registries.js'
+import { rosterOf, rosterEntryOf, inRoster, isUnverifiedMemberOf } from '../spaces/membership/read.js'
 
 const log = createLogger('handshake-apply')
 
@@ -97,7 +97,7 @@ function auditPeerLost(personKey, spaceId, displayName = null) {
 }
 
 function peerName(space, personKey) {
-  return (space?.members || []).find((m) => m.publicKey === personKey)?.displayName || null
+  return rosterEntryOf(space, personKey)?.displayName || null
 }
 
 // One subscriber's fault is not the swarm's: a throw here would abandon the reciprocal handshake
@@ -173,7 +173,7 @@ function looseCatalogHint(msg) {
 async function persistHandshakeMember(spaceId, space, msg, existingMember) {
   if (!space) return
   const memberCap = getMembershipCaps().maxMembersPerSpace
-  if (!existingMember && memberCap && (space.members?.length || 0) >= memberCap) {
+  if (!existingMember && memberCap && rosterOf(space).length >= memberCap) {
     log.warn('members-per-space cap reached for', spaceId, '- not persisting', msg.displayName)
     return
   }
@@ -223,7 +223,7 @@ export async function handleHandshake(socket, msg, spaceId, { park = null, bound
   // replicates through a space we share with it; otherwise it arrives after the grant, when our
   // re-handshake draws the reciprocal back in.
   if (space?.status === 'pending') {
-    if (socketToPeers.has(socket) && (space.members || []).some((m) => m.publicKey === msg.profileKey)) {
+    if (socketToPeers.has(socket) && inRoster(space, msg.profileKey)) {
       fetchPeerAvatar(msg.profileKey, msg, spaceId, space).catch((err) => {
         log.warn('pending inviter avatar fetch failed:', err.message)
       })
@@ -233,7 +233,7 @@ export async function handleHandshake(socket, msg, spaceId, { park = null, bound
 
   // The inviter we hold unverified waits on the gate's reads, which can outlast a leave of ours;
   // parked now, it is reachable by that leave on this socket.
-  if (park && isUnverifiedMember(space.members, msg.profileKey)) park()
+  if (park && isUnverifiedMemberOf(space, msg.profileKey)) park()
 
   // Read gate: only admit a peer we (or a co-member) approved; everyone else is recorded as a
   // converging join request and the handshake stops here.
@@ -243,7 +243,7 @@ export async function handleHandshake(socket, msg, spaceId, { park = null, bound
   const isNewToSpace = trackPeerConnection(socket, spaceId, msg)
 
   // Carry the persisted member's avatar (if any) so the join event shows it immediately.
-  const existingMember = space?.members?.find((m) => m.publicKey === personKey)
+  const existingMember = rosterEntryOf(space, personKey)
   const cachedAvatar = existingMember?.avatar || null
 
   log.info('peer joined space:', msg.displayName, '→', spaceId)

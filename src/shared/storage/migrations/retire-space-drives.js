@@ -10,6 +10,7 @@ import { purgeOwnRetiredDrive, purgeRetiredDrive } from '../retired-drive-cores.
 import { createLogger } from '../../core/logger.js'
 import { migrationResult, MIGRATION_STATUS } from './migration-result.js'
 import { runMarkedPass } from './marked-pass.js'
+import { rosterOf } from '../../spaces/membership/read.js'
 
 const log = createLogger('retire-space-drives')
 const MIGRATION_FLAG = 'retire-space-drives-v1'
@@ -22,7 +23,7 @@ async function retireOwnDrive(space) {
 }
 
 function memberDriveKeys(space) {
-  return (space.members || []).map((m) => m.driveKey).filter((k) => typeof k === 'string' && HEX64.test(k))
+  return rosterOf(space).map((m) => m.driveKey).filter((k) => typeof k === 'string' && HEX64.test(k))
 }
 
 export async function retireSpaceDrives() {

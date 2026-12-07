@@ -18,6 +18,7 @@ import { isOnDeviceStatus } from '../contract/statuses.js'
 import { markListIncomplete } from '../transfer/list-deficits.js'
 import { readShareCatalog } from '../shares/share-listing.js'
 import { isOwnerOnline } from '../network/presence-leases.js'
+import { rosterOf } from '../spaces/membership/read.js'
 
 const log = createLogger('space-storage')
 
@@ -91,7 +92,7 @@ export async function spaceStorageSummary(spaceId) {
   }
   // Loose files reuse the files:list source of truth verbatim, so the widget's
   // loose semantics (dedupe by hash, disk-reverified "downloaded") can't drift.
-  const loose = await listFiles(spaceId, space.members || [], { space })
+  const loose = await listFiles(spaceId, rosterOf(space), { space })
   totalBytes += loose.totalBytes
   for (const f of loose.entries) if (isOnDeviceStatus(f.status)) onDeviceBytes += f.size || 0
   return { totalBytes, onDeviceBytes, complete: complete && loose.complete }

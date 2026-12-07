@@ -9,6 +9,7 @@ import { readCatalogKey } from '../shares/catalog-keys.js'
 import { catalogNameForSpace, plaintextCatalogName } from '../shares/own-catalog.js'
 import { prefixRange } from '../core/bee-keys.js'
 import { mapLimit } from '../core/concurrency.js'
+import { rosterOf } from '../spaces/membership/read.js'
 /** @import { StoredSpace } from '../spaces/space.js' */
 /** @import { SpaceMember } from '../contract/responses.js' */
 
@@ -63,7 +64,7 @@ export async function spaceCatalogCores(space) {
     const dk = await beeDiscoveryKeyHex(name)
     if (dk) own.push(dk)
   }
-  const perMember = await mapLimit(space.members || [], MEMBER_CONCURRENCY, (member) => memberCatalogKeys(member, space.spaceId))
+  const perMember = await mapLimit(rosterOf(space), MEMBER_CONCURRENCY, (member) => memberCatalogKeys(member, space.spaceId))
   const members = new Set(perMember.flat().map(dkOfKey))
   for (const dk of own) members.delete(dk)
   return { own, members: [...members] }

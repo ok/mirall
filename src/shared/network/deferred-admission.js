@@ -6,10 +6,10 @@
 // because its two in-flight sets are its own: nothing else reads them.
 import { PEER_FRAME } from '../contract/peer-frames.js'
 import { getSpace, listSpaces } from '../spaces/space.js'
-import { isVerifiedMember } from '../spaces/member-standing.js'
 import { listJoinRequests, getConvergingMember } from '../spaces/join-requests.js'
 import { connectedPeers, spaceTopics, socketMsgHandlers, pendingRequesters } from './swarm-registries.js'
 import { createLogger } from '../core/logger.js'
+import { isVerifiedMemberOf, inRoster } from '../spaces/membership/read.js'
 
 // 'spaceId:joinerKey' currently being admitted via reconcile, so a concurrent trigger cannot start
 // a second identical pass.
@@ -70,7 +70,7 @@ async function reconcilePendingRequester(spaceId, joinerKey) {
   try {
     const space = await getSpace(spaceId)
     if (!space || space.status === 'pending') return
-    if (isVerifiedMember(space.members, joinerKey)) return
+    if (isVerifiedMemberOf(space, joinerKey)) return
     if (!(await getGates().isApprovedByPeers(space, joinerKey))) return
     await replayHandshakeFor(spaceId, joinerKey)
   } finally {
@@ -89,7 +89,7 @@ async function reconcilePendingRequestersForSpace(spaceId) {
 export async function reconcilePendingRequestersForApprover(approverKey) {
   const spaces = await listSpaces()
   for (const space of spaces) {
-    if (!isVerifiedMember(space.members, approverKey)) continue
+    if (!isVerifiedMemberOf(space, approverKey)) continue
     await reconcilePendingRequestersForSpace(space.spaceId)
   }
 }
@@ -123,7 +123,7 @@ export function readmitConnectedMembers(spaceId, keys) {
 export async function emitPeerSharesUpdated(profileKeyHex) {
   if (!getIpc()) return
   for (const space of await listSpaces()) {
-    if ((space.members || []).some((m) => m.publicKey === profileKeyHex)) {
+    if (inRoster(space, profileKeyHex)) {
       getIpc().emit('event:shares-updated', { spaceId: space.spaceId })
       getIpc().emit('event:files-updated', { spaceId: space.spaceId })
       getIpc().emit('event:mirrors-updated', { spaceId: space.spaceId })
