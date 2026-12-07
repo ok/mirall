@@ -46,6 +46,7 @@ export function createStart({
     total: job.size, ownerKey: job.ownerKey,
     finalPath: job.finalPath, destDir: job.destRoot, sourceSeq: job.sourceSeq, contentHash: job.contentHash,
     bytesTransferred: job.prevBytes || 0, ...channel.pendingExtra(job),
+    ...(job.timing ? { timing: job.timing } : {}),
     ...(job.layout === LAYOUT.TREE ? { layout: LAYOUT.TREE } : {}),
   })
 

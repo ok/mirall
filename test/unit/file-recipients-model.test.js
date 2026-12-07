@@ -106,7 +106,7 @@ test('without a mirror the single downloads stand, as the same array', (t) => {
 
 test('a mirror holds the version the owner shares now', (t) => {
   const [r] = withMirrors([row('ben', 1, 'old')], [mirror('ben', 'synced', 5)], 'docs/report.pdf', HASH)
-  t.alike(r, { shareId: 's', path: 'docs/report.pdf', personKey: 'ben', contentHash: HASH, ts: 5 })
+  t.alike(r, { shareId: 's', path: 'docs/report.pdf', personKey: 'ben', contentHash: HASH, ts: 5, durationMs: null, rate: null }, 'a mirror carries no send timing')
   const [noTime] = withMirrors([], [mirror('ben', 'synced', null)], 'docs/report.pdf', HASH)
   t.is(noTime.ts, 1, 'a record with no update time falls back to when the mirror was set up')
 })

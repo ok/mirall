@@ -28,7 +28,7 @@ test('a folder job carries every field the engine and its audit row read', (t) =
     transferId: 'S|sh|sub/a.bin',
     contentHash: 'h1', size: 42, sourceSeq: 7,
     ownerKey: 'OWNER', verifyKey: entryRef('sh', 'sub/a.bin'),
-    finalPath: '/dl/sub/a.bin', destRoot: '/dl', layout: 'flat', prevBytes: 0,
+    finalPath: '/dl/sub/a.bin', destRoot: '/dl', layout: 'flat', prevBytes: 0, timing: null,
   })
 })
 
@@ -41,7 +41,7 @@ test('a loose job is the same job on the loose share, with no folder to name', (
     transferId: looseTransferIdFor('S', 'a.bin'),
     contentHash: 'h1', size: 42, sourceSeq: 7,
     ownerKey: 'OWNER', verifyKey: entryRef(LOOSE_SHARE_ID, 'a.bin'),
-    finalPath: '/dl/a.bin', destRoot: '/dl', layout: 'flat', prevBytes: 0,
+    finalPath: '/dl/a.bin', destRoot: '/dl', layout: 'flat', prevBytes: 0, timing: null,
   })
 })
 
@@ -50,6 +50,9 @@ test('a partial resumes only into the destination its row recorded, on both kind
     t.is(downloadJob({ ...base, prevFinalPath: base.finalPath, prevBytes: 10 }).prevBytes, 10, `${kind}: same destination resumes`)
     t.is(downloadJob({ ...base, prevFinalPath: '/old/a.bin', prevBytes: 10 }).prevBytes, 0, `${kind}: re-anchored starts from zero`)
     t.is(downloadJob({ ...base, prevFinalPath: base.finalPath }).prevBytes, 0, `${kind}: a row with no byte count starts from zero`)
+    const timing = { startedAt: 1 }
+    t.is(downloadJob({ ...base, prevFinalPath: base.finalPath, prevBytes: 10, prevTiming: timing }).timing, timing, `${kind}: a resume keeps the partial's timing`)
+    t.is(downloadJob({ ...base, prevFinalPath: '/old/a.bin', prevBytes: 10, prevTiming: timing }).timing, null, `${kind}: a fresh start has none`)
   }
 })
 

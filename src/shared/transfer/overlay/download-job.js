@@ -80,8 +80,10 @@ export function landingRoot({ row, asked, spaceFolder, dirExists }) {
 // whose record is unreadable. `prevBytes` resumes a partial only while the destination is the one the
 // row recorded; a row that moved to another folder starts from zero. `destRoot` is the download
 // folder the destination was resolved under: the row and the claim record it, and a TREE job's
-// preflight probes it instead of the folder it creates below it.
-export function downloadJob({ spaceId, share, relPath, pendingKey, keyHex, encrypted, epoch = 0, entry, finalPath, destRoot, layout = LAYOUT.FLAT, prevFinalPath, prevBytes }) {
+// preflight probes it instead of the folder it creates below it. `timing` goes on with the partial
+// it describes (transfer-timing.js).
+export function downloadJob({ spaceId, share, relPath, pendingKey, keyHex, encrypted, epoch = 0, entry, finalPath, destRoot, layout = LAYOUT.FLAT, prevFinalPath, prevBytes, prevTiming }) {
+  const resumes = finalPath === prevFinalPath && prevBytes > 0
   return {
     spaceId, pendingKey, path: pendingKey, relPath, shareId: share.id,
     ...catalogKeyField(keyHex, encrypted, 'catalogKey', epoch),
@@ -89,7 +91,7 @@ export function downloadJob({ spaceId, share, relPath, pendingKey, keyHex, encry
     transferId: transferIdFor(spaceId, share.id, relPath),
     contentHash: entry.contentHash, size: entry.size || 0, sourceSeq: entry.seq,
     ownerKey: share.owner, verifyKey: entryRef(share.id, relPath),
-    finalPath, destRoot, layout, prevBytes: finalPath === prevFinalPath ? prevBytes || 0 : 0,
+    finalPath, destRoot, layout, prevBytes: resumes ? prevBytes : 0, timing: resumes ? prevTiming ?? null : null,
   }
 }
 

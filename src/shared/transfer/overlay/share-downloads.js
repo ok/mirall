@@ -170,7 +170,7 @@ async function jobFor({ spaceId, share, relPath, pendingKey, cat, entry, pending
   const finalPath = pinnedDest(pending?.finalPath, destRoot, reserved) ?? resolveDest(destRoot, destRel(share, relPath, kept), reserved)
   return downloadJob({
     spaceId, share, relPath, pendingKey, keyHex: cat.keyHex, encrypted: cat.encrypted, epoch: cat.epoch, entry,
-    finalPath, destRoot, layout: kept, prevFinalPath: pending?.finalPath, prevBytes: pending?.bytesTransferred,
+    finalPath, destRoot, layout: kept, prevFinalPath: pending?.finalPath, prevBytes: pending?.bytesTransferred, prevTiming: pending?.timing,
   })
 }
 

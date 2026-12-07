@@ -9,7 +9,7 @@ export const RECENT_FACES = 3
 
 /**
  * @typedef {{ holders: SpaceMember[], count: number, total: number, everyone: boolean }} RecipientSummary
- * @typedef {{ member: SpaceMember, ts: number }} HolderRow
+ * @typedef {{ member: SpaceMember, ts: number, durationMs: number | null, rate: number | null }} HolderRow
  * @typedef {{ member: SpaceMember, earlier: boolean }} MissingRow
  */
 
@@ -27,7 +27,7 @@ function currentHolders(recipients, contentHash, byKey) {
   const rows = []
   for (const r of recipients) {
     const member = byKey.get(r.personKey)
-    if (member && r.contentHash === contentHash) rows.push({ member, ts: r.ts })
+    if (member && r.contentHash === contentHash) rows.push({ member, ts: r.ts, durationMs: r.durationMs ?? null, rate: r.rate ?? null })
   }
   return rows.sort((a, b) => b.ts - a.ts)
 }
@@ -103,7 +103,7 @@ export function withMirrors(recipients, mirrors, path, contentHash) {
   const mirroring = new Set(mirrors.map((m) => m.mirrorer))
   const rows = recipients.filter((r) => !mirroring.has(r.personKey))
   for (const m of mirrors) {
-    rows.push({ shareId: m.shareId, path, personKey: m.mirrorer, contentHash, ts: m.updatedAt ?? m.mountedAt })
+    rows.push({ shareId: m.shareId, path, personKey: m.mirrorer, contentHash, ts: m.updatedAt ?? m.mountedAt, durationMs: null, rate: null })
   }
   return rows
 }

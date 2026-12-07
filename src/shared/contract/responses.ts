@@ -264,6 +264,25 @@ interface AuditTargetRef {
   name: string | null
 }
 
+// One transfer's speed over its own time, start to end in equal steps: bytes per second per step,
+// null for a step inside a pause. `gaps` are the pauses as [from, to].
+export interface TransferCurve {
+  rates: (number | null)[]
+  gaps: [number, number][]
+}
+
+// How long a transfer took and how fast it went. `activeMs` leaves out the pauses; `bytes` are the
+// bytes this transfer moved; `peakRate` is the best five-second average, in bytes per second.
+export interface TransferTiming {
+  startedAt: number
+  endedAt: number
+  activeMs: number
+  bytes: number
+  pauses: number
+  peakRate: number | null
+  curve: TransferCurve | null
+}
+
 export interface AuditEntry {
   v: number
   seq: number
@@ -279,6 +298,7 @@ export interface AuditEntry {
   space: AuditSpaceRef | null
   target: AuditTargetRef | null
   subject: Record<string, string | number | boolean | null> | null
+  timing?: TransferTiming | null
   search: string
 }
 
@@ -448,6 +468,8 @@ export interface FileRecipient {
   personKey: PersonKey
   contentHash: string
   ts: number
+  durationMs: number | null
+  rate: number | null
 }
 
 // One download on the transfers page: the row its own listing would show, with what names the file

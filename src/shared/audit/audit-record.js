@@ -90,6 +90,8 @@ export function searchText(rec) {
   )
 }
 
+const objectOrNull = (value) => (value && typeof value === 'object' ? value : null)
+
 export function buildRecord({
   seq,
   ts,
@@ -99,6 +101,7 @@ export function buildRecord({
   space = null,
   target = null,
   subject = null,
+  timing = null,
   outcome = OUTCOME.OK,
   code = null,
   installId = null,
@@ -123,7 +126,8 @@ export function buildRecord({
     actor: a,
     space: s,
     target: t,
-    subject: subject && typeof subject === 'object' ? subject : null,
+    subject: objectOrNull(subject),
+    timing: objectOrNull(timing),
   }
   return { ...rec, search: searchText(rec).slice(0, SEARCH_MAX) }
 }

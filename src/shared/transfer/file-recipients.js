@@ -9,7 +9,7 @@ import { spacesMeta, getSpace } from '../spaces/space.js'
 import { prefixRange } from '../core/bee-keys.js'
 import { createLogger } from '../core/logger.js'
 import { Subsystem } from '../core/subsystem.js'
-import { record } from '../audit/audit-log.js'
+import { getAuditConfig, record } from '../audit/audit-log.js'
 import { peerActor, spaceRef, targetRef } from '../audit/audit-record.js'
 import { TARGET_KIND } from '../contract/audit-kinds.js'
 import { rendererPath } from './transfer-id.js'
@@ -41,10 +41,16 @@ function baseName(relPath) {
   return i >= 0 ? relPath.slice(i + 1) : relPath
 }
 
+function rateOf(timing) {
+  return timing && timing.activeMs > 0 ? Math.round((timing.bytes * 1000) / timing.activeMs) : null
+}
+
 async function writeRecipient(key, note) {
   const prev = await spacesMeta().get(key)
   if (prev?.value?.contentHash === note.contentHash) return false
-  await spacesMeta().put(key, { contentHash: note.contentHash, ts: Date.now() })
+  // How long the send took is a statistic of the Activity Log: with recording off, none is kept.
+  const timing = getAuditConfig().enabled ? note.timing ?? null : null
+  await spacesMeta().put(key, { contentHash: note.contentHash, ts: Date.now(), durationMs: timing?.activeMs ?? null, rate: rateOf(timing) })
   ipc?.emit('event:recipients-updated', { spaceId: note.spaceId })
   if (note.quiet) return true
   const space = await getSpace(note.spaceId)
@@ -54,12 +60,13 @@ async function writeRecipient(key, note) {
     space: spaceRef(note.spaceId, space?.name ?? null),
     target: targetRef(TARGET_KIND.FILE, note.contentHash, baseName(note.relPath)),
     subject: { bytes: note.size ?? null, path: rendererPath(note.shareId, note.relPath) },
+    timing,
   }, { space: note.spaceId.slice(0, 12) })
   return true
 }
 
 /**
- * @param {{ spaceId: string, shareId: string, relPath: string, contentHash: string, personKey: string, size?: number | null, quiet?: boolean }} note
+ * @param {{ spaceId: string, shareId: string, relPath: string, contentHash: string, personKey: string, size?: number | null, quiet?: boolean, timing?: import('../contract/responses.js').TransferTiming | null }} note
  * @returns {Promise<boolean>} whether this was a version the member did not hold yet
  */
 export function noteFileRecipient(note) {
@@ -87,6 +94,8 @@ export async function listFileRecipients(spaceId) {
       personKey: parts.personKey,
       contentHash: entry.value.contentHash,
       ts: Number(entry.value.ts) || 0,
+      durationMs: Number(entry.value.durationMs) || null,
+      rate: Number(entry.value.rate) || null,
     })
   }
   return rows

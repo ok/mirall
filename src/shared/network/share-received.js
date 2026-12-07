@@ -9,6 +9,7 @@ import { getProfileKey } from '../spaces/profile.js'
 import { getOwnEntry } from '../shares/own-catalog.js'
 import { createLogger } from '../core/logger.js'
 import { noteFileRecipient } from '../transfer/file-recipients.js'
+import { takeServedTiming } from '../transfer/serve-ledger.js'
 import { peerMirrorsShare } from '../folders/mirror-records.js'
 import { connectedPeers, safeSend, authorizedOn } from './swarm-registries.js'
 import { createShareReceivedIntake, SHARE_RECEIVED_VERDICT } from './share-received-intake.js'
@@ -56,7 +57,7 @@ const intake = createShareReceivedIntake({
   inSpace: (profileKey, spaceId) => !!connectedPeers.get(profileKey)?.spaces.has(spaceId),
   ownEntry: getOwnEntry,
   mirrors: (profileKey, spaceId, shareId) => peerMirrorsShare(profileKey, spaceId, shareId, MIRROR_CHECK_MS),
-  noteRecipient: noteFileRecipient,
+  noteRecipient: (note) => noteFileRecipient({ ...note, timing: takeServedTiming(note.contentHash, note.personKey) }),
 })
 
 // debug, not warn: any peer on the topic can send one, and a louder level would hand it a log-spam
