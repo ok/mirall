@@ -143,6 +143,10 @@ test('viewSignature changes on a membership or request-ts change (no missed upda
 
   const reAuthored = { ...base, requests: new Map([['j1', { ts: 4 }]]) }
   t.not(viewSignature(reAuthored), viewSignature(base), 'a re-authored request (new ts) changes the signature')
+
+  const vouched = { ...base, vouchedJoinings: new Map([[X, new Set(['j1'])]]) }
+  const moved = { ...base, vouchedJoinings: new Map([[X, new Set(['j2'])]]) }
+  t.not(viewSignature(moved), viewSignature(vouched), 'a vouch moved to another joining changes the signature')
 })
 
 // FIX-240b: memberTs must be part of the signature, so a rejoin that only bumps member/<S>.ts (same

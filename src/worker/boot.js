@@ -22,7 +22,7 @@ import { maintainLocalBees } from '../shared/storage/local-bee-rewrite.js'
 import { SpaceKeysVault } from '../shared/spaces/space-keys.js'
 import { ProfileBee, markOwnMembership, ensureMembershipManifestCap } from '../shared/spaces/profile.js'
 import { SpacesBee, listSpaces, getSpace, isLegacySpace, mutateSpace } from '../shared/spaces/space.js'
-import { announceParticipation } from '../shared/spaces/participation.js'
+import { announceParticipation, joiningOf } from '../shared/spaces/participation.js'
 import { backfillCreatedBySelf, backfillSelfCreatedCreatorKey, flagUnverifiedJoinedCreators } from '../shared/spaces/creator-pin.js'
 import {
   resumeInterruptedLeave, persistPendingLeave, clearPendingLeave, listPendingLeaves,
@@ -485,7 +485,7 @@ async function hydrateLandedFolders(activeSpaces, log) {
 async function backfillMembership(activeSpaces, log) {
   for (const space of activeSpaces) {
     try {
-      await markOwnMembership(space.spaceId, { refresh: space.membershipRefresh === true })
+      await markOwnMembership(space.spaceId, { refresh: space.membershipRefresh === true, joining: joiningOf(space.spaceId, space) })
       if (space.membershipRefresh) await mutateSpace(space.spaceId, ({ membershipRefresh, ...rest }) => rest)
     } catch (err) {
       log.warn('manifest backfill failed for space', space.spaceId, '-', err.message)

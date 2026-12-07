@@ -126,7 +126,10 @@ export async function ensureMembershipManifestCap() {
   }
 }
 
-export async function markOwnMembership(spaceId, { refresh = false } = {}) {
+// `joining` is the participation id of the joining this record opens; an approval that names a
+// joining counts for that one only.
+/** @param {string} spaceId @param {{ refresh?: boolean, joining?: string | null }} [opts] */
+export async function markOwnMembership(spaceId, { refresh = false, joining = null } = {}) {
   await ensureMembershipManifestCap()
   // Boot backfill (refresh=false): if we're already an active member, keep the existing record (and
   // its ts) rather than re-stamping a fresh Date.now() — a bump would flip every co-member's
@@ -138,19 +141,23 @@ export async function markOwnMembership(spaceId, { refresh = false } = {}) {
     const existing = await profileBee.get('member/' + spaceId)
     if (existing?.value?.active) return
   }
-  await profileBee.put('member/' + spaceId, { active: true, ts: Date.now() })
+  await profileBee.put('member/' + spaceId, { active: true, ts: Date.now(), ...joiningField(joining) })
 }
+
+const joiningField = (joining) => (typeof joining === 'string' ? { joining } : {})
 
 // Record the departure as a value rather than deleting the key: the record's own seq is the log
 // position of the departure, which is what lets a reader tell a vouch authored while a member from
 // one authored after leaving. A delete erases that position. Readers fold a present-but-inactive
 // record and an absent one to the same `active: false`, so this stays compatible both ways. The
 // participation id goes with it, in the same batch, so no co-member hydrates it for an ex-member.
+// The departure keeps the joining it ends.
 export async function clearOwnMembership(spaceId) {
   await ensureMembershipManifestCap()
+  const ended = (await profileBee.get('member/' + spaceId))?.value?.joining
   const batch = profileBee.batch()
   try {
-    await batch.put('member/' + spaceId, { active: false, ts: Date.now() })
+    await batch.put('member/' + spaceId, { active: false, ts: Date.now(), ...joiningField(ended) })
     await batch.del('drive/' + spaceId)
     await batch.flush()
   } catch (err) {
@@ -162,9 +169,11 @@ export async function clearOwnMembership(spaceId) {
 // Authored approval record in our own profile bee: the approver vouches that
 // joinerKeyHex was let into spaceId. Authorship of the append-only bee is the
 // attribution (there is no detached signature primitive); readable by any peer.
-export async function markApproval(spaceId, joinerKeyHex) {
+// `joining` names the joining approved, when the approver knows it.
+/** @param {string} spaceId @param {string} joinerKeyHex @param {string | null} [joining] */
+export async function markApproval(spaceId, joinerKeyHex, joining = null) {
   await ensureMembershipManifestCap()
-  await profileBee.put('approved/' + spaceId + '/' + joinerKeyHex, { ts: Date.now() })
+  await profileBee.put('approved/' + spaceId + '/' + joinerKeyHex, { ts: Date.now(), ...joiningField(joining) })
 }
 
 // Revoke our approval of joinerKeyHex (del flips hasOwnApproval/readPeerApproval to false), so the
@@ -321,9 +330,9 @@ export async function sweepExpiredInvites(spaceId, now = Date.now()) {
 /**
  * @param {string} spaceId
  * @param {string} joinerKeyHex
- * @param {{ displayName?: string, avatar?: string | null, refresh?: boolean }} [opts]
+ * @param {{ displayName?: string, avatar?: string | null, refresh?: boolean, joining?: string | null }} [opts]
  */
-export async function markRequest(spaceId, joinerKeyHex, { displayName = UNKNOWN_DISPLAY_NAME, avatar = null, refresh = false } = {}) {
+export async function markRequest(spaceId, joinerKeyHex, { displayName = UNKNOWN_DISPLAY_NAME, avatar = null, refresh = false, joining = null } = {}) {
   await ensureMembershipManifestCap()
   const reqKey = 'request/' + spaceId + '/' + joinerKeyHex
   const existing = await profileBee.get(reqKey)
@@ -331,12 +340,20 @@ export async function markRequest(spaceId, joinerKeyHex, { displayName = UNKNOWN
   // re-requesting must advance its receipt past our leave stamp, or a co-member reading this receipt
   // via replication (that never saw a direct frame) would keep suppressing the rejoin. Without it,
   // markRequest short-circuits on the stale receipt and the ts never moves.
-  if (existing && !refresh) {
+  // A request for another joining is a new request, so it replaces the receipt as well.
+  const sameRequest = (existing?.value?.joining ?? null) === (typeof joining === 'string' ? joining : null)
+  if (existing && !refresh && sameRequest) {
     const denial = await profileBee.get('denied/' + spaceId + '/' + joinerKeyHex)
     if (!denial || (denial.value?.ts || 0) < (existing.value?.ts || 0)) return
     await profileBee.del('denied/' + spaceId + '/' + joinerKeyHex)
   }
-  await profileBee.put(reqKey, { displayName, avatar, ts: Date.now() })
+  await profileBee.put(reqKey, { displayName, avatar, ts: Date.now(), ...joiningField(joining) })
+}
+
+// The joining our own receipt of this joiner's request names, or null.
+export async function ownRequestJoining(spaceId, joinerKeyHex) {
+  const joining = (await profileBee.get('request/' + spaceId + '/' + joinerKeyHex))?.value?.joining
+  return typeof joining === 'string' ? joining : null
 }
 
 // Durable, replicated dismissal of a request (a member's deny, or a joiner withdrawal we saw).

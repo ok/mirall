@@ -10,10 +10,10 @@ export const UNKNOWN_DISPLAY_NAME = 'Unknown'
 
 // Room reserved in a membership:request frame for everything that is not the avatar. The frame is
 // judged by peerFrameMaxBytes on the far side BEFORE it is parsed, so an avatar that overflows the
-// budget makes the whole join request vanish unparsed. Worst case measured at 672 chars / 752 bytes:
-// a NAME_MAX display name taken as multi-byte, hex64 profileKey/spaceTopic/inviteId/signerKey/
-// signerNs and the hex128 ed25519 binding signature. 1024 keeps 36% of margin over that, so a new
-// short field does not silently eat into the picture.
+// budget makes the whole join request vanish unparsed. Worst case measured at 749 chars / 829 bytes:
+// a NAME_MAX display name taken as multi-byte, hex64 profileKey/spaceTopic/inviteId/joining/
+// signerKey/signerNs and the hex128 ed25519 binding signature. 1024 keeps 23% of margin over that,
+// so a new short field does not silently eat into the picture.
 export const JOIN_REQUEST_FRAME_OVERHEAD = 1024
 
 // The worker's NDJSON reader accumulates bytes until a newline. Uncapped, a sender that never

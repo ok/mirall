@@ -1300,6 +1300,14 @@ participation can neither admit a later one nor end it; a record that names none
 stands for any. Discovery uses `.authorized` and `.authors`, not `.members`, so a departed member's
 approvees and every owner are still fetched.
 
+The joining is the participation id, which each join mints anew. The joiner sends it with the join
+request and writes it into `member/<S>`; the approver writes it into the approval and the request
+receipt. Until removal exists, an approval still follows the person: a member who re-grants the key
+to a peer, or admits one at the handshake, whose standing vouches all name another joining writes
+its own vouch for the announced one (`keepVouchOnJoining`), so the gate and the fold never disagree
+about a peer whose leave nobody saw. Taking that away is safe only together with a way to ask for
+fresh approval from a peer that already holds the key.
+
 **Roles and removal** (`src/shared/spaces/membership/roles.js`) are statements owners keep in their
 own profiles, folded by the same function. Saying something about another person normally needs an
 ordered log to decide which of two concurrent statements came first; the fold avoids one with two

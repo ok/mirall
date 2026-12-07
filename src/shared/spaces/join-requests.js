@@ -50,18 +50,25 @@ export function setDerivedRequests(spaceId, map) {
  * @param {string} displayName
  * @param {string | null} [avatar]
  * @param {string | null} [driveKey]
+ * @param {string | null} [joining] the joining the request is for; omitted, the entry keeps its own
  */
-export function recordJoinRequest(spaceId, profileKey, displayName, avatar = null, driveKey = null) {
+export function recordJoinRequest(spaceId, profileKey, displayName, avatar = null, driveKey = null, joining = undefined) {
   if (!pendingRequests.has(spaceId)) pendingRequests.set(spaceId, new Map())
   const prev = pendingRequests.get(spaceId).get(profileKey)
   const next = {
     displayName: displayName || UNKNOWN_DISPLAY_NAME,
     avatar: avatar || prev?.avatar || null,
     driveKey: driveKey || prev?.driveKey || null,
+    joining: joining === undefined ? prev?.joining ?? null : joining,
     ts: Date.now(),
   }
   pendingRequests.get(spaceId).set(profileKey, next)
-  return !prev || prev.displayName !== next.displayName || prev.avatar !== next.avatar || prev.driveKey !== next.driveKey
+  return !prev || prev.displayName !== next.displayName || prev.avatar !== next.avatar || prev.driveKey !== next.driveKey || prev.joining !== next.joining
+}
+
+// The joining the request this peer heard from the joiner itself is for, or null.
+export function heardJoining(spaceId, profileKey) {
+  return pendingRequests.get(spaceId)?.get(profileKey)?.joining ?? null
 }
 
 // The converged set wins; the live cache only fills in an arrival not yet folded (dedup by key).

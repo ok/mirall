@@ -23,7 +23,8 @@ import { peerReadTimeoutMs } from '../../shared/core/with-timeout.js'
 import { sanitizeAvatar } from '../../shared/contract/identity-limits.js'
 import { reconcileAssertedRoot } from '../../shared/spaces/creator-root.js'
 import { classifyInvite } from '../../shared/spaces/invites.js'
-import { applyLocalApproval, applyLocalDenial, closeMemberView, dropTombstone, isApprovedJoiner, isDeniedJoiner, isLeft, openMemberView } from '../../shared/spaces/member-registry.js'
+import { applyLocalApproval, applyLocalDenial, closeMemberView, dropTombstone, isApprovedJoiner, isDeniedJoiner, isLeft, keepVouchOnJoining, openMemberView } from '../../shared/spaces/member-registry.js'
+import { isParticipationId } from '../../shared/spaces/participation.js'
 import { ASK_PEERS, cancelVerdict, denierVerdict, denyVerdict, granterVerdict, knockSettledByRecords, knockInviteVerdict } from '../../shared/spaces/knock-policy.js'
 import { approvalPath, foldHoldsMember } from '../../shared/spaces/member-view.js'
 import { captureJoinerMembership, getIdentitySigner, getLocalPublicKeyHex, markRequest, markRequestDenied, ownDenialStands, readMembershipRecord, readProfileRecord } from '../../shared/spaces/profile.js'
@@ -144,6 +145,8 @@ async function onJoinRequest(msg, ctx = {}) {
   // reconnect re-grant shortcut. It reads a different record than the approval below, so the two
   // are free to be read together.
   const hadLeft = isLeft(spaceId, profileKey)
+  // Read like the key: a peer's frame is untrusted, and an older build names no joining.
+  const joining = isParticipationId(msg.joining) ? msg.joining : null
   const settled = knockSettledByRecords({
     selfPending: space.status === 'pending',
     isMember: isVerifiedMemberOf(space, profileKey),
@@ -163,7 +166,10 @@ async function onJoinRequest(msg, ctx = {}) {
     const sck = getSpaceContentKey(spaceId, space)
     if (sck) sendMembershipGrant(profileKey, spaceId, b4a.toString(sck, 'hex'), space.creatorKey, boundSignerPk(profileKey), { epoch: spaceEpoch(space) })
   }
-  if (settled === 'regrant') return grant()
+  if (settled === 'regrant') {
+    await keepVouchOnJoining(spaceId, profileKey, joining)
+    return grant()
+  }
 
   // Resolving the invite is deferred past the settled verdicts on purpose: resolveInvite REVOKES
   // an expired link, so reading one for a peer we are about to re-grant retires a link nobody used.
@@ -185,7 +191,7 @@ async function onJoinRequest(msg, ctx = {}) {
   }
   // Approving writes the profile, so a held one records the knock and answers it after the release.
   if (verdict === 'auto-approve' && !profileHeld()) {
-    await resolveJoinRequest(space, profileKey, 'approve')
+    await resolveJoinRequest(space, profileKey, 'approve', joining)
     return
   }
 
@@ -196,7 +202,7 @@ async function onJoinRequest(msg, ctx = {}) {
   // and reach the renderer. Bounded by the storage cap, not the frame budget: an arrived frame is
   // by definition already under the frame cap.
   const avatar = sanitizeAvatar(msg.avatar, getMembershipCaps().maxAvatarBytes)
-  const changed = recordJoinRequest(spaceId, profileKey, displayName, avatar)
+  const changed = recordJoinRequest(spaceId, profileKey, displayName, avatar, null, joining)
   // The durable receipt runs on EVERY knock — markRequest short-circuits on an existing one,
   // so a re-announced (heartbeat) request is nearly free while a first write that failed
   // self-heals. A departed peer (hadLeft) that re-requests must write a FRESH receipt ts, so
@@ -206,7 +212,7 @@ async function onJoinRequest(msg, ctx = {}) {
   // re-knock still replays a lost grant/deny.
   // A held profile cannot take the receipt; the knock repeats on a heartbeat and the first one after the
   // restore is confirmed writes it.
-  if (!profileHeld()) await markRequest(spaceId, profileKey, { displayName, avatar, refresh: hadLeft })
+  if (!profileHeld()) await markRequest(spaceId, profileKey, { displayName, avatar, refresh: hadLeft, joining })
   if (changed || hadLeft) ipc.emit('event:member-join-request', { spaceId, publicKey: profileKey, displayName, avatar })
   // Every knock, not only a changed one: the audit dedupes itself, and a row the log did not take is
   // retried by the next heartbeat knock.
@@ -465,6 +471,7 @@ async function denierRecognized(socket, peerInfo, space, msg) {
  * @param {StoredSpace} space
  * @param {string} joinerKey
  * @param {'approve'} outcome
+ * @param {string | null} [heard]
  * @returns {Promise<ApproveMemberResult>}
  */
 /**
@@ -478,9 +485,10 @@ async function denierRecognized(socket, peerInfo, space, msg) {
  * @param {StoredSpace} space
  * @param {string} joinerKey
  * @param {'approve' | 'deny'} outcome
+ * @param {string | null} [heard] the joining the request in hand names, when the caller holds it
  * @returns {Promise<ApproveMemberResult | void>}
  */
-async function resolveJoinRequest(space, joinerKey, outcome) {
+async function resolveJoinRequest(space, joinerKey, outcome, heard = undefined) {
   // The knock is settled; forget it so a genuine later re-knock (e.g. after a denial) records
   // again rather than being swallowed by the first one's dedupe.
   forgetJoinRequestAudit(space.spaceId, joinerKey)
@@ -495,7 +503,7 @@ async function resolveJoinRequest(space, joinerKey, outcome) {
     }
     const sck = getSpaceContentKey(spaceId, space)
     if (!sck) return false
-    await recordApproval(spaceId, joinerKey)
+    await recordApproval(spaceId, joinerKey, heard)
     applyLocalApproval(spaceId, joinerKey)
     // The read-model is already correct here (member approved, request cleared), so clear the
     // approver's banner now instead of gating it on the grant/capture below — matches the deny path.
