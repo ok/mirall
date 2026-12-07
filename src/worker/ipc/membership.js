@@ -780,43 +780,41 @@ function auditOwnerAct(kind, space, memberKey) {
   })
 }
 
-/** @param {{ spaceId: string, publicKey: string }} msg */
-async function removeMember(msg) {
+/** @param {string} spaceId @param {string} publicKey */
+async function removeMember(spaceId, publicKey) {
   assertProfileWritable()
-  const space = await joinedSpace(msg.spaceId)
-  const standing = settledRoles(msg.spaceId)
-  refuseIfBlocked(removalBlock(standing, requireLocalPublicKeyHex(), msg.publicKey))
-  if (!standing.members.has(msg.publicKey) && !isApprovedJoiner(msg.spaceId, msg.publicKey)) {
+  const space = await joinedSpace(spaceId)
+  const standing = settledRoles(spaceId)
+  refuseIfBlocked(removalBlock(standing, requireLocalPublicKeyHex(), publicKey))
+  if (!standing.members.has(publicKey) && !isApprovedJoiner(spaceId, publicKey)) {
     throw new AppError(CODES.NOT_A_MEMBER, 'Not a member of this space')
   }
-  await markRemoval(msg.spaceId, msg.publicKey, await peerBeeCut(msg.publicKey))
-  recomputeMemberView(msg.spaceId)
-  auditOwnerAct('membership.removed', space, msg.publicKey)
-  return { ok: /** @type {const} */ (true) }
+  await markRemoval(spaceId, publicKey, await peerBeeCut(publicKey))
+  recomputeMemberView(spaceId)
+  auditOwnerAct('membership.removed', space, publicKey)
 }
 
-/** @param {{ spaceId: string, publicKey: string, owner: boolean }} msg */
-async function setMemberRole(msg) {
+/** @param {string} spaceId @param {string} publicKey @param {boolean} owner */
+async function setMemberRole(spaceId, publicKey, owner) {
   assertProfileWritable()
-  const space = await joinedSpace(msg.spaceId)
-  const standing = settledRoles(msg.spaceId)
+  const space = await joinedSpace(spaceId)
+  const standing = settledRoles(spaceId)
   const self = requireLocalPublicKeyHex()
-  const stepsDown = msg.publicKey === self
+  const stepsDown = publicKey === self
   if (!standing.owners.has(self)) refuseIfBlocked({ block: BLOCK.NOT_OWNER })
-  if (stepsDown && msg.owner) return { ok: /** @type {const} */ (true) }
-  refuseIfBlocked(roleChangeBlock(standing, self, msg.publicKey))
-  if (!standing.members.has(msg.publicKey)) throw new AppError(CODES.NOT_A_MEMBER, 'Not a member of this space')
-  if (msg.owner) {
-    await markOwnerRole(msg.spaceId, msg.publicKey, 'owner', { joining: standing.joinings.get(msg.publicKey) ?? null })
+  if (stepsDown && owner) return
+  refuseIfBlocked(roleChangeBlock(standing, self, publicKey))
+  if (!standing.members.has(publicKey)) throw new AppError(CODES.NOT_A_MEMBER, 'Not a member of this space')
+  if (owner) {
+    await markOwnerRole(spaceId, publicKey, 'owner', { joining: standing.joinings.get(publicKey) ?? null })
   } else {
     // Stepping down ends at the statement itself; taking the role from someone else names where
     // their log stood, since their own log is what their owner statements are positions in.
-    await markOwnerRole(msg.spaceId, msg.publicKey, 'member', { cut: stepsDown ? null : await peerBeeCut(msg.publicKey) })
+    await markOwnerRole(spaceId, publicKey, 'member', { cut: stepsDown ? null : await peerBeeCut(publicKey) })
   }
-  recomputeMemberView(msg.spaceId)
+  recomputeMemberView(spaceId)
   if (stepsDown) record('membership.stepped_down', { actor: selfActor(), space: spaceRefOf(space), target: targetRef(TARGET_KIND.SPACE, space.spaceId, space.name) })
-  else auditOwnerAct(msg.owner ? 'membership.owner_granted' : 'membership.owner_withdrawn', space, msg.publicKey)
-  return { ok: /** @type {const} */ (true) }
+  else auditOwnerAct(owner ? 'membership.owner_granted' : 'membership.owner_withdrawn', space, publicKey)
 }
 
 // What the member list shows and offers: each member's role, whether their build applies removals,
@@ -877,8 +875,14 @@ function serve() {
     }
     return { outcome }
   })
-  ipc.handle('space:remove-member', removeMember)
-  ipc.handle('space:set-member-role', setMemberRole)
+  ipc.handle('space:remove-member', async (msg) => {
+    await removeMember(msg.spaceId, msg.publicKey)
+    return { ok: /** @type {const} */ (true) }
+  })
+  ipc.handle('space:set-member-role', async (msg) => {
+    await setMemberRole(msg.spaceId, msg.publicKey, msg.owner)
+    return { ok: /** @type {const} */ (true) }
+  })
   ipc.handle('space:member-roles', (msg) => memberRoles(msg.spaceId))
   ipc.handle('space:pending-requests', async (msg) => {
     const space = await getSpace(msg.spaceId)
