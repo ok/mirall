@@ -192,7 +192,7 @@ export class ManagedConfig extends Subsystem {
       this.forwarder.reconsider()
       throw err
     }
-    this.forwarder.forget()
+    await this.forwarder.forget()
     if (organization) {
       const row = managedLeftRow(organization)
       record(row.kind, row.row)
