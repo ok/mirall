@@ -10,6 +10,7 @@ import { getLocalPublicKeyHex } from '../shared/spaces/profile.js'
 import { setAuditIdentity } from '../shared/audit/audit-log.js'
 import { peerActor, spaceRef } from '../shared/audit/audit-record.js'
 import { shareLabel } from '../shared/shares/share-label.js'
+import { rosterEntryOf } from '../shared/spaces/membership/read.js'
 
 export function refreshAuditSelfName(displayName) {
   setAuditIdentity({ key: getLocalPublicKeyHex(), name: displayName })
@@ -19,7 +20,7 @@ export function refreshAuditSelfName(displayName) {
 // audit-record.js deliberately cannot reach. The shape itself comes from peerActor.
 export function peerActorIn(space, publicKey) {
   const live = space ? getConnectedMemberMeta(space.spaceId, publicKey) : null
-  const persisted = (space?.members || []).find((m) => m.publicKey === publicKey)
+  const persisted = rosterEntryOf(space, publicKey)
   return peerActor(publicKey, displayNameOrNull(live?.displayName) || displayNameOrNull(persisted?.displayName) || null)
 }
 

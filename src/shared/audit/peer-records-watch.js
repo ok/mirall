@@ -21,6 +21,7 @@ import { classifyProfileChange, classifyCatalogChange, isTransition, readChanges
 import { TARGET_KIND } from '../contract/audit-kinds.js'
 import { MIRROR_STATE } from '../contract/statuses.js'
 import { peerActor, spaceRef, targetRef } from './audit-record.js'
+import { rosterEntryOf } from '../spaces/membership/read.js'
 
 const log = createLogger('peer-watch')
 
@@ -117,7 +118,7 @@ async function commitRecorded(commit) {
 }
 
 function peerName(space, personKey) {
-  return (space?.members || []).find((m) => m.publicKey === personKey)?.displayName || null
+  return rosterEntryOf(space, personKey)?.displayName || null
 }
 
 async function applyProfileChange(personKey, change) {

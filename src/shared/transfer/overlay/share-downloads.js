@@ -14,7 +14,6 @@ import { getDownloadDir } from '../../core/paths.js'
 import { AppError } from '../../core/errors.js'
 import { CODES } from '../../contract/errors.js'
 import { getSpace } from '../../spaces/space.js'
-import { verifiedMembers } from '../../spaces/member-standing.js'
 import { getForeignMount } from '../../folders/mount-store.js'
 import { relKeyEscapes } from '../../folders/path-keys.js'
 import { checkWindowsSegments } from '../../folders/mount-validate.js'
@@ -30,6 +29,7 @@ import { createOverlayChannel } from './overlay-channel.js'
 import { cancelSpaceOn, reconcileActiveSlots } from './active-transfers.js'
 import { preflightFault } from './download-faults.js'
 import { LAYOUT, downloadJob, landingRoot, layoutFor, looseShareFor, pendingKeyFor, rowShareFor, slotOwnedBy } from './download-job.js'
+import { verifiedMembersOf } from '../../spaces/membership/read.js'
 
 const log = createLogger('share-downloads')
 const UNRESOLVED = Object.freeze({ removed: false, seq: undefined, job: null })
@@ -181,7 +181,7 @@ async function jobFor({ spaceId, share, relPath, pendingKey, cat, entry, pending
  */
 export async function looseShareOfOwner(spaceId, ownerKey) {
   const space = await getSpace(spaceId)
-  const member = verifiedMembers(space?.members).find((m) => m.publicKey === ownerKey) ?? null
+  const member = verifiedMembersOf(space).find((m) => m.publicKey === ownerKey) ?? null
   return { share: looseShareFor(member), space, member }
 }
 

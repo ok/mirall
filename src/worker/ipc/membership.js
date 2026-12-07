@@ -28,7 +28,6 @@ import { ASK_PEERS, cancelVerdict, denierVerdict, denyVerdict, granterVerdict, k
 import { approvalPath, foldHoldsMember } from '../../shared/spaces/member-view.js'
 import { captureJoinerMembership, getIdentitySigner, getLocalPublicKeyHex, markRequest, markRequestDenied, ownDenialStands, readMembershipRecord, readProfileRecord } from '../../shared/spaces/profile.js'
 import { getSpace, getSpaceContentKey, spaceEpoch } from '../../shared/spaces/space.js'
-import { verifiedMembers, isVerifiedMember } from '../../shared/spaces/member-standing.js'
 import { claimJoinRequestAudit, clearJoinRequest, firstSightOfJoinRequest, forgetJoinRequestAudit, hasApprovedVerdict, listJoinRequests, listPendingRequests, recordJoinRequest, releaseJoinRequestAudit, rememberApprovedVerdict } from '../../shared/spaces/join-requests.js'
 import { clearCreatorDivergence, markCreatorDivergence, pinCreatorKey } from '../../shared/spaces/creator-pin.js'
 import { materializeSpace, recordApproval } from '../../shared/spaces/space-lifecycle.js'
@@ -50,6 +49,7 @@ import { peerActorIn, spaceRefOf } from '../audit-refs.js'
 import b4a from 'b4a'
 import { assertProfileWritable } from '../../shared/core/restore-guard.js'
 import { profileHeld } from '../../shared/core/restore-hold.js'
+import { isVerifiedMemberOf, rosterOf, verifiedMembersOf } from '../../shared/spaces/membership/read.js'
 /** @import { WorkerIpc } from '../../shared/core/ipc.js' */
 /** @import { Logger } from '../../shared/core/logger.js' */
 /** @import { StoredSpace } from '../../shared/spaces/space.js' */
@@ -143,7 +143,7 @@ async function onJoinRequest(msg, ctx = {}) {
   const hadLeft = isLeft(spaceId, profileKey)
   const settled = knockSettledByRecords({
     selfPending: space.status === 'pending',
-    isMember: isVerifiedMember(space.members, profileKey),
+    isMember: isVerifiedMemberOf(space, profileKey),
     hadLeft,
     isApproved: isApprovedJoiner(spaceId, profileKey),
   })
@@ -408,7 +408,7 @@ async function cancelSenderAccepted(spaceId, joinerKey, msg, peerInfo) {
     return false
   }
   const { senderKey } = sender
-  const senderIsMember = !!senderKey && senderKey !== joinerKey && isVerifiedMember((await getSpace(spaceId))?.members, senderKey)
+  const senderIsMember = !!senderKey && senderKey !== joinerKey && isVerifiedMemberOf(await getSpace(spaceId), senderKey)
   const verdict = cancelVerdict({ senderKey, joinerKey, senderIsMember, enforce: isMembershipControlBindingEnforced() })
   // debug, not warn: a member's banner-clearing cancel reaches every socket holding the topic,
   // pending joiners that cannot place that member included.
@@ -547,7 +547,7 @@ async function sendVettableDeny(space, joinerKey) {
 function denyFacts(space, joinerKey) {
   const spaceId = space.spaceId
   return {
-    isMember: isVerifiedMember(space.members, joinerKey),
+    isMember: isVerifiedMemberOf(space, joinerKey),
     hadLeft: isLeft(spaceId, joinerKey),
     isApproved: isApprovedJoiner(spaceId, joinerKey),
     recentlyApproved: hasApprovedVerdict(spaceId, joinerKey),
@@ -598,7 +598,7 @@ async function discardPendingSpace(spaceId, kind = 'join-discarded') {
     try { await purgeSpace(spaceId, { kind }) } catch (err) { log.warn('discard pending: remove failed:', errorMessage(err)) }
     dropSpaceDownloadRoot(spaceId)
     await memberViewClosed
-    try { await forgetUnreferencedPeerCores(space?.members || []) } catch (err) { log.warn('discard pending: peer-core gc failed:', errorMessage(err)) }
+    try { await forgetUnreferencedPeerCores(rosterOf(space)) } catch (err) { log.warn('discard pending: peer-core gc failed:', errorMessage(err)) }
   } finally {
     unmarkSpaceLeaving(spaceId)
   }
@@ -670,7 +670,7 @@ function serve() {
   })
   ipc.handle('space:pending-requests', async (msg) => {
     const space = await getSpace(msg.spaceId)
-    const memberKeys = new Set(verifiedMembers(space?.members).map(m => m.publicKey))
+    const memberKeys = new Set(verifiedMembersOf(space).map(m => m.publicKey))
     return listPendingRequests(msg.spaceId, memberKeys)
   })
 }

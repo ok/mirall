@@ -3,6 +3,7 @@
 // tears the orphaned mirror down.
 import { createLogger } from '../core/logger.js'
 import { getSpace } from '../spaces/space.js'
+import { hasRoster, inRoster } from '../spaces/membership/read.js'
 import { getLocalPublicKeyHex } from '../spaces/profile.js'
 import { readPeerShareEntry } from '../shares/shares.js'
 import { unmountForeignFolder } from './foreign-verbs.js'
@@ -35,6 +36,6 @@ async function ownerLeftSpace(spaceId, ownerKey) {
   // Our own share (self-mirror) — we never "leave" our own space; space.members lists OTHERS only.
   if (ownerKey === getLocalPublicKeyHex()) return false
   const space = await getSpace(spaceId)
-  if (!space || !Array.isArray(space.members)) return false
-  return !space.members.some((m) => m.publicKey === ownerKey)
+  if (!hasRoster(space)) return false
+  return !inRoster(space, ownerKey)
 }

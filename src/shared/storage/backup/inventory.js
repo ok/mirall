@@ -15,6 +15,7 @@ import { OVERLAY_NAMESPACE, OVERLAY_NAMESPACE_ENC } from '../../transfer/overlay
 import { spaceCatalogCores, dkOfKey } from '../space-catalog-cores.js'
 import { createLogger } from '../../core/logger.js'
 import { errorMessage } from '../../core/errors.js'
+import { rosterOf } from '../../spaces/membership/read.js'
 
 const log = createLogger('backup-inventory')
 
@@ -54,7 +55,7 @@ const HEX64 = /^[0-9a-f]{64}$/i
 
 // Unattributed peer cores only make the loss check stricter, so a failed read never stops a backup.
 async function memberCores(space) {
-  const profiles = (space.members || []).filter((member) => HEX64.test(member.publicKey ?? '')).map((member) => dkOfKey(member.publicKey))
+  const profiles = rosterOf(space).filter((member) => HEX64.test(member.publicKey ?? '')).map((member) => dkOfKey(member.publicKey))
   try {
     return [...profiles, ...(await spaceCatalogCores(space)).members]
   } catch (err) {

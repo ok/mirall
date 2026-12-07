@@ -6,6 +6,7 @@ import { getSpace } from '../../spaces/space.js'
 import { serveIndex } from './overlay-serve-index.js'
 import { OUTCOME, TARGET_KIND } from '../../contract/audit-kinds.js'
 import { peerActor, targetRef } from '../../audit/audit-record.js'
+import { rosterEntryOf } from '../../spaces/membership/read.js'
 
 // Repeats collapse: a peer that keeps retrying the same hash is one incident, not twenty. The
 // window is in-memory because a burst is a within-session phenomenon; across a restart the first
@@ -36,7 +37,7 @@ export function recordServeDenial(reason, { from, contentHash }) {
     const relPath = refs[0]?.relPath || null
     const space = spaceId ? await getSpace(spaceId) : null
     return {
-      actor: peerActor(from || null, (space?.members || []).find((m) => m.publicKey === from)?.displayName || null),
+      actor: peerActor(from || null, rosterEntryOf(space, from)?.displayName || null),
       space: space ? { id: space.spaceId, name: space.name ?? null } : null,
       target: targetRef(TARGET_KIND.FILE, contentHash || null, relPath ? relPath.split('/').pop() : null),
       subject: { reason, requester },

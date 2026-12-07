@@ -18,7 +18,6 @@ import { PEER_FRAME } from '../contract/peer-frames.js'
 import b4a from 'b4a'
 import { getProfileKey, revokeApproval, readMembershipRecord } from '../spaces/profile.js'
 import { getSpace, removeMember } from '../spaces/space.js'
-import { isVerifiedMember } from '../spaces/member-standing.js'
 import { leaveFrameBound } from './handshake-guard.js'
 import { destroyContentPeerSockets } from './content-swarm.js'
 import { record } from '../audit/audit-log.js'
@@ -36,6 +35,7 @@ import { presence } from './presence-leases.js'
 import { memberWaits } from './share-wait.js'
 import { clearWaitingFor } from '../transfer/serve-ledger.js'
 import { createTimers } from '../core/timers.js'
+import { hasRoster, rosterEntryOf, isVerifiedMemberOf } from '../spaces/membership/read.js'
 
 let log = null
 let getRevokeServesHook = () => null
@@ -66,7 +66,7 @@ const leaveAcks = new Map()
 function memberSnapshot(space, publicKey) {
   return {
     spaceName: space?.name ?? null,
-    memberName: (space?.members || []).find((m) => m.publicKey === publicKey)?.displayName ?? null,
+    memberName: rosterEntryOf(space, publicKey)?.displayName ?? null,
   }
 }
 
@@ -165,9 +165,9 @@ async function receiveLeave(socket, peerInfo, msg, { spaceId, attempt }) {
   // we already applied: a leaver replays until someone acks, so a tombstoned key is acked again.
   // Checked before the binding, so a key we never held costs no signature verify.
   const space = await getSpace(spaceId)
-  if (!space?.members) return
+  if (!hasRoster(space)) return
   const alreadyLeft = isLeft(spaceId, profileKey)
-  if (!alreadyLeft && !isVerifiedMember(space.members, profileKey)) {
+  if (!alreadyLeft && !isVerifiedMemberOf(space, profileKey)) {
     log.debug('leave frame ignored — sender is not a member of', spaceId)
     return
   }

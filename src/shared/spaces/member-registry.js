@@ -3,7 +3,6 @@ import { setDerivedRequests, clearJoinRequest, getConvergingMember } from './joi
 import { loadLeftTombstones, clearLeftTombstone, persistLeftTombstone, loadAppliedLeaves, persistAppliedLeave } from './leave-records.js'
 import { getLocalPublicKeyHex, revokeApproval, readMembershipRecord, capturePeerBee, peerBeeLength, hasOwnApproval, markApproval } from './profile.js'
 import { createMemberView } from './member-view.js'
-import { verifiedMembers } from './member-standing.js'
 import { makeCaptureScheduler } from './peer-bee.js'
 import { mergeMemberIdentity } from './membership/fold.js'
 import { foldPendingSet } from './membership/fold.js'
@@ -15,6 +14,7 @@ import { Subsystem } from '../core/subsystem.js'
 import { recordResolved } from '../audit/audit-log.js'
 import { TARGET_KIND } from '../contract/audit-kinds.js'
 import { systemActor, spaceRef, targetRef } from '../audit/audit-record.js'
+import { verifiedMembersOf, rosterEntryOf } from './membership/read.js'
 
 // Set by the worker. A hook, not an import: the overlay reaches back into spaces/ for the
 // membership gate, so importing it here would close the cycle.
@@ -145,7 +145,7 @@ export async function openMemberView(spaceId) {
     // leaver seeded until the revoke actually lands (the vouch is only gone once it does).
     // `prior` is separate from `members` (the pure fold result): a fold that runs before the
     // leaver's bee replicates must not erase the belief.
-    for (const m of verifiedMembers(space.members)) entry.prior.set(m.publicKey, 0)
+    for (const m of verifiedMembersOf(space)) entry.prior.set(m.publicKey, 0)
     const own = await readMembershipRecord(getLocalPublicKeyHex(), spaceId)
     for (const j of own?.approvals || []) if (!entry.prior.has(j)) entry.prior.set(j, 0)
 
@@ -262,7 +262,7 @@ async function adoptionAuthority(spaceId) {
   if (folded) return folded
   const space = await getSpace(spaceId)
   if (!space?.creatorKey) return null
-  return new Set([space.creatorKey, ...verifiedMembers(space.members).map((m) => m.publicKey)])
+  return new Set([space.creatorKey, ...verifiedMembersOf(space).map((m) => m.publicKey)])
 }
 
 // Take over a departing peer's vouchees so revoking our vouch for it doesn't strand the subtree it
@@ -384,7 +384,7 @@ async function applyObservedLeave(spaceId, key, { leaveTs, departed }, authorize
       target: targetRef(
         TARGET_KIND.MEMBER,
         key,
-        (space?.members || []).find((m) => m.publicKey === key)?.displayName ?? null,
+        rosterEntryOf(space, key)?.displayName ?? null,
       ),
     }
   }, { context: { space: spaceId.slice(0, 12) }, spaceId })

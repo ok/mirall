@@ -81,6 +81,7 @@ import { RestoreCatchUp } from './restore-catch-up.js'
 import { Backup } from './backup-service.js'
 import { ManagedConfig } from './managed/managed-config.js'
 import { loadRestoreHold, profileHeld, heldNames } from '../shared/core/restore-hold.js'
+import { rosterOf } from '../shared/spaces/membership/read.js'
 
 // Apply the configured relay to BOTH swarms. Exported through the root because the
 // settings handler re-applies it at runtime.
@@ -428,7 +429,7 @@ async function resumeInterruptedLeaves(knownSpaces, log) {
     // announced once a co-member connects. Armed before the resume deletes the record: the
     // replay setup below skips markers whose record still exists, so a failed resume merely
     // retires this marker until the next boot re-arms it. Solo spaces skip (nobody to tell).
-    const members = (space.members || []).map((m) => m.publicKey)
+    const members = rosterOf(space).map((m) => m.publicKey)
     if (space.topic && members.length) {
       try { await persistPendingLeave(space.spaceId, space.topic, Date.now(), members) } catch (err) {
         log.warn('interrupted-leave replay arm failed:', space.spaceId, '-', err.message)

@@ -14,6 +14,7 @@ import { createBee } from '../shared/core/store.js'
 import { listSpaces } from '../shared/spaces/space.js'
 import { getLocalPublicKeyHex } from '../shared/spaces/profile.js'
 import { catalogNameForSpace, reopenOwnCatalog } from '../shared/shares/own-catalog.js'
+import { rosterOf } from '../shared/spaces/membership/read.js'
 
 const TICK_MS = 2000
 
@@ -21,7 +22,7 @@ function coMembers(spaces, self, spaceId) {
   const keys = new Set()
   for (const space of spaces) {
     if (spaceId !== null && space.spaceId !== spaceId) continue
-    for (const member of space.members || []) if (member.publicKey !== self) keys.add(member.publicKey)
+    for (const member of rosterOf(space)) if (member.publicKey !== self) keys.add(member.publicKey)
   }
   return keys.size
 }
