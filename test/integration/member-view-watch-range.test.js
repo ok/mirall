@@ -81,6 +81,8 @@ test('every key family the member fold reads wakes a re-fold', async (t) => {
     ['approved/' + S + '/' + C.key, { ts: 2 }, 'an approval — the OR-Set edge that grows the roster'],
     ['request/' + S + '/' + '1'.repeat(64), { displayName: 'Joiner', ts: 2 }, 'a join request receipt'],
     ['denied/' + S + '/' + '2'.repeat(64), { ts: 2 }, 'a denial'],
+    ['owner/' + S + '/' + '3'.repeat(64), { role: 'owner' }, 'an owner statement — it decides whose removals count'],
+    ['removed/' + S + '/' + '4'.repeat(64), { cut: { length: 1, fork: 0 } }, 'a removal'],
   ]
 
   const counter = countReadsOf(t, B.key)
@@ -106,6 +108,7 @@ test('no key family the member fold ignores wakes a re-fold', async (t) => {
     ['mirror/' + S + '/sh1', { ts: 1 }, 'a mirror participation record'],
     ['member/' + S + '-other', { active: true, ts: 1 }, 'ANOTHER space — a prefix range here would wake this fold'],
     ['member/other-' + S, { active: true, ts: 1 }, 'another space sorting before this one'],
+    ['owner/other-' + S + '/' + '3'.repeat(64), { role: 'owner' }, 'an owner statement in another space'],
   ]
 
   const counter = countReadsOf(t, B.key)

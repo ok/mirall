@@ -21,62 +21,103 @@ const log = createLogger('membership')
 // algorithm is unit-testable without a store; the live wiring (createMemberView) passes
 // the bee-backed reader. A null record means "unknown / not replicated yet" — the peer
 // (and anyone only it approved) stays out until its bee arrives, then a later fold heals.
+// A removed member's record is read again as it stood at the removal's cut, and a demoted owner's
+// statements as they stood at the demotion's. Reading at a cut can change what the fold settles for
+// more junior members, so the two alternate until nothing moves. A cut once applied is only ever
+// tightened within one walk, which is what makes the walk end at the same place on every replica;
+// the round bound is a backstop.
+const MAX_CUT_ROUNDS = 8
+
+const cutLength = (cut) => (cut ? cut.length : Infinity)
+
+function tighterCuts(applied, cuts) {
+  const pick = (scope) => (cutLength(cuts[scope]) < cutLength(applied?.[scope]) ? cuts[scope] : applied?.[scope])
+  const next = { all: pick('all'), owner: pick('owner') }
+  const moved = cutLength(next.all) !== cutLength(applied?.all) || cutLength(next.owner) !== cutLength(applied?.owner)
+  return moved ? next : null
+}
+
 /** @internal */
 export async function deriveMemberSet({ creatorKey, selfKey, readRecord }) {
   const records = new Map()
   const fetched = new Set()
+  const readAt = new Map()
 
   const fetch = async (k) => {
     if (!k || fetched.has(k)) return false
     fetched.add(k)
-    const rec = await readRecord(k)
+    const rec = await readRecord(k, null)
     if (rec) records.set(k, rec)
     return true
+  }
+
+  // An unreadable record at a cut leaves the one read at the head in place: the fold already counts
+  // nothing in it past the cut, so the result errs toward too little, and a later walk reads again.
+  const rereadAtCuts = async (cuts) => {
+    let moved = false
+    for (const [k, found] of cuts) {
+      const next = records.has(k) ? tighterCuts(readAt.get(k), found) : null
+      if (!next) continue
+      readAt.set(k, next)
+      const rec = await readRecord(k, next)
+      if (rec) records.set(k, rec)
+      moved = true
+    }
+    return moved
   }
 
   await fetch(creatorKey)
   await fetch(selfKey)
 
-  for (;;) {
-    const { members, authorized, approved } = foldMembership(records, creatorKey)
+  for (let cutRounds = 0; ;) {
+    const { members, authorized, approved, authors, owners, removed, cuts } = foldMembership(records, creatorKey)
     let grew = false
     // Authorization is reachability from the root, so `authorized` already names every peer the
     // tree reaches — including the approvees of a departed member, whose bees must still be
-    // opened or they could never heal.
-    for (const k of authorized) {
+    // opened or they could never heal. `authors` adds every owner, whose statements decide who is
+    // removed whether or not anyone vouched for them.
+    for (const k of [...authorized, ...authors]) {
       if (await fetch(k)) grew = true
     }
+    if (!grew && cutRounds < MAX_CUT_ROUNDS && await rereadAtCuts(cuts)) {
+      cutRounds++
+      grew = true
+    }
     if (!grew) {
-      const memberTs = new Map()
-      // Positive-evidence leave signal: a record we actually READ that says not-a-member (the
-      // peer's own replicated departure). Never a null/unreplicated peer — so the observer can
-      // safely revoke on it.
-      const inactive = new Set()
-      // The stamp each departure carries, 0 when it carries none: what tells a departure already
-      // acted on from a new one.
-      const departedTs = new Map()
-      for (const [k, rec] of records) {
-        if (rec && rec.active === false) {
-          inactive.add(k)
-          departedTs.set(k, rec.memberTs || 0)
-        }
-      }
-      // The roster deficit: considered but no readable record yet (a replication gap, never
-      // positive evidence — disjoint from inactive by construction). The convergence tick
-      // keys its re-fold + escalation on this.
-      const unread = new Set()
-      for (const k of fetched) {
-        if (!records.has(k)) unread.add(k)
-      }
-      // memberTs stays keyed on the LIVE set: its consumers compare a member's own monotonic
-      // clock against a leave stamp, which is meaningless for a peer not asserting membership.
-      for (const m of members) {
-        const ts = records.get(m)?.memberTs
-        if (ts != null) memberTs.set(m, ts)
-      }
-      return { members, considered: fetched, approved, memberTs, inactive, unread, departedTs }
+      return { members, approved, owners, removed, ...summarize(records, fetched, members) }
     }
   }
+}
+
+function summarize(records, fetched, members) {
+  const memberTs = new Map()
+  // Positive-evidence leave signal: a record we actually READ that says not-a-member (the
+  // peer's own replicated departure). Never a null/unreplicated peer — so the observer can
+  // safely revoke on it.
+  const inactive = new Set()
+  // The stamp each departure carries, 0 when it carries none: what tells a departure already
+  // acted on from a new one.
+  const departedTs = new Map()
+  for (const [k, rec] of records) {
+    if (rec && rec.active === false) {
+      inactive.add(k)
+      departedTs.set(k, rec.memberTs || 0)
+    }
+  }
+  // The roster deficit: considered but no readable record yet (a replication gap, never
+  // positive evidence — disjoint from inactive by construction). The convergence tick
+  // keys its re-fold + escalation on this.
+  const unread = new Set()
+  for (const k of fetched) {
+    if (!records.has(k)) unread.add(k)
+  }
+  // memberTs stays keyed on the LIVE set: its consumers compare a member's own monotonic
+  // clock against a leave stamp, which is meaningless for a peer not asserting membership.
+  for (const m of members) {
+    const ts = records.get(m)?.memberTs
+    if (ts != null) memberTs.set(m, ts)
+  }
+  return { considered: fetched, memberTs, inactive, unread, departedTs }
 }
 
 // Whether the member set rooted at `creatorKey` holds `key`, from one bounded pass over the
@@ -84,10 +125,10 @@ export async function deriveMemberSet({ creatorKey, selfKey, readRecord }) {
 // unreadable root holds nobody, so the answer fails closed. `readRecord` replaces the plain read
 // for a caller that has to route each record's core first.
 /**
- * @param {{ spaceId: string, creatorKey: string, key: string, readRecord?: (key: string) => Promise<object | null> }} args
+ * @param {{ spaceId: string, creatorKey: string, key: string, readRecord?: (key: string, cuts: object | null) => Promise<object | null> }} args
  * @returns {Promise<boolean>}
  */
-export async function foldHoldsMember({ spaceId, creatorKey, key, readRecord = (k) => readMembershipRecord(k, spaceId) }) {
+export async function foldHoldsMember({ spaceId, creatorKey, key, readRecord = (k, cuts) => readMembershipRecord(k, spaceId, { cuts }) }) {
   const { members } = await deriveMemberSet({
     creatorKey,
     selfKey: getLocalPublicKeyHex(),
@@ -129,7 +170,7 @@ export async function approvalPath({ creatorKey, key, maxLength, readRecord }) {
 // fires on EVERY append to a roster bee, including ones that don't change membership
 // (avatar/displayName/drive writes share the same bee); an identical signature means the
 // fold produced the same view, so the downstream reconcile + IPC emit can be skipped.
-export function viewSignature({ members, approved, requests, denied, memberTs, inactive, unread, departedTs }) {
+export function viewSignature({ members, approved, requests, denied, memberTs, inactive, unread, departedTs, owners, removed }) {
   const keys = (set) => [...(set || [])].sort().join(',')
   const stamped = (map) => [...(map || [])].map(([k, v]) => k + ':' + (typeof v === 'number' ? v : v?.ts ?? 0)).sort().join(',')
   // memberTs is folded in so a rejoin (a strictly-later member/<S> ts, without any member-set change)
@@ -138,7 +179,8 @@ export function viewSignature({ members, approved, requests, denied, memberTs, i
   // and departedTs so a newer departure of a peer already read as departed does too.
   // unread is folded in so a deficit that heals without changing any other set still re-emits —
   // otherwise the registry's stored deficit goes stale and the tick escalates a healed space.
-  const canon = keys(members) + '|' + keys(approved) + '|' + stamped(requests) + '|' + stamped(denied) + '|' + stamped(memberTs) + '|' + keys(inactive) + '|' + keys(unread) + '|' + stamped(departedTs)
+  // owners and removed are folded in because a role can change hands with the member set unmoved.
+  const canon = keys(members) + '|' + keys(approved) + '|' + stamped(requests) + '|' + stamped(denied) + '|' + stamped(memberTs) + '|' + keys(inactive) + '|' + keys(unread) + '|' + stamped(departedTs) + '|' + keys(owners) + '|' + keys(removed)
   return b4a.toString(crypto.hash(b4a.from(canon)), 'hex')
 }
 
@@ -166,8 +208,8 @@ export function createMemberView({ spaceId, creatorKey, selfKey, onMembers, onEr
   // Every read is individually bounded, but the fold walks the roster SERIALLY, so a space whose
   // members are all unreachable spends one read budget per member before it settles. The heartbeat
   // is what separates that legitimately slow fold from one that has stopped advancing.
-  const readRecord = async (key) => {
-    try { return await readMembershipRecord(key, spaceId) } finally { view.noteProgress() }
+  const readRecord = async (key, cuts) => {
+    try { return await readMembershipRecord(key, spaceId, { cuts }) } finally { view.noteProgress() }
   }
 
   // Active follow: an open live download per roster bee so a co-member's approval AND the joiner's
@@ -188,6 +230,8 @@ export function createMemberView({ spaceId, creatorKey, selfKey, onMembers, onEr
     { gte: CAP_MEMBERSHIP_MANIFEST, lte: CAP_MEMBERSHIP_MANIFEST },
     { gte: 'member/' + spaceId, lte: 'member/' + spaceId },
     prefixRange('approved/' + spaceId + '/'),
+    prefixRange('owner/' + spaceId + '/'),
+    prefixRange('removed/' + spaceId + '/'),
     prefixRange('request/' + spaceId + '/'),
     prefixRange('denied/' + spaceId + '/'),
   ]

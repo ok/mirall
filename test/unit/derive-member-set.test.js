@@ -239,3 +239,61 @@ test('a fold over the approval path alone places its endpoint as the full fold d
   db.set(S, { active: false, approvals: [] })
   t.is(await approvalPath({ creatorKey: C, key: S, maxLength: 8, readRecord: reader(db) }), null, 'a departed endpoint has no chain to hand out')
 })
+
+// A reader that answers by the cut it is asked for: `atCut` holds the records as they stood there.
+const cutReader = (head, atCut, asked = []) => async (k, cuts) => {
+  asked.push([k, cuts?.all?.length ?? null, cuts?.owner?.length ?? null])
+  return (cuts && atCut.get(k)) ?? head.get(k) ?? null
+}
+const removal = (target, length) => new Map([[target, { seq: 50, cut: { length, fork: 0 } }]])
+
+test('a removed member is read again as their log stood at the cut', async (t) => {
+  // At the head A has deleted the vouch for B; at the cut it still stood.
+  const head = new Map([
+    [C, { active: true, approvals: [A], removals: removal(A, 9) }],
+    [A, { active: true, approvals: [] }],
+    [B, { active: true, approvals: [] }],
+  ])
+  const atCut = new Map([[A, { active: true, approvals: [B], approvalSeqs: new Map([[B, 4]]) }]])
+  const asked = []
+  const { members, removed } = await deriveMemberSet({ creatorKey: C, selfKey: null, readRecord: cutReader(head, atCut, asked) })
+
+  t.alike(sorted(members), [B, C], 'the vouch A deleted after the cut still admits B')
+  t.alike(sorted(removed), [A])
+  t.alike(asked.filter(([k]) => k === A), [[A, null, null], [A, 9, null]], 'read once at the head, once at the cut')
+})
+
+test('an owner named only by a grant is read, so their removals count', async (t) => {
+  const head = new Map([
+    [C, { active: true, approvals: [B], roles: new Map([[A, { role: 'owner', seq: 3 }]]) }],
+    [A, { active: true, approvals: [], removals: removal(B, 9) }],
+    [B, { active: true, approvals: [] }],
+  ])
+  const { members, removed, considered } = await deriveMemberSet({ creatorKey: C, selfKey: null, readRecord: cutReader(head, new Map()) })
+  t.ok(considered.has(A), 'nobody vouched for A, and its record is still fetched')
+  t.alike(sorted(removed), [B])
+  t.alike(sorted(members), [C])
+})
+
+test('a cut is only ever tightened, so reading at cuts ends', async (t) => {
+  // At the head A has stepped down, so the junior owner B's removal of A counts. At that removal's
+  // cut A had not stepped down yet and outranks B: the removal would fall away, and the head would
+  // be read again, for ever.
+  const roles = new Map([[A, { role: 'owner', seq: 3 }], [B, { role: 'owner', seq: 4 }]])
+  const head = new Map([
+    [C, { active: true, approvals: [A, B], roles }],
+    [A, { active: true, approvals: [], roles: new Map([[A, { role: 'member', seq: 20 }]]) }],
+    [B, { active: true, approvals: [], removals: removal(A, 9) }],
+  ])
+  const atCut = new Map([[A, { active: true, approvals: [] }]])
+  const asked = []
+  await deriveMemberSet({ creatorKey: C, selfKey: null, readRecord: cutReader(head, atCut, asked) })
+  t.is(asked.filter(([k]) => k === A).length, 2, 'A is read at the head and at the cut, and never again')
+})
+
+test('viewSignature changes when only the owners or the removed change', (t) => {
+  const base = { members: new Set([A, B]), owners: new Set([A]), removed: new Set() }
+  t.not(viewSignature({ ...base, owners: new Set([A, B]) }), viewSignature(base), 'a role moved')
+  t.not(viewSignature({ ...base, removed: new Set([X]) }), viewSignature(base), 'a removal of a non-member')
+  t.is(viewSignature({ ...base }), viewSignature(base), 'stable when unchanged')
+})
