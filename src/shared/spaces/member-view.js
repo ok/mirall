@@ -70,7 +70,7 @@ export async function deriveMemberSet({ creatorKey, selfKey, readRecord }) {
   await fetch(selfKey)
 
   for (let cutRounds = 0; ;) {
-    const { members, authorized, approved, authors, owners, removed, cuts } = foldMembership(records, creatorKey)
+    const { members, authorized, approved, vouchedJoinings, authors, owners, removed, cuts } = foldMembership(records, creatorKey)
     let grew = false
     // Authorization is reachability from the root, so `authorized` already names every peer the
     // tree reaches — including the approvees of a departed member, whose bees must still be
@@ -84,7 +84,7 @@ export async function deriveMemberSet({ creatorKey, selfKey, readRecord }) {
       grew = true
     }
     if (!grew) {
-      return { members, approved, owners, removed, ...summarize(records, fetched, members) }
+      return { members, approved, vouchedJoinings, owners, removed, ...summarize(records, fetched, members) }
     }
   }
 }
@@ -170,7 +170,7 @@ export async function approvalPath({ creatorKey, key, maxLength, readRecord }) {
 // fires on EVERY append to a roster bee, including ones that don't change membership
 // (avatar/displayName/drive writes share the same bee); an identical signature means the
 // fold produced the same view, so the downstream reconcile + IPC emit can be skipped.
-export function viewSignature({ members, approved, requests, denied, memberTs, inactive, unread, departedTs, owners, removed }) {
+export function viewSignature({ members, approved, requests, denied, memberTs, inactive, unread, departedTs, owners, removed, vouchedJoinings }) {
   const keys = (set) => [...(set || [])].sort().join(',')
   const stamped = (map) => [...(map || [])].map(([k, v]) => k + ':' + (typeof v === 'number' ? v : v?.ts ?? 0)).sort().join(',')
   // memberTs is folded in so a rejoin (a strictly-later member/<S> ts, without any member-set change)
@@ -179,8 +179,10 @@ export function viewSignature({ members, approved, requests, denied, memberTs, i
   // and departedTs so a newer departure of a peer already read as departed does too.
   // unread is folded in so a deficit that heals without changing any other set still re-emits —
   // otherwise the registry's stored deficit goes stale and the tick escalates a healed space.
-  // owners and removed are folded in because a role can change hands with the member set unmoved.
-  const canon = keys(members) + '|' + keys(approved) + '|' + stamped(requests) + '|' + stamped(denied) + '|' + stamped(memberTs) + '|' + keys(inactive) + '|' + keys(unread) + '|' + stamped(departedTs) + '|' + keys(owners) + '|' + keys(removed)
+  // owners and removed are folded in because a role can change hands with the member set unmoved,
+  // and the joinings vouched for because a vouch can move to a new joining of the same peer.
+  const joinings = [...(vouchedJoinings || [])].map(([k, named]) => k + ':' + [...named].map(String).sort().join('+')).sort().join(',')
+  const canon = keys(members) + '|' + keys(approved) + '|' + stamped(requests) + '|' + stamped(denied) + '|' + stamped(memberTs) + '|' + keys(inactive) + '|' + keys(unread) + '|' + stamped(departedTs) + '|' + keys(owners) + '|' + keys(removed) + '|' + joinings
   return b4a.toString(crypto.hash(b4a.from(canon)), 'hex')
 }
 

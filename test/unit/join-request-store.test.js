@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { recordJoinRequest, getConvergingMember, listJoinRequests, clearJoinRequest } from '../../src/shared/spaces/join-requests.js'
+import { recordJoinRequest, getConvergingMember, listJoinRequests, clearJoinRequest, heardJoining } from '../../src/shared/spaces/join-requests.js'
 
 // A driveKey-bearing record is a materialized member converging (captured from a handshake), not
 // an approvable join request: its driveKey is retained so a co-member can admit it once the
@@ -25,4 +25,25 @@ test('a drive-holder is captured for convergence but not listed as an approvable
   t.ok(clearJoinRequest(sid, jk), 'clear returns true when a request existed')
   t.absent(clearJoinRequest(sid, jk), 'clear returns false when none existed')
   t.is(getConvergingMember(sid, jk), null, 'driveKey gone after clear')
+})
+
+test('a request keeps the joining it was heard with, and a new joining is a changed request', (t) => {
+  const sid = 'unit-jr-joining'
+  const jk = 'e'.repeat(64)
+  const j1 = '1'.repeat(64)
+  const j2 = '2'.repeat(64)
+
+  t.is(heardJoining(sid, jk), null, 'nothing heard yet')
+  t.ok(recordJoinRequest(sid, jk, 'Eve', null, null, j1), 'the first request is new')
+  t.is(heardJoining(sid, jk), j1)
+  t.absent(recordJoinRequest(sid, jk, 'Eve', null, null, j1), 'the same request again changes nothing')
+
+  recordJoinRequest(sid, jk, 'Eve')
+  t.is(heardJoining(sid, jk), j1, 'a record made without a request frame keeps the joining')
+
+  t.ok(recordJoinRequest(sid, jk, 'Eve', null, null, j2), 'a request for another joining is a changed request')
+  t.is(heardJoining(sid, jk), j2)
+  t.ok(recordJoinRequest(sid, jk, 'Eve', null, null, null), 'and so is one from a build that names none')
+  t.is(heardJoining(sid, jk), null)
+  clearJoinRequest(sid, jk)
 })

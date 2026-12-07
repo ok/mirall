@@ -45,21 +45,24 @@ import { foldRoles, forkMatches, sameJoining, validCut } from './roles.js'
  *   `joining` and `approvalJoinings` name the joinings; `roles` and `removals` are p's owner
  *   statements by target, each with its `seq` and `cut`; `fork` is the fork p's log was read at.
  * @param {string} creatorKey the permanent root of authorization
- * @returns {{ members: Set<string>, authorized: Set<string>, approved: Set<string>, owners: Set<string>, removed: Set<string>, cuts: Map<string, { all?: import('./roles.js').Cut, owner?: import('./roles.js').Cut }>, authors: Set<string> }}
+ *   `vouchedJoinings` holds, per vouched peer, the joinings its standing vouches name (null for a
+ *   vouch that names none), so a caller can tell a peer vouched for another joining from one
+ *   vouched for this one before that peer's own record is readable.
+ * @returns {{ members: Set<string>, authorized: Set<string>, approved: Set<string>, vouchedJoinings: Map<string, Set<string | null>>, owners: Set<string>, removed: Set<string>, cuts: Map<string, { all?: import('./roles.js').Cut, owner?: import('./roles.js').Cut }>, authors: Set<string> }}
  */
 export function foldMembership(records, creatorKey) {
   const norm = new Map()
   for (const [k, rec] of records) norm.set(k, normalizeRecord(rec))
 
   const roles = foldRoles(norm, creatorKey)
-  const { authorized, approved, admitted } = reach(norm, creatorKey, roles.removed)
+  const { authorized, approved, admitted, vouchedJoinings } = reach(norm, creatorKey, roles.removed)
 
   const members = new Set()
   for (const k of admitted) if (norm.get(k)?.active && !roles.removed.has(k)) members.add(k)
   const owners = new Set()
   for (const k of roles.owners) if (members.has(k)) owners.add(k)
 
-  return { members, authorized, approved, owners, removed: new Set(roles.removed.keys()), cuts: roles.cuts, authors: roles.authors }
+  return { members, authorized, approved, vouchedJoinings, owners, removed: new Set(roles.removed.keys()), cuts: roles.cuts, authors: roles.authors }
 }
 
 // Reachability from the root through standing approval edges, ignoring `active`. Seeded with
@@ -71,6 +74,7 @@ function reach(norm, creatorKey, removed) {
   const authorized = new Set()
   const admitted = new Set()
   const approved = new Set()
+  const vouchedJoinings = new Map()
   const pending = []
   if (creatorKey) { authorized.add(creatorKey); admitted.add(creatorKey); pending.push(creatorKey) }
   while (pending.length) {
@@ -81,14 +85,17 @@ function reach(norm, creatorKey, removed) {
     for (const j of rec.approvals) {
       if (!vouchStands(rec, j, standing)) continue
       approved.add(j)
-      const admits = !admitted.has(j) && sameJoining(rec.approvalJoinings?.get(j), norm.get(j)?.joining)
+      const named = rec.approvalJoinings?.get(j) ?? null
+      if (!vouchedJoinings.has(j)) vouchedJoinings.set(j, new Set())
+      vouchedJoinings.get(j).add(named)
+      const admits = !admitted.has(j) && sameJoining(named, norm.get(j)?.joining)
       if (authorized.has(j) && !admits) continue
       authorized.add(j)
       if (admits) admitted.add(j)
       pending.push(j)
     }
   }
-  return { authorized, admitted, approved }
+  return { authorized, admitted, approved, vouchedJoinings }
 }
 
 function normalizeRecord(rec) {

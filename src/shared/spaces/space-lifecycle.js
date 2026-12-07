@@ -11,8 +11,8 @@ import { profileHeld } from '../core/restore-hold.js'
 import { backupHint } from '../storage/backup/backup-hints.js'
 import { URGENCY } from '../storage/backup/schedule-rules.js'
 import { putContentKey } from './space-keys.js'
-import { markApproval, clearRequest, getLocalPublicKeyHex } from './profile.js'
-import { clearJoinRequest } from './join-requests.js'
+import { markApproval, clearRequest, getLocalPublicKeyHex, ownRequestJoining } from './profile.js'
+import { clearJoinRequest, heardJoining } from './join-requests.js'
 import { UNKNOWN_DISPLAY_NAME } from '../contract/limits.js'
 import { getNewSpaceDownloadDir } from '../core/paths.js'
 import {
@@ -131,8 +131,13 @@ export async function materializeSpace(spaceId, sck, { epoch = 0 } = {}) {
   return approved
 }
 
-export async function recordApproval(spaceId, joinerKey) {
-  await markApproval(spaceId, joinerKey)
+// The approval names the joining the request was for: the one heard from the joiner itself, else
+// the one our receipt of it holds. With neither it names none and stands for any. A caller that
+// holds the request passes what it says, which may be that it names no joining.
+/** @param {string} spaceId @param {string} joinerKey @param {string | null} [heard] */
+export async function recordApproval(spaceId, joinerKey, heard = undefined) {
+  const joining = heard !== undefined ? heard : heardJoining(spaceId, joinerKey) ?? await ownRequestJoining(spaceId, joinerKey)
+  await markApproval(spaceId, joinerKey, joining)
   await upsertMember(spaceId, { publicKey: joinerKey, status: 'approved' }, { verified: true })
   await clearRequest(spaceId, joinerKey)
   clearJoinRequest(spaceId, joinerKey)

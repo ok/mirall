@@ -7,6 +7,7 @@
 /** @import { FolderChooser } from '../download-folder-push.js' */
 import { AppError } from '../../shared/core/errors.js'
 import { CODES } from '../../shared/contract/errors.js'
+import { joiningOf } from '../../shared/spaces/participation.js'
 import { TARGET_KIND } from '../../shared/contract/audit-kinds.js'
 import { encodeInvite, decodeInvite } from '../../shared/contract/invite-envelope.js'
 import { getProfile, getLocalPublicKeyHex, markInvite, mintInviteId, markOwnMembership } from '../../shared/spaces/profile.js'
@@ -63,7 +64,7 @@ export function registerSpaces(ipc, { log, chooseFolder }) {
     log.info('creating space:', msg.name)
     const space = await createSpace(msg.name, msg.icon ?? undefined)
     setSpaceDownloadRoot(space.spaceId, space.downloadFolder)
-    await markOwnMembership(space.spaceId, { refresh: true })
+    await markOwnMembership(space.spaceId, { refresh: true, joining: joiningOf(space.spaceId, space) })
     await joinSpaceTopic(space.spaceId)
     await openMemberView(space.spaceId)   // the creator's own space derives its membership too
     log.info('space created:', space.spaceId)
@@ -118,7 +119,7 @@ export function registerSpaces(ipc, { log, chooseFolder }) {
     // A restored profile records the membership once it has caught up: the next boot's backfill, which
     // the flag tells to stamp it newer than any tombstone co-members hold.
     if (profileHeld()) await mutateSpace(space.spaceId, (s) => ({ ...s, membershipRefresh: true }))
-    else await markOwnMembership(space.spaceId, { refresh: true })
+    else await markOwnMembership(space.spaceId, { refresh: true, joining: joiningOf(space.spaceId, space) })
     // A genuine rejoin supersedes any pending outbound leave: the fresh member/<S> record (strictly
     // newer ts) outranks the old tombstone on co-members, so retire the marker + its replay topic.
     // Guard on an ACTIVE marker (never touch the shared topic maps otherwise — re-pasting an invite

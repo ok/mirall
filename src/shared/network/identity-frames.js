@@ -7,7 +7,7 @@
 import b4a from 'b4a'
 import { getProfileKey, getProfile, getIdentitySigner, getLocalPublicKeyHex } from '../spaces/profile.js'
 import { getSpace } from '../spaces/space.js'
-import { getOwnParticipationId } from '../spaces/participation.js'
+import { getOwnParticipationId, joiningOf } from '../spaces/participation.js'
 import { getPeerFrameMaxBytes, joinRequestAvatarMaxBytes, isTopicRefsEnforced } from '../core/runtime-config.js'
 import { catalogKeyField } from '../shares/catalog-keys.js'
 import { ownLooseCatalogPublish } from '../shares/own-catalog.js'
@@ -127,6 +127,8 @@ async function sendIdentityFrame(socket, msgHandler, spaceId, profile) {
       avatar: sanitizeAvatar(profile?.avatar, joinRequestAvatarMaxBytes()),
       ...topic,
       inviteId: space.inviteId || null,
+      // The joining this request is for, so an approval can name it.
+      joining: joiningOf(spaceId, space),
       ...(getLocalBinding() || {}),
     })
     announceLedger.recordSend(socket, spaceId, 'request', Date.now())

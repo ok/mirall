@@ -12,6 +12,14 @@ import { profileHeld } from '../core/restore-hold.js'
 
 const log = createLogger('participation')
 
+const PARTICIPATION_ID = /^[0-9a-f]{64}$/
+
+// The one spelling a participation id has on the wire and in a record: lowercase hex of 32 bytes.
+/** @param {unknown} value @returns {value is string} */
+export function isParticipationId(value) {
+  return typeof value === 'string' && PARTICIPATION_ID.test(value)
+}
+
 export function makeDriveSuffix() {
   return b4a.toString(crypto.randomBytes(8), 'hex')
 }
@@ -24,6 +32,12 @@ export function isParticipating(space) {
 
 export function getOwnParticipationId(spaceId, space) {
   return isParticipating(space) ? ownParticipationId(spaceId, space.driveSuffix) : null
+}
+
+// The id of the joining a space record stands for, pending or not: each join mints its own
+// driveSuffix, so a rejoin is another joining. Null without an identity.
+export function joiningOf(spaceId, space) {
+  return space ? ownParticipationId(spaceId, space.driveSuffix) : null
 }
 
 // Requires the space RECORD to exist — the key derives from it through the catalog's name — so

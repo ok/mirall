@@ -316,3 +316,14 @@ test('the result does not depend on the order records arrive in', (t) => {
   t.alike(shape(backward), shape(forward))
   t.alike(shape(forward), [[A, B, C, E], [A, B, C], [D], [D]])
 })
+
+test('the fold names the joinings each peer is vouched for', (t) => {
+  const r = fold({
+    [C]: rec({ approvals: { [A]: { seq: 10, joining: 'j1' }, [B]: 11 } }),
+    [A]: rec({ joining: 'j1', approvals: { [B]: { seq: 12, joining: 'j9' } } }),
+    [B]: rec({ joining: 'j2' }),
+  })
+  t.alike([...r.vouchedJoinings.get(A)], ['j1'])
+  t.alike([...r.vouchedJoinings.get(B)].map(String).sort(), ['j9', 'null'], 'a vouch that names none is listed as null')
+  t.absent(r.vouchedJoinings.has(C), 'nobody vouches for the creator')
+})

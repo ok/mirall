@@ -9,6 +9,7 @@ import { foldPendingSet } from './membership/fold.js'
 import { tombstoneActive, observedLeavers, voucheesToAdopt, departureAlreadyApplied } from './membership/fold.js'
 import { getMembershipCaps } from '../core/runtime-config.js'
 import { createLogger } from '../core/logger.js'
+import { profileHeld } from '../core/restore-hold.js'
 import { createKeyedLock } from '../core/concurrency.js'
 import { Subsystem } from '../core/subsystem.js'
 import { recordResolved } from '../audit/audit-log.js'
@@ -154,8 +155,9 @@ export async function openMemberView(spaceId) {
       spaceId,
       creatorKey: space.creatorKey,
       selfKey: getLocalPublicKeyHex(),
-      onMembers: ({ members, considered, approved, requests, denied, memberTs, inactive, unread, departedTs }) => {
+      onMembers: ({ members, considered, approved, vouchedJoinings, requests, denied, memberTs, inactive, unread, departedTs }) => {
         entry.unread = unread || new Set()
+        entry.vouchedJoinings = vouchedJoinings || null
         // Subtract leavers (see `lefts`): without this the fold re-adds a member whose del-record
         // hasn't replicated yet from their stale active copy. A tombstone self-clears once the leaver
         // re-asserts a newer member/<S> (tombstoneActive), covering the creator/root too.
@@ -280,7 +282,7 @@ export async function adoptVouchees(spaceId, leaverKey, authorized = null) {
   if (!rec) return false
   for (const vouchee of voucheesToAdopt(rec.approvals, { selfKey: getLocalPublicKeyHex(), leaverKey, authorized: trusted })) {
     if (await hasOwnApproval(spaceId, vouchee)) continue
-    await markApproval(spaceId, vouchee)
+    await markApproval(spaceId, vouchee, rec.approvalJoinings?.get(vouchee) ?? null)
     log.info('adopted vouchee from a departing peer:', vouchee.slice(0, 12) + '...', '→', spaceId)
   }
   return true
@@ -419,6 +421,20 @@ export function isMember(spaceId, key) {
 // undeliverable): approved on record, not yet a member, still knocking.
 export function isApprovedJoiner(spaceId, key) {
   return views.get(spaceId)?.approved?.has(key) || false
+}
+
+// An approval stays with the person from one joining to the next: a peer this device accepts on the
+// strength of a vouch is one the fold must admit too. When every standing vouch for `key` names
+// another joining than the one the peer announces, this device vouches for the announced one, so
+// the gate and the fold agree. A peer nobody vouches for gets nothing here.
+export async function keepVouchOnJoining(spaceId, key, joining) {
+  if (typeof joining !== 'string' || profileHeld()) return false
+  const named = views.get(spaceId)?.vouchedJoinings?.get(key)
+  if (!named || !named.size || named.has(null) || named.has(joining)) return false
+  await markApproval(spaceId, key, joining)
+  named.add(joining)
+  log.info('vouch moved to the peer\'s current joining:', key.slice(0, 12) + '...', '→', spaceId)
+  return true
 }
 
 // True iff the fold holds a denial for `key` that no fresher request supersedes — the

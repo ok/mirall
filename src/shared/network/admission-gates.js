@@ -13,7 +13,8 @@ import { pinCreatorKey, markCreatorDivergence, clearCreatorDivergence } from '..
 import { getAdmissionReadTimeoutMs } from '../core/runtime-config.js'
 import { reconcileAssertedRoot } from '../spaces/creator-root.js'
 import { snapshotCandidates } from '../spaces/invites.js'
-import { isLeft, openMemberView, closeMemberView, isApprovedJoiner } from '../spaces/member-registry.js'
+import { isLeft, openMemberView, closeMemberView, isApprovedJoiner, keepVouchOnJoining } from '../spaces/member-registry.js'
+import { isParticipationId } from '../spaces/participation.js'
 import { someWithin } from '../core/concurrency.js'
 import { verifiedMembersOf, isVerifiedMemberOf } from '../spaces/membership/read.js'
 
@@ -147,6 +148,8 @@ export function createAdmissionGates({
     if (space.creatorKey && typeof msg.creator === 'string') {
       await crossCheckCreatorRoot(spaceId, space, msg.creator)
     }
+    // The participation id a member announces is the joining it is in.
+    if (isParticipationId(msg.driveKey)) await keepVouchOnJoining(spaceId, msg.profileKey, msg.driveKey)
     return true
   }
 
