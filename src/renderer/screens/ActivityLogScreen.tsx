@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useHasVerticalOverflow } from '../hooks/useHasVerticalOverflow.js'
 import { useActivityFilters } from '../hooks/useActivityFilters.js'
@@ -7,6 +7,11 @@ import { groupByDay } from '../model/audit-row.js'
 import type { AuditFilters } from '../types/types.js'
 import ActivityFilterBar from '../components/activity/ActivityFilterBar.js'
 import ActivityFeed from '../components/activity/ActivityFeed.js'
+import CheckFileModal from '../components/activity/CheckFileModal.js'
+import HiddenFileInput from '../components/primitives/HiddenFileInput.js'
+import { useFileCheck } from '../hooks/useFileCheck.js'
+import { useQuery } from '../store/useQuery.js'
+import { MANAGED_SCOPES } from '../store/scopes.js'
 import PageHeader from '../components/layout/PageHeader.js'
 import ActionRow, { ROW_GROUP } from '../components/layout/ActionRow.js'
 import { useRegisterCommand } from '../keyboard/KeyboardProvider.js'
@@ -23,6 +28,10 @@ export default function ActivityLog({ onBack, onOpenSettings, initialFilters }: 
   const f = useActivityFilters(initialFilters)
   const { entries, loading, loadingMore, error, hasMore, loadMore } = useAuditLog(f.filters, f.searchKinds)
   const groups = useMemo(() => groupByDay(entries), [entries])
+  const fileCheck = useFileCheck()
+  const { data: auditConfig } = useQuery('audit:get-config', {}, MANAGED_SCOPES)
+  const pickRef = useRef<HTMLInputElement>(null)
+  const pickFile = () => pickRef.current?.click()
 
   useRegisterCommand(
     {
@@ -72,7 +81,10 @@ export default function ActivityLog({ onBack, onOpenSettings, initialFilters }: 
             active={f.active}
             empty={f.empty}
             onClearFilters={f.clearAll}
+            onCheckFile={pickFile}
           />
+          <HiddenFileInput ref={pickRef} multiple={false} onFiles={([file]) => { if (file) fileCheck.start(file) }} />
+          <CheckFileModal state={fileCheck.state} config={auditConfig} onCheckAnother={pickFile} onClose={fileCheck.close} />
 
           <section>
             <div className={ROW_GROUP}>

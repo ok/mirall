@@ -2,7 +2,9 @@
 // prefs: presence deduped per person across spaces, bursts coalesced per person or per space
 // (coalesce.js), and a join request's alert closed once any member resolves it.
 import type { PathHost } from '../../shared/contract/paths.js'
-import type { ActivityEvent } from '../../shared/contract/responses.js'
+import type { ActivityEvent, TransferTiming } from '../../shared/contract/responses.js'
+import { formatSize, formatSpeed } from '../format/utils.js'
+import { formatDuration } from '../model/connectivity.js'
 import { NOTIFIABLE_KIND } from '../../shared/contract/audit-kinds.js'
 import i18n from '../platform/i18n.js'
 import { request, subscribe } from '../ipc/ipc.js'
@@ -37,6 +39,22 @@ interface TransferCompleteMessage {
   localPath: string
   // Whose disk localPath is on; the click router refuses to hand a daemon path to this machine.
   host?: PathHost
+  timing?: TransferTiming | null
+}
+
+const TIMED_NOTICE_MS = 60000
+
+// One file that took over a minute says how long it took and how fast it went.
+function completedBody(t: Translate, msg: TransferCompleteMessage): string {
+  const file = basename(msg.path)
+  const timing = msg.timing
+  if (!timing || timing.activeMs <= 0 || timing.endedAt - timing.startedAt < TIMED_NOTICE_MS) return file
+  return t('notifications.transferCompleteTimedBody', {
+    file,
+    size: formatSize(timing.bytes),
+    took: formatDuration(timing.endedAt - timing.startedAt),
+    speed: formatSpeed(Math.round((timing.bytes * 1000) / timing.activeMs)),
+  })
 }
 
 interface TransferErrorMessage {
@@ -253,7 +271,7 @@ function startTransfers(t: Translate): () => void {
   const completed = coalesced<TransferCompleteMessage>('transferComplete', (msg, count, episode) => ({
     id: `transfer-complete:${msg.spaceId}:${episode}`,
     title: t('notifications.transferCompleteTitle'),
-    body: count > 1 ? t('notifications.transferCompleteManyBody', { count }) : basename(msg.path),
+    body: count > 1 ? t('notifications.transferCompleteManyBody', { count }) : completedBody(t, msg),
     groupId: `space:${msg.spaceId}`,
     payload: { kind: 'transfer-complete', spaceId: msg.spaceId, localPath: msg.localPath, path: msg.path },
   }))

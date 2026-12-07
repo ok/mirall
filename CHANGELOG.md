@@ -13,6 +13,10 @@ changes do not appear here.
 
 ### Added
 
+- **See how long a transfer took and how fast it went.** Activity Log rows
+  show the duration and average speed of each download and upload, and
+  Transfer Details adds the fastest stretch, pauses and a speed chart. The
+  sender sees how long each person's copy took to arrive.
 - **Check that a file is identical to one that was sent or received.**
   Activity Log settings → Check a File compares a file on your computer
   with your transfers, even after it left the space, and shows a SHA-256

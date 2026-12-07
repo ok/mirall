@@ -1,8 +1,12 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Icon from '../primitives/Icon.js'
 import Button from '../primitives/Button.js'
 import InlineError from '../primitives/InlineError.js'
 import Avatar from '../primitives/Avatar.js'
+import IconButton from '../primitives/IconButton.js'
+import TransferDetailsModal from './TransferDetailsModal.js'
+import { detailsTiming } from '../../model/transfer-details.js'
 import { useActorAvatar } from '../../hooks/useActorAvatar.js'
 import { formatDateTime } from '../../format/utils.js'
 import { actorInitials, avatarKind, denialReasonKey, metaParts, rowBadge, sentenceKey, sentenceValues, sentinelValues, splitSentence, systemIcon } from '../../model/audit-row.js'
@@ -14,7 +18,8 @@ function timeOf(ts: number): string {
 }
 
 // `withDate`: a row shown outside the feed has no day heading above it, so it carries its own date.
-export function AuditRow({ entry, withDate = false }: { entry: AuditEntry; withDate?: boolean }) {
+// `onDetails` is given where the row may open Transfer Details; a row with timing then offers it.
+export function AuditRow({ entry, withDate = false, onDetails }: { entry: AuditEntry; withDate?: boolean; onDetails?: (entry: AuditEntry) => void }) {
   const { t, i18n } = useTranslation()
   const badge = rowBadge(entry)
   // The reason trails the row's own context (space, totals): "DENIED" says something was refused,
@@ -69,6 +74,14 @@ export function AuditRow({ entry, withDate = false }: { entry: AuditEntry; withD
         {meta && <p className="text-xs text-on-surface-variant mt-0.5 truncate">{meta}</p>}
       </div>
       <span className="text-xs text-on-surface-variant tabular-nums shrink-0 pt-0.5">{withDate ? formatDateTime(entry.ts) : timeOf(entry.ts)}</span>
+      {onDetails && detailsTiming(entry) && (
+        <IconButton
+          icon="info"
+          ariaLabel={t('transferDetails.open', { file: entry.target?.name || '' })}
+          onClick={() => onDetails(entry)}
+          className="-my-1.5 -mr-2"
+        />
+      )}
     </li>
   )
 }
@@ -85,6 +98,8 @@ interface ActivityFeedProps {
   active: boolean
   empty: ReturnType<typeof emptyStateFor>
   onClearFilters: () => void
+  /** Opens Check a File, offered from Transfer Details. */
+  onCheckFile: () => void
 }
 
 /**
@@ -92,7 +107,12 @@ interface ActivityFeedProps {
  */
 export default function ActivityFeed(props: ActivityFeedProps) {
   const { t } = useTranslation()
-  const { groups, entries, loading, loadingMore, error, hasMore, loadMore, active, empty, onClearFilters } = props
+  const { groups, entries, loading, loadingMore, error, hasMore, loadMore, active, empty, onClearFilters, onCheckFile } = props
+  const [details, setDetails] = useState<AuditEntry | null>(null)
+  const checkFile = () => {
+    setDetails(null)
+    onCheckFile()
+  }
   return (
     <section>
       <div className="flex items-baseline justify-between mb-6">
@@ -137,7 +157,7 @@ export default function ActivityFeed(props: ActivityFeedProps) {
                   </h3>
                   <ul>
                     {group.entries.map((entry) => (
-                      <AuditRow key={entry.seq} entry={entry} />
+                      <AuditRow key={entry.seq} entry={entry} onDetails={setDetails} />
                     ))}
                   </ul>
                 </li>
@@ -153,6 +173,7 @@ export default function ActivityFeed(props: ActivityFeedProps) {
           )}
         </div>
       )}
+      <TransferDetailsModal entry={details} onClose={() => setDetails(null)} onCheckFile={checkFile} />
     </section>
   )
 }

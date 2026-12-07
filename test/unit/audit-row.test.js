@@ -189,6 +189,26 @@ test('a folder-file transfer names its folder, between the space and the size', 
   t.alike(parts.map((p) => p.text), ['Design Team', 'Brand Assets', formatBytes(2411724)])
 })
 
+test('a timed download says how long it took and its average while active', async (t) => {
+  const timing = { startedAt: 0, endedAt: 24 * 60000, activeMs: 21 * 60000, bytes: 18.6e9, pauses: 1, peakRate: null, curve: null }
+  const parts = metaParts(row({ kind: 'transfer.completed', subject: { bytes: 18.6e9 }, timing }), 'en')
+  const tr = await translatorFor('en')
+  const text = parts.map((p) => (p.key ? tr(p.key, p.values) : p.text))
+  t.alike(text.slice(-2), ['took 24m', `${formatBytes(Math.round(18.6e9 / (21 * 60)), 'en')}/s`])
+})
+
+test('a timed failure says how far it got instead', async (t) => {
+  const timing = { startedAt: 0, endedAt: 6 * 60000, activeMs: 6 * 60000, bytes: 1.4e9, pauses: 0, peakRate: null, curve: null }
+  const parts = metaParts(row({ kind: 'transfer.failed', outcome: 'error', subject: { bytes: 18.6e9 }, timing }), 'en')
+  const tr = await translatorFor('en')
+  t.is(tr(parts.at(-1).key, parts.at(-1).values), `stopped after 6m, ${formatBytes(1.4e9, 'en')} received`)
+})
+
+test('a row without timing keeps its meta line as it was', (t) => {
+  const parts = metaParts(row({ kind: 'transfer.completed', subject: { bytes: 1024 } }))
+  t.alike(parts.map((p) => p.text), ['Design Team', formatBytes(1024)])
+})
+
 test('a loose-file transfer renders no folder segment', (t) => {
   const parts = metaParts(row({ kind: 'transfer.completed', subject: { folder: null, bytes: 1024 } }))
   t.alike(parts.map((p) => p.text), ['Design Team', formatBytes(1024)])

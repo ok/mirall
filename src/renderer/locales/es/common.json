@@ -370,6 +370,7 @@
     "groupNotYet": "Todavía no",
     "recipientEarlierSr": "{{name}} tiene una versión anterior",
     "recipientHasIt": "{{name}} lo tiene, recibido {{when}}",
+    "recipientHasItTook": "{{name}} lo tiene, recibido {{when}}, tardó {{took}} a {{speed}}",
     "recipientMissingOnline": "{{name}} todavía no lo tiene, en línea",
     "recipientMissingOffline": "{{name}} todavía no lo tiene, sin conexión",
     "rowStatusLabel": "{{name}}: {{status}}"
@@ -899,6 +900,7 @@
     "fileReceivedManyBody_other": "recibió {{count}} archivos en {{space}}",
     "mirrorSyncedBody": "tiene una copia completa de {{folder}}",
     "transferCompleteTitle": "Descarga completada",
+    "transferCompleteTimedBody": "{{file}} — {{size}} en {{took}} · {{speed}}",
     "transferCompleteManyBody_one": "{{count}} archivo",
     "transferCompleteManyBody_other": "{{count}} archivos",
     "transferErrorTitle": "Descarga fallida",
@@ -1352,6 +1354,8 @@
     "metaFiles_other": "{{formatted}} archivos",
     "startedAt": "desde las {{time}}",
     "wasOfflineFor": "Sin conexión durante {{duration}}",
+    "took": "tardó {{duration}}",
+    "stoppedAfter": "detenido tras {{duration}}, {{received}} recibidos",
     "relay": {
       "own": "Tu relay",
       "ownLabelled": "Tu relay {{label}}",
@@ -1879,5 +1883,27 @@
       "row": "Organización",
       "rowDesc": "Gestionado por {{org}}"
     }
+  },
+  "transferDetails": {
+    "title": "Detalles de la transferencia",
+    "open": "Detalles de la transferencia: {{file}}",
+    "descriptionIn": "{{file}} en {{space}}",
+    "took": "Duración",
+    "active": "activa {{duration}}",
+    "activePaused_one": "activa {{duration}} · en pausa una vez",
+    "activePaused_other": "activa {{duration}} · en pausa {{count}} veces",
+    "average": "Velocidad media",
+    "averageNote": "mientras estaba activa",
+    "fastest": "Más rápida",
+    "fastestNote": "mejores 5 segundos",
+    "size": "Tamaño",
+    "started": "Inicio",
+    "finished": "Fin",
+    "curveTitle": "Velocidad durante esta transferencia",
+    "curveSummary": "Media {{average}}, escala hasta {{max}}",
+    "curveAverage": "Media {{speed}}",
+    "curvePaused": "Huecos: en pausa",
+    "curveMax": "Hasta {{speed}}",
+    "checkFile": "Comprobar un archivo…"
   }
 }

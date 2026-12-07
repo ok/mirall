@@ -370,6 +370,7 @@
     "groupNotYet": "Noch nicht",
     "recipientEarlierSr": "{{name}} hat eine frühere Version",
     "recipientHasIt": "{{name}} hat sie, erhalten {{when}}",
+    "recipientHasItTook": "{{name}} hat sie, erhalten {{when}}, dauerte {{took}} mit {{speed}}",
     "recipientMissingOnline": "{{name}} hat sie noch nicht, online",
     "recipientMissingOffline": "{{name}} hat sie noch nicht, offline",
     "rowStatusLabel": "{{name}}: {{status}}"
@@ -899,6 +900,7 @@
     "fileReceivedManyBody_other": "hat {{count}} Dateien in {{space}} erhalten",
     "mirrorSyncedBody": "hat eine vollständige Kopie von {{folder}}",
     "transferCompleteTitle": "Download abgeschlossen",
+    "transferCompleteTimedBody": "{{file}} — {{size}} in {{took}} · {{speed}}",
     "transferCompleteManyBody_one": "{{count}} Datei",
     "transferCompleteManyBody_other": "{{count}} Dateien",
     "transferErrorTitle": "Download fehlgeschlagen",
@@ -1352,6 +1354,8 @@
     "metaFiles_other": "{{formatted}} Dateien",
     "startedAt": "seit {{time}}",
     "wasOfflineFor": "Offline für {{duration}}",
+    "took": "dauerte {{duration}}",
+    "stoppedAfter": "abgebrochen nach {{duration}}, {{received}} empfangen",
     "relay": {
       "own": "Dein Relay",
       "ownLabelled": "Dein Relay {{label}}",
@@ -1879,5 +1883,27 @@
       "row": "Organisation",
       "rowDesc": "Verwaltet von {{org}}"
     }
+  },
+  "transferDetails": {
+    "title": "Übertragungsdetails",
+    "open": "Übertragungsdetails: {{file}}",
+    "descriptionIn": "{{file}} in {{space}}",
+    "took": "Dauer",
+    "active": "aktiv {{duration}}",
+    "activePaused_one": "aktiv {{duration}} · einmal pausiert",
+    "activePaused_other": "aktiv {{duration}} · {{count}}-mal pausiert",
+    "average": "Durchschnitt",
+    "averageNote": "während aktiv",
+    "fastest": "Am schnellsten",
+    "fastestNote": "beste 5 Sekunden",
+    "size": "Größe",
+    "started": "Gestartet",
+    "finished": "Beendet",
+    "curveTitle": "Geschwindigkeit dieser Übertragung",
+    "curveSummary": "Durchschnitt {{average}}, Skala bis {{max}}",
+    "curveAverage": "Durchschnitt {{speed}}",
+    "curvePaused": "Lücken: pausiert",
+    "curveMax": "Bis {{speed}}",
+    "checkFile": "Datei prüfen…"
   }
 }

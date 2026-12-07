@@ -68,7 +68,7 @@ export default function PeerDownloadDropdown({ id, spaceId, path, members, recip
       {waiting.length > 0 && <Group id={`${id}-waiting`} kind="waiting" label={t('file.groupWaiting')}>{waiting.map(liveRow)}</Group>}
       {haveIt.length > 0 && (
         <Group id={`${id}-have`} kind="have" label={t('file.groupHaveIt')}>
-          {haveIt.map((h) => <RecipientRow key={h.member.publicKey} member={h.member} receivedAt={h.ts} />)}
+          {haveIt.map((h) => <RecipientRow key={h.member.publicKey} member={h.member} receivedAt={h.ts} tookMs={h.durationMs} rate={h.rate} />)}
         </Group>
       )}
       {notYet.length > 0 && (
