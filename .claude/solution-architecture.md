@@ -887,8 +887,9 @@ after the join reaches it. Every socket is still sent one identity frame per spa
 how many, not which. A leave names the space by `spaceId`, or by `topicRef` from a node enforcing
 topic refs, and its ack answers in the same form.
 
-**Topic refs enforced** (`topicRefsEnforced`, from `feature-flags.json` `topicRefs`; the shipped file
-turns it on, the runtime default is off). A bearer-form frame names nothing, so a peer that can only
+**Topic refs enforced** (`topicRefsEnforced`, from `feature-flags.json` `topicRefs`; on unless the
+file says `false`, so a missing or unreadable file enforces it, and `false` is the way back for one
+more release before the bearer branch is deleted). A bearer-form frame names nothing, so a peer that can only
 send `spaceTopic` is cut off. A socket that has not yet named a space in a form we matched is sent
 only `space-ref` for it; the first frame in which it names the space is answered with our identity
 frame and any pending leave or cancel for it, and `leave` and a member's `membership:cancel` go only
@@ -908,7 +909,7 @@ cancel is applied (tombstone, banner cleared, ack) only when its sender is the j
 own request, or a verified member of the space clearing the banner after its own deny. A pending
 joiner always applies a deny from the invite's inviter or the creator it names. A deny for a space
 we are not pending in does nothing. Everything else waits on `membershipControlBindingEnforced`
-(`feature-flags.json` `membershipControlBinding`, on in the shipped file, off by default):
+(`feature-flags.json` `membershipControlBinding`, on unless the file says `false`, the same way):
 
 - **On:** a frame that names no sender is dropped. A 1.11 node names none, so its cancel leaves its
   request listed on the member until a member decides it, and its deny leaves the joiner pending.
