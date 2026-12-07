@@ -418,35 +418,97 @@ function loadPeerEntries(profileKeyHex, prefix) {
 // departure by deleting the key, and the fold then skips that check.
 // Bounded like the other peer reads so an unreachable bee degrades to null, not a hang. `sync: false`
 // answers from the blocks we already hold, without first waiting on a peer for the head.
-export async function readMembershipRecord(profileKeyHex, spaceId, { sync = true } = {}) {
+// `cuts` names where this peer's log stops counting, as the fold settled it: the record is then read
+// as the log stood there, so nothing the peer wrote, changed or deleted afterwards is in it.
+/**
+ * @param {string} profileKeyHex @param {string} spaceId
+ * @param {{ sync?: boolean, cuts?: { all?: { length: number }, owner?: { length: number } } | null }} [opts]
+ */
+export async function readMembershipRecord(profileKeyHex, spaceId, { sync = true, cuts = null } = {}) {
   try {
-    return await withReadTimeout(loadMembershipRecord(profileKeyHex, spaceId, sync), peerReadTimeoutMs(), null)
+    return await withReadTimeout(loadMembershipRecord(profileKeyHex, spaceId, sync, cuts), peerReadTimeoutMs(), null)
   } catch {
     return null
   }
 }
 
-function loadMembershipRecord(profileKeyHex, spaceId, sync) {
+function loadMembershipRecord(profileKeyHex, spaceId, sync, cuts) {
   return withPeerBee(profileKeyHex, async (bee) => {
 
     const cap = await bee.get(CAP_MEMBERSHIP_MANIFEST)
     if (!cap?.value) return null
-    const memberEntry = await bee.get('member/' + spaceId)
-    const active = memberEntry ? !!memberEntry.value?.active : false
-    const memberTs = memberEntry ? (memberEntry.value?.ts || 0) : 0
-    const memberSeq = typeof memberEntry?.seq === 'number' ? memberEntry.seq : null
-    const prefix = 'approved/' + spaceId + '/'
-    const limit = getMembershipCaps().maxApprovalsPerMember
-    const approvals = []
-    const approvalSeqs = new Map()
-    for await (const entry of bee.createReadStream(prefixRange(prefix), limit ? { limit } : undefined)) {
-      const joiner = joinerKeyOf(entry, prefix, profileKeyHex)
-      if (!joiner) continue
-      approvals.push(joiner)
-      if (typeof entry.seq === 'number') approvalSeqs.set(joiner, entry.seq)
+    const views = []
+    const at = (length) => {
+      const view = viewAt(bee, length)
+      if (view !== bee) views.push(view)
+      return view
     }
-    return { active, approvals, memberTs, memberSeq, approvalSeqs }
+    try {
+      const all = cuts?.all?.length
+      const own = await readOwnRecords(at(all), spaceId, profileKeyHex)
+      const said = await readOwnerStatements(at(earliest(all, cuts?.owner?.length)), spaceId, profileKeyHex)
+      // The fork the log is on: a cut measured on another fork says nothing about this one.
+      return { ...own, ...said, fork: bee.core.fork }
+    } finally {
+      for (const view of views) await view.close().catch(() => {})
+    }
   }, { sync })
+}
+
+function earliest(a, b) {
+  if (a == null) return b
+  return b == null ? a : Math.min(a, b)
+}
+
+// The bee as it stood at `length`. A copy no longer than that already shows nothing later.
+function viewAt(bee, length) {
+  return length == null || length >= bee.core.length ? bee : bee.checkout(Math.max(1, length))
+}
+
+async function readOwnRecords(view, spaceId, profileKeyHex) {
+  const memberEntry = await view.get('member/' + spaceId)
+  const prefix = 'approved/' + spaceId + '/'
+  const approvals = []
+  const approvalSeqs = new Map()
+  const approvalJoinings = new Map()
+  for (const entry of await readCapped(view, prefix)) {
+    const joiner = joinerKeyOf(entry, prefix, profileKeyHex)
+    if (!joiner) continue
+    approvals.push(joiner)
+    if (typeof entry.seq === 'number') approvalSeqs.set(joiner, entry.seq)
+    if (typeof entry.value?.joining === 'string') approvalJoinings.set(joiner, entry.value.joining)
+  }
+  return {
+    active: memberEntry ? !!memberEntry.value?.active : false,
+    memberTs: memberEntry ? (memberEntry.value?.ts || 0) : 0,
+    memberSeq: typeof memberEntry?.seq === 'number' ? memberEntry.seq : null,
+    joining: typeof memberEntry?.value?.joining === 'string' ? memberEntry.value.joining : null,
+    approvals,
+    approvalSeqs,
+    approvalJoinings,
+  }
+}
+
+// What this peer said as an owner: `owner/<S>/<member>` gives or takes the role, and
+// `removed/<S>/<member>` removes. Each keeps the position it was written at; whether its author was
+// an owner there is the fold's question, not the reader's.
+async function readOwnerStatements(view, spaceId, profileKeyHex) {
+  const statements = async (prefix) => {
+    const out = new Map()
+    for (const entry of await readCapped(view, prefix)) {
+      const target = joinerKeyOf(entry, prefix, profileKeyHex)
+      if (target) out.set(target, { ...entry.value, seq: entry.seq })
+    }
+    return out
+  }
+  return { roles: await statements('owner/' + spaceId + '/'), removals: await statements('removed/' + spaceId + '/') }
+}
+
+async function readCapped(view, prefix) {
+  const limit = getMembershipCaps().maxApprovalsPerMember
+  const out = []
+  for await (const entry of view.createReadStream(prefixRange(prefix), limit ? { limit } : undefined)) out.push(entry)
+  return out
 }
 
 // Pull a joiner's OWN profile core into our store while it is still connected — the approve path is

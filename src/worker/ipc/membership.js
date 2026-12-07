@@ -364,12 +364,12 @@ async function foldHoldsOver(socket, { spaceId, creatorKey, key }, { readable })
   /** @type {{ close: () => Promise<void> }[]} */
   const attached = []
   const self = getLocalPublicKeyHex()
-  /** @param {string} rosterKey */
-  const readOver = async (rosterKey) => {
+  /** @param {string} rosterKey @param {object | null} cuts */
+  const readOver = async (rosterKey, cuts) => {
     if (readable && !readable.has(rosterKey)) return null
     const core = socket && rosterKey !== self ? await attachPeerCore(socket, rosterKey) : null
     if (core) attached.push(core)
-    return readMembershipRecord(rosterKey, spaceId)
+    return readMembershipRecord(rosterKey, spaceId, { cuts })
   }
   let held = false
   try {
