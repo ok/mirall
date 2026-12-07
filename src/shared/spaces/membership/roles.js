@@ -14,6 +14,13 @@
 // comparison of positions, and no clock is involved. What an owner did before that point stands for
 // good; a removal outlives its author's departure.
 //
+// A SPACE WITHOUT AN OWNER has every member as one. When the creator's record is read and nobody
+// stands as an owner (the creator left, and so did everyone they named), each member is a stand-in
+// owner unless a more senior owner said otherwise or they stepped down. Stand-ins rank after the
+// real chain, by their distance from the creator along approvals and then by key: by key alone, a
+// member could approve an account with a low key that would outrank everyone, while by distance a
+// newcomer is always junior to whoever let them in.
+//
 // A CUT is the target's log length and fork as the author saw them. A removal's cut ends everything
 // the removed member writes; a demotion's cut ends their owner statements only. A record read at a
 // different fork than the cut names rewrote the log the cut was measured on and counts for nothing.
@@ -41,6 +48,13 @@ export function sameJoining(a, b) {
 /** @param {{ fork: number | null }} rec @param {Cut | null | undefined} cut */
 export function forkMatches(rec, cut) {
   return !cut || rec.fork === null || cut.fork === null || rec.fork === cut.fork
+}
+
+const STAND_IN = Object.freeze({ role: 'owner', seq: null, cut: null, joining: null })
+
+function bySeniority(standIns) {
+  if (!standIns) return []
+  return [...standIns].sort(([a, da], [b, db]) => da - db || (a < b ? -1 : 1)).map(([key]) => key)
 }
 
 function mostSenior(pending) {
@@ -98,11 +112,13 @@ function sayRemovals(rec, author, counts, { removed, owners, creatorKey }) {
  * @param {Map<string, { active: boolean, memberSeq: number | null, joining: string | null, fork: number | null, roles: Map<string, RoleStatement>, removals: Map<string, RemovalStatement> }>} records
  *   normalized records, keyed by peer key hex
  * @param {string} creatorKey
+ * @param {Map<string, number> | null} [standIns] the members of a space without an owner, each with
+ *   its distance from the creator along approvals
  * @returns {{ owners: Set<string>, removed: Map<string, { cut: Cut, by: string }>, cuts: Map<string, { all?: Cut, owner?: Cut }>, authors: Set<string> }}
  *   `owners` hold the role now; `authors` is everyone whose owner statements were read, so a caller
  *   that fetches records knows whose it needs; `cuts` is where each cut member's log stops counting.
  */
-export function foldRoles(records, creatorKey) {
+export function foldRoles(records, creatorKey, standIns = null) {
   const said = new Map()
   const removed = new Map()
   const owners = new Set()
@@ -110,18 +126,30 @@ export function foldRoles(records, creatorKey) {
   const pending = new Map()
   if (creatorKey) pending.set(creatorKey, 0)
 
-  for (let next = mostSenior(pending); next; next = mostSenior(pending)) {
-    const { key: author, depth } = next
-    pending.delete(author)
+  // Reads one author's statements, everyone more senior being settled, and returns whom they named.
+  const hear = (author) => {
     authors.add(author)
     const rec = records.get(author)
-    if (!rec) continue
+    if (!rec) return []
     const word = said.get(author)
     const counts = ownerWindow(author, rec, word, removed.get(author))
     if (standsAsOwner(author, rec, word, removed.get(author), creatorKey)) owners.add(author)
-
-    for (const target of sayRoles(rec, author, counts, said, creatorKey)) pending.set(target, depth + 1)
+    const named = sayRoles(rec, author, counts, said, creatorKey)
     sayRemovals(rec, author, counts, { removed, owners, creatorKey })
+    return named
+  }
+
+  for (let next = mostSenior(pending); next; next = mostSenior(pending)) {
+    pending.delete(next.key)
+    for (const target of hear(next.key)) pending.set(target, next.depth + 1)
+  }
+
+  // A stand-in nobody spoke about is an owner by default. Settling that before its statements are
+  // read is what keeps a more junior stand-in from speaking about it afterwards.
+  for (const author of bySeniority(standIns)) {
+    if (authors.has(author)) continue
+    if (!said.has(author)) said.set(author, STAND_IN)
+    hear(author)
   }
 
   const cuts = new Map()

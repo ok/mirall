@@ -1323,6 +1323,15 @@ rules:
   same for owner statements only. An owner's own statements count while they held the role, again
   by position in their own log, so a removal outlives its author leaving.
 
+- **A space is never without an owner:** when the creator's record is read and nobody stands as an
+  owner (the creator left, and so did everyone they named), every member is one, unless a more
+  senior owner said otherwise or they stepped down. This is how a space from before roles gets
+  its owners when its creator is gone, and it is a property of the records, because devices share
+  no moment at which "the members at the time" could be fixed. An unread creator record is not a
+  departure. These stand-ins rank after the real chain, by distance from the creator along
+  approvals and then by key: by key alone, any member could approve an account with a low key that
+  outranks everyone, while by distance a newcomer is junior to whoever let them in.
+
 The price of a clock-free cut is that a vouch the removed member wrote just before the removal,
 which the remover had not seen, falls past it; the person vouched for needs a fresh approval. A
 member's vouch never brings a removed member back. Ordering by time stamps was ruled out because
