@@ -26,8 +26,11 @@ test('the shipped file is read from the package root', (t) => {
 
 test('a missing or malformed file reverts to defaults, and says so', (t) => {
   const missing = quiet()
-  t.alike(loadFeatureFlags(root(t), { log: missing.log }), {})
+  const none = loadFeatureFlags(root(t), { log: missing.log })
+  t.alike(none, {})
   t.is(missing.warnings.length, 1, 'a missing file is warned about')
+  t.alike(flagsToRuntimeConfig(none), { membershipControlBindingEnforced: true, topicRefsEnforced: true },
+    'an install without the file enforces both')
   const broken = quiet()
   t.alike(loadFeatureFlags(root(t, '{not json'), { log: broken.log }), {})
   t.is(broken.warnings.length, 1)

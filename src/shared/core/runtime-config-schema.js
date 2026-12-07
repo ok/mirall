@@ -38,7 +38,9 @@ function isRuled(row) {
 // check, already validated where the file is read.
 const NULLABLE = ['storage', 'appVersion', 'downloadFolder', 'defaultDownloadFolder', 'dhtBootstrap', 'upgradeKey', 'backupFolder', 'backupRepoId', 'managedTestSigningKey', 'testRunName', 'transferLevers']
 
-// Dev toggles and staged security enforcement, default-off. membershipControlBindingEnforced on
+// Dev toggles and the two security enforcements. A config that names none of them has them off; the
+// worker's config always names the two enforcements, on unless a feature flag says otherwise
+// (runtime-config-sources.js). membershipControlBindingEnforced on
 // refuses a membership:cancel or membership:deny that names no sender. topicRefsEnforced on ignores a
 // space named by its bearer topic, and sends a space's identity, leave and cancel frames only to a
 // socket that named that space first. logTimestamps puts the time on each log line, for a worker

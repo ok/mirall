@@ -6,12 +6,15 @@ import { setRuntimeConfig, getRuntimeConfig, getBandwidthLimits, getRelayConfig,
 
 const deps = { sanitizeRelay, recentLimit: 3 }
 
-test('the two staged flags map off by default and only true turns one on', (t) => {
-  t.alike(flagsToRuntimeConfig({}), { membershipControlBindingEnforced: false, topicRefsEnforced: false })
-  t.alike(flagsToRuntimeConfig({ membershipControlBinding: 'yes', topicRefs: 1 }),
-    { membershipControlBindingEnforced: false, topicRefsEnforced: false }, 'a truthy non-boolean is not true')
-  t.alike(flagsToRuntimeConfig({ membershipControlBinding: true, topicRefs: true }),
-    { membershipControlBindingEnforced: true, topicRefsEnforced: true })
+test('the two security flags map on by default and only false turns one off', (t) => {
+  t.alike(flagsToRuntimeConfig({}), { membershipControlBindingEnforced: true, topicRefsEnforced: true },
+    'a missing or unreadable flags file loads as {} and enforces both')
+  t.alike(flagsToRuntimeConfig({ membershipControlBinding: 0, topicRefs: 'no' }),
+    { membershipControlBindingEnforced: true, topicRefsEnforced: true }, 'a falsy non-boolean is not false')
+  t.alike(flagsToRuntimeConfig({ membershipControlBinding: false, topicRefs: false }),
+    { membershipControlBindingEnforced: false, topicRefsEnforced: false })
+  t.alike(flagsToRuntimeConfig({ membershipControlBinding: false }),
+    { membershipControlBindingEnforced: false, topicRefsEnforced: true }, 'each flag switches only its own enforcement')
   t.alike(Object.keys(flagsToRuntimeConfig({ retired: true })), ['membershipControlBindingEnforced', 'topicRefsEnforced'],
     'an unknown flag key maps to nothing')
 })
