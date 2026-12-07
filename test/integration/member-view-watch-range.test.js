@@ -5,6 +5,7 @@ import { makePeer, replicate, waitFor } from '../helpers/peer-bee.js'
 import { getStore } from '../../src/shared/core/store.js'
 import { getLocalPublicKeyHex, markOwnMembership, markApproval } from '../../src/shared/spaces/profile.js'
 import { createMemberView } from '../../src/shared/spaces/member-view.js'
+import { createShareDiscovery } from '../../src/shared/shares/share-discovery.js'
 import { scaled } from '../helpers/bare-timing.js'
 
 // The member fold's watch ranges ARE its convergence guarantee, and a wrong one is silent: the view
@@ -47,15 +48,17 @@ async function foldedRoster(t, spaceId) {
   replicate(getStore(), B.store, t)
 
   let members = null
+  // Wired as the worker wires it: the view names each member it follows, the discovery watches it.
   let shareAppends = 0
+  const discovery = createShareDiscovery({ onChange: () => { shareAppends += 1 } })
   const mv = createMemberView({
     spaceId,
     creatorKey: creator,
     selfKey: creator,
     onMembers: (result) => { members = new Set(result.members) },
-    onBeeAppend: () => { shareAppends += 1 },
+    onFollow: (key) => discovery.follow(spaceId, key),
   })
-  t.teardown(() => mv.close())
+  t.teardown(async () => { await discovery.close(); await mv.close() })
 
   t.ok(await waitFor(() => members?.has(B.key)), 'the roster folded B in before the range assertions')
   await settle()

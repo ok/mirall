@@ -102,42 +102,6 @@ test('createMemberView derives a replicated co-member and re-derives transitivel
   t.alike(sorted(latest), sorted([creator, B.key, D.key]), 'creator + B + D')
 })
 
-test('onBeeAppend fires per share-record append and ignores non-share appends (range-scoped)', async (t) => {
-  await freshPeer(t)
-  const creator = getLocalPublicKeyHex()
-  const S = 'space-append'
-  await markOwnMembership(S)
-
-  const B = await makePeer(t)
-  await B.bee.put('member/' + S, { active: true, ts: 1 })
-  await markApproval(S, B.key)
-  replicate(getStore(), B.store, t)
-
-  const pokes = []
-  let latest = null
-  const mv = createMemberView({
-    spaceId: S,
-    creatorKey: creator,
-    selfKey: creator,
-    onMembers: ({ members }) => { latest = new Set(members) },
-    onBeeAppend: (key) => pokes.push(key),
-  })
-  t.teardown(() => mv.close())
-  t.ok(await waitFor(() => latest?.has(B.key)), 'B derived (its bee is followed)')
-
-  const before = pokes.length
-  await B.bee.put('share/' + S + '/photos', { name: 'Photos' })
-  t.ok(await waitFor(() => pokes.length > before), 'a share/<space>/ append pokes onBeeAppend')
-  t.ok(pokes.slice(before).every((k) => k === B.key), 'the poke carries the appending member key')
-
-  const afterShare = pokes.length
-  await B.bee.put('avatar', 'not-a-share-record')
-  await B.bee.put('member/space-elsewhere', { active: true, ts: 2 })
-  await B.bee.put('share/space-elsewhere/docs', { name: 'Docs' })
-  await new Promise((r) => setTimeout(r, 500))
-  t.is(pokes.length, afterShare, 'avatar/membership/other-space appends do not poke (range-scoped)')
-})
-
 test('createMemberView drops a co-member when their record flips to inactive', async (t) => {
   await freshPeer(t)
   const creator = getLocalPublicKeyHex()

@@ -21,7 +21,6 @@ export const offlineMemberRegistry = {
   emitMembersUpdated: () => {},
   emitJoinRequest: () => {},
   emitJoinRequestsUpdated: () => {},
-  emitSharesUpdated: () => {},
 }
 
 // Production layout: the store sits at <peerDir>/app-storage, so identity.enc and space-keys.enc —
