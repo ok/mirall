@@ -41,6 +41,7 @@ export function recordTransferOutcome(job, outcome, errorCode) {
         shareId: job.shareId ?? null,
         contentHash: outcome === OUTCOME.OK ? job.contentHash ?? null : null,
       },
+      timing: job.clock?.summary() ?? null,
       outcome: outcome === OUTCOME.OK ? OUTCOME.OK : OUTCOME.ERROR,
       code: errorCode || null,
     }

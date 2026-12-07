@@ -19,6 +19,7 @@ import { markDownloaded, markVerified, statOrNull } from '../files.js'
 import { clearPending, updatePendingProgress } from '../pending-transfers.js'
 import { progressPersistDue } from '../progress-persist.js'
 import { recordTransferOutcome } from '../../audit/transfer-audit.js'
+import { createTransferClock } from '../transfer-timing.js'
 import { memberWaits } from '../../network/share-wait.js'
 import { announceShareReceived } from '../../network/share-received.js'
 import { SHARE_WAIT_SOURCE } from '../share-wait-set.js'
@@ -31,6 +32,19 @@ function logFailure(log, job, result, code) {
   else if (code === CODES.TRANSFER_DEST_UNAVAILABLE) log.warn('overlay fetch failed — download folder unavailable:', path.dirname(job.finalPath))
   else if (code === CODES.TRANSFER_PERMISSION) log.warn('overlay fetch failed — download folder not writable:', path.dirname(job.finalPath))
   else log.debug('overlay fetch failed:', job.relPath, '-', result.code)
+}
+
+// The timing rides with the bytes, so a resume after a restart continues the same transfer.
+function persistProgress(job, bytes) {
+  job.timing = job.clock?.saved ?? job.timing
+  return updatePendingProgress(job.spaceId, job.pendingKey, bytes, job.timing)
+}
+
+// Progress reaches the row throttled; a paused row's size and the stall retry's dry counter read
+// the row, so the latest bytes land before either does.
+async function flushProgress(job) {
+  if (job.lastBytes == null) return
+  await persistProgress(job, job.lastBytes).catch(() => {})
 }
 
 export function createFetchSettle({
@@ -60,6 +74,9 @@ export function createFetchSettle({
     // gates every abortFetch.
     slot.fetching = true
     if (slot.waiting) { slot.waiting = false; channel.emitUpdated(job.spaceId, job.shareId) }
+    // A resumed fetch first reports the bytes already on disk, which this run did not move.
+    job.clock = createTransferClock(job.timing)
+    job.clock.begin(Date.now(), job.prevBytes > 0 ? null : 0)
     // The overlay scheduler reports CUMULATIVE bytes already seeded with the resumed on-disk
     // bytes, so the ticker needs no resume offset.
     const { res: result, err, diag } = await callVendor(vendor, job.contentHash, {
@@ -76,9 +93,10 @@ export function createFetchSettle({
         channel.emitProgress(job, { bytes, total, speed, eta })
         job.lastBytes = bytes
         const now = Date.now()
+        job.clock.note(now, bytes)
         if (!progressPersistDue(job.progressPersistedAt ?? 0, now)) return
         job.progressPersistedAt = now
-        updatePendingProgress(job.spaceId, job.pendingKey, bytes).catch(() => {})
+        persistProgress(job, bytes).catch(() => {})
       },
       onVerify: (fraction) => channel.emitVerifying?.(job, fraction),
     })
@@ -145,13 +163,6 @@ export function createFetchSettle({
     }
   }
 
-  // Progress reaches the row throttled; a paused row's size and the stall retry's dry counter read
-  // the row, so the latest bytes land before either does.
-  async function flushProgress(job) {
-    if (job.lastBytes == null) return
-    await updatePendingProgress(job.spaceId, job.pendingKey, job.lastBytes).catch(() => {})
-  }
-
   // The republish park's release: drop every trace of the OLD content (partial, journal, a
   // finalPath the fetch may have completed before the abort) but keep the pending ROW, so status
   // derives 'preparing' and the materialized-hash append restarts it. The owner is re-hashing, so
@@ -203,6 +214,7 @@ export function createFetchSettle({
   // degrades to one extra read at the next reconcile — but it has to be visible.
   async function settleDone(job, diag) {
     diag.finish(FETCH_OUTCOME.DONE)
+    job.clock?.note(Date.now(), job.size)
     terminalCodes.delete(job.transferId)
     await markDownloaded(job.spaceId, job.pendingKey, job.finalPath, { hash: job.contentHash, destDir: job.destRoot, destDev: job.destRoot && statOrNull(job.destRoot)?.dev })
     // The verified record fingerprints the bytes the transfer proved rather than whatever sits at

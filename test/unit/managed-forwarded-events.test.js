@@ -51,6 +51,16 @@ test('a forwarded event carries no names: exactly the ten contract fields, none 
   t.ok(validBody(JSON.parse(sent)), JSON.stringify(validBody.errors))
 })
 
+test('a forwarded transfer carries none of its timing', (t) => {
+  const timing = { startedAt: 1792252000000, endedAt: 1792252800000, activeMs: 654321, bytes: 98765432, pauses: 3, peakRate: 4567890, curve: { rates: [1234567], gaps: [] } }
+  const rec = buildRecord({ seq: 7, ts: 1792252800123, kind: 'transfer.completed', subject: { bytes: 98765432 }, timing })
+  t.ok(rec.timing, 'the row holds it')
+  const event = forwardedEvent(rec)
+  t.alike(Object.keys(event).sort(), [...FIELDS].sort())
+  const sent = JSON.stringify(auditIngestBody([rec]))
+  for (const value of [timing.startedAt, timing.activeMs, timing.bytes, timing.peakRate, 1234567]) t.absent(sent.includes(String(value)), `${value} is not sent`)
+})
+
 test('a code outside the contract\'s spelling is sent as null; a contract-shaped one passes through', (t) => {
   const codes = vectors.bodies.invalid.filter((v) => v.call === CALL.AUDIT && /^audit, a code with/.test(v.name)).map((v) => v.body.events[0].code)
   t.is(codes.length, 3, 'the vectors\' space, slash and @ codes')

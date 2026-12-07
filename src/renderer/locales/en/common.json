@@ -400,6 +400,7 @@
     "groupNotYet": "Not yet",
     "recipientEarlierSr": "{{name}} has an earlier version",
     "recipientHasIt": "{{name}} has it, received {{when}}",
+    "recipientHasItTook": "{{name}} has it, received {{when}}, took {{took}} at {{speed}}",
     "recipientMissingOnline": "{{name}} doesn't have it yet, online",
     "recipientMissingOffline": "{{name}} doesn't have it yet, offline",
     "rowStatusLabel": "{{name}}: {{status}}"
@@ -929,6 +930,7 @@
     "fileReceivedManyBody_other": "received {{count}} files in {{space}}",
     "mirrorSyncedBody": "has a complete copy of {{folder}}",
     "transferCompleteTitle": "Download complete",
+    "transferCompleteTimedBody": "{{file}} — {{size}} in {{took}} · {{speed}}",
     "transferCompleteManyBody_one": "{{count}} file",
     "transferCompleteManyBody_other": "{{count}} files",
     "transferErrorTitle": "Download failed",
@@ -1352,6 +1354,8 @@
     "metaFiles_other": "{{formatted}} files",
     "startedAt": "started {{time}}",
     "wasOfflineFor": "Offline for {{duration}}",
+    "took": "took {{duration}}",
+    "stoppedAfter": "stopped after {{duration}}, {{received}} received",
     "relay": {
       "own": "Your relay",
       "ownLabelled": "Your relay {{label}}",
@@ -1879,5 +1883,27 @@
       "row": "Organization",
       "rowDesc": "Managed by {{org}}"
     }
+  },
+  "transferDetails": {
+    "title": "Transfer Details",
+    "open": "Transfer Details: {{file}}",
+    "descriptionIn": "{{file}} in {{space}}",
+    "took": "Took",
+    "active": "active {{duration}}",
+    "activePaused_one": "active {{duration}} · paused once",
+    "activePaused_other": "active {{duration}} · paused {{count}} times",
+    "average": "Average speed",
+    "averageNote": "while active",
+    "fastest": "Fastest",
+    "fastestNote": "best 5 seconds",
+    "size": "Size",
+    "started": "Started",
+    "finished": "Finished",
+    "curveTitle": "Speed during this transfer",
+    "curveSummary": "Average {{average}}, scale up to {{max}}",
+    "curveAverage": "Average {{speed}}",
+    "curvePaused": "Gaps: paused",
+    "curveMax": "Up to {{speed}}",
+    "checkFile": "Check a File…"
   }
 }

@@ -68,12 +68,12 @@ export function recordPendingIntent(spaceId, filePath, info, { folderAsked = fal
   })
 }
 
-export function updatePendingProgress(spaceId, filePath, bytes) {
+export function updatePendingProgress(spaceId, filePath, bytes, timing = null) {
   const key = rowKey(spaceId, filePath)
   return exclusive(key, async () => {
     const cur = await bee.get(key)
     if (!cur) return
-    await bee.put(key, { ...cur.value, bytesTransferred: bytes, updatedAt: Date.now() })
+    await bee.put(key, { ...cur.value, bytesTransferred: bytes, ...(timing ? { timing } : {}), updatedAt: Date.now() })
   })
 }
 

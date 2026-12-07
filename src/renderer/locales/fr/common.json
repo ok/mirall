@@ -370,6 +370,7 @@
     "groupNotYet": "Pas encore",
     "recipientEarlierSr": "{{name}} a une version antérieure",
     "recipientHasIt": "{{name}} l'a, reçu {{when}}",
+    "recipientHasItTook": "{{name}} l'a, reçu {{when}}, en {{took}} à {{speed}}",
     "recipientMissingOnline": "{{name}} ne l'a pas encore, en ligne",
     "recipientMissingOffline": "{{name}} ne l'a pas encore, hors ligne",
     "rowStatusLabel": "{{name}}: {{status}}"
@@ -899,6 +900,7 @@
     "fileReceivedManyBody_other": "a reçu {{count}} fichiers dans {{space}}",
     "mirrorSyncedBody": "a une copie complète de {{folder}}",
     "transferCompleteTitle": "Téléchargement terminé",
+    "transferCompleteTimedBody": "{{file}} — {{size}} en {{took}} · {{speed}}",
     "transferCompleteManyBody_one": "{{count}} fichier",
     "transferCompleteManyBody_other": "{{count}} fichiers",
     "transferErrorTitle": "Échec du téléchargement",
@@ -1352,6 +1354,8 @@
     "metaFiles_other": "{{formatted}} fichiers",
     "startedAt": "depuis {{time}}",
     "wasOfflineFor": "Hors ligne pendant {{duration}}",
+    "took": "a pris {{duration}}",
+    "stoppedAfter": "arrêté après {{duration}}, {{received}} reçus",
     "relay": {
       "own": "Votre relais",
       "ownLabelled": "Votre relais {{label}}",
@@ -1879,5 +1883,27 @@
       "row": "Organisation",
       "rowDesc": "Géré par {{org}}"
     }
+  },
+  "transferDetails": {
+    "title": "Détails du transfert",
+    "open": "Détails du transfert : {{file}}",
+    "descriptionIn": "{{file}} dans {{space}}",
+    "took": "Durée",
+    "active": "actif {{duration}}",
+    "activePaused_one": "actif {{duration}} · en pause une fois",
+    "activePaused_other": "actif {{duration}} · en pause {{count}} fois",
+    "average": "Vitesse moyenne",
+    "averageNote": "pendant l'activité",
+    "fastest": "Plus rapide",
+    "fastestNote": "meilleures 5 secondes",
+    "size": "Taille",
+    "started": "Début",
+    "finished": "Fin",
+    "curveTitle": "Vitesse pendant ce transfert",
+    "curveSummary": "Moyenne {{average}}, échelle jusqu'à {{max}}",
+    "curveAverage": "Moyenne {{speed}}",
+    "curvePaused": "Interruptions : en pause",
+    "curveMax": "Jusqu'à {{speed}}",
+    "checkFile": "Vérifier un fichier…"
   }
 }

@@ -718,6 +718,19 @@ returns a stale corestore tracker whose storage is gone and later reads hang
 (`src/shared/audit/audit-reclaim.js`). The log survives a space leave, a deliberate exception to §6,
 because a disputed space is when the trail matters.
 
+**Transfer timing.** A `transfer.completed`, `transfer.failed` or `serve.completed` row carries
+`timing` (`TransferTiming` in `src/shared/contract/responses.ts`): start, end, active time, pauses,
+the best five-second rate, and for a transfer over a minute a 48-step speed curve with its pauses.
+It lives on the row rather than in a store of its own, so it is kept, searched and deleted with the
+row and nothing else retains it; with recording off there is none, and the owner's recipient record
+(`file-recipients.js`) keeps no duration either. Active time leaves pauses and stalls out, so the
+average is the speed while moving; it is kept on the pending row (`transfer-timing.js`) so a resume
+after a restart continues the same transfer. A folder download is the sum of its files' rows, and a
+mirror's per-file syncs carry none: a mirror has a start (its own rows) but no end. Nothing sums the
+rows into totals: the per-kind rate guard drops rows in a burst, so a total would undercount. The
+organization's forwarding sends no timing (`forwardedEvent`, pinned by
+`test/unit/managed-forwarded-events.test.js`).
+
 **Observing peer actions** (`src/shared/audit/peer-records-observer.js` classifies,
 `src/shared/audit/peer-records-watch.js` writes). A peer's profile bee and catalog are append-only,
 so "what changed" is `createHistoryStream` from `seen/<bee>`. Three rules keep this correct:

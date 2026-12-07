@@ -829,6 +829,16 @@ pure function, `primitives/modalKeys.ts`, unit-tested in `test/invariants/modal-
 - **Destructive intent is carried only by the `danger` button** — titles and body text stay in
   normal `text-accent` / `text-on-surface-variant`.
 
+### Transfer Details — `activity/TransferDetailsModal.tsx`
+Opened from an Activity Log transfer row that carries timing, by an `info` `IconButton` at the row's
+right edge named "Transfer Details: <file>" (an `info` icon, as everywhere a control opens details;
+never a chevron, which would read as navigation). Default panel, one `dl` of figure tiles
+(`grid-cols-3 gap-3`, each `bg-surface-container-low rounded-xl p-4`: a `secondary` caps label, an
+`accent` headline value, an `on-surface-variant` note), the speed curve in `chart-1` with a dashed
+average line and the pauses as `surface-container-high` bands, the `VerifiedCheck` beside its own
+label (the same mark and string as the file row) with Check a File as a `TextButton`, and footer
+shape 1 (Done). The curve is described to assistive tech by its caption; the SVG is hidden.
+
 ### Toasts — `components/toast/`
 Bottom-center stack: `fixed inset-x-0 bottom-6 z-[60] flex flex-col items-center gap-2`,
 `role="region"`, scrolling inside the window (`max-h-[calc(100vh-3rem)] overflow-y-auto`) with the

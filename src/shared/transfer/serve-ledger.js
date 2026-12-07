@@ -127,6 +127,24 @@ function isCompleteSession(session) {
   return !!session && session.total > 0 && Math.max(session.bytes, session.floor || 0) >= session.total
 }
 
+// The serves that finished lately, so a downloader's confirmation that lands after the serve ended
+// can still say how long it took.
+const SERVED_TIMINGS_MAX = 256
+const servedTimings = new Map()
+
+function serveTiming(session) {
+  if (!session || !(session.durationMs > 0) || !(session.bytes > 0)) return null
+  return { startedAt: session.startedAt, endedAt: session.endedAt, activeMs: session.durationMs, bytes: session.bytes, pauses: 0, peakRate: null, curve: null }
+}
+
+/** @param {string} contentHash @param {string} from */
+export function takeServedTiming(contentHash, from) {
+  const key = auditServeKey(contentHash, from)
+  const timing = servedTimings.get(key) ?? null
+  servedTimings.delete(key)
+  return timing
+}
+
 function endIfComplete(key, session) {
   if (isCompleteSession(session)) noteServedRecipient(serveSessions.end(key, { now: Date.now() }))
 }
@@ -160,9 +178,14 @@ function noteServedRecipient(session, { closing = false } = {}) {
   const { from, contentHash, refs } = session.meta || {}
   if (!from || !contentHash || !refs?.length) return
   const size = session.total
+  const timing = serveTiming(session)
+  if (timing) {
+    servedTimings.set(session.key, timing)
+    if (servedTimings.size > SERVED_TIMINGS_MAX) servedTimings.delete(servedTimings.keys().next().value)
+  }
   const note = requestedRef(from, refs).then(async (ref) => {
     if (!ref || (await mirrorsShare(from, ref, closing)) !== false) return
-    await noteFileRecipient({ spaceId: ref.spaceId, shareId: ref.shareId, relPath: ref.relPath, contentHash, personKey: from, size })
+    await noteFileRecipient({ spaceId: ref.spaceId, shareId: ref.shareId, relPath: ref.relPath, contentHash, personKey: from, size, timing })
   }).catch((err) => log.warn('served recipient not noted:', contentHash.slice(0, 12), '-', err.message))
   noting.add(note)
   note.finally(() => noting.delete(note))
@@ -594,6 +617,7 @@ export function _sweepServeLedgerNow(now) { runIdleSweep(now) }
 
 function resetServeLedger() {
   serveSessions.clear()
+  servedTimings.clear()
   if (idleTimer) { current?.timers.clear(idleTimer); idleTimer = null }
   downloads.clear()
   waitingByPeer.clear()

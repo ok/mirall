@@ -337,6 +337,7 @@ export function metaParts(entry, locale) {
   if (shown.to) parts.push({ text: shown.to })
 
   parts.push(...kindMeta(entry.kind, subject, shown))
+  parts.push(...timingMeta(entry, locale))
   if (entry.category === 'network') {
     if (typeof entry.code === 'string' && NETWORK_CAUSES.has(entry.code)) {
       parts.push({ key: 'activityLog.cause.' + entry.code })
@@ -351,6 +352,24 @@ export function metaParts(entry, locale) {
     }
   }
   return parts
+}
+
+const TIMED_META_MS = 1000
+
+// A finished transfer says how long it took and how fast it went on average while it moved; one
+// that stopped says how far it got. A row recorded without timing, or done within a second, says
+// neither.
+/** @param {AuditEntry} entry @param {string} [locale] @returns {MetaPart[]} */
+function timingMeta(entry, locale) {
+  const timing = entry.timing
+  if (!timing || !(timing.activeMs > 0) || timing.endedAt - timing.startedAt < TIMED_META_MS) return []
+  const took = formatDuration(timing.endedAt - timing.startedAt)
+  if (entry.outcome !== 'ok') {
+    const received = formatBytes(timing.bytes, locale)
+    return received ? [{ key: 'activityLog.stoppedAfter', values: { duration: took, received } }] : []
+  }
+  const speed = formatBytes(Math.round((timing.bytes * 1000) / timing.activeMs), locale)
+  return [{ key: 'activityLog.took', values: { duration: took } }, ...(speed ? [{ text: `${speed}/s` }] : [])]
 }
 
 // Day buckets for the grouped list. Uses the viewer's current locale day boundaries, not the

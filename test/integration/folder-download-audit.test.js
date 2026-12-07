@@ -9,6 +9,7 @@ import { downloadChannel } from '../../src/shared/transfer/overlay/share-downloa
 import { flushAudit } from '../../src/shared/audit/audit-log.js'
 import { queryAudit } from '../../src/shared/audit/audit-query.js'
 import { scaled } from '../helpers/bare-timing.js'
+import { getPendingFor } from '../../src/shared/transfer/pending-transfers.js'
 
 // The audit row for a download is written by the ENGINE, so these drive the engine over the REAL
 // channel, for both kinds. A hand-written channel double would prove nothing here.
@@ -158,6 +159,53 @@ test('a paused download records nothing — a pause is not an outcome', async (t
   t.is((await rows('transfer.completed')).length, 0)
   t.is((await rows('transfer.failed')).length, 0, 'a resumable row must not read as a failure in the log')
   t.is((await rows('security.integrity_failure')).length, 0)
+})
+
+test('a completed download records how long it took', async (t) => {
+  const { engine, job } = await setup(t)
+  fs.writeFileSync(job.finalPath, 'bytes')
+  getOverlay().fetchFile = async (_hash, opts) => {
+    await new Promise((r) => setTimeout(r, 40))
+    opts.onProgress(2048)
+    await new Promise((r) => setTimeout(r, 40))
+    opts.onProgress(4096)
+    return { destPath: job.finalPath, local: false, size: 4096 }
+  }
+
+  await engine.start(job)
+  const [row] = await settle('transfer.completed')
+  if (!row) return t.fail('no transfer.completed row')
+  t.ok(row.timing, 'the row carries its timing')
+  t.is(row.timing.bytes, 4096)
+  t.ok(row.timing.activeMs > 0)
+  t.ok(row.timing.endedAt >= row.timing.startedAt)
+  t.is(row.timing.pauses, 0)
+  t.is(row.timing.curve, null, 'a transfer under a minute keeps no curve')
+})
+
+test('a paused download keeps its timing on the pending row for the resume', async (t) => {
+  const { engine, job } = await setup(t)
+  let rejectFetch = null
+  getOverlay().fetchFile = (_hash, opts) => new Promise((_, reject) => {
+    rejectFetch = reject
+    setTimeout(() => opts.onProgress(1024), 30)
+  })
+  getOverlay().cancelFetch = () => {
+    const err = new Error('cancelled')
+    err.code = 'ECANCELLED'
+    rejectFetch?.(err)
+    return true
+  }
+
+  await engine.start(job)
+  await quiet()
+  await engine.pause(job.transferId)
+  await quiet()
+
+  const pending = await getPendingFor(job.spaceId, job.pendingKey)
+  t.ok(pending?.timing, 'the timing is saved with the bytes')
+  t.is(pending?.timing?.bytes, 1024)
+  t.is((await rows('transfer.completed')).length, 0)
 })
 
 // The recorder lives in the engine, not the channel. A second copy shows up here as two rows.

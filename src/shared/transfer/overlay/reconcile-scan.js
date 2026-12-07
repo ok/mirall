@@ -85,7 +85,7 @@ export function createReconcile({ registry, pausedHashes, terminalCodes, retries
     // One continuous "the file was updated, re-downloading", whether the change was caught here
     // or by the active-slot reconcile's supersede().
     channel.emitSuperseded?.(job)
-    start({ ...job, prevBytes: 0 }).catch((err) => log.debug('overlay republish-restart failed:', row.filePath, err.message))
+    start({ ...job, prevBytes: 0, timing: null }).catch((err) => log.debug('overlay republish-restart failed:', row.filePath, err.message))
   }
 
   // Teardown for a deliberately removed or re-published source: the same mechanics as a user
