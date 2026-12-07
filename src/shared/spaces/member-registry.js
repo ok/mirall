@@ -97,7 +97,8 @@ const DEFAULT_DEPS = {
   emitMembersUpdated: () => {},     // (spaceId) => void
   emitJoinRequest: () => {},        // (spaceId, { publicKey, displayName, avatar }) => void
   emitJoinRequestsUpdated: () => {},// (spaceId) => void
-  emitSharesUpdated: () => {},      // (spaceId) => void — a followed member's share/<space>/* changed
+  memberFollowed: () => {},         // (spaceId, key) => void — this member's profile is now kept arriving
+  memberViewClosed: () => {},       // (spaceId) => Promise<void> | void — nobody follows this space's members now
 }
 
 let deps = { ...DEFAULT_DEPS }
@@ -183,8 +184,7 @@ export async function openMemberView(spaceId) {
         reconcilePending(spaceId, entry, { requests, denied, members: eff, approved, lefts: left })
       },
       onError: (err) => log.warn('member view error:', spaceId, err.message),
-      onBeeAppend: () => deps.emitSharesUpdated(spaceId),
-      onFollow: (key) => trackCapture(spaceId, key),
+      onFollow: (key) => { trackCapture(spaceId, key); deps.memberFollowed(spaceId, key) },
     })
   } catch (err) {
     views.delete(spaceId)
@@ -201,9 +201,11 @@ export function closeMemberView(spaceId) {
   appliedLeaves.delete(spaceId)
   releaseCaptures(spaceId)
   setDerivedRequests(spaceId, null)
-  // Returned so the shutdown path can await it — the view holds peer-bee sessions the store
-  // must not close underneath. Every other caller drops the promise.
-  return Promise.resolve(entry.view?.close?.()).catch(() => {})
+  // Returned so the shutdown path can await it — the view, and whoever was told of its members,
+  // hold peer-bee sessions the store must not close underneath. Every other caller drops the
+  // promise. The view stops naming members as its close begins, so none is named after this.
+  const closing = [entry.view?.close?.(), deps.memberViewClosed(spaceId)]
+  return Promise.allSettled(closing)
 }
 
 // Record that `key` left this space (from their leave frame) at the leaver's clock stamp `leaveTs`.

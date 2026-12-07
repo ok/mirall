@@ -46,6 +46,7 @@ import { broadcastMembershipCancel, sendMembershipDeny, sendMembershipGrant } fr
 import { topicField } from '../../shared/network/topic-refs.js'
 import { attachPeerCore, closeIfUnadmitted, lendPeerCores, replicateOn } from '../../shared/network/replication-gate.js'
 import { peerActorIn, spaceRefOf } from '../audit-refs.js'
+import { createShareDiscovery } from '../../shared/shares/share-discovery.js'
 import b4a from 'b4a'
 import { assertProfileWritable } from '../../shared/core/restore-guard.js'
 import { profileHeld } from '../../shared/core/restore-hold.js'
@@ -77,6 +78,10 @@ const sharesPoke = makeKeyedCoalescer((/** @type {string} */ spaceId) => {
   ipc.emit('event:files-updated', { spaceId })
 }, { intervalMs: 250 })
 
+// A followed member added or removed a shared folder, which does not move the member set: poke the
+// share and file lists so a member we never handshaked still has its share surface.
+const shareDiscovery = createShareDiscovery({ onChange: (spaceId) => sharesPoke.poke(spaceId) })
+
 // Durable (Tier-1) membership: derive each space's member set from replicated records and
 // write it into space.members. Swarm metadata + the IPC emitter are injected so the registry
 // needs no swarm import. (Runs alongside the handshake/gossip path under a conservative
@@ -102,10 +107,8 @@ const memberRegistry = {
     auditJoinRequest(spaceId, req.publicKey, req.displayName)
   },
   emitJoinRequestsUpdated: (/** @type {string} */ spaceId) => ipc.emit('event:join-requests-updated', { spaceId }),
-  // A followed member added/removed a share/<space>/* record (shares live in the profile bee, which
-  // doesn't move the member set). Poke the share + file lists so a derived-only member's share
-  // surfaces without waiting for an unrelated member-set change.
-  emitSharesUpdated: (/** @type {string} */ spaceId) => sharesPoke.poke(spaceId),
+  memberFollowed: (/** @type {string} */ spaceId, /** @type {string} */ key) => shareDiscovery.follow(spaceId, key),
+  memberViewClosed: (/** @type {string} */ spaceId) => shareDiscovery.closeSpace(spaceId),
 }
 
 /** @type {Readonly<Record<string, (msg: PeerFrame, ctx: Partial<PeerFrameContext>) => Promise<void>>>} */

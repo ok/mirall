@@ -5,7 +5,6 @@ import { foldMembership, standingApprovals } from './membership/fold.js'
 import { createDerivedView } from '../core/derived-view.js'
 import { getDeriveDebounceMs } from '../core/runtime-config.js'
 import { peerReadTimeoutMs } from '../core/with-timeout.js'
-import { SHARE_PREFIX } from '../shares/shares.js'
 import { prefixRange } from '../core/bee-keys.js'
 import { isPersonKey } from '../contract/principals.js'
 import { createLogger } from '../core/logger.js'
@@ -153,7 +152,7 @@ const FOLD_STALL_FACTOR = 20
 // fold discovers the rest transitively and the view watches every bee it reads, so a newly
 // approved member's record re-derives the set on its own once it replicates — no gossip.
 // Call trackKey(key) to fold in a roster key learned out-of-band.
-export function createMemberView({ spaceId, creatorKey, selfKey, onMembers, onError, onBeeAppend, onFollow }) {
+export function createMemberView({ spaceId, creatorKey, selfKey, onMembers, onError, onFollow }) {
   const self = selfKey ?? getLocalPublicKeyHex()
   // One bee per roster key, kept so close() can release them. A derived view stores the WATCHER,
   // not the bee, and corestore tracks a session per open until it is closed — an unclosed one is
@@ -177,14 +176,6 @@ export function createMemberView({ spaceId, creatorKey, selfKey, onMembers, onEr
   // future appends, and stays open until fulfilled — giving eventual, transitive convergence (pulled
   // via any connected member). Without it, watch() never fires because nothing downloads the blocks.
   const follows = new Map()
-  // Every followed roster bee also carries the peer's share/<space>/* records. onBeeAppend is the
-  // level signal that a followed member — INCLUDING a derived-only one we never handshaked —
-  // added/removed a share, letting the share list re-derive instead of waiting for an unrelated
-  // event. Watch ONLY that peer's share/<space>/ sub-range, not the whole core: an avatar/
-  // displayName/membership append shares the same bee but must not trigger a share re-fetch.
-  const shareRange = prefixRange(SHARE_PREFIX + spaceId + '/')
-  const shareWatchers = new Map()
-
   // The fold's read set as watch ranges — one per read deriveMemberSet issues. Watching the WHOLE
   // bee instead would wake a full serial roster re-fold (one network-bounded read per member) on
   // every profile write a peer makes. This range set IS the membership convergence guarantee: a key
@@ -209,15 +200,9 @@ export function createMemberView({ spaceId, creatorKey, selfKey, onMembers, onEr
       follows.set(key, bee.core.download({ start: 0, end: -1 }))
       // The range download alone is not durable: a wedged replication session serves
       // announces but starves ranges. onFollow lets the registry back it with an
-      // explicit-get capture while the peer is reachable.
+      // explicit-get capture while the peer is reachable, and names the member to whoever else
+      // reads this profile as it arrives.
       if (onFollow) { try { onFollow(key) } catch {} }
-      if (onBeeAppend && !shareWatchers.has(key)) {
-        const watcher = bee.watch(shareRange)
-        const loop = (async () => {
-          try { for await (const _ of watcher) { try { onBeeAppend(key) } catch {} } } catch {}
-        })()
-        shareWatchers.set(key, { watcher, loop })
-      }
     }).catch(() => {})
   }
 
@@ -290,8 +275,6 @@ export function createMemberView({ spaceId, creatorKey, selfKey, onMembers, onEr
     closed = true
     for (const dl of follows.values()) { try { dl?.destroy?.(null) } catch {} }
     follows.clear()
-    for (const { watcher } of shareWatchers.values()) { try { watcher.close() } catch {} }
-    shareWatchers.clear()
     // After the view: its close awaits the fold, which is what is still reading these bees.
     await view.close()
     for (const bee of bees.values()) { try { await bee.close() } catch {} }
