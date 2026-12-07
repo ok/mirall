@@ -83,6 +83,8 @@ test('every key family the member fold reads wakes a re-fold', async (t) => {
     ['denied/' + S + '/' + '2'.repeat(64), { ts: 2 }, 'a denial'],
     ['owner/' + S + '/' + '3'.repeat(64), { role: 'owner' }, 'an owner statement — it decides whose removals count'],
     ['removed/' + S + '/' + '4'.repeat(64), { cut: { length: 1, fork: 0 } }, 'a removal'],
+    ['readmitted/' + S + '/' + '4'.repeat(64), { lifts: [{ by: '5'.repeat(64), seq: 3 }], resume: { length: 2, fork: 0 } }, 'a readmission, which lifts it'],
+    ['caps/roles-v1', true, 'the capability an owner counts before removing'],
   ]
 
   const counter = countReadsOf(t, B.key)
@@ -109,6 +111,7 @@ test('no key family the member fold ignores wakes a re-fold', async (t) => {
     ['member/' + S + '-other', { active: true, ts: 1 }, 'ANOTHER space — a prefix range here would wake this fold'],
     ['member/other-' + S, { active: true, ts: 1 }, 'another space sorting before this one'],
     ['owner/other-' + S + '/' + '3'.repeat(64), { role: 'owner' }, 'an owner statement in another space'],
+    ['readmitted/other-' + S + '/' + '3'.repeat(64), { lifts: [], resume: { length: 1, fork: 0 } }, 'a readmission in another space'],
   ]
 
   const counter = countReadsOf(t, B.key)

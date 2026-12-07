@@ -25,11 +25,13 @@ import { openProfileBee, withPeerBee, capturePeerBee } from './peer-bee.js'
 
 // The peer-bee reads keep their address here: three other modules already reach a peer's profile
 // through this one, and openProfileBee is the handle they open it with.
-export { openProfileBee, withPeerBee, capturePeerBee, peerBeeLength } from './peer-bee.js'
+export { openProfileBee, withPeerBee, capturePeerBee, peerBeeLength, peerBeeCut } from './peer-bee.js'
 
 const log = createLogger('membership')
 
 export const CAP_MEMBERSHIP_MANIFEST = 'caps/membership-manifest'
+// Published by a build that applies removals and roles, so an owner can tell which members do not.
+export const CAP_ROLES = 'caps/roles-v1'
 
 let profileBee
 let profileStore = -1
@@ -126,6 +128,38 @@ export async function ensureMembershipManifestCap() {
   }
 }
 
+export async function ensureRolesCap() {
+  const entry = await profileBee.get(CAP_ROLES)
+  if (!entry?.value) await profileBee.put(CAP_ROLES, true)
+}
+
+// An owner's statements. Each is one record in this profile, so its place in the log is what says
+// whether its author was an owner when it was written. A grant names the joining it is for; taking
+// the role away carries the cut that ends the member's owner statements.
+/** @param {string} spaceId @param {string} memberKeyHex @param {'owner' | 'member'} role @param {{ joining?: string | null, cut?: { length: number, fork: number | null } | null }} [opts] */
+export async function markOwnerRole(spaceId, memberKeyHex, role, { joining = null, cut = null } = {}) {
+  await ensureMembershipManifestCap()
+  await ensureRolesCap()
+  await profileBee.put('owner/' + spaceId + '/' + memberKeyHex, { role, ts: Date.now(), ...joiningField(joining), ...(cut ? { cut } : {}) })
+}
+
+// The cut is the member's log as this owner saw it: nothing they write past it counts.
+/** @param {string} spaceId @param {string} memberKeyHex @param {{ length: number, fork: number | null }} cut */
+export async function markRemoval(spaceId, memberKeyHex, cut) {
+  await ensureMembershipManifestCap()
+  await ensureRolesCap()
+  await profileBee.put('removed/' + spaceId + '/' + memberKeyHex, { cut, ts: Date.now() })
+}
+
+// Lifts the removals named, each by its author and its place in that author's log; the member's word
+// counts again from `resume`.
+/** @param {string} spaceId @param {string} memberKeyHex @param {{ lifts: { by: string, seq: number }[], resume: { length: number, fork: number | null } }} readmission */
+export async function markReadmission(spaceId, memberKeyHex, { lifts, resume }) {
+  await ensureMembershipManifestCap()
+  await ensureRolesCap()
+  await profileBee.put('readmitted/' + spaceId + '/' + memberKeyHex, { lifts, resume, ts: Date.now() })
+}
+
 // `joining` is the participation id of the joining this record opens; an approval that names a
 // joining counts for that one only.
 /** @param {string} spaceId @param {{ refresh?: boolean, joining?: string | null }} [opts] */
@@ -142,6 +176,11 @@ export async function markOwnMembership(spaceId, { refresh = false, joining = nu
     if (existing?.value?.active) return
   }
   await profileBee.put('member/' + spaceId, { active: true, ts: Date.now(), ...joiningField(joining) })
+}
+
+function receiptCovers(receipt, joining, newerThan) {
+  const sameRequest = (receipt?.joining ?? null) === (typeof joining === 'string' ? joining : null)
+  return sameRequest && (newerThan == null || (receipt?.ts || 0) > newerThan)
 }
 
 const joiningField = (joining) => (typeof joining === 'string' ? { joining } : {})
@@ -330,9 +369,9 @@ export async function sweepExpiredInvites(spaceId, now = Date.now()) {
 /**
  * @param {string} spaceId
  * @param {string} joinerKeyHex
- * @param {{ displayName?: string, avatar?: string | null, refresh?: boolean, joining?: string | null }} [opts]
+ * @param {{ displayName?: string, avatar?: string | null, refresh?: boolean, joining?: string | null, newerThan?: number | null }} [opts]
  */
-export async function markRequest(spaceId, joinerKeyHex, { displayName = UNKNOWN_DISPLAY_NAME, avatar = null, refresh = false, joining = null } = {}) {
+export async function markRequest(spaceId, joinerKeyHex, { displayName = UNKNOWN_DISPLAY_NAME, avatar = null, refresh = false, joining = null, newerThan = null } = {}) {
   await ensureMembershipManifestCap()
   const reqKey = 'request/' + spaceId + '/' + joinerKeyHex
   const existing = await profileBee.get(reqKey)
@@ -341,8 +380,9 @@ export async function markRequest(spaceId, joinerKeyHex, { displayName = UNKNOWN
   // via replication (that never saw a direct frame) would keep suppressing the rejoin. Without it,
   // markRequest short-circuits on the stale receipt and the ts never moves.
   // A request for another joining is a new request, so it replaces the receipt as well.
-  const sameRequest = (existing?.value?.joining ?? null) === (typeof joining === 'string' ? joining : null)
-  if (existing && !refresh && sameRequest) {
+  // `newerThan` is when this device applied an owner's removal of the joiner: a receipt from before
+  // it belongs to an earlier joining, so it is written afresh once and then kept like any other.
+  if (existing && !refresh && receiptCovers(existing.value, joining, newerThan)) {
     const denial = await profileBee.get('denied/' + spaceId + '/' + joinerKeyHex)
     if (!denial || (denial.value?.ts || 0) < (existing.value?.ts || 0)) return
     await profileBee.del('denied/' + spaceId + '/' + joinerKeyHex)
@@ -464,8 +504,9 @@ function loadMembershipRecord(profileKeyHex, spaceId, sync, cuts) {
       const all = cuts?.all?.length
       const own = await readOwnRecords(at(all), spaceId, profileKeyHex)
       const said = await readOwnerStatements(at(earliest(all, cuts?.owner?.length)), spaceId, profileKeyHex)
-      // The fork the log is on: a cut measured on another fork says nothing about this one.
-      return { ...own, ...said, fork: bee.core.fork }
+      // The fork the log is on: a cut measured on another fork says nothing about this one. The
+      // capability is read at the head: it says what the peer's build does now.
+      return { ...own, ...said, fork: bee.core.fork, enforces: !!(await bee.get(CAP_ROLES))?.value }
     } finally {
       for (const view of views) await view.close().catch(() => {})
     }
@@ -506,8 +547,8 @@ async function readOwnRecords(view, spaceId, profileKeyHex) {
   }
 }
 
-// What this peer said as an owner: `owner/<S>/<member>` gives or takes the role, and
-// `removed/<S>/<member>` removes. Each keeps the position it was written at; whether its author was
+// What this peer said as an owner: `owner/<S>/<member>` gives or takes the role,
+// `removed/<S>/<member>` removes, and `readmitted/<S>/<member>` lifts removals. Each keeps the position it was written at; whether its author was
 // an owner there is the fold's question, not the reader's.
 async function readOwnerStatements(view, spaceId, profileKeyHex) {
   const statements = async (prefix) => {
@@ -518,7 +559,11 @@ async function readOwnerStatements(view, spaceId, profileKeyHex) {
     }
     return out
   }
-  return { roles: await statements('owner/' + spaceId + '/'), removals: await statements('removed/' + spaceId + '/') }
+  return {
+    roles: await statements('owner/' + spaceId + '/'),
+    removals: await statements('removed/' + spaceId + '/'),
+    readmissions: await statements('readmitted/' + spaceId + '/'),
+  }
 }
 
 async function readCapped(view, prefix) {

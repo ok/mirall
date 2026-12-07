@@ -13,7 +13,7 @@ const owner = (seq, extra = {}) => ({ role: 'owner', seq, ...extra })
 const member = (seq, extra = {}) => ({ role: 'member', seq, ...extra })
 
 // One peer's record from a terse spec. Approvals are `{ key: seq }` or `{ key: { seq, joining } }`.
-function rec({ active = true, memberSeq = 1, joining, fork, approvals = {}, roles = {}, removals = {} } = {}) {
+function rec({ active = true, memberSeq = 1, joining, fork, approvals = {}, roles = {}, removals = {}, readmissions = {} } = {}) {
   const approvalSeqs = new Map()
   const approvalJoinings = new Map()
   for (const [k, v] of Object.entries(approvals)) {
@@ -25,6 +25,7 @@ function rec({ active = true, memberSeq = 1, joining, fork, approvals = {}, role
     approvals: Object.keys(approvals), approvalSeqs, approvalJoinings,
     roles: new Map(Object.entries(roles)),
     removals: new Map(Object.entries(removals)),
+    readmissions: new Map(Object.entries(readmissions)),
   }
 }
 
@@ -436,4 +437,147 @@ test('a space without an owner folds the same in any record order', (t) => {
   for (const field of ['members', 'owners', 'removed']) t.alike(sorted(backward[field]), sorted(forward[field]), field)
   t.alike(sorted(forward.owners), [A, B])
   t.alike(sorted(forward.removed), [D, E])
+})
+
+const removal = (seq, length) => ({ seq, cut: cut(length) })
+const readmit = (seq, lifts, resume) => ({ seq, lifts: lifts.map(([by, at]) => ({ by, seq: at })), resume: cut(resume) })
+
+test('a removed member is not approved, whoever vouches for them', (t) => {
+  const r = fold(space({ [A]: rec(), [B]: rec({ approvals: { [A]: 50 } }) }, { removals: { [A]: removal(30, 5) } }))
+  t.absent(r.approved.has(A), 'no vouch lets a removed member back in')
+  t.absent(r.vouchedJoinings.has(A))
+  t.absent(r.members.has(A))
+  t.alike(r.removals.get(A), { by: C, standing: [{ by: C, seq: 30 }] }, 'the removal to lift is named')
+})
+
+test('what a removed member vouched for before the cut is still reached', (t) => {
+  const r = fold(space({ [A]: rec({ approvals: { [B]: 3 } }), [B]: rec() }, { removals: { [A]: removal(30, 5) } }))
+  t.ok(r.members.has(B))
+  t.ok(r.authorized.has(A), 'so the removed member\'s record is still fetched')
+})
+
+test('a readmission that names the removal brings the member back', (t) => {
+  const r = fold(space({ [A]: rec({ memberSeq: 40 }) }, { removals: { [A]: removal(30, 5) }, readmissions: { [A]: readmit(31, [[C, 30]], 41) } }))
+  t.alike(sorted(r.removed), [])
+  t.ok(r.members.has(A))
+  t.ok(r.approved.has(A))
+})
+
+test('the fold names the removals a readmission lifted, for the member who came back', (t) => {
+  const r = fold(space({ [A]: rec({ memberSeq: 40 }) }, { removals: { [A]: removal(30, 5) }, readmissions: { [A]: readmit(31, [[C, 30]], 41) } }))
+  t.alike(r.lifted.get(A), [{ by: C, seq: 30 }])
+  t.absent(r.lifted.has(B), 'and nobody else')
+})
+
+test('a readmission that names another removal lifts nothing', (t) => {
+  const r = fold(space({ [A]: rec() }, { removals: { [A]: removal(30, 5) }, readmissions: { [A]: readmit(31, [[C, 29]], 41) } }))
+  t.alike(sorted(r.removed), [A])
+})
+
+test('a removal written after the readmission removes again', (t) => {
+  const r = fold(space({ [A]: rec() }, { removals: { [A]: removal(50, 60) }, readmissions: { [A]: readmit(31, [[C, 30]], 41) } }))
+  t.alike(sorted(r.removed), [A], 'the readmission named the earlier removal, not this one')
+})
+
+test('a readmission by someone who is not an owner lifts nothing', (t) => {
+  const r = fold(space(
+    { [A]: rec(), [B]: rec({ readmissions: { [A]: readmit(8, [[C, 30]], 41) } }) },
+    { removals: { [A]: removal(30, 5) } },
+  ))
+  t.alike(sorted(r.removed), [A])
+})
+
+test('a junior owner lifts a senior owner\'s removal, heard after it', (t) => {
+  const r = fold(space(
+    { [A]: rec(), [B]: rec({ readmissions: { [A]: readmit(8, [[C, 30]], 41) } }) },
+    { roles: { [B]: owner(20) }, removals: { [A]: removal(30, 5) } },
+  ))
+  t.alike(sorted(r.removed), [])
+  t.ok(r.members.has(A))
+})
+
+test('a senior owner lifts a junior owner\'s removal, heard before it', (t) => {
+  const r = fold(space(
+    { [A]: rec(), [B]: rec({ removals: { [A]: removal(8, 5) } }) },
+    { roles: { [B]: owner(20) }, readmissions: { [A]: readmit(31, [[B, 8]], 41) } },
+  ))
+  t.alike(sorted(r.removed), [])
+})
+
+test('two owners removed the member: both removals have to be lifted', (t) => {
+  const others = { [A]: rec(), [B]: rec({ removals: { [A]: removal(8, 6) } }) }
+  const both = { roles: { [B]: owner(20) }, removals: { [A]: removal(30, 5) } }
+  const one = fold(space(others, { ...both, readmissions: { [A]: readmit(31, [[C, 30]], 41) } }))
+  t.alike(sorted(one.removed), [A], 'the other owner\'s removal still stands')
+  t.alike(one.removals.get(A), { by: B, standing: [{ by: B, seq: 8 }] })
+  t.alike(one.cuts.get(A), { all: cut(6) }, 'and gives the cut')
+  const all = fold(space(others, { ...both, readmissions: { [A]: readmit(31, [[C, 30], [B, 8]], 41) } }))
+  t.alike(sorted(all.removed), [])
+})
+
+test('what a member vouched for while removed never counts, before or after coming back', (t) => {
+  const spec = (creator) => space(
+    { [A]: rec({ approvals: { [D]: 3, [E]: 7, [B]: 45 } }) },
+    creator,
+  )
+  const peers = { [B]: rec(), [D]: rec(), [E]: rec() }
+  const back = fold({ ...spec({ removals: { [A]: removal(30, 5) }, readmissions: { [A]: readmit(31, [[C, 30]], 41) } }), ...peers })
+  t.alike(sorted(back.members), [A, B, C, D].sort(), 'before the cut and after the resume count, in between does not')
+})
+
+test('an owner statement written while removed never counts', (t) => {
+  const r = fold({
+    ...space(
+      { [A]: rec({ removals: { [B]: removal(7, 1), [D]: removal(45, 1) } }) },
+      { roles: { [A]: owner(20) }, removals: { [A]: removal(30, 5) }, readmissions: { [A]: readmit(31, [[C, 30]], 41) } },
+    ),
+    [B]: rec(), [D]: rec(),
+    [C]: rec({ approvals: { [A]: 10, [B]: 11, [D]: 12 }, roles: { [A]: owner(20) }, removals: { [A]: removal(30, 5) }, readmissions: { [A]: readmit(31, [[C, 30]], 41) } }),
+  })
+  t.absent(r.removed.has(B), 'written between the cut and the resume')
+  t.ok(r.removed.has(D), 'written after the resume, as an owner again')
+})
+
+test('a readmission measured on another fork brings the member back with no word', (t) => {
+  const r = fold({
+    ...space({ [A]: rec({ fork: 2, approvals: { [B]: 3 } }) }, { removals: { [A]: removal(30, 5) }, readmissions: { [A]: readmit(31, [[C, 30]], 41) } }),
+    [B]: rec(),
+  })
+  t.ok(r.members.has(A))
+  t.absent(r.members.has(B), 'the log was rewritten since')
+})
+
+test('a malformed readmission is ignored', (t) => {
+  for (const bad of [{ seq: 31, lifts: [{ by: C, seq: 30 }] }, { seq: 31, resume: cut(41) }, { seq: 31, lifts: [{ by: 'x', seq: 30 }], resume: cut(41) }, null]) {
+    const r = fold(space({ [A]: rec() }, { removals: { [A]: removal(30, 5) }, readmissions: { [A]: bad } }))
+    t.alike(sorted(r.removed), [A])
+  }
+})
+
+test('removal and readmission fold the same in any record order', (t) => {
+  const spec = space(
+    { [A]: rec({ approvals: { [D]: 3 } }), [B]: rec({ removals: { [A]: removal(8, 6) }, readmissions: { [E]: readmit(9, [[C, 32]], 12) } }), [D]: rec(), [E]: rec() },
+    { roles: { [B]: owner(20) }, removals: { [A]: removal(30, 5), [E]: removal(32, 2) }, readmissions: { [A]: readmit(31, [[C, 30]], 41) } },
+  )
+  const entries = Object.entries(spec)
+  const shape = (r) => JSON.stringify([sorted(r.members), sorted(r.owners), sorted(r.removed), sorted(r.approved), [...r.removals].sort()])
+  const first = shape(foldMembership(new Map(entries), C))
+  for (let i = 1; i < entries.length; i++) {
+    const rotated = [...entries.slice(i), ...entries.slice(0, i)]
+    t.is(shape(foldMembership(new Map(rotated), C)), first)
+    t.is(shape(foldMembership(new Map(rotated.reverse()), C)), first)
+  }
+})
+
+test('fifty members and five owners: removals and readmissions settle', (t) => {
+  const key = (i) => i.toString(16).padStart(2, '0').repeat(32)
+  const others = {}
+  for (let i = 1; i <= 49; i++) others[key(i)] = rec()
+  const roles = Object.fromEntries([1, 2, 3, 4].map((i) => [key(i), owner(100 + i)]))
+  others[key(1)] = rec({ removals: { [key(40)]: removal(5, 1), [key(41)]: removal(6, 1) } })
+  others[key(2)] = rec({ readmissions: { [key(41)]: readmit(5, [[key(1), 6]], 9) } })
+  const r = fold(space(others, { roles, removals: { [key(42)]: removal(200, 1) } }))
+  t.is(r.owners.size, 5)
+  t.alike(sorted(r.removed), [key(40), key(42)])
+  t.is(r.members.size, 48)
 })

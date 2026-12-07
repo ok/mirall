@@ -295,9 +295,30 @@ test('a cut is only ever tightened, so reading at cuts ends', async (t) => {
   t.is(asked.filter(([k]) => k === A).length, 2, 'A is read at the head and at the cut, and never again')
 })
 
+test('the creator\'s own device also reads the space as it stood without the creator', async (t) => {
+  const records = new Map([
+    [C, { active: true, approvals: [A, B] }],
+    [A, { active: true, approvals: [], removals: removal(B, 4) }],
+    [B, { active: true, approvals: [] }],
+  ])
+  const readRecord = async (k) => records.get(k) ?? null
+  const own = await deriveMemberSet({ creatorKey: C, selfKey: C, readRecord })
+  t.alike([...own.owners], [C], 'back, the creator is the only owner')
+  t.alike([...own.removed], [], 'and what a stand-in said counts for nothing')
+  t.alike([...own.ownerless.owners], [A], 'while away, A stood in')
+  t.alike([...own.ownerless.removals.keys()], [B], 'and removed B')
+  const other = await deriveMemberSet({ creatorKey: C, selfKey: A, readRecord })
+  t.is(other.ownerless, null, 'nobody else asks')
+  records.set(A, { ...records.get(A), enforces: true })
+  t.alike([...(await deriveMemberSet({ creatorKey: C, selfKey: A, readRecord })).enforcing], [A], 'only a member whose record says so applies removals')
+})
+
 test('viewSignature changes when only the owners or the removed change', (t) => {
   const base = { members: new Set([A, B]), owners: new Set([A]), removed: new Set() }
   t.not(viewSignature({ ...base, owners: new Set([A, B]) }), viewSignature(base), 'a role moved')
   t.not(viewSignature({ ...base, removed: new Set([X]) }), viewSignature(base), 'a removal of a non-member')
+  const by = (owner) => ({ ...base, removed: new Set([X]), removals: new Map([[X, { by: owner, standing: [{ by: owner, seq: 4 }] }]]) })
+  t.not(viewSignature(by(A)), viewSignature(by(B)), 'the removal passed to another owner')
+  t.not(viewSignature({ ...base, enforcing: new Set([A]) }), viewSignature(base), 'a member started applying removals')
   t.is(viewSignature({ ...base }), viewSignature(base), 'stable when unchanged')
 })
