@@ -1293,10 +1293,33 @@ profile-bee records:
 
 A peer is a member only if both hold. Authorization does not depend on the member set, because
 otherwise a departure would void every vouch its author wrote, and the creator leaving would empty
-the space. The creator is a permanent, powerless root that is still subject to liveness. A vouch
-authored after its author's own departure confers nothing; this is judged from log positions, with
-no clock. Third-party removal is **not modelled**, because it needs an ordered log (Autobee, §3).
-Discovery uses `.authorized`, not `.members`, so a departed member's approvees are still fetched.
+the space. The creator is the permanent root, still subject to liveness. A vouch authored after its
+author's own departure confers nothing; this is judged from log positions, with no clock. An
+approval names the joining it approves and admits only that one, so a record of an earlier
+participation can neither admit a later one nor end it; a record that names none (older builds)
+stands for any. Discovery uses `.authorized` and `.authors`, not `.members`, so a departed member's
+approvees and every owner are still fetched.
+
+**Roles and removal** (`src/shared/spaces/membership/roles.js`) are statements owners keep in their
+own profiles, folded by the same function. Saying something about another person normally needs an
+ordered log to decide which of two concurrent statements came first; the fold avoids one with two
+rules:
+
+- **Seniority settles every conflict:** the creator, then the distance from the creator along owner
+  grants, then the key. Owners are worked through in that order. The most senior word on a role
+  stands, and a removal counts unless its target is a standing owner more senior than its author, so
+  two owners who remove each other leave exactly one, and a space cannot lose its owners that way.
+  The creator is never removed or demoted by anyone else.
+- **A cut replaces the clock:** a removal carries the removed member's log length and fork as the
+  remover saw them, and nothing that member writes from there on counts. A demotion's cut does the
+  same for owner statements only. An owner's own statements count while they held the role, again
+  by position in their own log, so a removal outlives its author leaving.
+
+The price of a clock-free cut is that a vouch the removed member wrote just before the removal,
+which the remover had not seen, falls past it; the person vouched for needs a fresh approval. A
+member's vouch never brings a removed member back. Ordering by time stamps was ruled out because
+two devices' clocks decide differently; a log held by the creator, because it works only while the
+creator is online.
 
 **Local tombstone.** A leaver's `del` may not replicate before it disconnects, and the fold would
 re-add it. Peers we saw leave go into `lefts` (`src/shared/spaces/member-registry.js`, persisted in

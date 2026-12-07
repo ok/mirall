@@ -19,54 +19,76 @@
 // `memberSeq` are positions in the same append-only log, so that comparison needs no clock and no
 // local state, and every replica derives the same answer. Absent seqs skip the check.
 //
-// Third-party removal is NOT modelled: a claim about someone else's membership would need an ordered
-// log to decide which of two concurrent claims came first. A peer whose bee hasn't replicated yet is
-// simply absent from `records` — it (and anyone only it approved) stays out until it arrives, then
-// the next fold self-heals.
+// An approval names the JOINING it approves, and a member's own record the joining it belongs to. A
+// vouch admits only the joining it names, so a record of an earlier participation neither admits a
+// later one nor ends it. A record that names none stands for any.
+//
+// REMOVAL is an owner's statement about someone else, settled by seniority in roles.js. A removed
+// peer is not a member whoever vouches for them, and their own records count only up to the removal's
+// cut. A peer whose bee hasn't replicated yet is simply absent from `records` — it (and anyone only
+// it approved) stays out until it arrives, then the next fold self-heals.
 //
 
 import { UNKNOWN_DISPLAY_NAME } from '../../contract/limits.js'
 import { isPersonKey } from '../../contract/principals.js'
+import { foldRoles, forkMatches, sameJoining, validCut } from './roles.js'
 
 /**
  * Members plus the authorization tree behind them. Callers that only need the roster take
- * `.members`; discovery takes `.authorized`, since it must open the bees of a departed member's
- * approvees too or they are never fetched and can never heal.
+ * `.members`; discovery takes `.authorized` and `.authors`, since it must open the bees of a
+ * departed member's approvees and of every owner too, or they are never fetched and can never heal.
  *
- * @param {Map<string, { active: boolean, approvals: Iterable<string>, memberSeq?: number, approvalSeqs?: Map<string, number> }>} records
+ * @param {Map<string, { active: boolean, approvals: Iterable<string>, memberSeq?: number, approvalSeqs?: Map<string, number>, joining?: string | null, approvalJoinings?: Map<string, string | null>, fork?: number, roles?: Map<string, object>, removals?: Map<string, object> }>} records
  *   keyed by peer key hex. `active` is p's own `member/S.active` (false ⇒ departed, absent ⇒ never
  *   joined); `approvals` the joiner keys p authored `approved/S/<joiner>` for; `memberSeq` the log
  *   position of p's own `member/S` record; `approvalSeqs` the position of each approval, when known.
+ *   `joining` and `approvalJoinings` name the joinings; `roles` and `removals` are p's owner
+ *   statements by target, each with its `seq` and `cut`; `fork` is the fork p's log was read at.
  * @param {string} creatorKey the permanent root of authorization
- * @returns {{ members: Set<string>, authorized: Set<string>, approved: Set<string> }}
+ * @returns {{ members: Set<string>, authorized: Set<string>, approved: Set<string>, owners: Set<string>, removed: Set<string>, cuts: Map<string, { all?: import('./roles.js').Cut, owner?: import('./roles.js').Cut }>, authors: Set<string> }}
  */
 export function foldMembership(records, creatorKey) {
   const norm = new Map()
   for (const [k, rec] of records) norm.set(k, normalizeRecord(rec))
 
-  // Reachability from the root through standing approval edges, ignoring `active`. Seeded with
-  // creatorKey unconditionally so the root anchors the tree even when its own record has not
-  // replicated — it then contributes no edges, leaving the tree at {creator}.
+  const roles = foldRoles(norm, creatorKey)
+  const { authorized, approved, admitted } = reach(norm, creatorKey, roles.removed)
+
+  const members = new Set()
+  for (const k of admitted) if (norm.get(k)?.active && !roles.removed.has(k)) members.add(k)
+  const owners = new Set()
+  for (const k of roles.owners) if (members.has(k)) owners.add(k)
+
+  return { members, authorized, approved, owners, removed: new Set(roles.removed.keys()), cuts: roles.cuts, authors: roles.authors }
+}
+
+// Reachability from the root through standing approval edges, ignoring `active`. Seeded with
+// creatorKey unconditionally so the root anchors the tree even when its own record has not
+// replicated — it then contributes no edges, leaving the tree at {creator}. `admitted` is the part
+// reached by a vouch for the joining the peer is in; a peer first reached otherwise is walked again
+// once admitted, since only then do the vouches it wrote after its member record count.
+function reach(norm, creatorKey, removed) {
   const authorized = new Set()
+  const admitted = new Set()
   const approved = new Set()
   const pending = []
-  if (creatorKey) { authorized.add(creatorKey); pending.push(creatorKey) }
+  if (creatorKey) { authorized.add(creatorKey); admitted.add(creatorKey); pending.push(creatorKey) }
   while (pending.length) {
-    const rec = norm.get(pending.pop())
+    const key = pending.pop()
+    const rec = norm.get(key)
     if (!rec) continue
+    const standing = { admitted: admitted.has(key), cut: removed.get(key)?.cut ?? null }
     for (const j of rec.approvals) {
-      if (!vouchStands(rec, j)) continue
+      if (!vouchStands(rec, j, standing)) continue
       approved.add(j)
-      if (authorized.has(j)) continue
+      const admits = !admitted.has(j) && sameJoining(rec.approvalJoinings?.get(j), norm.get(j)?.joining)
+      if (authorized.has(j) && !admits) continue
       authorized.add(j)
+      if (admits) admitted.add(j)
       pending.push(j)
     }
   }
-
-  const members = new Set()
-  for (const k of authorized) if (norm.get(k)?.active) members.add(k)
-
-  return { members, authorized, approved }
+  return { authorized, admitted, approved }
 }
 
 function normalizeRecord(rec) {
@@ -75,19 +97,51 @@ function normalizeRecord(rec) {
     approvals: toSet(rec?.approvals),
     memberSeq: typeof rec?.memberSeq === 'number' ? rec.memberSeq : null,
     approvalSeqs: rec?.approvalSeqs instanceof Map ? rec.approvalSeqs : null,
+    joining: typeof rec?.joining === 'string' ? rec.joining : null,
+    approvalJoinings: rec?.approvalJoinings instanceof Map ? rec.approvalJoinings : null,
+    fork: typeof rec?.fork === 'number' ? rec.fork : null,
+    roles: statements(rec?.roles, roleStatement),
+    removals: statements(rec?.removals, removalStatement),
   }
 }
 
-// The approvals in one peer's record that count as vouches in the fold.
-export function standingApprovals(rec) {
-  const norm = normalizeRecord(rec)
-  return [...norm.approvals].filter((j) => vouchStands(norm, j))
+// A malformed statement is dropped, as a malformed joiner key is: one bad row never fails the fold.
+function statements(map, normalize) {
+  const out = new Map()
+  if (!(map instanceof Map)) return out
+  for (const [target, raw] of map) {
+    const stmt = normalize(raw)
+    if (stmt) out.set(target, stmt)
+  }
+  return out
 }
 
-// A departed peer's vouch stands only if the log shows it was authored before the departure.
-function vouchStands(rec, joiner) {
-  if (rec.active || rec.memberSeq === null || !rec.approvalSeqs) return true
-  const seq = rec.approvalSeqs.get(joiner)
+const seqOf = (raw) => (typeof raw?.seq === 'number' ? raw.seq : null)
+
+function roleStatement(raw) {
+  if (raw?.role !== 'owner' && raw?.role !== 'member') return null
+  return { role: raw.role, seq: seqOf(raw), cut: validCut(raw.cut), joining: typeof raw.joining === 'string' ? raw.joining : null }
+}
+
+function removalStatement(raw) {
+  const cut = validCut(raw?.cut)
+  return cut ? { seq: seqOf(raw), cut } : null
+}
+
+// The approvals in one peer's record that count as vouches in the fold, for a peer that is admitted
+// and not removed.
+export function standingApprovals(rec) {
+  const norm = normalizeRecord(rec)
+  return [...norm.approvals].filter((j) => vouchStands(norm, j, { admitted: true, cut: null }))
+}
+
+// A vouch stands when the log shows it was authored while its author stood: before the cut of the
+// author's removal, and, for an author who departed or is in a joining nobody vouched for, before
+// their member record.
+function vouchStands(rec, joiner, { admitted, cut }) {
+  const seq = rec.approvalSeqs?.get(joiner)
+  if (cut && (!forkMatches(rec, cut) || (seq !== undefined && seq >= cut.length))) return false
+  if ((rec.active && admitted) || rec.memberSeq === null || !rec.approvalSeqs) return true
   return seq === undefined || seq < rec.memberSeq
 }
 
