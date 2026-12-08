@@ -49,6 +49,9 @@ changes do not appear here.
 - **Mirall finds a new version when it checks for updates.** A check made
   just as Mirall connected could miss the new version and say Mirall was up
   to date, so the update could arrive much later or only after a restart.
+- **Activity an organization has sent to it is no longer lost.** A network
+  filter refusing the upload could discard it, and so could deleting the
+  Activity Log, which is now locked while the organization has it sent.
 
 ## v1.14.1
 

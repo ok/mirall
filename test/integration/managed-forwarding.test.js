@@ -182,6 +182,24 @@ test('a batch the Console fails is sent again; a refused batch is passed over an
   assertClean(t, p)
 })
 
+// REGRESSION (FIX-FORWARD-4XX: a 4xx from a gateway in between was taken for the Console's refusal,
+// and the backlog was passed over batch by batch)
+test('a 4xx that does not name the Console\'s error is tried again, not passed over', async (t) => {
+  const p = await setup(t)
+  let n = 0
+  p.ingest = () => {
+    n += 1
+    if (n === 1) return { status: 403, body: {}, headers: { 'retry-after': '1' } }
+    return OK
+  }
+  recordNamed()
+  await acceptForwarding(t, p)
+  await waitFor(() => p.ingests().length >= 2, 8000, { label: 'the retry' })
+  const [blocked, again] = p.ingests().map((u) => u.body.events.map((e) => e.seq))
+  t.alike(again, blocked, 'the same events are sent again')
+  assertClean(t, p)
+})
+
 test('forwarding_off waits for the next accepted report', async (t) => {
   const p = await setup(t)
   p.ingest = () => ({ status: 403, body: { error: 'forwarding_off' } })

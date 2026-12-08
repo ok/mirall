@@ -2404,11 +2404,15 @@ organization's drive key and an API base, and is trusted for nothing: main check
     (`audit/audit-forward-state.js`), not a file beside the instance key. A wiped log takes it
     along, where a position kept elsewhere would outlive the rows it points into. While one exists,
     `initAuditLog` never starts `seq` below it, so a log that retention emptied cannot hand out a seq
-    the Console already holds.
+    the Console already holds. The person cannot delete the log while forwarding is locked on
+    (`recordKept` in `core/managed-overlay.js`): a log started again would number its rows from 0,
+    and the Console drops a seq it holds as a duplicate.
   - **Answers.** A 2xx moves the position past the batch; a position that is not stored sends the
-    batch again, which the Console counts as duplicates. A refused batch (400, 413, 422 or another
-    4xx) is passed over, not retried: it is refused the same way every time, and stopping would end
-    that computer's forwarding over one bad batch. The events stay in the person's own log. The
+    batch again, which the Console counts as duplicates. A batch the Console refused (a 4xx whose
+    body names its error, such as 400, 413 or 422) is passed over, not retried: it is refused the
+    same way every time, and stopping would end that computer's forwarding over one bad batch. A
+    4xx without the Console's error came from something in between and is tried again like a 5xx:
+    passing it over would throw the whole backlog away during a gateway outage. The events stay in the person's own log. The
     refusal is logged with its status, error and field name only. It is not an Activity Log kind,
     which would itself be forwarded and put the Console's faults into the person's record.
     `forwarding_off` and any other 401 wait for the next accepted report (a 401 asks for one), and
