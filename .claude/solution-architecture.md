@@ -1989,10 +1989,43 @@ not await async listeners.
   republishes. Disk-full from a write-time ENOSPC always needs Retry. Permission, missing-folder and
   preflight disk-full faults clear themselves once the destination recovers (`faultCleared`,
   `src/shared/transfer/overlay/download-faults.js`).
-- **Large folders are bounded by a cap, not paged.** One number (`maxFilesPerShare` =
-  `listFilesCap`) is both the admission gate and the display ceiling, so an admitted share renders
-  in full. There is no paging or virtualization, and hundreds of thousands of entries would still
-  strain the single Bare worker.
+- **Large folders are bounded by the admission gate, not by the window.** The folder screen reads
+  a folder a page at a time (`share:list-folder`, `shares/share-listing.js`) and draws only the rows
+  in view (`renderer/hooks/useFolderListing.ts`, `components/folder/FolderTree.tsx`); what it used
+  to work out from the whole list, the worker answers. `maxFilesPerShare` still refuses a folder
+  above the limit at admission: the passes that read a whole catalog (mirror, publish) are what
+  bound it now. `share:list-files` stays as the whole-share read, which the window no longer uses.
+  - **A page keeps the order the window has always shown:** subfolders first, then the files
+    directly in the folder, both without regard to case and with digits read as numbers ("2" before
+    "10"). The catalog holds names by character code, so that order has to be made: the names of a
+    folder's files are read once, sorted and kept for the catalog version they were read at
+    (`shares/folder-summary-cache.js`), and a page is a slice of them, asked for by offset, so the
+    window can show any part of a folder without reading what comes before it. This is the one place where
+    the back end's memory grows with a folder's files (its names, for the few folders being read),
+    accepted so that paging changes no folder's order.
+  - **A folder row's numbers come from a summary, one record per subfolder**
+    (`shares/folder-summary.js`), built in one pass that keeps no rows and kept for the catalog
+    version it was read at. Memory grows with the number of subfolders, never of files. The filter
+    is applied in that same pass, so a filtered folder's numbers describe its matches.
+  - **A page's row state is read for the span of paths it covers,** from its lowest to its highest
+    path in catalog order, not for the share: the download records are keyed by path like the
+    catalog.
+  - **"On this device" in a folder row, the header and a mirror's strip goes by this device's
+    records,** matched to each file's current content in the summary's pass, not by looking at the
+    disk: a file deleted by hand counts until its row is next read. A member's summary is therefore
+    kept for one version of the download history as well as of the catalog, so every file that
+    lands costs one more pass over the catalog while the folder is open.
+  - **A selection is a rule, not a list of rows** (`contract/selection-rule.js`): ticked folders,
+    single files, runs between two names, each with the filter it was made under. The window edits
+    the rule and draws boxes from it; the worker resolves it against the catalog
+    (`shares/share-selection.js`) for the strip's numbers and for the batch. A list of ticked rows
+    cannot hold a folder whose rows were never loaded. Both sides read a run in the one listing
+    order (`contract/listing-order.js`).
+  - **The window keeps a page's last complete answer** when a later read comes back partial
+    (`renderer/model/folder-pages.js`), and re-reads only the pages in view when the share changes:
+    a page scrolled away is read again when it comes back.
+  - **Rows out of view are not in the document,** so each row carries its level, its place among
+    its siblings and their number for assistive technology.
 - **Departed members can linger.** Leave convergence rides the leaver's own `member/<S>` record. A
   peer that was offline at leave time keeps the member in its roster until that record replicates,
   and there is no third-party witness path.

@@ -11,9 +11,8 @@ import { createRoot } from 'react-dom/client'
 import '../../src/renderer/platform/i18n.js'
 import PathRow from '../../src/renderer/components/path/PathRow.js'
 import FileRow from '../../src/renderer/components/cards/FileRow.js'
-import FolderTree from '../../src/renderer/components/folder/FolderTree.js'
+import FolderTree from './static-folder-tree.js'
 import ShareCard from '../../src/renderer/components/cards/ShareCard.js'
-import { buildFileTree } from '../../src/renderer/model/file-tree.js'
 import type { ShareWithRole } from '../../src/renderer/hooks/useShares.js'
 import type { FileEntry } from '../../src/renderer/types/types.js'
 import type { Decoration } from '../../src/renderer/types/ui.js'
@@ -54,9 +53,9 @@ declare global {
 
 const noop = () => {}
 const NESTED = `${LONG_FOLDER}/${LONG_FILE}`
-const folderTree = buildFileTree([
-  { relPath: NESTED, size: 1024, hash: 'h', mtime: 0, status: 'synced', localPath: null },
-])
+const folderTree = [
+  { relPath: NESTED, size: 1024, hash: 'h', mtime: 0, status: 'synced' as const, localPath: null },
+]
 const looseFile = (name: string, status: FileEntry['status'] = 'remote'): FileEntry => ({
   path: '/shares/' + name,
   size: 4 * 1024 ** 3,
@@ -99,7 +98,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
     </div>
     <div data-test="folder">
       <FolderTree
-        nodes={folderTree}
+        files={folderTree}
         isOwn
         manualControls={false}
         spaceId="space1"
@@ -113,8 +112,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
         onReveal={noop}
         onPause={noop}
         onCancel={noop}
-        isExpanded={() => true}
-        onToggle={noop}
+        selection={null}
       />
     </div>
     <div data-test="share">

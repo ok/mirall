@@ -206,6 +206,7 @@
     "collapseAll": "Contraer todo",
     "filterPlaceholder": "Filtrar archivos…",
     "filterLabel": "Filtrar archivos de esta carpeta",
+    "listLabel": "Archivos de esta carpeta",
     "filterCount": "{{shown}} de {{total}}",
     "filterClear": "Borrar filtro",
     "filterEmptyTitle": "Ningún archivo coincide con «{{term}}»",

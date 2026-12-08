@@ -1,3 +1,5 @@
+// The filter the folder screen ran over its whole tree, kept as the reference for the worker's
+// filtered folder summary (test/unit/folder-summary.test.js). Not used by the app.
 // Case-insensitive filter over a built file tree (fileTree.js). Plain JS, no React, so the same
 // source feeds the esbuild bundle and the brittle-node unit suite. Node shapes are typed in
 // types.ts.
@@ -6,14 +8,14 @@
 // tracks inside it. A folder that does not match survives only through its descendants, which is
 // what keeps a deep hit reachable.
 
-import { collectFolderPaths, rollupNodes } from './file-tree.js'
-import { foldSearchText } from '../../shared/contract/text-fold.js'
+import { collectFolderPaths, rollupNodes } from './reference-file-tree.js'
+import { foldSearchText } from '../../src/shared/contract/text-fold.js'
 
 // Revealing every matched branch is "Expand all, on every keystroke", so it is gated on the size of
 // the result rather than on the length of the term: a term that matches almost everything (typing a
 // single "e" into a 5,000-file folder) leaves the branches closed, which is both cheap to render and
 // the only readable way to show that many hits. A precise term reveals, which is the point of it.
-/** @import { FileTreeNode } from '../types/types.js' */
+/** @import { FileTreeNode } from './reference-tree-types.js' */
 
 /** @typedef {{ nodes: FileTreeNode[], matched: number | null, revealPaths: Set<string> | null }} FilteredTree */
 

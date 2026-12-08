@@ -7,9 +7,12 @@ import { workDir } from '../paths.mjs'
 
 // FIX-132 (UI) — while the owner is still indexing a large folder, a browsing peer's open
 // FolderScreen must grow monotonically and never flash the "empty folder" panel. The peer-catalog
-// read can transiently return empty/partial; the renderer now keeps its last good list and merges
-// (reconcileFiles) instead of a wholesale replace. Proven by: an early file stays present after a
-// late file appears — i.e. the list never blanked/reset mid-index.
+// read can transiently return empty/partial; the renderer keeps a page's last complete answer
+// (foldPage) instead of a wholesale replace. Proven by: an early file stays present once the folder
+// has reached its full count, i.e. the list never blanked or reset mid-index. The list draws only
+// the rows in view, so the last file is brought on screen with the filter, not by waiting for it.
+const FILTER = { name: 'Filter files in this folder' }
+
 export default async function s77({ runDir, bootstrap }) {
   mkdirSync(runDir, { recursive: true })
   const r = makeReport()
@@ -34,10 +37,12 @@ export default async function s77({ runDir, bootstrap }) {
     })
     await r.ok('the listing grows monotonically and never blanks (early file survives the late one)', async () => {
       await B.waitText('f0000.txt', 30000)
-      await B.waitText('f0059.txt', 60000)
+      await B.waitText(N + ' files', 60000)
       // No mid-index blank: the first file is still present after the last one arrived.
-      assert(await B.hasText('f0000.txt'), 'the first file is still listed after the last one appeared')
+      assert(await B.hasText('f0000.txt'), 'the first file is still listed after the folder reached its full count')
       await B.shot('s77-B-no-flicker', runDir)
+      await B.type(FILTER, 'f0059')
+      await B.waitText('f0059.txt', 30000)
     })
   } catch {}
   return { pass: r.summary(), instances: [A, B] }

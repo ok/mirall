@@ -226,8 +226,9 @@ export const swallowedRejectionExemptions = Object.freeze({
     ],
   },
   'src/renderer/store/query-store.js': {
-    why: 'A hint-driven background refetch; the entry keeps the error and every subscribed screen renders it.',
+    why: 'A hint-driven background refetch, and a view reading an entry it renders; the entry keeps the error and every subscribed screen renders it.',
     sites: [
+      'readQuery: fetchQuery(type, params, scopes, opts).catch(() => {})',
       'refetch: fetchQuery(entry.type, entry.params ?? {}, entry.scopes).catch(() => {})',
     ],
   },
@@ -562,7 +563,7 @@ export const pureSpacesModules = [
 
 // The pure half of shares/ — the catalog key grammar and the listing fold, loaded by test/unit
 // under plain Node.
-export const pureSharesModules = ['catalog-keys', 'catalog-tally']
+export const pureSharesModules = ['catalog-keys', 'catalog-page', 'catalog-tally', 'folder-summary']
 
 // The overlay engine is a closed import graph: packages and its own files, never the app. The
 // wrapper passes collaborators in (overlay-instance.js). A relative climb out of engine/ is one

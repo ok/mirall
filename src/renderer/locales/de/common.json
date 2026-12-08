@@ -206,6 +206,7 @@
     "collapseAll": "Alle einklappen",
     "filterPlaceholder": "Dateien filtern…",
     "filterLabel": "Dateien in diesem Ordner filtern",
+    "listLabel": "Dateien in diesem Ordner",
     "filterCount": "{{shown}} von {{total}}",
     "filterClear": "Filter löschen",
     "filterEmptyTitle": "Keine Dateien passen zu „{{term}}“",

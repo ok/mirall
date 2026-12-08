@@ -149,6 +149,16 @@ export function rowBytesOnDevice(row, decoration) {
   return row.pendingBytes ?? 0
 }
 
+// The bytes that have arrived of every file on its way, from the live transfer frames alone: what a
+// share-wide count adds to the files it already holds whole. A publishing or preparing frame is a
+// hash walking a file, and counts for nothing here.
+/** @param {Iterable<Decoration>} decorations @returns {number} */
+export function fetchingBytesOf(decorations) {
+  let bytes = 0
+  for (const decoration of decorations) bytes += pickDecorations(decoration).downloadDecor?.bytes ?? 0
+  return bytes
+}
+
 /**
  * @param {Row} row
  * @param {Decoration | null} decoration

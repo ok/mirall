@@ -1,9 +1,9 @@
-// Multi-select over a listing: a Set of row keys, the visible order a shift-range walks, and the
-// one rule table every pointer and box gesture goes through. A folder row is never a key: its box
-// stands for the matching files below it, so its state is derived. Keys of rows that left the
+// Multi-select over a listing that holds all its rows: a Set of row keys, the visible order a
+// shift-range walks, and the one rule table every pointer and box gesture goes through. A folder
+// share's listing holds only the rows in view and selects by rule instead (folder-selection.js). A
+// folder row is never a key: its box stands for the matching files below it, so its state is derived. Keys of rows that left the
 // listing are ignored by every read, never by mutation, so a selection survives a filter change.
 // Pure, so test/unit drives it under plain Node.
-/** @import { FileTreeNode } from '../types/types.js' */
 
 /** @typedef {'on' | 'off' | 'mixed'} TriState */
 /** @typedef {'toggle' | 'toggle-mod' | 'range'} Gesture */
@@ -61,58 +61,6 @@ const isDirId = (id) => id.startsWith(DIR_PREFIX)
 export function gestureOf(e) {
   if (e.shiftKey) return 'range'
   return e.metaKey || e.ctrlKey ? 'toggle-mod' : 'toggle'
-}
-
-/**
- * The visible order of a filtered tree: depth-first, collapsed folders skipped. Folder ids are
- * prefixed so a range that crosses a folder row takes that folder's matching files.
- * @param {readonly FileTreeNode[]} nodes @param {(path: string) => boolean} isExpanded @param {string[]} [out]
- * @returns {string[]}
- */
-export function visibleOrder(nodes, isExpanded, out = []) {
-  for (const n of nodes) {
-    if (n.kind === 'folder') {
-      out.push(dirId(n.path))
-      if (isExpanded(n.path)) visibleOrder(n.children, isExpanded, out)
-    } else out.push(n.path)
-  }
-  return out
-}
-
-/**
- * Every file key in a tree, the selectable ones among them, and per folder path the selectable
- * keys below it. One walk answers the top box, each folder box and a range across a folder row.
- * @param {readonly FileTreeNode[]} nodes @param {(key: string) => boolean} [selectable]
- * @returns {{ shown: Set<string>, keys: Set<string>, under: Map<string, string[]> }}
- */
-export function collectTreeKeys(nodes, selectable = () => true) {
-  /** @type {Set<string>} */
-  const shown = new Set()
-  /** @type {Set<string>} */
-  const keys = new Set()
-  /** @type {Map<string, string[]>} */
-  const under = new Map()
-  /** @param {readonly FileTreeNode[]} list @returns {string[]} */
-  const walk = (list) => {
-    /** @type {string[]} */
-    const out = []
-    for (const n of list) {
-      if (n.kind === 'folder') {
-        const below = walk(n.children)
-        under.set(n.path, below)
-        out.push(...below)
-        continue
-      }
-      shown.add(n.path)
-      if (selectable(n.path)) {
-        keys.add(n.path)
-        out.push(n.path)
-      }
-    }
-    return out
-  }
-  walk(nodes)
-  return { shown, keys, under }
 }
 
 /**

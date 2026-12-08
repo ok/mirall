@@ -1,3 +1,6 @@
+// The tree the folder screen built from a whole listing, before the worker summarised folders and
+// the window drew a slice. Kept as the reference the worker's folder summary is checked against
+// (test/unit/folder-summary.test.js): same folders, same numbers. Not used by the app.
 // Turns the flat ShareFileRow[] list from useShareFiles into a nested folder/file
 // tree for the collapsible FolderScreen. Plain JS (no React, no bare-*/node imports) so
 // the same source feeds the esbuild renderer bundle AND the brittle-node unit suite,
@@ -5,7 +8,7 @@
 
 // Coarse category for folder roll-up summaries. Anything unlisted — a new status included —
 // falls through to 'available', so a status that needs its own bucket must be added here.
-/** @import { FileTreeFileNode, FileTreeFolderNode, FileTreeNode, FileTreeStatusCategory, FileStatus, ShareFileRow } from '../types/types.js' */
+/** @import { FileTreeFileNode, FileTreeFolderNode, FileTreeNode, FileTreeStatusCategory, FileStatus, ShareFileRow } from './reference-tree-types.js' */
 
 /** @typedef {FileTreeFolderNode & { _folders: Map<string, BuildingFolder>, _files: FileTreeFileNode[] }} BuildingFolder */
 

@@ -56,3 +56,29 @@ export function deriveMirrorSync(files, opts = {}) {
     indeterminate: !canMeasure,
   }
 }
+
+/**
+ * The same summary from the share's numbers, for a listing that holds only the rows in view.
+ * `onDevice` and `onDeviceBytes` count whole files this device holds; `fetchingBytes` is what has
+ * arrived of the files still on their way. An incomplete read cannot be measured against.
+ * @param {{ total: number, totalBytes: number, onDevice: number, onDeviceBytes: number, complete: boolean } | null} numbers
+ * @param {{ enabled?: boolean, fetchingBytes?: number }} [opts]
+ * @returns {MirrorSyncSummary}
+ */
+export function mirrorSyncOf(numbers, { enabled = true, fetchingBytes = 0 } = {}) {
+  const onDevice = numbers ? Math.min(numbers.onDevice, numbers.total) : 0
+  const pending = numbers ? numbers.total - onDevice : 0
+  if (!numbers || !enabled || pending === 0) {
+    return { active: false, files: 0, onDevice, bytesRemaining: 0, pct: null, indeterminate: false }
+  }
+  const have = Math.min(numbers.totalBytes, numbers.onDeviceBytes + Math.max(0, fetchingBytes))
+  const canMeasure = numbers.complete && numbers.totalBytes > 0
+  return {
+    active: true,
+    files: pending,
+    onDevice,
+    bytesRemaining: numbers.totalBytes - have,
+    pct: canMeasure ? Math.min(100, Math.round((have / numbers.totalBytes) * 100)) : null,
+    indeterminate: !canMeasure,
+  }
+}
