@@ -30,6 +30,7 @@ import { cleanupDownloadHistory } from '../../shared/transfer/files.js'
 import { clearPendingForSpace } from '../../shared/transfer/pending-transfers.js'
 import { discardRowPartials } from '../../shared/transfer/partial-sweep.js'
 import { forgetListingMemo } from '../../shared/transfer/listing-memo.js'
+import { forgetSpaceCatalogs } from '../../shared/shares/catalog-spaces.js'
 import { disconnectPeersFromSpace, leaveSpaceTopic } from '../../shared/network/space-topics.js'
 import { awaitLeaveAcks, hasPendingCancel, hasPendingLeave, isSpaceLeaving, joinPendingCancelTopic, joinPendingLeaveTopic, markSpaceLeaving, registerPendingCancel, registerPendingLeave, sendLeaveFrameToConnectedPeers, sendPendingCancelToConnected, takeLeaveAckedKeys, unmarkSpaceLeaving } from '../../shared/network/leave-protocol.js'
 import { compactStore } from '../../shared/storage/compaction.js'
@@ -200,6 +201,7 @@ export async function tearDownSpace(spaceId, held, { announce, tracker = { phase
     await cleanupDownloadHistory(spaceId)
     await discardRowPartials(await clearPendingForSpace(spaceId), { live: overlay.engine?.activeDests() ?? [] })
     forgetListingMemo(spaceId)
+    forgetSpaceCatalogs(spaceId)
     try { await purgeOwnCatalog(spaceId, space) } catch (err) {
       log.warn('leave: own catalog purge failed:', errorMessage(err))
     }

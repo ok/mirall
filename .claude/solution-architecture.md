@@ -985,6 +985,15 @@ per peer covers head sync and drain. If the head sync spends it, the drain reads
 so an offline owner costs one budget and rows already on disk still surface. Catalog appends drive
 foreign mirrors (§7.3) and re-drive pending downloads (§4.5).
 
+**Which space a catalog core belongs to** is kept in memory by discovery key
+(`src/shared/shares/catalog-spaces.js`), so replication can ask it about a core without a read. It
+is filled at boot from the catalogs on disk (`CatalogSpaces` in
+`src/shared/storage/space-catalog-cores.js`, before the swarm starts), when an own catalog opens,
+and when a peer's catalog key is resolved for a space, which is the one place every such key passes
+with its space. A leave forgets the space. A member's catalog key is self-asserted, so two spaces
+can name one core: the index keeps every claim and its reader decides what several mean. A core it
+does not know is not a catalog of a current space.
+
 ### 4.4 Disconnect & multi-socket handling
 
 A peer that reconnects on a new socket is re-pointed before the old socket's `close` runs.

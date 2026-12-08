@@ -69,6 +69,7 @@ import { SpaceActivity } from '../shared/audit/space-activity.js'
 import { createSpaceOrderPush } from './space-order-push.js'
 import { OwnCatalogs } from '../shared/shares/own-catalog.js'
 import { PeerCatalogs } from '../shared/shares/peer-catalog.js'
+import { CatalogSpaces } from '../shared/storage/space-catalog-cores.js'
 import { PeerWatch } from '../shared/audit/peer-records-watch.js'
 import { OverlayBackend } from '../shared/transfer/overlay/overlay-runtime.js'
 import { TransferTrace } from '../shared/transfer/trace/transfer-trace.js'
@@ -151,6 +152,7 @@ export async function bootDurable(bootstrap, { ipc, log, masterSecret = undefine
   await durable.start(new ServeLedger('serve-ledger', { ipc }))
   await durable.start(new OwnCatalogs('own-catalogs'))
   await durable.start(new PeerCatalogs('peer-catalogs'))
+  await durable.start(new CatalogSpaces('catalog-spaces'))
   return { durable, store, profile, auditLog, installId, durableMigrations, localBees, close: (opts) => durable.close(opts) }
 }
 

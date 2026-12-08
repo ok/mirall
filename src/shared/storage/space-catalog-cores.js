@@ -10,6 +10,10 @@ import { catalogNameForSpace, plaintextCatalogName } from '../shares/own-catalog
 import { prefixRange } from '../core/bee-keys.js'
 import { mapLimit } from '../core/concurrency.js'
 import { rosterOf } from '../spaces/membership/read.js'
+import { listSpaces } from '../spaces/space.js'
+import { Subsystem } from '../core/subsystem.js'
+import { errorMessage } from '../core/errors.js'
+import { noteCatalogCore, resetCatalogSpaces } from '../shares/catalog-spaces.js'
 /** @import { StoredSpace } from '../spaces/space.js' */
 /** @import { SpaceMember } from '../contract/responses.js' */
 
@@ -68,4 +72,22 @@ export async function spaceCatalogCores(space) {
   const members = new Set(perMember.flat().map(dkOfKey))
   for (const dk of own) members.delete(dk)
   return { own, members: [...members] }
+}
+
+// Names every catalog core already on disk for its space (shares/catalog-spaces.js), from local
+// state, before a connection can ask for one. A space whose catalogs cannot be read leaves them
+// unnamed until each is next resolved.
+export class CatalogSpaces extends Subsystem {
+  async _open() {
+    for (const space of await listSpaces()) {
+      try {
+        const { own, members } = await spaceCatalogCores(space)
+        for (const dk of [...own, ...members]) noteCatalogCore(space.spaceId, dk)
+      } catch (err) {
+        this.log.warn('catalogs of', space.spaceId, 'not named:', errorMessage(err))
+      }
+    }
+  }
+
+  async _close() { resetCatalogSpaces() }
 }
