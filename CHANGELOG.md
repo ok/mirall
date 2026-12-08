@@ -17,6 +17,10 @@ changes do not appear here.
   space owns it; the member list shows each role, and an owner can step
   down once there is another. A removed member gets nothing new from the
   space but keeps the files already downloaded.
+- **You are told when a role in a space changes.** The person made an
+  owner or a member again, and the space's other owners, get a notice
+  naming who did it, also for a change made while Mirall was closed. It
+  is in the Activity Log too.
 - **See how long a transfer took and how fast it went.** Activity Log rows
   show the duration and average speed of each download and upload, and
   Transfer Details adds the fastest stretch, pauses and a speed chart. The
