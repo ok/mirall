@@ -60,6 +60,48 @@ test('admitting the socket replicates our cores, once', async (t) => {
   t.absent(replicateOn(ours), 'a second admission attaches nothing more')
 })
 
+// A core the remote holds without a reader of its own: the remote never opens its channel, so the
+// block arrives only when our side offers the core on the admitted socket.
+async function heldByRemote(remote, name) {
+  const held = remote.store.get({ name, active: false })
+  await held.ready()
+  await held.append(name)
+  return held.key
+}
+
+test('a core we were already reading is offered when the socket is admitted', async (t) => {
+  await freshPeer(t)
+  const { ours, remote } = await connect(t)
+  const reader = getStore().get({ key: await heldByRemote(remote, 'gate-reading-before') })
+  await reader.ready()
+  t.teardown(() => reader.close())
+  await settle()
+
+  t.ok(replicateOn(ours), 'the gated socket attaches')
+  t.ok(await firstBlock(reader, 5000), 'the core we were reading is fetched from the remote')
+})
+
+test('a core we start reading after admission is offered on the admitted socket', async (t) => {
+  await freshPeer(t)
+  const { ours, remote } = await connect(t)
+  const key = await heldByRemote(remote, 'gate-reading-after')
+  t.ok(replicateOn(ours), 'the gated socket attaches')
+  await settle()
+
+  const reader = getStore().get({ key })
+  t.teardown(() => reader.close())
+  t.ok(await firstBlock(reader, 5000), 'the core opened afterwards is fetched from the remote')
+})
+
+test('the store tracks no stream for an admitted socket', async (t) => {
+  await freshPeer(t)
+  const { ours } = await connect(t)
+  const tracked = getStore().streamTracker.records.length
+
+  t.ok(replicateOn(ours), 'the gated socket attaches')
+  t.is(getStore().streamTracker.records.length, tracked, 'so only the gate attaches a core to it')
+})
+
 test('REGRESSION (MIR-47: a core the remote asked for before admission replicates after it)', async (t) => {
   await freshPeer(t)
   // Held on disk but not downloading here, so attaching the store alone never opens its channel.
@@ -111,7 +153,7 @@ test('a socket that already replicates holds nothing extra', async (t) => {
   const { ours } = await connect(t)
   replicateOn(ours)
 
-  t.absent(await holdPeerCore(ours, b4a.toString(getProfileKey(), 'hex')), 'an admitted socket is left to the store')
+  t.absent(await holdPeerCore(ours, b4a.toString(getProfileKey(), 'hex')), 'an admitted socket is already served every core')
   t.absent(await holdPeerCore(ours, 'not-a-key'), 'as is a malformed key')
 })
 

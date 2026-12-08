@@ -860,8 +860,17 @@ bounded number of times while the frame's socket stays open: a peer that vanishe
 copy of the leaver's core keeps the head request until its own socket times out.
 Protomux rejects a hypercore channel the remote opens before we attach, and the remote does not ask
 again until its core next turns downloading, so the gate remembers what the socket asked for and
-offers those cores from our side on admission. The gate is per socket, not per core: hypercore has
-no per-peer serve hook, and the profile bee spans every space anyway.
+offers those cores from our side on admission.
+
+An admitted socket is not handed to `store.replicate`. The gate does for it what the store would:
+it answers each ask for a core, offers the cores we are reading at admission, and offers a core we
+start reading later on every admitted socket. Which core reaches which socket is therefore decided
+in this one module, core by core. Today an admitted socket is served every core the store holds,
+so the gate still acts per socket. Known limitation: this rests on calls neither library documents
+(corestore's `_attachMaybe`, `cores` and `watch`; hypercore's `replicator.attachTo`, `attached`,
+`downloading` and `ondownloading`), so `test/raw/selective-attach.test.js` pins their behaviour and
+`test/integration/replication-gate.test.js` the gate's use of them. A Holepunch update that turns
+either red changed something the gate depends on.
 
 | Frame | Fields |
 |---|---|
