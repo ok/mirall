@@ -806,7 +806,10 @@ async function setMemberRole(spaceId, publicKey, owner) {
   refuseIfBlocked(roleChangeBlock(standing, self, publicKey))
   if (!standing.members.has(publicKey)) throw new AppError(CODES.NOT_A_MEMBER, 'Not a member of this space')
   if (owner) {
-    await markOwnerRole(spaceId, publicKey, 'owner', { joining: standing.joinings.get(publicKey) ?? null })
+    // Someone who stepped down is made an owner again by a grant that names that statement.
+    const over = standing.steppedDown?.get(publicKey) ?? null
+    const resume = over === null ? null : await peerBeeCut(publicKey)
+    await markOwnerRole(spaceId, publicKey, 'owner', { joining: standing.joinings.get(publicKey) ?? null, over, resume })
   } else {
     // Stepping down ends at the statement itself; taking the role from someone else names where
     // their log stood, since their own log is what their owner statements are positions in.

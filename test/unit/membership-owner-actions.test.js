@@ -19,7 +19,7 @@ function rec({ active = true, memberSeq = 1, approvals = {}, roles = {}, removal
 // The verdicts are read off the same fold the commands' statements are judged by afterwards.
 function standing(spec) {
   const r = foldMembership(new Map(Object.entries(spec)), C)
-  return { owners: r.owners, members: r.members, seniority: [...r.authors], roleBy: r.roleBy, creatorKey: C }
+  return { owners: r.owners, members: r.members, seniority: [...r.authors], roleBy: r.roleBy, steppedDown: r.steppedDown, creatorKey: C }
 }
 
 // After the statement the verdict allowed is written, the fold agrees with it.
@@ -102,4 +102,43 @@ test('among stand-in owners, the one nearer the creator acts on the one further 
   t.is(roleChangeBlock(s, A, B), null)
   t.alike(removalBlock(s, B, A), { block: 'senior', by: A })
   t.alike(roleChangeBlock(s, B, A), { block: 'senior', by: A })
+})
+
+// A creator who stepped down is a member like any other (F-63), and anyone who stepped down can be
+// made an owner again by any owner (F-64).
+test('an owner may remove a creator who stepped down, or make them an owner again', (t) => {
+  const spec = {
+    [C]: rec({ approvals: { [A]: 10 }, roles: { [A]: owner(20), [C]: { role: 'member', seq: 50 } } }),
+    [A]: rec(),
+  }
+  const s = standing(spec)
+  t.is(removalBlock(s, A, C), null)
+  t.is(roleChangeBlock(s, A, C), null)
+  t.ok(afterRemoval(spec, A, C), 'and the fold agrees once the removal is written')
+})
+
+test('the creator stays out of reach while they have not stepped down', (t) => {
+  const s = standing({ [C]: rec({ approvals: { [A]: 10 }, roles: { [A]: owner(20) } }), [A]: rec() })
+  t.alike(removalBlock(s, A, C), { block: 'senior', by: C })
+  t.alike(roleChangeBlock(s, A, C), { block: 'senior', by: C })
+})
+
+test('a junior owner may make an owner who stepped down an owner again', (t) => {
+  const s = standing({
+    [C]: rec({ approvals: { [A]: 10, [B]: 11 }, roles: { [A]: owner(20), [B]: owner(21) } }),
+    [A]: rec({ roles: { [A]: { role: 'member', seq: 8 } } }),
+    [B]: rec(),
+  })
+  t.is(roleChangeBlock(s, B, A), null, 'the creator\'s old grant no longer stands in the way')
+})
+
+test('a creator made an owner again answers to that owner, like any owner', (t) => {
+  const s = standing({
+    [C]: rec({ approvals: { [A]: 10 }, roles: { [A]: owner(20), [C]: { role: 'member', seq: 50 } } }),
+    [A]: rec({ roles: { [C]: { role: 'owner', seq: 6, over: 50, resume: { length: 60, fork: null } } } }),
+  })
+  t.ok(s.owners.has(C))
+  t.is(removalBlock(s, A, C), null)
+  t.is(roleChangeBlock(s, A, C), null)
+  t.alike(removalBlock(s, C, A), { block: 'senior', by: A })
 })

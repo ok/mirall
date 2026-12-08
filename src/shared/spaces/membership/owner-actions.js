@@ -14,9 +14,15 @@ export const BLOCK = Object.freeze({
 })
 
 /**
- * @typedef {{ owners: Set<string>, members: Set<string>, seniority: string[], roleBy: Map<string, string>, creatorKey: string | null }} Standing
+ * @typedef {{ owners: Set<string>, members: Set<string>, seniority: string[], roleBy: Map<string, string>, steppedDown?: Map<string, number>, creatorKey: string | null }} Standing
  * @typedef {import('../../contract/responses.js').MemberActionBlock | null} Verdict null when the action would count
  */
+
+// The creator's role and membership are nobody else's to change, until they step down themselves.
+/** @param {Standing} standing @param {string} target */
+function isProtectedCreator(standing, target) {
+  return target === standing.creatorKey && !standing.steppedDown?.has(target)
+}
 
 function rankOf(standing) {
   const rank = new Map()
@@ -28,7 +34,7 @@ function rankOf(standing) {
 export function roleChangeBlock(standing, actor, target) {
   if (!standing.owners.has(actor)) return { block: BLOCK.NOT_OWNER }
   if (target === actor) return standing.owners.size > 1 ? null : { block: BLOCK.LAST_OWNER }
-  if (target === standing.creatorKey) return { block: BLOCK.SENIOR, by: target }
+  if (isProtectedCreator(standing, target)) return { block: BLOCK.SENIOR, by: target }
   const rank = rankOf(standing)
   const said = standing.roleBy.get(target)
   if (said && said !== actor && rank(said) < rank(actor)) return { block: BLOCK.SENIOR, by: said }
@@ -41,7 +47,7 @@ export function roleChangeBlock(standing, actor, target) {
 export function removalBlock(standing, actor, target) {
   if (!standing.owners.has(actor)) return { block: BLOCK.NOT_OWNER }
   if (target === actor) return { block: BLOCK.SELF }
-  if (target === standing.creatorKey) return { block: BLOCK.SENIOR, by: target }
+  if (isProtectedCreator(standing, target)) return { block: BLOCK.SENIOR, by: target }
   const rank = rankOf(standing)
   if (standing.owners.has(target) && rank(target) < rank(actor)) return { block: BLOCK.SENIOR, by: target }
   return null

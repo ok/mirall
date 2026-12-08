@@ -135,12 +135,14 @@ export async function ensureRolesCap() {
 
 // An owner's statements. Each is one record in this profile, so its place in the log is what says
 // whether its author was an owner when it was written. A grant names the joining it is for; taking
-// the role away carries the cut that ends the member's owner statements.
-/** @param {string} spaceId @param {string} memberKeyHex @param {'owner' | 'member'} role @param {{ joining?: string | null, cut?: { length: number, fork: number | null } | null }} [opts] */
-export async function markOwnerRole(spaceId, memberKeyHex, role, { joining = null, cut = null } = {}) {
+// the role away carries the cut that ends the member's owner statements. A grant to someone who
+// stepped down names that statement (`over`) and where their owner statements count again (`resume`).
+/** @param {string} spaceId @param {string} memberKeyHex @param {'owner' | 'member'} role @param {{ joining?: string | null, cut?: { length: number, fork: number | null } | null, over?: number | null, resume?: { length: number, fork: number | null } | null }} [opts] */
+export async function markOwnerRole(spaceId, memberKeyHex, role, { joining = null, cut = null, over = null, resume = null } = {}) {
   await ensureMembershipManifestCap()
   await ensureRolesCap()
-  await profileBee.put('owner/' + spaceId + '/' + memberKeyHex, { role, ts: Date.now(), ...joiningField(joining), ...(cut ? { cut } : {}) })
+  const lift = over !== null && resume ? { over, resume } : {}
+  await profileBee.put('owner/' + spaceId + '/' + memberKeyHex, { role, ts: Date.now(), ...joiningField(joining), ...(cut ? { cut } : {}), ...lift })
 }
 
 // The cut is the member's log as this owner saw it: nothing they write past it counts.
