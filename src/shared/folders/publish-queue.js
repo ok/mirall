@@ -206,6 +206,12 @@ export function createPublishQueue({ order = 'fifo' } = {}) {
     settle,
     cancel,
     isPending(shareId, relPath) { return byKey.has(itemKey(shareId, relPath)) },
+    // Pending for a run still to come: not a cancelled run that only has to exit, unless a newer
+    // admission is queued behind it.
+    awaitsRun(shareId, relPath) {
+      const item = byKey.get(itemKey(shareId, relPath))
+      return !!item && (!item.cancelled || item.dirty)
+    },
     pendingRelPaths(shareId) {
       const out = []
       for (const item of byKey.values()) if (item.shareId === shareId) out.push(item.relPath)

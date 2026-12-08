@@ -52,6 +52,9 @@ changes do not appear here.
 - **Activity an organization has sent to it is no longer lost.** A network
   filter refusing the upload could discard it, and so could deleting the
   Activity Log, which is now locked while the organization has it sent.
+- **A file that could not be added no longer stays listed as being added.**
+  When reading it stopped, for example on a network drive that went away,
+  the error was shown but the row stayed until Mirall was restarted.
 
 ## v1.14.1
 

@@ -290,7 +290,9 @@ test('REGRESSION (FIX-LOOSE-STALL-SILENT): a stalled loose add fails with its co
   }
   t.ok(Date.now() - t0 < 1000, 'at once, not when the executor returns (' + (Date.now() - t0) + 'ms)')
 
-  t.ok(await until(async () => !(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'wedged.bin'))), 'once it returns, no entry')
+  // REGRESSION (FIX-LOOSE-STALL-LISTED: the file stayed listed as being added until the executor returned)
+  t.ok(await until(async () => !(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'wedged.bin'))), 'no entry')
+  t.ok(Date.now() - t0 < 1000, 'while the executor is still running (' + (Date.now() - t0) + 'ms)')
   t.ok(await until(async () => (await getOwnedSourcePath(ctx.spaceId, '/wedged.bin')) === null), 'no source link')
   t.absent(looseSourceFor(abs, ctx.spaceId), 'no tracking')
 })

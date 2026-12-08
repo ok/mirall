@@ -443,6 +443,7 @@ export function createPublishScheduler({
     stalledItems: slots.stalledItems,
     evict: slots.evict,
     isPending(spaceId, shareId, relPath) { return !!queues.get(spaceId)?.isPending(shareId, relPath) },
+    awaitsRun(spaceId, shareId, relPath) { return !!queues.get(spaceId)?.awaitsRun(shareId, relPath) },
     pendingRelPaths(spaceId, shareId) { return queues.get(spaceId)?.pendingRelPaths(shareId) ?? [] },
     queuedAddPaths(spaceId, shareId) { return queues.get(spaceId)?.queuedAddPaths(shareId) ?? [] },
     isSpaceIdle(spaceId) { const q = queues.get(spaceId); return !q || isIdle(q) },

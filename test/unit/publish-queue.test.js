@@ -273,3 +273,18 @@ test('a cancel keeps a folded RETIRE rerun and drops a folded publish rerun', (t
   q.cancel((i) => i.relPath === 'other.txt')
   t.is(q.settle(other, { outcome: 'cancelled' }), STATE.CANCELLED, 'a publish rerun is discarded')
 })
+
+test('a cancelled run that only has to exit awaits no run, until something is queued behind it', (t) => {
+  const q = createPublishQueue()
+  t.absent(q.awaitsRun('sh', 'a.bin'))
+  q.enqueue(pub('a.bin'))
+  t.ok(q.awaitsRun('sh', 'a.bin'), 'queued')
+  const item = q.take()
+  t.ok(q.awaitsRun('sh', 'a.bin'), 'running')
+  q.cancel(() => true)
+  t.ok(q.isPending('sh', 'a.bin'), 'the path still has its one live item')
+  t.absent(q.awaitsRun('sh', 'a.bin'), 'but no run to come')
+  q.enqueue(pub('a.bin', { size: 5 }))
+  t.ok(q.awaitsRun('sh', 'a.bin'), 'a newer admission is one')
+  q.settle(item, { outcome: 'cancelled' })
+})
