@@ -47,6 +47,12 @@ export const KINDS = Object.freeze({
   'member.left': { category: CATEGORY.MEMBERS, tier: 'B' },
   // Another owner's removal of a member, read from that owner's replicated record.
   'member.removed': { category: CATEGORY.MEMBERS, tier: 'C' },
+  // A role another owner changed, read the same way: of a member, or of this device's person.
+  'member.owner_granted': { category: CATEGORY.MEMBERS, tier: 'C' },
+  'member.owner_withdrawn': { category: CATEGORY.MEMBERS, tier: 'C' },
+  'member.stepped_down': { category: CATEGORY.MEMBERS, tier: 'C' },
+  'membership.owner_received': { category: CATEGORY.MEMBERS, tier: 'C' },
+  'membership.owner_lost': { category: CATEGORY.MEMBERS, tier: 'C' },
   // This device's own person was removed: read from the owner's record, or told by a member that
   // refused us, whose identity is bound to the connection.
   'space.removed_from': { category: CATEGORY.MEMBERS, tier: 'B' },
@@ -210,6 +216,7 @@ export const SPACE_ACTIVITY_KINDS = Object.freeze([
   'membership.approval_revoked',
   'membership.removed', 'membership.owner_granted', 'membership.owner_withdrawn', 'membership.stepped_down',
   'member.joined', 'member.left', 'member.removed',
+  'member.owner_granted', 'member.owner_withdrawn', 'member.stepped_down', 'membership.owner_received', 'membership.owner_lost',
   'file.shared', 'file.unshared', 'transfer.completed',
   'peer.file_shared', 'peer.file_unshared',
   'share.created', 'share.deleted', 'share.mounted', 'share.relocated', 'share.renamed',

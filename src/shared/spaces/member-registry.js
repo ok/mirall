@@ -1,10 +1,11 @@
 import { getSpace, listSpaces, mutateMembers, removeMember } from './space.js'
 import { setDerivedRequests, clearJoinRequest, getConvergingMember } from './join-requests.js'
-import { loadLeftTombstones, clearLeftTombstone, persistLeftTombstone, loadAppliedLeaves, persistAppliedLeave, loadAppliedRemovals, persistAppliedRemoval, clearAppliedRemoval } from './leave-records.js'
+import { loadLeftTombstones, clearLeftTombstone, persistLeftTombstone, loadAppliedLeaves, persistAppliedLeave, loadAppliedRemovals, persistAppliedRemoval, clearAppliedRemoval, loadSeenOwners, persistSeenOwners } from './leave-records.js'
 import { getLocalPublicKeyHex, revokeApproval, readMembershipRecord, capturePeerBee, peerBeeLength, hasOwnApproval, markApproval } from './profile.js'
 import { createMemberView } from './member-view.js'
 import { makeCaptureScheduler } from './peer-bee.js'
 import { mergeMemberIdentity } from './membership/fold.js'
+import { roleChangesFor, sameRoles, seenRolesOf } from './membership/role-changes.js'
 import { foldPendingSet } from './membership/fold.js'
 import { tombstoneActive, observedLeavers, voucheesToAdopt, departureAlreadyApplied } from './membership/fold.js'
 import { getMembershipCaps } from '../core/runtime-config.js'
@@ -99,6 +100,7 @@ const DEFAULT_DEPS = {
   emitMembersUpdated: () => {},     // (spaceId) => void
   emitRolesUpdated: () => {},       // (spaceId) => void — who owns the space, or what an owner may do, changed
   rolesSettled: () => {},           // (spaceId, roles) => void — a fold that read every record it reaches
+  roleChanged: () => {},            // (spaceId, { key, owner, by }) => void — a role this device's person is told about changed hands
   memberRemoved: () => {},          // (spaceId, key, { by, name, first }) => void — an owner's removal of this member is applied here
   selfRemoved: () => {},            // (spaceId, { by, removals, roles }) => void — the fold says an owner removed this device's person
   emitJoinRequest: () => {},        // (spaceId, { publicKey, displayName, avatar }) => void
@@ -122,7 +124,7 @@ export async function openMemberView(spaceId) {
   // Claim the slot SYNCHRONOUSLY before any await so two concurrent opens can't both build a view
   // (the second would orphan the first's live bee-follow downloads). On any failure below we delete
   // the slot again, so a read throw never strands a poisoned `{view:null}` entry.
-  const entry = { view: null, members: new Set(), pending: new Map(), prior: new Map(), unread: new Set(), creatorKey: null, removalsApplied: new Map(), lifted: new Map() }
+  const entry = { view: null, members: new Set(), pending: new Map(), prior: new Map(), unread: new Set(), creatorKey: null, removalsApplied: new Map(), lifted: new Map(), seenOwners: null }
   views.set(spaceId, entry)
   try {
     const space = await getSpace(spaceId)
@@ -133,6 +135,7 @@ export async function openMemberView(spaceId) {
     entry.creatorKey = space.creatorKey
     // First, so a removed peer that announces itself before the first fold is still refused.
     entry.removalsApplied = await loadAppliedRemovals(spaceId)
+    entry.seenOwners = await loadSeenOwners(spaceId)
 
     // Seed the tombstone set from durable storage so an applied leave keeps suppressing the leaver
     // across a restart (the in-memory Map alone would be gone). Merge, never clobber, in case a leave
@@ -184,6 +187,7 @@ export async function openMemberView(spaceId) {
         // Settled: nothing the tree reaches is unread, and the chain reaches our own approval.
         const settled = !entry.unread.size && eff.has(getLocalPublicKeyHex())
         if (settled) deps.rolesSettled(spaceId, roles)
+        if (settled) noteRoleChanges(spaceId, entry, roles)
         reconcile(spaceId, eff, considered, settled, roles.removed).catch((err) => log.warn('reconcile failed:', spaceId, err.message))
         reconcilePending(spaceId, entry, { requests, denied, members: eff, approved, lefts: left })
         noteOwnRemoval(spaceId, entry, roles)
@@ -555,6 +559,20 @@ function noteRoles(spaceId, entry, roles) {
   // The first fold counts as a change: a screen that asked before it got no roles at all.
   entry.rolesSig = sig
   deps.emitRolesUpdated(spaceId)
+}
+
+// Told from a settled fold only: one that could not read every record names too few owners, and
+// would tell a role taken that still stands. The owners last seen are kept across a restart, so a
+// change made while the app was closed is told when it starts.
+function noteRoleChanges(spaceId, entry, roles) {
+  const owners = roles.owners || EMPTY
+  const steppedDown = roles.steppedDown || new Map()
+  const now = seenRolesOf(owners, steppedDown)
+  if (sameRoles(entry.seenOwners, now)) return
+  const changes = roleChangesFor({ before: entry.seenOwners, owners, roleBy: roles.roleBy || new Map(), steppedDown, members: entry.members, selfKey: getLocalPublicKeyHex() })
+  entry.seenOwners = now
+  persistSeenOwners(spaceId, now).catch((err) => log.warn('owners last seen not kept:', spaceId, err.message))
+  for (const change of changes) deps.roleChanged(spaceId, change)
 }
 
 // The owners, removals and seniority the last fold settled, for whoever asks what an owner may do.

@@ -1356,6 +1356,13 @@ rules:
   first time, and a second readmission would bring an earlier owner's removal back. A readmission
   names sixteen lifts at most; past that, the oldest one whose author has removed the member again
   since is dropped, and only its uncounted stretch is forgotten.
+- **A role change is told to the member concerned and to the owners,** never to whoever made it
+  (`spaces/membership/role-changes.js`). It is read from the records, not sent as a message, so
+  each device compares what a settled fold says with the owners it last saw, which it keeps across
+  a restart: a change made while the app was closed is told when it starts, and a fold that could
+  not read every record tells nothing. A step-down leaves the granting owner's word standing, so
+  it is known by the member's own statement being a new one. A device that never saw a space's
+  owners takes the first settled fold as given.
 - **Handing a space on is a person's decision:** the last owner cannot step down, be removed, or
   leave while the space has other members (`membership/owner-actions.js`, which answers before a
   command what the fold would make of its statement afterwards, so the member list and the worker
