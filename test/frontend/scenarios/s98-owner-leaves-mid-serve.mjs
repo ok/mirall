@@ -37,6 +37,9 @@ export default async function s98({ runDir, bootstrap }) {
 
     await r.ok('A leaves the space mid-serve → B does not complete, no orphan', async () => {
       await A.focus()
+      // The only owner cannot leave a space with others in it, so the role is handed over first.
+      await A.memberAction('Bob', 'Make owner')
+      await A.waitText('Bob is now an owner', 30000)
       await A.leaveSpace() // More → Leave Space → confirm; lands back on the space list
       await sleep(15000)
       assert(!existsSync(landed), 'no full file lands after the owner leaves the space mid-serve')

@@ -723,7 +723,7 @@ function onMemberRemoved(spaceId, key, { by, name, first }) {
   sendMembershipRemoved(key, spaceId, removalOf(spaceId, key))
   dropRemovedPeer(spaceId, key)
   if (!first) return
-  ipc.emit('event:member-removed', { spaceId, publicKey: key, removedBy: by })
+  ipc.emit('event:member-removed', { spaceId, publicKey: key, displayName: name, removedBy: by })
   if (!by || by === getLocalPublicKeyHex()) return
   recordResolved('member.removed', async () => {
     const space = await getSpace(spaceId)

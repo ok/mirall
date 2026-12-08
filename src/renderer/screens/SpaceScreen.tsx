@@ -13,6 +13,7 @@ import { useDecorations } from '../hooks/useDecorations.js'
 import { useTransferControls } from '../hooks/useTransferControls.js'
 import { usePeerDownloads } from '../hooks/usePeerDownloads.js'
 import { useMembers } from '../hooks/useMembers.js'
+import { useMemberActions } from '../hooks/useMemberActions.js'
 import { useSpaces } from '../hooks/useSpaces.js'
 import { useShares, type ShareWithRole } from '../hooks/useShares.js'
 import { useProfile } from '../hooks/useProfile.js'
@@ -60,6 +61,7 @@ export default function SpaceScreen({ spaceId, pendingAction, onActionConsumed, 
   const { members, requests } = useMembers(spaceId)
   const { spaces, createInvite, leaveSpace, updateSpace, toggleFavorite, approveMember, denyMember } = useSpaces()
   const space = spaces.find(s => s.spaceId === spaceId)
+  const spaceName = space?.name || t('space.fallbackName')
   const isPending = space?.status === 'pending'
   // Created before v1.7.0, when every space became encrypted. No upgrade path exists, and the
   // data layer now assumes v2 throughout — so say so rather than let it half-work.
@@ -93,6 +95,7 @@ export default function SpaceScreen({ spaceId, pendingAction, onActionConsumed, 
   const { busy, approve: handleApprove, deny: handleDeny, approveMany: handleApproveMany } = useMembershipRequests({ spaceId, requests, approveMember, denyMember })
   const runAction = useRunAction()
   const closeDialog = useCallback(() => setDialog(null), [])
+  const memberActions = useMemberActions({ spaceId, spaceName, selfKey, writeHeld: !hold.canWriteProfile, openDialog: setDialog })
 
   const cardActions = useSpaceCardActions({
     spaceId, openDialog: setDialog, revealFile, cancelPublish, onOpenShare,
@@ -110,17 +113,12 @@ export default function SpaceScreen({ spaceId, pendingAction, onActionConsumed, 
 
   const handleCancelRequest = () => runAction(async () => { await leaveSpace(spaceId); onBack() })
   const handleLeave = () => leaveSpace(spaceId)
-  async function handleUnshareFile() {
-    if (dialog?.kind !== 'remove-file') return
-    await unshareFile(dialog.file.path)
-    closeDialog()
-  }
 
   return (
     <div className="max-w-(--breakpoint-2xl) mx-auto px-8 flex flex-col h-[calc(100vh-5rem-var(--banner-h,0px))]">
       <HiddenFileInput ref={fileInputRef} onFiles={addFiles} />
       <SpaceHeaderBar
-        spaceName={space?.name || t('space.fallbackName')}
+        spaceName={spaceName}
         isPending={isPending}
         isLegacy={isLegacy}
         favorite={!!space?.favorite}
@@ -132,6 +130,7 @@ export default function SpaceScreen({ spaceId, pendingAction, onActionConsumed, 
         onManageStorage={onManageStorage}
         onLeave={() => setDialog({ kind: 'leave' })}
         writeHeld={!hold.canWriteProfile}
+        leaveBlocked={memberActions.leaveBlocked}
       />
       <SpaceCheckingNote spaceId={spaceId} />
 
@@ -153,7 +152,7 @@ export default function SpaceScreen({ spaceId, pendingAction, onActionConsumed, 
 
       {space?.status === 'pending' ? (
         <PendingSpaceHero
-          spaceName={space?.name || t('space.fallbackName')}
+          spaceName={spaceName}
           inviters={members.filter((m) => m.publicKey !== profile?.personKey)}
         />
       ) : (
@@ -172,6 +171,7 @@ export default function SpaceScreen({ spaceId, pendingAction, onActionConsumed, 
           selfProfile={profile}
           onLocate={locate}
           cardActions={cardActions}
+          membership={memberActions.membership}
           onUnshareSelected={() => setDialog({ kind: 'unshare-files', files: batch.unshareable })}
           listing={{
             error,
@@ -191,7 +191,7 @@ export default function SpaceScreen({ spaceId, pendingAction, onActionConsumed, 
         onClose={closeDialog}
         space={space}
         spaceId={spaceId}
-        spaceName={space?.name || t('space.fallbackName')}
+        spaceName={spaceName}
         requests={requests}
         busyKeys={busy}
         members={members}
@@ -202,8 +202,9 @@ export default function SpaceScreen({ spaceId, pendingAction, onActionConsumed, 
         onSaveSpace={updateSpace}
         onLeave={handleLeave}
         onLeft={onBack}
-        onRemoveFile={handleUnshareFile}
+        onUnshareFile={unshareFile}
         onUnsharedFiles={batch.end}
+        memberActions={memberActions}
       />
     </div>
   )

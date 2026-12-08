@@ -50,6 +50,8 @@ export function installPushBridges(): () => void {
     // instead of riding event:reconcile.
     ...(['event:membership-granted', 'event:membership-denied', 'event:membership-removed', 'event:membership-creator-divergence'] as const)
       .map((name) => subscribe(name, () => reread('spaces:list', SPACES_SCOPES))),
+    // The notice of our own removal appears as the space leaves the list, so both are read anew.
+    subscribe('event:membership-removed', () => reread('spaces:removed', SPACES_SCOPES)),
   ]
   return () => { for (const off of unsubs) off() }
 }

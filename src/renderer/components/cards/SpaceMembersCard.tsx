@@ -6,14 +6,26 @@ import AvatarStack from '../primitives/AvatarStack.js'
 import TextButton from '../primitives/TextButton.js'
 import { summarizeMembers } from '../../model/member-summary.js'
 import { useSpaceCardState } from '../../hooks/useSpaceCardState.js'
+import { memberMenuItems, type MemberAction } from '../../model/member-actions.js'
+import type { SpaceMemberRoles } from '../../../shared/contract/responses.js'
 
 interface MembersBoxProps {
   spaceId: string
   members: SpaceMember[]
+  roles?: SpaceMemberRoles
+  selfKey?: string | null
+  onMemberAction?: (action: MemberAction, member: SpaceMember) => void
 }
 
-export default function SpaceMembersCard({ spaceId, members }: MembersBoxProps) {
+export default function SpaceMembersCard({ spaceId, members, roles = null, selfKey = null, onMemberAction }: MembersBoxProps) {
   const { t } = useTranslation()
+  const roleOf = new Map((roles?.members ?? []).map((r) => [r.publicKey, r]))
+  const nameOf = (publicKey: string) => members.find((m) => m.publicKey === publicKey)?.displayName || t('member.unknown')
+  const actionsFor = (member: SpaceMember) => {
+    const row = roleOf.get(member.publicKey)
+    if (!row || !roles?.viewerIsOwner || !onMemberAction) return undefined
+    return memberMenuItems({ row, isSelf: member.publicKey === selfKey, nameOf, t, onAction: (action) => onMemberAction(action, member) })
+  }
   // The card's fold and the stack-vs-list choice inside it are independent, and both
   // are restored per space: a collapsed card can hold an expanded list underneath.
   const [open, setOpen] = useSpaceCardState(spaceId, 'membersOpen')
@@ -40,7 +52,12 @@ export default function SpaceMembersCard({ spaceId, members }: MembersBoxProps) 
             className="min-h-0 overflow-y-auto scrollbar-thin pr-2 space-y-6 rounded-lg focus-ring"
           >
             {members.map((member) => (
-              <MemberCard key={member.publicKey} member={member} />
+              <MemberCard
+                key={member.publicKey}
+                member={member}
+                isOwner={roleOf.get(member.publicKey)?.role === 'owner'}
+                actions={actionsFor(member)}
+              />
             ))}
           </div>
           <div className="pt-4 shrink-0 flex justify-end">

@@ -1,5 +1,6 @@
 // Root: the boot gate (loading → locked identity → onboarding → shell), then the shell that composes providers,
 // bridges, global dialogs, commands and the screen router.
+import { useRemovedSpaces, useDismissSeenRemoval } from './hooks/useRemovedSpaces.js'
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useChannelFault } from './hooks/useChannelFault.js'
@@ -119,12 +120,16 @@ function AppShell({ nav, profile, onSaveProfile, deepLinks, identity }: AppShell
 
   // If the space we're viewing vanishes (e.g. a pending join was denied and the worker dropped it),
   // don't leave the user staring at a dead view.
+  // A space we were removed from is the exception: it stays up to say so (RemovedSpaceScreen), and
+  // both reads are waited for, since the removal re-reads them together.
+  const { removed, loading: removedLoading } = useRemovedSpaces()
+  const viewingSpace = nav.currentScreen === 'space-view' ? nav.selectedSpaceId : null
+  const viewingRemoved = viewingSpace && removed.some((r) => r.spaceId === viewingSpace) ? viewingSpace : null
   useEffect(() => {
-    if (spacesLoading) return
-    if (nav.currentScreen === 'space-view' && nav.selectedSpaceId && !spaces.some((s) => s.spaceId === nav.selectedSpaceId)) {
-      nav.goHome()
-    }
-  }, [spacesLoading, nav.currentScreen, nav.selectedSpaceId, spaces, nav.goHome])
+    if (spacesLoading || removedLoading) return
+    if (viewingSpace && !viewingRemoved && !spaces.some((s) => s.spaceId === viewingSpace)) nav.goHome()
+  }, [spacesLoading, removedLoading, viewingSpace, viewingRemoved, spaces, nav.goHome])
+  useDismissSeenRemoval(viewingRemoved)
 
   useEffect(() => {
     return window.bridge.onHiddenToTray(() => {
@@ -149,7 +154,7 @@ function AppShell({ nav, profile, onSaveProfile, deepLinks, identity }: AppShell
       <DownloadFolderToastBridge spaces={spaces} onOpenSpace={nav.navigateToSpace} />
       <DownloadToToastBridge spaces={spaces} />
       <WorkerToastBridge />
-      <JoinRequestToastBridge navigateToSpace={nav.navigateToSpace} />
+      <JoinRequestToastBridge navigateToSpace={nav.navigateToSpace} selfKey={profile?.personKey ?? null} openSpaceId={viewingSpace} />
       <BackupToastBridge onOpen={() => nav.setCurrentScreen('backup-settings')} />
       <RestoreToastBridge active={hold.active} />
       <div className="min-h-screen bg-surface">

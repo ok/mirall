@@ -87,6 +87,18 @@ export function useSpaces() {
     await refresh()
   }
 
+  // The roles read rides the members scope, which the worker pokes once the record has settled.
+  async function removeMember(spaceId: string, publicKey: string) {
+    await request('space:remove-member', { spaceId, publicKey })
+    await refresh()
+  }
+
+  // `owner: false` on one's own key is stepping down.
+  async function setMemberRole(spaceId: string, publicKey: string, owner: boolean) {
+    await request('space:set-member-role', { spaceId, publicKey, owner })
+    await refresh()
+  }
+
   async function updateSpace(spaceId: string, name: string, icon: string, downloadFolder?: string) {
     const space = await request('space:update', {
       spaceId,
@@ -103,5 +115,5 @@ export function useSpaces() {
     await refresh()
   }
 
-  return { spaces, loading, createSpace, joinSpace, createInvite, leaveSpace, updateSpace, toggleFavorite, approveMember, denyMember }
+  return { spaces, loading, createSpace, joinSpace, createInvite, leaveSpace, updateSpace, toggleFavorite, approveMember, denyMember, removeMember, setMemberRole }
 }

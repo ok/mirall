@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { useSpaces } from '../hooks/useSpaces.js'
 import { useHasVerticalOverflow } from '../hooks/useHasVerticalOverflow.js'
 import SpaceCard from '../components/cards/SpaceCard.js'
+import RemovedSpaceCard from '../components/cards/RemovedSpaceCard.js'
+import { useRemovedSpaces } from '../hooks/useRemovedSpaces.js'
 import Button from '../components/primitives/Button.js'
 import DocsCard from '../components/cards/DocsCard.js'
 import FavoritesEmptyState from '../components/space/FavoritesEmptyState.js'
@@ -27,6 +29,7 @@ export default function YourSpaces({ onSelectSpace, onShowCreate, onShowJoin }: 
   const { t } = useTranslation()
   const createControl = useHeldControl(!useRestoreHold().canWriteProfile)
   const { spaces, loading } = useSpaces()
+  const { removed } = useRemovedSpaces()
   const [filter, setFilter] = useState<'all' | 'favorites'>('all')
   const { ref: listRef, hasOverflow } = useHasVerticalOverflow<HTMLDivElement>()
 
@@ -49,6 +52,8 @@ export default function YourSpaces({ onSelectSpace, onShowCreate, onShowJoin }: 
   const filteredSpaces = filter === 'favorites'
     ? ordered.filter(s => s.favorite)
     : ordered
+  // A space the person was removed from has no favorite to be filtered by.
+  const removedShown = filter === 'all' ? removed : []
   const shortcuts = new Map(shortcutOrder(spaces).map((s, i) => [s.spaceId, spaceDigitAccelerator(i)]))
 
   return (
@@ -93,7 +98,7 @@ export default function YourSpaces({ onSelectSpace, onShowCreate, onShowJoin }: 
 
       <div
         ref={listRef}
-        role={filteredSpaces.length > 0 ? 'list' : undefined}
+        role={filteredSpaces.length + removedShown.length > 0 ? 'list' : undefined}
         onPointerEnter={() => setHovered(true)}
         onPointerLeave={() => setHovered(false)}
         onFocus={() => setFocused(true)}
@@ -102,7 +107,7 @@ export default function YourSpaces({ onSelectSpace, onShowCreate, onShowJoin }: 
       >
         {/* Gated on `loading`: an unsettled list has no spaces YET, which is not the same
             fact as an account with none — see spaceContentState.js. */}
-        {!loading && filteredSpaces.length === 0 && filter === 'all' && (
+        {!loading && filteredSpaces.length === 0 && removedShown.length === 0 && filter === 'all' && (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <h2 className="text-2xl font-headline font-bold text-accent mb-3">{t('spaces.emptyNoSpaces')}</h2>
             <p className="text-on-surface-variant max-w-md leading-relaxed">{t('spaces.emptyNoSpacesHint')}</p>
@@ -120,12 +125,18 @@ export default function YourSpaces({ onSelectSpace, onShowCreate, onShowJoin }: 
           </div>
         )}
         {!loading && filteredSpaces.length === 0 && filter === 'favorites' && <FavoritesEmptyState />}
+        {removedShown.map((notice) => (
+          <div role="listitem" key={notice.spaceId}>
+            <RemovedSpaceCard notice={notice} onClick={() => onSelectSpace(notice.spaceId)} />
+          </div>
+        ))}
         {filteredSpaces.map((space) => (
           <div role="listitem" key={space.spaceId}>
             <SpaceCard
               space={space}
               now={now}
               shortcut={shortcuts.get(space.spaceId)}
+              holdFaces={holding}
               onClick={() => onSelectSpace(space.spaceId)}
             />
           </div>

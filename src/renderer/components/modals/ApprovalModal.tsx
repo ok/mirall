@@ -74,7 +74,12 @@ export default function ApprovalModal({ isOpen, requests, busyKeys, onApproveMan
               label={t('space.selectNamed', { name: r.displayName })}
             />
             <Avatar src={r.avatar} displayName={r.displayName} size="md" />
-            <p className="flex-1 min-w-0 font-bold text-accent truncate">{r.displayName}</p>
+            <div className="flex-1 min-w-0">
+              <p className="font-bold text-accent truncate">{r.displayName}</p>
+              {r.removedBy && (
+                <p className="text-xs text-on-surface-variant">{t('space.removedRequester', { name: r.removedBy.displayName || t('member.unknown') })}</p>
+              )}
+            </div>
             <IconButton icon="close" disabled={busyKeys.has(r.publicKey) || held.held} onClick={() => onDeny(r.publicKey)} ariaLabel={t('member.denyNamed', { name: r.displayName })} iconClassName="text-secondary" />
           </li>
         ))}

@@ -69,7 +69,8 @@
     "activeLabel": "Activo {{when}}",
     "waitingCount_one": "{{count}} en espera",
     "waitingCount_other": "{{count}} en espera",
-    "waitingForApproval": "Esperando aprobación"
+    "waitingForApproval": "Esperando aprobación",
+    "removedPill": "Quitado"
   },
   "space": {
     "fallbackName": "Espacio",
@@ -120,6 +121,11 @@
     "waitingApproval": "Esperando acceso a {{name}}…",
     "waitingApprovalHint": "Un miembro de este espacio debe aprobarte. Puedes dejar esto abierto: entrarás automáticamente en cuanto alguien esté en línea.",
     "inviterUnverified": "Invitación de {{name}} · aún sin verificar",
+    "leaveOnlyOwner": "Eres el único propietario. Nombra primero a otro propietario.",
+    "removedTitle": "Te quitaron de {{name}}",
+    "removedBody": "{{by}} te quitó. Mirall ya no sincroniza este espacio. Los archivos que ya descargaste siguen en tu ordenador.",
+    "removedBodyUnnamed": "Un propietario te quitó. Mirall ya no sincroniza este espacio. Los archivos que ya descargaste siguen en tu ordenador.",
+    "removedRequester": "Quitado por {{name}}. Al aprobar, vuelve a entrar.",
     "waitingDocsTitle": "¿Por qué estoy esperando?",
     "waitingDocsBody": "Una invitación lleva la dirección del espacio, nunca su clave. Esa la entrega alguien que ya está dentro, así que un miembro tiene que estar en línea y accesible antes de que puedan dejarte entrar. La aprobación automática elimina la decisión, no la entrega.",
     "legacyBadge": "No compatible",
@@ -377,7 +383,8 @@
   },
   "spaceCard": {
     "openSpace": "Abrir {{name}}",
-    "openSpacePending": "Abrir {{name}}, esperando aprobación"
+    "openSpacePending": "Abrir {{name}}, esperando aprobación",
+    "openSpaceRemoved": "Abrir {{name}}, te quitaron de este espacio"
   },
   "member": {
     "online": "En línea",
@@ -396,7 +403,22 @@
     "open": "Abrir",
     "joinRequestToast": "{{name}} quiere unirse a {{space}}",
     "membershipGranted": "Ya estás dentro: te uniste a {{space}}",
-    "membershipDenied": "Tu solicitud para unirte a {{space}} fue rechazada"
+    "membershipDenied": "Tu solicitud para unirte a {{space}} fue rechazada",
+    "ownerPresence": "Propietario · {{presence}}",
+    "actionsFor": "Acciones para {{name}}",
+    "makeOwner": "Nombrar propietario",
+    "makeMember": "Convertir en miembro",
+    "removeFromSpace": "Quitar del espacio…",
+    "stepDown": "Dejar de ser propietario",
+    "hintLastOwner": "Un espacio necesita un propietario. Nombra primero a otro propietario.",
+    "hintSeniorRole": "{{name}} era propietario antes que tú. Solo {{name}} puede cambiar esto.",
+    "hintSeniorRemove": "{{name}} era propietario antes que tú.",
+    "nowOwner": "{{name}} es ahora propietario de «{{space}}».",
+    "nowMember": "{{name}} es ahora miembro de «{{space}}».",
+    "wasRemoved": "{{name}} fue quitado de «{{space}}».",
+    "steppedDown": "Ahora eres miembro de «{{space}}».",
+    "removedYou": "Te quitaron de «{{space}}».",
+    "removedBy": "{{by}} quitó a {{name}} de «{{space}}»."
   },
   "createSpace": {
     "titleNew": "Crear un nuevo espacio",
@@ -437,6 +459,22 @@
     "body": "Dejarás de sincronizarte con los miembros de este espacio. Otros miembros podrán seguir compartiendo archivos entre sí.",
     "leaveAction": "Salir del espacio",
     "leaving": "Saliendo…"
+  },
+  "removeMember": {
+    "titleConfirm": "¿Quitar a «{{name}}»?",
+    "body": "{{name}} ya no recibirá nada de lo que se comparta en «{{space}}» y solo podrá volver cuando un propietario lo admita de nuevo.",
+    "noteTitle": "Lo que quitar no hace",
+    "note": "{{name}} conserva los archivos que ya están en su ordenador.",
+    "olderVersions_one": "{{count}} de {{total}} miembros usa una versión anterior de Mirall. Hasta que actualice, sigue viendo a {{name}} como miembro, y {{name}} aún podría descargar lo que comparta.",
+    "olderVersions_other": "{{count}} de {{total}} miembros usan una versión anterior de Mirall. Hasta que actualicen, siguen viendo a {{name}} como miembro, y {{name}} aún podría descargar lo que compartan.",
+    "action": "Quitar",
+    "removing": "Quitando…"
+  },
+  "stepDownOwner": {
+    "title": "¿Dejar de ser propietario?",
+    "body": "Sigues siendo miembro de «{{space}}». Solo otro propietario puede nombrarte propietario de nuevo.",
+    "action": "Dejar el rol",
+    "stepping": "En curso…"
   },
   "removeFile": {
     "titleConfirm": "¿Eliminar «{{name}}»?",
@@ -868,8 +906,8 @@
     "sectionSharedWithYou": "Compartido contigo",
     "sectionYourShares": "Tus archivos compartidos",
     "sectionYourDownloads": "Tus descargas",
-    "eventJoinRequests": "Solicitudes de acceso",
-    "eventJoinRequestsDesc": "Alguien pide unirse a uno de tus espacios, o tu propia solicitud recibe respuesta.",
+    "eventJoinRequests": "Miembros y solicitudes de acceso",
+    "eventJoinRequestsDesc": "Alguien pide unirse a uno de tus espacios, tu propia solicitud recibe respuesta, o un propietario te quita de un espacio.",
     "eventPresence": "Cambios de estado en línea",
     "eventPresenceDesc": "Un miembro vuelve a estar en línea, o lleva unos minutos ausente.",
     "eventNewShares": "Archivos compartidos nuevos",
@@ -891,6 +929,7 @@
     "membershipGrantedTitle": "Ya estás dentro",
     "membershipGrantedBody": "Te uniste a {{space}}",
     "membershipDeniedTitle": "Solicitud rechazada",
+    "membershipRemovedTitle": "Quitado de un espacio",
     "sharedFileBody": "compartió {{file}} en {{space}}",
     "sharedFolderBody": "compartió la carpeta {{folder}} en {{space}}",
     "sharedManyBody_one": "compartió {{count}} elemento en {{space}}",

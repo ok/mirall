@@ -16,6 +16,8 @@ interface SpaceHeaderActionsProps {
   onLeave: () => void
   // While a restore is being confirmed, inviting and leaving wait (both write the profile).
   writeHeld?: boolean
+  // The viewer is the space's only owner and others are in it: someone else is made an owner first.
+  leaveBlocked?: boolean
 }
 
 function SpaceHeaderActions({
@@ -29,6 +31,7 @@ function SpaceHeaderActions({
   onManageStorage,
   onLeave,
   writeHeld = false,
+  leaveBlocked = false,
 }: SpaceHeaderActionsProps) {
   const { t } = useTranslation()
   const held = useHeldControl(writeHeld)
@@ -74,8 +77,9 @@ function SpaceHeaderActions({
             label: t('space.leave'),
             icon: 'logout',
             variant: 'danger',
-            disabled: writeHeld,
+            disabled: writeHeld || leaveBlocked,
             hint: writeHeld ? held.reason : undefined,
+            description: leaveBlocked && !writeHeld ? t('space.leaveOnlyOwner') : undefined,
             onAction: onLeave,
           },
         ]}

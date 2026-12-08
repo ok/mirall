@@ -4,6 +4,7 @@
 import { useMemo } from 'react'
 import { useQuery } from '../store/useQuery.js'
 import { membersScopes } from './useSpaceMembers.js'
+import { orderMembers } from '../model/member-order.js'
 import type { JoinRequest, SpaceMember } from '../types/types.js'
 import type { MemberReach } from '../../shared/contract/member-reach.js'
 
@@ -29,14 +30,24 @@ export function useMembers(spaceId: string) {
   // a presence transition does, so one invalidation refreshes both facts together.
   const { data: reach } = useQuery('members:reach', params, scopes, enabled)
   const { data: requests } = useQuery('space:pending-requests', params, joinScopes, enabled)
+  // The same entry useMemberRoles reads; here it only decides who is listed first.
+  const { data: roles } = useQuery('space:member-roles', params, scopes, enabled)
 
   const list = useMemo(() => {
     const keys = new Set(online ?? NO_KEYS)
     const paths = reach?.members ?? NO_REACH
-    return (members ?? NO_MEMBERS)
-      .map((m) => ({ ...m, online: keys.has(m.publicKey), reach: paths[m.publicKey] ?? null }))
-      .sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0))
-  }, [members, online, reach])
+    const owners = (roles?.members ?? []).filter((r) => r.role === 'owner').map((r) => r.publicKey)
+    const list = (members ?? NO_MEMBERS).map((m) => ({ ...m, online: keys.has(m.publicKey), reach: paths[m.publicKey] ?? null }))
+    return orderMembers(list, { online: keys, owners })
+  }, [members, online, reach, roles])
 
-  return { members: spaceId ? list : NO_MEMBERS, requests: requests ?? NO_REQUESTS }
+  // The worker names a remover from its records of other people, which do not hold this device's
+  // own person: the roster does, so an owner who removed someone reads their own name here.
+  const asked = useMemo(() => (requests ?? NO_REQUESTS).map((r) => {
+    if (!r.removedBy || r.removedBy.displayName) return r
+    const by = r.removedBy.publicKey
+    return { ...r, removedBy: { publicKey: by, displayName: members?.find((m) => m.publicKey === by)?.displayName ?? null } }
+  }), [requests, members])
+
+  return { members: spaceId ? list : NO_MEMBERS, requests: asked }
 }

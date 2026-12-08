@@ -178,6 +178,18 @@ function startMembership(deps: DispatcherDeps, t: Translate): () => void {
         payload: { kind: 'membership-denied' },
       })
     }),
+    // Twice per removal, before and after the space is taken down; the name is only there the
+    // first time, and the id keeps a repeat to one alert.
+    subscribe<SpaceMessage>('event:membership-removed', (msg) => {
+      const space = deps.getSpaceName(msg.spaceId)
+      if (!getPrefs().events.joinRequests || !space) return
+      show({
+        id: `membership-removed:${msg.spaceId}`,
+        title: t('notifications.membershipRemovedTitle'),
+        body: t('member.removedYou', { space }),
+        payload: { kind: 'membership-removed', spaceId: msg.spaceId },
+      })
+    }),
   ]
   return () => {
     unsubs.forEach((u) => u())

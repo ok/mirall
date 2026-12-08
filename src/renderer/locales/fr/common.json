@@ -69,7 +69,8 @@
     "activeLabel": "Actif {{when}}",
     "waitingCount_one": "{{count}} en attente",
     "waitingCount_other": "{{count}} en attente",
-    "waitingForApproval": "En attente d'approbation"
+    "waitingForApproval": "En attente d'approbation",
+    "removedPill": "Retiré"
   },
   "space": {
     "fallbackName": "Espace",
@@ -120,6 +121,11 @@
     "waitingApproval": "En attente d'accès à {{name}}…",
     "waitingApprovalHint": "Un membre de cet espace doit vous approuver. Vous pouvez laisser cette fenêtre ouverte : vous serez admis automatiquement dès que quelqu'un sera en ligne.",
     "inviterUnverified": "Invitation de {{name}} · pas encore vérifiée",
+    "leaveOnlyOwner": "Vous êtes le seul propriétaire. Nommez d'abord un autre propriétaire.",
+    "removedTitle": "Vous avez été retiré de {{name}}",
+    "removedBody": "{{by}} vous a retiré. Mirall ne synchronise plus cet espace. Les fichiers déjà téléchargés restent sur votre ordinateur.",
+    "removedBodyUnnamed": "Un propriétaire vous a retiré. Mirall ne synchronise plus cet espace. Les fichiers déjà téléchargés restent sur votre ordinateur.",
+    "removedRequester": "Retiré par {{name}}. L'approuver le laisse revenir.",
     "waitingDocsTitle": "Pourquoi cette attente ?",
     "waitingDocsBody": "Une invitation contient l'adresse de l'espace, jamais sa clé. C'est un appareil déjà membre qui la transmet : un membre doit donc être en ligne et joignable avant que vous puissiez entrer. L'approbation automatique supprime la décision, pas la transmission.",
     "legacyBadge": "Non pris en charge",
@@ -377,7 +383,8 @@
   },
   "spaceCard": {
     "openSpace": "Ouvrir {{name}}",
-    "openSpacePending": "Ouvrir {{name}}, en attente d'approbation"
+    "openSpacePending": "Ouvrir {{name}}, en attente d'approbation",
+    "openSpaceRemoved": "Ouvrir {{name}}, vous avez été retiré de cet espace"
   },
   "member": {
     "online": "En ligne",
@@ -396,7 +403,22 @@
     "open": "Ouvrir",
     "joinRequestToast": "{{name}} souhaite rejoindre {{space}}",
     "membershipGranted": "Vous y êtes — vous avez rejoint {{space}}",
-    "membershipDenied": "Votre demande pour rejoindre {{space}} a été refusée"
+    "membershipDenied": "Votre demande pour rejoindre {{space}} a été refusée",
+    "ownerPresence": "Propriétaire · {{presence}}",
+    "actionsFor": "Actions pour {{name}}",
+    "makeOwner": "Nommer propriétaire",
+    "makeMember": "Rendre membre",
+    "removeFromSpace": "Retirer de l'espace…",
+    "stepDown": "Renoncer au rôle de propriétaire",
+    "hintLastOwner": "Un espace a besoin d'un propriétaire. Nommez d'abord un autre propriétaire.",
+    "hintSeniorRole": "{{name}} était propriétaire avant vous. Seul {{name}} peut changer cela.",
+    "hintSeniorRemove": "{{name}} était propriétaire avant vous.",
+    "nowOwner": "{{name}} est maintenant propriétaire de « {{space}} ».",
+    "nowMember": "{{name}} est maintenant membre de « {{space}} ».",
+    "wasRemoved": "{{name}} a été retiré de « {{space}} ».",
+    "steppedDown": "Vous êtes maintenant membre de « {{space}} ».",
+    "removedYou": "Vous avez été retiré de « {{space}} ».",
+    "removedBy": "{{by}} a retiré {{name}} de « {{space}} »."
   },
   "createSpace": {
     "titleNew": "Créer un nouvel espace",
@@ -437,6 +459,22 @@
     "body": "Vous cesserez de vous synchroniser avec les membres de cet espace. Les autres membres pourront toujours partager des fichiers entre eux.",
     "leaveAction": "Quitter l'espace",
     "leaving": "Sortie en cours…"
+  },
+  "removeMember": {
+    "titleConfirm": "Retirer « {{name}} » ?",
+    "body": "{{name}} ne recevra plus rien de ce qui est partagé dans « {{space}} » et ne pourra revenir que si un propriétaire l'accepte à nouveau.",
+    "noteTitle": "Ce que le retrait ne fait pas",
+    "note": "{{name}} garde les fichiers déjà présents sur son ordinateur.",
+    "olderVersions_one": "{{count}} membre sur {{total}} utilise une ancienne version de Mirall. Tant qu'il n'a pas mis à jour, il voit encore {{name}} comme membre, et {{name}} pourrait encore télécharger ce qu'il partage.",
+    "olderVersions_other": "{{count}} membres sur {{total}} utilisent une ancienne version de Mirall. Tant qu'ils n'ont pas mis à jour, ils voient encore {{name}} comme membre, et {{name}} pourrait encore télécharger ce qu'ils partagent.",
+    "action": "Retirer",
+    "removing": "Retrait en cours…"
+  },
+  "stepDownOwner": {
+    "title": "Renoncer au rôle de propriétaire ?",
+    "body": "Vous restez membre de « {{space}} ». Seul un autre propriétaire peut vous nommer à nouveau propriétaire.",
+    "action": "Renoncer",
+    "stepping": "En cours…"
   },
   "removeFile": {
     "titleConfirm": "Supprimer « {{name}} » ?",
@@ -868,8 +906,8 @@
     "sectionSharedWithYou": "Partagé avec vous",
     "sectionYourShares": "Vos fichiers partagés",
     "sectionYourDownloads": "Vos téléchargements",
-    "eventJoinRequests": "Demandes d'adhésion",
-    "eventJoinRequestsDesc": "Quelqu'un demande à rejoindre l'un de vos espaces, ou votre propre demande reçoit une réponse.",
+    "eventJoinRequests": "Membres et demandes d'adhésion",
+    "eventJoinRequestsDesc": "Quelqu'un demande à rejoindre l'un de vos espaces, votre propre demande reçoit une réponse, ou un propriétaire vous retire d'un espace.",
     "eventPresence": "Changement de statut en ligne",
     "eventPresenceDesc": "Un membre est de retour en ligne, ou absent depuis quelques minutes.",
     "eventNewShares": "Nouveaux fichiers partagés",
@@ -891,6 +929,7 @@
     "membershipGrantedTitle": "Vous y êtes",
     "membershipGrantedBody": "Vous avez rejoint {{space}}",
     "membershipDeniedTitle": "Demande refusée",
+    "membershipRemovedTitle": "Retiré d'un espace",
     "sharedFileBody": "a partagé {{file}} dans {{space}}",
     "sharedFolderBody": "a partagé le dossier {{folder}} dans {{space}}",
     "sharedManyBody_one": "a partagé {{count}} élément dans {{space}}",
