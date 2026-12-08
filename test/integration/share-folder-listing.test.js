@@ -258,6 +258,23 @@ test('a mirror counts the files it verified at their current content, and a limi
   t.alike(numbers.folders.map((f) => [f.path, f.onDevice]), [['Docs', 1], ['media', 1]])
 })
 
+// REGRESSION (FIX-PAUSED-MIRROR-COUNT): a paused mirror counted nothing as on this device, since
+// the count fell back to download records a mirror never writes. Pausing does not remove a file.
+test('REGRESSION (FIX-PAUSED-MIRROR-COUNT): a paused mirror still counts the files it verified', async (t) => {
+  await freshPeer(t)
+  const space = await createSpace('Aurora')
+  const B = await makePeer(t)
+  for (const relPath of PATHS) await B.bee.put('file/' + SHARE_ID + '/' + relPath, { size: 10, mtime: 1, contentHash: 'h'.repeat(64) })
+  replicate(getStore(), B.store, t)
+  t.ok(await waitFor(async () => (await collectPeerShare(B.key, SHARE_ID)).total === PATHS.length), 'the peer catalog replicated')
+  const share = { id: SHARE_ID, name: 'Folder', owner: 'b'.repeat(64), catalogKey: B.key }
+  await markVerified(space.spaceId, SHARE_ID + '|Docs/one.pdf', 'h'.repeat(64))
+  await markVerified(space.spaceId, SHARE_ID + '|media/clip 2.mov', 'h'.repeat(64))
+  const deps = { ...spyDeps([]), getForeignMount: async () => ({ enabled: false, mountPath: '/nowhere', spaceId: space.spaceId, shareId: SHARE_ID }) }
+  const numbers = await listShareFolder(space.spaceId, share, overlayBackend, { limit: 0 }, deps)
+  t.alike([numbers.total, numbers.onDevice, numbers.onDeviceBytes], [PATHS.length, 2, 20])
+})
+
 async function peerShare(t, entryOf = () => ({ size: 10, mtime: 1, contentHash: 'h'.repeat(64) })) {
   await freshPeer(t)
   const space = await createSpace('Aurora')

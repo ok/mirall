@@ -62,6 +62,8 @@ changes do not appear here.
 - **A file that could not be added no longer stays listed as being added.**
   When reading it stopped, for example on a network drive that went away,
   the error was shown but the row stayed until Mirall was restarted.
+- **A paused mirrored folder shows the files it already holds.** While it
+  was paused, the folder said that none of its files were on this device.
 
 ## v1.14.1
 

@@ -370,7 +370,8 @@ export async function listShareFolder(spaceId, share, backend, { dir = '', offse
   const isOwn = share.owner === deps.getLocalPublicKeyHex()
   const { ownerOnline, ownedMount, foreignMount, pending } = await loadListingContext(spaceId, share, isOwn, deps)
   const mirrored = !!foreignMount && foreignMount.enabled
-  const { summary, complete: summarised, version } = await folderSummaryFor({ spaceId, share, isOwn, mirrored, backend, filter, signal, deps })
+  // A paused mirror fetches nothing and still holds what it verified: pausing removes no file.
+  const { summary, complete: summarised, version } = await folderSummaryFor({ spaceId, share, isOwn, mirrored: !!foreignMount, backend, filter, signal, deps })
   const root = /** @type {FolderRecord} */ (summary.dirs.get(''))
   const totals = { total: root.fileCount, totalBytes: root.totalBytes, onDevice: root.onDevice, onDeviceBytes: root.onDeviceBytes }
   // A folder the summary does not hold has nothing the filter keeps, or is gone.
