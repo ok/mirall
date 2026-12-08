@@ -51,7 +51,7 @@ import { foldRoles, forkMatches, inGap, sameJoining, validCut } from './roles.js
  *   vouched for this one before that peer's own record is readable.
  *   `removals` names, per removed peer, who removed them and every removal a readmission must lift;
  *   `lifted` the removals a readmission did lift, per peer.
- * @returns {{ members: Set<string>, authorized: Set<string>, approved: Set<string>, vouchedJoinings: Map<string, Set<string | null>>, owners: Set<string>, removed: Set<string>, removals: Map<string, { by: string, standing: { by: string, seq: number | null }[] }>, roleBy: Map<string, string>, cuts: Map<string, { all?: import('./roles.js').Cut, owner?: import('./roles.js').Cut }>, authors: Set<string> }}
+ * @returns {{ members: Set<string>, authorized: Set<string>, approved: Set<string>, vouchedJoinings: Map<string, Set<string | null>>, owners: Set<string>, removed: Set<string>, removals: Map<string, { by: string, standing: { by: string, seq: number | null, cut: import('./roles.js').Cut }[] }>, roleBy: Map<string, string>, cuts: Map<string, { all?: import('./roles.js').Cut, owner?: import('./roles.js').Cut }>, authors: Set<string> }}
  */
 export function foldMembership(records, creatorKey) {
   const norm = new Map()
@@ -62,10 +62,10 @@ export function foldMembership(records, creatorKey) {
   if (!owners.size && norm.has(creatorKey)) {
     ({ roles, tree, members, owners } = settle(norm, creatorKey, distances(norm, creatorKey, members, roles)))
   }
-  const { authorized, approved, vouchedJoinings } = tree
+  const { authorized, approved, vouchedJoinings, outJoinings } = tree
 
   const removals = new Map()
-  for (const [key, { by, standing }] of roles.removed) removals.set(key, { by, standing: standing.map((s) => ({ by: s.by, seq: s.seq })) })
+  for (const [key, { by, standing }] of roles.removed) removals.set(key, { by, standing: standing.map((s) => ({ by: s.by, seq: s.seq, cut: s.cut })) })
   // The removals a standing readmission lifted, per member: what a member who came back is no
   // longer bound by, whoever tells them of it.
   const lifted = new Map()
@@ -73,7 +73,7 @@ export function foldMembership(records, creatorKey) {
     const [target, by, seq] = key.split('/')
     lifted.set(target, [...(lifted.get(target) || []), { by, seq: Number(seq) }])
   }
-  return { members, authorized, approved, vouchedJoinings, owners, removed: new Set(roles.removed.keys()), removals, lifted, roleBy: roles.roleBy, steppedDown: roles.steppedDown, cuts: roles.cuts, authors: roles.authors }
+  return { members, authorized, approved, vouchedJoinings, outJoinings, owners, removed: new Set(roles.removed.keys()), removals, lifted, roleBy: roles.roleBy, steppedDown: roles.steppedDown, cuts: roles.cuts, authors: roles.authors }
 }
 
 function settle(norm, creatorKey, standIns) {
@@ -122,6 +122,9 @@ function reach(norm, creatorKey, { removed, gaps }) {
   const admitted = new Set()
   const approved = new Set()
   const vouchedJoinings = new Map()
+  // The joinings a removed peer was vouched for: a request of theirs that names another is one to
+  // come back, whatever the clocks of the devices that carried it say.
+  const outJoinings = new Map()
   const pending = []
   if (creatorKey) { authorized.add(creatorKey); admitted.add(creatorKey); pending.push(creatorKey) }
   while (pending.length) {
@@ -132,11 +135,10 @@ function reach(norm, creatorKey, { removed, gaps }) {
     for (const j of rec.approvals) {
       if (!vouchStands(rec, j, standing)) continue
       const named = rec.approvalJoinings?.get(j) ?? null
-      if (!removed.has(j)) {
-        approved.add(j)
-        if (!vouchedJoinings.has(j)) vouchedJoinings.set(j, new Set())
-        vouchedJoinings.get(j).add(named)
-      }
+      const joinings = removed.has(j) ? outJoinings : vouchedJoinings
+      if (!removed.has(j)) approved.add(j)
+      if (!joinings.has(j)) joinings.set(j, new Set())
+      joinings.get(j).add(named)
       const admits = !admitted.has(j) && sameJoining(named, norm.get(j)?.joining)
       if (authorized.has(j) && !admits) continue
       authorized.add(j)
@@ -144,7 +146,7 @@ function reach(norm, creatorKey, { removed, gaps }) {
       pending.push(j)
     }
   }
-  return { authorized, admitted, approved, vouchedJoinings }
+  return { authorized, admitted, approved, vouchedJoinings, outJoinings }
 }
 
 function normalizeRecord(rec) {
@@ -194,7 +196,8 @@ const MAX_LIFTS = 16
 function readmissionStatement(raw) {
   const resume = validCut(raw?.resume)
   if (!resume || !Array.isArray(raw.lifts)) return null
-  const lifts = raw.lifts.slice(0, MAX_LIFTS).filter((l) => isPersonKey(l?.by) && Number.isInteger(l.seq)).map((l) => ({ by: l.by, seq: l.seq }))
+  const lifts = raw.lifts.slice(0, MAX_LIFTS).filter((l) => isPersonKey(l?.by) && Number.isInteger(l.seq))
+    .map((l) => ({ by: l.by, seq: l.seq, cut: validCut(l.cut), resume: validCut(l.resume) }))
   return lifts.length ? { seq: seqOf(raw), lifts, resume } : null
 }
 
@@ -314,7 +317,7 @@ export function foldPendingSet({ requests, denied, members, approved, lefts }) {
     if (leaveTs != null && meta.ts <= leaveTs) continue
     const deniedTs = tombstones.get(j)
     if (deniedTs != null && deniedTs >= meta.ts) continue
-    out.set(j, { displayName: meta.displayName || UNKNOWN_DISPLAY_NAME, avatar: meta.avatar ?? null, ts: meta.ts })
+    out.set(j, { displayName: meta.displayName || UNKNOWN_DISPLAY_NAME, avatar: meta.avatar ?? null, ts: meta.ts, joining: meta.joining ?? null })
   }
   return out
 }

@@ -16,7 +16,7 @@ import { recordResolved } from '../audit/audit-log.js'
 import { TARGET_KIND } from '../contract/audit-kinds.js'
 import { systemActor, spaceRef, targetRef } from '../audit/audit-record.js'
 import { verifiedMembersOf, rosterEntryOf } from './membership/read.js'
-import { allLifted } from './membership/removal-notice.js'
+import { allLifted, asksToComeBack, keptThroughUnread } from './membership/removal-notice.js'
 
 // Set by the worker. A hook, not an import: the overlay reaches back into spaces/ for the
 // membership gate, so importing it here would close the cycle.
@@ -163,8 +163,8 @@ export async function openMemberView(spaceId) {
       creatorKey: space.creatorKey,
       selfKey: getLocalPublicKeyHex(),
       onMembers: ({ members, considered, approved, vouchedJoinings, requests, denied, memberTs, inactive, unread, departedTs, ...folded }) => {
-        const roles = withLocalLifts(entry, folded)
         entry.unread = unread || new Set()
+        const roles = keptThroughUnread({ roles: withLocalLifts(entry, folded), unread: entry.unread, applied: entry.removalsApplied, before: entry.roles?.removals })
         entry.vouchedJoinings = vouchedJoinings || null
         noteRoles(spaceId, entry, roles)
         applyRemovals(spaceId, entry, roles)
@@ -215,7 +215,7 @@ function noteOwnRemoval(spaceId, entry, roles) {
   const self = getLocalPublicKeyHex()
   if (!roles.removed?.has(self) || entry.unread.size) return
   const held = roles.removals?.get(self)
-  deps.selfRemoved(spaceId, { by: held?.by ?? null, removals: held?.standing ?? [], roles })
+  deps.selfRemoved(spaceId, { by: held?.by ?? null, removals: namedStanding(held), roles })
 }
 
 export function closeMemberView(spaceId) {
@@ -469,11 +469,16 @@ export function isRemoved(spaceId, key) {
   return entry.roles?.removed ? entry.roles.removed.has(key) : entry.removalsApplied.has(key)
 }
 
+// A removal is named to others by its author and its place in that author's log, and no more.
+function namedStanding(held) {
+  return (held?.standing ?? []).map(({ by, seq }) => ({ by, seq }))
+}
+
 // Who removed `key`, and every removal of theirs that stands: what a refused peer is told, and what
 // a readmission has to lift. Null and none when the fold has not said.
 export function removalOf(spaceId, key) {
   const held = views.get(spaceId)?.roles?.removals?.get(key)
-  return { by: held?.by ?? null, removals: held?.standing ?? [] }
+  return { by: held?.by ?? null, removals: namedStanding(held) }
 }
 
 // When this device first applied the removal of `key`, or null.
@@ -547,14 +552,14 @@ function noteRoles(spaceId, entry, roles) {
     + '|' + [...(roles.steppedDown || [])].map(([k, seq]) => k + ':' + seq).sort().join(',')
   entry.roles = roles
   if (sig === entry.rolesSig) return
-  const first = entry.rolesSig === undefined
+  // The first fold counts as a change: a screen that asked before it got no roles at all.
   entry.rolesSig = sig
-  if (!first) deps.emitRolesUpdated(spaceId)
+  deps.emitRolesUpdated(spaceId)
 }
 
 // The owners, removals and seniority the last fold settled, for whoever asks what an owner may do.
 // Null until a view has folded once. `members` is the fold's own set, this device included.
-/** @param {string} spaceId @returns {import('./membership/owner-actions.js').Standing & { removed: Set<string>, removals: Map<string, { by: string, standing: { by: string, seq: number | null }[] }>, enforcing: Set<string>, joinings: Map<string, string | null> } | null} */
+/** @param {string} spaceId @returns {import('./membership/owner-actions.js').Standing & { removed: Set<string>, removals: Map<string, { by: string, standing: { by: string, seq: number | null, cut?: { length: number, fork: number | null } | null }[] }>, enforcing: Set<string>, joinings: Map<string, string | null> } | null} */
 export function roleStanding(spaceId) {
   const entry = views.get(spaceId)
   const roles = entry?.roles
@@ -731,10 +736,10 @@ function clearResolvedRequests(spaceId, { members, approved, lefts, denied }) {
 function reconcilePending(spaceId, entry, { requests, denied, members, approved, lefts }) {
   const pending = foldPendingSet({ requests, denied, members, approved, lefts })
   // A removed peer's request to come back is an owner's to answer, so only an owner is shown it,
-  // and only one heard after the removal was applied here: an older receipt is from its first joining.
+  // and only one made since the removal: an older receipt is from the joining they were removed from.
   for (const [k, meta] of [...pending]) {
     if (!isRemoved(spaceId, k)) continue
-    if (!selfIsOwner(entry) || meta.ts <= (entry.removalsApplied.get(k) ?? Infinity)) pending.delete(k)
+    if (!selfIsOwner(entry) || !asksToComeBack(meta, entry.roles?.outJoinings?.get(k), entry.removalsApplied.get(k))) pending.delete(k)
   }
 
   // Retain the fold's approval receipts and denial tombstones on the live entry: the

@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { MAX_NAMED_REMOVALS, allLifted, namedRemovals, removalStands } from '../../src/shared/spaces/membership/removal-notice.js'
+import { MAX_NAMED_REMOVALS, allLifted, asksToComeBack, keptThroughUnread, namedRemovals, removalStands } from '../../src/shared/spaces/membership/removal-notice.js'
 
 const key = (c) => c.repeat(64)
 const SELF = key('a')
@@ -58,4 +58,50 @@ test('our own records outweigh the word of a member that is behind', (t) => {
     named, liftedOver: [], by: OTHER, selfKey: SELF,
     owners: new Set([OTHER]), removed: new Set(), seniority: [SELF, OTHER],
   }), 'seniority protects owners only')
+})
+
+// REGRESSION (FIX-5: any member's notice took the space off the creator's device)
+test('a creator who has not stepped down believes no removal, whoever is named', (t) => {
+  const facts = { named: [], liftedOver: [], by: OTHER, selfKey: SELF, creatorKey: SELF }
+  t.absent(removalStands(facts), 'a key our records do not know as an owner')
+  t.absent(removalStands({ ...facts, by: OWNER, owners: new Set([SELF, OWNER]), seniority: [SELF, OWNER] }))
+  t.absent(removalStands({ ...facts, steppedDown: new Map() }))
+  t.ok(removalStands({ ...facts, steppedDown: new Map([[SELF, 7]]) }), 'having stepped down, they are a member like any other')
+  t.ok(removalStands({ ...facts, creatorKey: OWNER }), 'and the rule is the creator\'s alone')
+})
+
+// REGRESSION (FIX-6: an owner who learned of a removal late never saw the request to come back)
+test('a request that names a joining nobody vouched for asks to come back, whatever the clocks say', (t) => {
+  const J1 = '1'.repeat(64)
+  const J2 = '2'.repeat(64)
+  const vouched = new Set([J1])
+  t.ok(asksToComeBack({ joining: J2, ts: 100 }, vouched, 500), 'carried before this device applied the removal')
+  t.absent(asksToComeBack({ joining: J1, ts: 900 }, vouched, 500), 'the receipt of the joining they were removed from')
+})
+
+test('with no joining to go by, a request counts when heard after the removal was applied here', (t) => {
+  const J = '1'.repeat(64)
+  t.ok(asksToComeBack({ joining: null, ts: 600 }, new Set([J]), 500))
+  t.absent(asksToComeBack({ joining: null, ts: 400 }, new Set([J]), 500))
+  t.absent(asksToComeBack({ joining: J, ts: 400 }, new Set([null]), 500), 'a vouch that names no joining stands for any')
+  t.ok(asksToComeBack({ joining: J, ts: 600 }, null, 500), 'nobody\'s vouch is known')
+  t.absent(asksToComeBack({ joining: J, ts: 600 }, null, null), 'a removal not applied here yet')
+})
+
+// REGRESSION (FIX-7: one fold that could not read the remover's record let the removed peer back in)
+test('an applied removal stands through a fold that could not read the owner who made it', (t) => {
+  const X = 'e'.repeat(64)
+  const held = { by: OWNER, standing: [{ by: OWNER, seq: 4 }] }
+  const before = new Map([[X, held]])
+  const applied = new Map([[X, 1000]])
+  const bare = { removed: new Set(), removals: new Map(), owners: new Set([SELF]) }
+
+  const kept = keptThroughUnread({ roles: bare, unread: new Set([OWNER]), applied, before })
+  t.ok(kept.removed.has(X))
+  t.alike(kept.removals.get(X), held, 'and is still named as that owner\'s')
+  t.is(kept.owners, bare.owners, 'nothing else of the fold is touched')
+
+  t.is(keptThroughUnread({ roles: bare, unread: new Set(), applied, before }), bare, 'a fold that read everything is believed')
+  t.is(keptThroughUnread({ roles: bare, unread: new Set([OTHER]), applied, before }), bare, 'so is one that read the owner who made it')
+  t.ok(keptThroughUnread({ roles: bare, unread: new Set([OTHER]), applied, before: null }).removed.has(X), 'before any fold named who made it, any unread record keeps it')
 })

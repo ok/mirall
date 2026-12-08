@@ -25,7 +25,7 @@ import { reconcileAssertedRoot } from '../../shared/spaces/creator-root.js'
 import { classifyInvite } from '../../shared/spaces/invites.js'
 import { applyLocalApproval, applyLocalDenial, applyLocalReadmission, closeMemberView, dropTombstone, isApprovedJoiner, isDeniedJoiner, isLeft, isRemoved, keepVouchOnJoining, liftedRemovalsOf, openMemberView, recomputeMemberView, removalAppliedAt, removalOf, roleStanding } from '../../shared/spaces/member-registry.js'
 import { BLOCK, leaveBlock, removalBlock, roleChangeBlock } from '../../shared/spaces/membership/owner-actions.js'
-import { namedRemovals } from '../../shared/spaces/membership/removal-notice.js'
+import { MAX_NAMED_REMOVALS, namedRemovals } from '../../shared/spaces/membership/removal-notice.js'
 import { isParticipationId } from '../../shared/spaces/participation.js'
 import { ASK_PEERS, cancelVerdict, denierVerdict, denyVerdict, granterVerdict, knockSettledByRecords, knockInviteVerdict } from '../../shared/spaces/knock-policy.js'
 import { approvalPath, foldHoldsMember } from '../../shared/spaces/member-view.js'
@@ -578,8 +578,8 @@ async function resolveJoinRequest(space, joinerKey, outcome, heard = undefined) 
 async function readmit(spaceId, memberKey) {
   const standing = settledRoles(spaceId)
   if (!standing.owners.has(requireLocalPublicKeyHex())) refuseIfBlocked({ block: BLOCK.NOT_OWNER })
-  const lifts = namedRemovals(standing.removals.get(memberKey)?.standing)
-  await markReadmission(spaceId, memberKey, { lifts, resume: await peerBeeCut(memberKey) })
+  const fresh = (standing.removals.get(memberKey)?.standing ?? []).flatMap(({ by, seq, cut }) => (typeof seq === 'number' ? [{ by, seq, cut }] : [])).slice(0, MAX_NAMED_REMOVALS)
+  const lifts = namedRemovals((await markReadmission(spaceId, memberKey, { lifts: fresh, resume: await peerBeeCut(memberKey) })).map(({ by, seq }) => ({ by, seq })))
   applyLocalReadmission(spaceId, memberKey, lifts)
   return lifts
 }

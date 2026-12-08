@@ -128,3 +128,41 @@ test('a member removed while offline is told on return, and it holds across rest
   await B3.request('space:dismiss-removed', { spaceId })
   t.alike(await B3.request('spaces:removed'), [], 'once seen, it is gone')
 })
+
+// REGRESSION (FIX-3: a member removed twice could not be let back in by the same owner)
+test('a member removed by one owner, let back in, and removed by the other comes back again', { timeout: scaled(600000) }, async (t) => {
+  const { A, B, C, spaceId, invite, bKey, cKey } = await trio(t)
+  const owners = (n) => (r) => r?.members.filter((m) => m.role === 'owner').length === n
+  const out = async () => {
+    for (const peer of [A, C]) await peer.until('space:members', { spaceId }, without(bKey), { ms: 60000 })
+    await B.until('spaces:list', {}, (spaces) => !listsSpace(spaceId)(spaces), { ms: 60000 })
+  }
+  const backBy = async (owner) => {
+    const asked = owner.waitFor('event:member-join-request', (m) => m.spaceId === spaceId && m.publicKey === bKey, 60000)
+    await B.request('space:join', { inviteCode: invite })
+    await asked
+    const granted = B.waitFor('event:membership-granted', (m) => m.spaceId === spaceId, 120000)
+    await owner.request('space:approve-member', { spaceId, publicKey: bKey })
+    await granted
+    for (const peer of [A, B, C]) await peer.until('space:member-roles', { spaceId }, (r) => r?.members.length === 3, { ms: 90000 })
+  }
+
+  await A.request('space:set-member-role', { spaceId, publicKey: cKey, owner: true })
+  for (const peer of [A, C]) await peer.until('space:member-roles', { spaceId }, owners(2), { ms: 60000 })
+
+  await C.request('space:remove-member', { spaceId, publicKey: bKey })
+  await out()
+  await backBy(A)
+  t.pass('Carol removed Bob and Alice let him back in')
+
+  await A.request('space:remove-member', { spaceId, publicKey: bKey })
+  await out()
+  await backBy(A)
+  t.pass('Alice removed him herself and let him back in again')
+
+  // Each app has read the second readmission by now; Carol's first removal must stay lifted.
+  await new Promise((resolve) => setTimeout(resolve, scaled(5000)))
+  for (const peer of [A, C]) t.ok((await peer.request('space:members', { spaceId })).some((m) => m.publicKey === bKey), 'the owners still hold Bob as a member')
+  t.ok(listsSpace(spaceId)(await B.request('spaces:list')), 'and Bob still has the space')
+  t.alike(await B.request('spaces:removed'), [])
+})

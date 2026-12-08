@@ -36,7 +36,7 @@ interface FileDialogsProps {
   dialog: SpaceDialog | null
   spaceId: string
   onClose: () => void
-  onUnshareFile: (path: string) => Promise<unknown>
+  onUnshareFile: (path: string) => Promise<void>
   onUnsharedFiles: () => void
 }
 
@@ -123,7 +123,7 @@ export default function SpaceDialogs({
   onSaveSpace: (spaceId: string, name: string, icon: string, downloadFolder?: string) => Promise<Space>
   onLeave: () => Promise<void>
   onLeft: () => void
-  onUnshareFile: (path: string) => Promise<unknown>
+  onUnshareFile: (path: string) => Promise<void>
   onUnsharedFiles: () => void
 }) {
   return (

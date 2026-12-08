@@ -70,7 +70,7 @@ export async function deriveMemberSet({ creatorKey, selfKey, readRecord }) {
   await fetch(selfKey)
 
   for (let cutRounds = 0; ;) {
-    const { members, authorized, approved, vouchedJoinings, authors, owners, removed, removals, lifted, roleBy, steppedDown, cuts } = foldMembership(records, creatorKey)
+    const { members, authorized, approved, vouchedJoinings, outJoinings, authors, owners, removed, removals, lifted, roleBy, steppedDown, cuts } = foldMembership(records, creatorKey)
     let grew = false
     // Authorization is reachability from the root, so `authorized` already names every peer the
     // tree reaches — including the approvees of a departed member, whose bees must still be
@@ -85,7 +85,7 @@ export async function deriveMemberSet({ creatorKey, selfKey, readRecord }) {
     }
     if (!grew) {
       return {
-        members, approved, vouchedJoinings, owners, removed, removals, lifted, roleBy, steppedDown, seniority: [...authors],
+        members, approved, vouchedJoinings, outJoinings, owners, removed, removals, lifted, roleBy, steppedDown, seniority: [...authors],
         ownerless: selfKey === creatorKey ? withoutCreator(records, creatorKey) : null,
         ...summarize(records, fetched, members),
       }
@@ -193,9 +193,9 @@ export async function approvalPath({ creatorKey, key, maxLength, readRecord }) {
 // fires on EVERY append to a roster bee, including ones that don't change membership
 // (avatar/displayName/drive writes share the same bee); an identical signature means the
 // fold produced the same view, so the downstream reconcile + IPC emit can be skipped.
-export function viewSignature({ members, approved, requests, denied, memberTs, inactive, unread, departedTs, owners, removed, removals, lifted, enforcing, vouchedJoinings, roleBy, steppedDown, seniority }) {
+export function viewSignature({ members, approved, requests, denied, memberTs, inactive, unread, departedTs, owners, removed, removals, lifted, enforcing, vouchedJoinings, outJoinings, roleBy, steppedDown, seniority }) {
   const keys = (set) => [...(set || [])].sort().join(',')
-  const stamped = (map) => [...(map || [])].map(([k, v]) => k + ':' + (typeof v === 'number' ? v : v?.ts ?? 0)).sort().join(',')
+  const stamped = (map) => [...(map || [])].map(([k, v]) => k + ':' + (typeof v === 'number' ? v : (v?.ts ?? 0) + (v?.joining ? '/' + v.joining : ''))).sort().join(',')
   // memberTs is folded in so a rejoin (a strictly-later member/<S> ts, without any member-set change)
   // still re-emits and lets the durable leave-tombstone self-clear via tombstoneActive. inactive is
   // folded in so a leave that changes no other set (a re-observed leave) still reaches the observer,
@@ -211,7 +211,8 @@ export function viewSignature({ members, approved, requests, denied, memberTs, i
     + '|' + [...(steppedDown || [])].map(([k, seq]) => k + ':' + seq).sort().join(',')
   const removers = [...(removals || [])].map(([k, r]) => k + ':' + r.standing.map((s) => s.by + '@' + s.seq).sort().join('+')).sort().join(',')
     + '|' + [...(lifted || [])].map(([k, lifts]) => k + ':' + lifts.map((s) => s.by + '@' + s.seq).sort().join('+')).sort().join(',')
-  const joinings = [...(vouchedJoinings || [])].map(([k, named]) => k + ':' + [...named].map(String).sort().join('+')).sort().join(',')
+  const named = (map) => [...(map || [])].map(([k, set]) => k + ':' + [...set].map(String).sort().join('+')).sort().join(',')
+  const joinings = named(vouchedJoinings) + '|' + named(outJoinings)
   const canon = keys(members) + '|' + keys(approved) + '|' + stamped(requests) + '|' + stamped(denied) + '|' + stamped(memberTs) + '|' + keys(inactive) + '|' + keys(unread) + '|' + stamped(departedTs) + '|' + keys(owners) + '|' + keys(removed) + '|' + joinings + '|' + removers + '|' + keys(enforcing) + '|' + said
   return b4a.toString(crypto.hash(b4a.from(canon)), 'hex')
 }
@@ -327,7 +328,7 @@ export function createMemberView({ spaceId, creatorKey, selfKey, onMembers, onEr
       await Promise.all([...result.members].map(async (m) => {
         for (const r of await readPeerRequests(m, spaceId)) {
           const prev = requests.get(r.joiner)
-          if (!prev || r.ts > prev.ts) requests.set(r.joiner, { displayName: r.displayName, avatar: r.avatar, ts: r.ts })
+          if (!prev || r.ts > prev.ts) requests.set(r.joiner, { displayName: r.displayName, avatar: r.avatar, ts: r.ts, joining: r.joining ?? null })
         }
         for (const d of await readPeerDenials(m, spaceId)) {
           const prev = denied.get(d.joiner)

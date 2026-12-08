@@ -33,14 +33,18 @@ export function allLifted(named, lifted) {
 // Does a removal this device was told of stand? Not when every removal named was lifted by the
 // readmission that let us back in, and not when our own records contradict it: the owner named is
 // one we know to be removed, or one we outrank as an owner ourselves. A remover our records do not
-// know as an owner is believed, since we may have been offline when they became one.
+// know as an owner is believed, since we may have been offline when they became one. The creator is
+// removed by nobody until they stepped down, which is their own statement and so one they know of:
+// no member's word puts them out before that.
 /**
  * @param {{ named: readonly NamedRemoval[], liftedOver: readonly NamedRemoval[], by: string | null, selfKey: string,
- *   owners?: Set<string> | null, removed?: Set<string> | null, seniority?: readonly string[] | null }} facts
+ *   owners?: Set<string> | null, removed?: Set<string> | null, seniority?: readonly string[] | null,
+ *   creatorKey?: string | null, steppedDown?: { has: (key: string) => boolean } | null }} facts
  */
-export function removalStands({ named, liftedOver, by, selfKey, owners = null, removed = null, seniority = null }) {
+export function removalStands({ named, liftedOver, by, selfKey, owners = null, removed = null, seniority = null, creatorKey = null, steppedDown = null }) {
   if (allLifted(named, liftedOver)) return false
   if (!by || by === selfKey) return false
+  if (selfKey === creatorKey && !steppedDown?.has(selfKey)) return false
   if (removed?.has(by)) return false
   if (owners?.has(selfKey) && seniority) {
     const mine = seniority.indexOf(selfKey)
@@ -48,4 +52,73 @@ export function removalStands({ named, liftedOver, by, selfKey, owners = null, r
     if (mine >= 0 && theirs >= 0 && mine < theirs) return false
   }
   return true
+}
+
+/** @typedef {{ length: number, fork: number | null }} Cut */
+/** @typedef {{ by: string, seq: number, cut?: Cut | null, resume?: Cut | null }} Lift */
+
+// The lifts an owner's next readmission of a member holds. The owner keeps one readmission per
+// member, so the new one carries those of the one it replaces, each with the cut and the resume
+// position it had: a removal lifted before stays lifted, and the stretch the member was out then
+// stays uncounted. Past the most a readmission names, the oldest goes whose author removed the
+// member again since: that removal's own record is replaced, so only its stretch is forgotten.
+/**
+ * @param {{ lifts?: unknown, resume?: Cut | null } | null | undefined} earlier the readmission being replaced
+ * @param {readonly Lift[]} fresh the removals standing now, each with its cut
+ * @param {Cut} resume where the member's word counts again
+ * @returns {Lift[]}
+ */
+export function carriedLifts(earlier, fresh, resume) {
+  const lifts = []
+  for (const lift of Array.isArray(earlier?.lifts) ? earlier.lifts : []) {
+    if (!lift || !isPersonKey(lift.by) || !Number.isInteger(lift.seq)) continue
+    if (fresh.some((f) => f.by === lift.by && f.seq === lift.seq)) continue
+    lifts.push({ by: lift.by, seq: lift.seq, cut: lift.cut ?? null, resume: lift.resume ?? earlier?.resume ?? null })
+  }
+  for (const { by, seq, cut } of fresh) lifts.push({ by, seq, cut: cut ?? null, resume })
+  while (lifts.length > MAX_NAMED_REMOVALS) {
+    const superseded = lifts.findIndex((lift, i) => lifts.some((later, j) => j > i && later.by === lift.by))
+    lifts.splice(superseded < 0 ? 0 : superseded, 1)
+  }
+  return lifts
+}
+
+// Whether a request by a removed member, as a member's receipt carries it, asks to come back. One
+// that names a joining nobody vouched them for does: each join is another joining, so it was made
+// after the removal, and no clock is compared. A receipt that names no joining, or a member some
+// vouch admits for any joining, is told apart by time alone: heard after this device applied the
+// removal.
+/**
+ * @param {{ joining?: string | null, ts: number }} request
+ * @param {Set<string | null> | null | undefined} vouched the joinings the member was vouched for
+ * @param {number | null | undefined} appliedAt when this device first applied the removal
+ */
+export function asksToComeBack(request, vouched, appliedAt) {
+  if (request.joining && vouched?.size && !vouched.has(null)) return !vouched.has(request.joining)
+  return request.ts > (appliedAt ?? Infinity)
+}
+
+// A fold that could not read every record says nothing about what the unread ones hold, a removal
+// included. One this device applied therefore stands through such a fold while the record of an
+// owner who made it is among the unread, or, before a fold of this session named its authors, while
+// anything is: otherwise one failed read would let the removed peer back in on an old vouch.
+/**
+ * @template {{ removed?: Set<string>, removals?: Map<string, { by: string, standing: { by: string }[] }> }} R
+ * @param {{ roles: R, unread: { size: number, has: (key: string) => boolean }, applied: { size: number, keys: () => Iterable<string> },
+ *   before?: Map<string, { by: string, standing: { by: string }[] }> | null }} facts `applied` holds the
+ *   removals this device applied, `before` who made each as the fold before this one named them
+ * @returns {R}
+ */
+export function keptThroughUnread({ roles, unread, applied, before = null }) {
+  if (!unread.size || !applied.size) return roles
+  let kept = null
+  for (const key of applied.keys()) {
+    if (roles.removed?.has(key)) continue
+    const held = before?.get(key)
+    if (held && !held.standing.some((s) => unread.has(s.by))) continue
+    kept ??= { removed: new Set(roles.removed), removals: new Map(roles.removals) }
+    kept.removed.add(key)
+    if (held) kept.removals.set(key, held)
+  }
+  return kept ? { ...roles, ...kept } : roles
 }
