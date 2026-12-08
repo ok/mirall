@@ -1,10 +1,7 @@
 import test from 'brittle'
 import crypto from 'crypto'
-import fs from 'fs'
 import path from 'path'
-import b4a from 'b4a'
 import Corestore from 'corestore'
-import Hyperbee from 'hyperbee'
 import hcrypto from 'hypercore-crypto'
 import { localTestnet } from '../helpers/testnet.js'
 import { launchPeer } from '../helpers/peer.js'
@@ -12,8 +9,8 @@ import { rawPeer } from '../helpers/raw-peer.js'
 import { mkTmpDir } from '../helpers/fixtures.js'
 import { scaled } from '../helpers/timing.js'
 import { waitFor } from '../helpers/poll.js'
-import { decodeInvite } from '../../src/shared/contract/invite-envelope.js'
-import { signNoiseBinding, deriveTopicRef } from '../../src/shared/network/handshake-guard.js'
+import { blockAt, joinAsMember, memberIdentity, mirrorOf, sharedFolder, topicFor } from '../helpers/raw-member.js'
+import { deriveTopicRef } from '../../src/shared/network/handshake-guard.js'
 
 // A peer needs nothing but a core key to ask for a core, and Alice's profile key rides every
 // handshake she sends. These pin that the key alone buys nothing: her cores replicate only to a
@@ -22,61 +19,6 @@ import { signNoiseBinding, deriveTopicRef } from '../../src/shared/network/hands
 const kekHex = () => crypto.randomBytes(32).toString('hex')
 const idStore = (t) => path.join(mkTmpDir(t), 'app-storage')
 const bindFlags = () => ({ identityKEK: kekHex() })
-
-async function topicFor(peer, spaceId) {
-  return decodeInvite(await peer.request('space:invite', { spaceId })).topic
-}
-
-async function mirrorOf(store, keyHex) {
-  const core = store.get({ key: b4a.from(keyHex, 'hex') })
-  await core.ready()
-  return core
-}
-
-// A missing block is the assertion's subject, so it is reported, not thrown.
-const blockAt = (core, index, ms) => core.get(index, { timeout: scaled(ms) }).catch(() => null)
-
-// A profile core of our own, bound over the raw peer's Noise key, holding the records a member's
-// profile bee holds for the space — what the leave handler reads before it applies a departure.
-async function memberIdentity(store, noisePublicKey, ...spaceIds) {
-  const core = store.get({ name: 'profile' })
-  await core.ready()
-  const bee = new Hyperbee(core, { keyEncoding: 'utf-8', valueEncoding: 'json' })
-  await bee.put('caps/membership-manifest', true)
-  for (const spaceId of spaceIds) await bee.put('member/' + spaceId, { active: true, ts: Date.now() })
-  return {
-    key: b4a.toString(core.key, 'hex'),
-    binding: {
-      sig: signNoiseBinding(noisePublicKey, core.keyPair.secretKey),
-      signerKey: b4a.toString(core.keyPair.publicKey, 'hex'),
-      signerNs: b4a.toString(core.manifest.signers[0].namespace, 'hex'),
-    },
-  }
-}
-
-// A folder Alice shares in the space, with one file in it, and the key of the catalog that lists it.
-async function sharedFolder(t, A, spaceId, name = 'Vault') {
-  const share = await A.request('share:create', { spaceId, name, contentMode: 'overlay' })
-  const folder = mkTmpDir(t)
-  fs.writeFileSync(path.join(folder, 'note.txt'), spaceId)
-  const scanned = A.waitFor('event:owned-folder-scan-completed', (m) => m.shareId === share.id)
-  await A.request('owned-folder:mount', { spaceId, shareId: share.id, mountPath: folder })
-  await scanned
-  return { shareId: share.id, folder, catalogKey: share.catalogKeyEnc }
-}
-
-// The raw peer knocks, Alice approves it, and its handshake is admitted.
-async function joinAsMember(A, atk, me, spaceId, handshake) {
-  const knocked = A.waitFor('event:member-join-request', (m) => m.publicKey === me.key)
-  atk.send({ type: 'membership:request', profileKey: me.key, displayName: handshake.displayName, topicRef: handshake.topicRef, inviteId: null, ...me.binding })
-  await knocked
-  const granted = atk.frames.filter((m) => m.type === 'membership:grant')
-  await A.request('space:approve-member', { spaceId, publicKey: me.key })
-  await atk.waitFrame((m) => m.type === 'membership:grant' && !granted.includes(m), scaled(20000))
-  const joined = A.waitFor('event:member-joined', (m) => m.member?.publicKey === me.key)
-  atk.send(handshake)
-  await joined
-}
 
 test('REGRESSION (MIR-47: a stranger on the topic replicates none of our cores)', { timeout: scaled(180000) }, async (t) => {
   const bootstrap = await localTestnet(t)
