@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { request, subscribe } from '../../../ipc/ipc.js'
 import { useSpaces } from '../../../hooks/useSpaces.js'
+import { useRemovedSpaces } from '../../../hooks/useRemovedSpaces.js'
 import { useToast } from '../ToastProvider.js'
 
 interface JoinRequestMessage {
@@ -28,19 +29,46 @@ interface PendingRequestRow {
   publicKey: string
 }
 
+interface MemberRemovedMessage {
+  spaceId: string
+  publicKey: string
+  displayName?: string | null
+  removedBy?: string | null
+}
+
 interface JoinRequestToastBridgeProps {
   navigateToSpace: (spaceId: string) => void
+  selfKey: string | null
+  /** The space whose screen is open, if any: a toast never offers to open the screen it is on. */
+  openSpaceId: string | null
 }
 
 const toastId = (spaceId: string, publicKey: string) => `join-req:${spaceId}:${publicKey}`
 
-export default function JoinRequestToastBridge({ navigateToSpace }: JoinRequestToastBridgeProps) {
+export default function JoinRequestToastBridge({ navigateToSpace, selfKey, openSpaceId }: JoinRequestToastBridgeProps) {
+  const openSpaceRef = useRef(openSpaceId)
+  openSpaceRef.current = openSpaceId
   const { t } = useTranslation()
   const toast = useToast()
   const { spaces } = useSpaces()
   const spacesRef = useRef(spaces)
   spacesRef.current = spaces
   const shownRef = useRef<Map<string, Set<string>>>(new Map())
+  const toldRemovedRef = useRef<Set<string>>(new Set())
+
+  // The removal toast goes once its notice was seen, however the person got to it: a toast that
+  // still offers to open a space that has left the list leads nowhere.
+  const { removed } = useRemovedSpaces()
+  const noticedRef = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    const listed = new Set(removed.map((r) => r.spaceId))
+    for (const spaceId of [...noticedRef.current]) {
+      if (listed.has(spaceId)) continue
+      noticedRef.current.delete(spaceId)
+      toast.dismiss(`removed:${spaceId}`)
+    }
+    for (const spaceId of listed) noticedRef.current.add(spaceId)
+  }, [removed, toast])
 
   useEffect(() => {
     const nameOf = (spaceId: string) => spacesRef.current.find((s) => s.spaceId === spaceId)?.name ?? ''
@@ -76,15 +104,41 @@ export default function JoinRequestToastBridge({ navigateToSpace }: JoinRequestT
       if (msg.member?.publicKey) dismissFor(msg.spaceId, msg.member.publicKey)
     })
     const unsubGranted = subscribe<SpaceMessage>('event:membership-granted', (msg) => {
+      toldRemovedRef.current.delete(msg.spaceId)
       toast.success(t('member.membershipGranted', { space: nameOf(msg.spaceId) }), {
+        id: `granted:${msg.spaceId}`,
         action: { label: t('member.open'), onClick: () => navigateToSpace(msg.spaceId) },
       })
     })
     const unsubDenied = subscribe<SpaceMessage>('event:membership-denied', (msg) => {
       toast.error(t('member.membershipDenied', { space: nameOf(msg.spaceId) }), { duration: 0 })
     })
-    return () => { unsubReq(); unsubResolved(); unsubJoined(); unsubGranted(); unsubDenied() }
-  }, [navigateToSpace, t, toast])
+    // Another owner's removal. Our own is answered by the dialog that made it.
+    const unsubMemberRemoved = subscribe<MemberRemovedMessage>('event:member-removed', (msg) => {
+      if (!msg.removedBy || msg.removedBy === selfKey) return
+      const space = spacesRef.current.find((s) => s.spaceId === msg.spaceId)
+      const by = space?.members?.find((m) => m.publicKey === msg.removedBy)?.displayName || t('member.unknown')
+      toast.info(t('member.removedBy', { by, name: msg.displayName || t('member.unknown'), space: space?.name ?? '' }))
+    })
+    // Fires before and after the space is taken down, and the second can land after the toast was
+    // opened, so a removal is told once. It stays until dismissed: the space is leaving the list.
+    const unsubRemoved = subscribe<SpaceMessage>('event:membership-removed', (msg) => {
+      const name = nameOf(msg.spaceId)
+      if (!name || toldRemovedRef.current.has(msg.spaceId)) return
+      toldRemovedRef.current.add(msg.spaceId)
+      // Being let in is no longer true, so its toast goes.
+      toast.dismiss(`granted:${msg.spaceId}`)
+      // With the space open, its screen already says it.
+      if (openSpaceRef.current === msg.spaceId) return
+      const id = `removed:${msg.spaceId}`
+      toast.error(t('member.removedYou', { space: name }), {
+        id,
+        duration: 0,
+        action: { label: t('member.open'), onClick: () => { toast.dismiss(id); navigateToSpace(msg.spaceId) } },
+      })
+    })
+    return () => { unsubReq(); unsubResolved(); unsubJoined(); unsubGranted(); unsubDenied(); unsubMemberRemoved(); unsubRemoved() }
+  }, [navigateToSpace, selfKey, t, toast])
 
   return null
 }

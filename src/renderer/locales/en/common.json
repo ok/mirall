@@ -99,7 +99,8 @@
     "activeLabel": "Active {{when}}",
     "waitingCount_one": "{{count}} waiting",
     "waitingCount_other": "{{count}} waiting",
-    "waitingForApproval": "Waiting for approval"
+    "waitingForApproval": "Waiting for approval",
+    "removedPill": "Removed"
   },
   "space": {
     "fallbackName": "Space",
@@ -150,6 +151,11 @@
     "waitingApproval": "Waiting to be let into {{name}}…",
     "waitingApprovalHint": "A member of this space needs to approve you. You can leave this open — you'll be let in automatically as soon as someone's online.",
     "inviterUnverified": "Invited by {{name}} · not verified yet",
+    "leaveOnlyOwner": "You are the only owner. Make someone else an owner first.",
+    "removedTitle": "You were removed from {{name}}",
+    "removedBody": "{{by}} removed you. Mirall no longer syncs this space. The files you already downloaded stay on your computer.",
+    "removedBodyUnnamed": "An owner removed you. Mirall no longer syncs this space. The files you already downloaded stay on your computer.",
+    "removedRequester": "Removed by {{name}}. Approving lets them back in.",
     "waitingDocsTitle": "Why am I waiting?",
     "waitingDocsBody": "An invite carries the address of the space, never the key to it. Someone already inside hands that over — so a member has to be online and reachable before you can be let in. Auto-approve removes the decision, not the hand-over.",
     "legacyBadge": "Unsupported",
@@ -407,7 +413,8 @@
   },
   "spaceCard": {
     "openSpace": "Open {{name}}",
-    "openSpacePending": "Open {{name}}, waiting for approval to join"
+    "openSpacePending": "Open {{name}}, waiting for approval to join",
+    "openSpaceRemoved": "Open {{name}}, you were removed from this space"
   },
   "member": {
     "online": "Online",
@@ -426,7 +433,22 @@
     "open": "Open",
     "joinRequestToast": "{{name}} wants to join {{space}}",
     "membershipGranted": "You're in — you joined {{space}}",
-    "membershipDenied": "Your request to join {{space}} was declined"
+    "membershipDenied": "Your request to join {{space}} was declined",
+    "ownerPresence": "Owner · {{presence}}",
+    "actionsFor": "Actions for {{name}}",
+    "makeOwner": "Make owner",
+    "makeMember": "Make member",
+    "removeFromSpace": "Remove from space…",
+    "stepDown": "Step down as owner",
+    "hintLastOwner": "A space needs an owner. Make someone else an owner first.",
+    "hintSeniorRole": "{{name}} was an owner before you. Only {{name}} can change this.",
+    "hintSeniorRemove": "{{name}} was an owner before you.",
+    "nowOwner": "{{name}} is now an owner of “{{space}}”.",
+    "nowMember": "{{name}} is now a member of “{{space}}”.",
+    "wasRemoved": "{{name}} was removed from “{{space}}”.",
+    "steppedDown": "You are now a member of “{{space}}”.",
+    "removedYou": "You were removed from “{{space}}”.",
+    "removedBy": "{{by}} removed {{name}} from “{{space}}”."
   },
   "createSpace": {
     "titleNew": "Create a New Space",
@@ -467,6 +489,22 @@
     "body": "You'll stop syncing with members in this space. Other members can still share files with each other.",
     "leaveAction": "Leave Space",
     "leaving": "Leaving..."
+  },
+  "removeMember": {
+    "titleConfirm": "Remove “{{name}}”?",
+    "body": "{{name}} will no longer get anything shared in “{{space}}”, and can only come back when an owner lets them in again.",
+    "noteTitle": "What removing does not do",
+    "note": "{{name}} keeps the files already on their computer.",
+    "olderVersions_one": "{{count}} of {{total}} members uses an older version of Mirall. Until they update, they still see {{name}} as a member, and {{name}} could still download what they share.",
+    "olderVersions_other": "{{count}} of {{total}} members use an older version of Mirall. Until they update, they still see {{name}} as a member, and {{name}} could still download what they share.",
+    "action": "Remove",
+    "removing": "Removing..."
+  },
+  "stepDownOwner": {
+    "title": "Step down as owner?",
+    "body": "You stay a member of “{{space}}”. Only another owner can make you an owner again.",
+    "action": "Step Down",
+    "stepping": "Stepping down..."
   },
   "removeFile": {
     "titleConfirm": "Remove “{{name}}”?",
@@ -898,8 +936,8 @@
     "sectionSharedWithYou": "Shared with you",
     "sectionYourShares": "Your shared files",
     "sectionYourDownloads": "Your downloads",
-    "eventJoinRequests": "Join requests",
-    "eventJoinRequestsDesc": "Someone asks to join a space you're in, or your own request is answered.",
+    "eventJoinRequests": "Members and join requests",
+    "eventJoinRequestsDesc": "Someone asks to join a space you're in, your own request is answered, or an owner removes you from a space.",
     "eventPresence": "Online status changes",
     "eventPresenceDesc": "A member is back online, or has been away for a few minutes.",
     "eventNewShares": "New shared files",
@@ -921,6 +959,7 @@
     "membershipGrantedTitle": "You're in",
     "membershipGrantedBody": "You joined {{space}}",
     "membershipDeniedTitle": "Request declined",
+    "membershipRemovedTitle": "Removed from a space",
     "sharedFileBody": "shared {{file}} in {{space}}",
     "sharedFolderBody": "shared the folder {{folder}} in {{space}}",
     "sharedManyBody_one": "shared {{count}} item in {{space}}",

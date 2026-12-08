@@ -13,6 +13,10 @@ changes do not appear here.
 
 ### Added
 
+- **Owners can remove a member and make others owners.** Whoever creates a
+  space owns it; the member list shows each role, and an owner can step
+  down once there is another. A removed member gets nothing new from the
+  space but keeps the files already downloaded.
 - **See how long a transfer took and how fast it went.** Activity Log rows
   show the duration and average speed of each download and upload, and
   Transfer Details adds the fastest stretch, pauses and a speed chart. The
@@ -28,6 +32,9 @@ changes do not appear here.
 
 ### Changed
 
+- **Member lists show who is online first, owners ahead of members.** The
+  faces on a space card follow the same order, so they match the list in
+  the space; you no longer always come first.
 - **Mirall stays responsive while it goes through a very large shared
   folder.** Counting, checking and sharing tens of thousands of files no
   longer holds up everything else Mirall does until the pass is done.

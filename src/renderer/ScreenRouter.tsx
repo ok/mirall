@@ -4,6 +4,8 @@ import type { AppDialog } from './components/modals/AppDialogs.js'
 import type { Profile } from './types/types.js'
 import SpacesScreen from './screens/SpacesScreen.js'
 import SpaceScreen from './screens/SpaceScreen.js'
+import RemovedSpaceScreen from './screens/RemovedSpaceScreen.js'
+import { useRemovedSpaces } from './hooks/useRemovedSpaces.js'
 import FolderScreen from './screens/FolderScreen.js'
 import Settings from './screens/settings/SettingsScreen.js'
 import StorageSettings from './screens/settings/StorageSettings.js'
@@ -26,6 +28,13 @@ import { useConnectionGate } from './hooks/useConnectionGate.js'
 import { useShares } from './hooks/useShares.js'
 import { folderRouteState } from './model/folder-route-state.js'
 import { useEffect } from 'react'
+
+// A space this person was removed from is gone from the device, so its screen has nothing to read:
+// the notice takes its place.
+function SpaceRoute(props: Parameters<typeof SpaceScreen>[0]) {
+  const notice = useRemovedSpaces().removed.find((r) => r.spaceId === props.spaceId)
+  return notice ? <RemovedSpaceScreen notice={notice} onBack={props.onBack} /> : <SpaceScreen {...props} />
+}
 
 interface ScreenRouterProps {
   nav: AppNavigation
@@ -184,7 +193,7 @@ export default function ScreenRouter({ nav, profile, onSaveProfile, openDialog }
       )
     case 'space-view':
       return selectedSpaceId ? (
-        <SpaceScreen
+        <SpaceRoute
           spaceId={selectedSpaceId}
           pendingAction={nav.pendingSpaceAction}
           onActionConsumed={nav.clearPendingSpaceAction}

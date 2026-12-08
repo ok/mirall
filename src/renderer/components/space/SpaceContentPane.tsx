@@ -66,6 +66,8 @@ interface SpaceContentPaneProps {
   onFilesSelected: (files: File[]) => void
   onShareFolderRequest: (droppedPath: string) => void
   onUnshareSelected: () => void
+  /** Roles and the owner's row actions, passed through to the members card. */
+  membership: Pick<Parameters<typeof SpaceMembersCard>[0], 'roles' | 'selfKey' | 'onMemberAction'>
 }
 
 /**
@@ -202,7 +204,7 @@ export default function SpaceContentPane(props: SpaceContentPaneProps) {
         {/* People above size, the same order the folder screen's sidebar uses. Members is the
           one that folds and the one that grows, so it takes the flexible slot; Storage is a
           fixed three-line statement and sits under it. */}
-        <SpaceMembersCard spaceId={spaceId} members={members} />
+        <SpaceMembersCard spaceId={spaceId} members={members} {...props.membership} />
         <div className="shrink-0">
           <SpaceStorageCard spaceId={spaceId} />
         </div>

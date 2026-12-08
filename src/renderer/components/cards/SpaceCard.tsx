@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { Space } from '../../types/types.js'
 import { gradientForSpaceId } from '../../format/utils.js'
 import { relativeAge } from '../../model/relative-age.js'
-import { useSpaceMembers } from '../../hooks/useSpaceMembers.js'
+import { useSpaceFaces } from '../../hooks/useSpaceFaces.js'
 import Icon from '../primitives/Icon.js'
 import type { IconName } from '../../types/ui.js'
 import AvatarStack from '../primitives/AvatarStack.js'
@@ -14,16 +14,20 @@ interface SpaceCardProps {
   /** The clock the activity time is read against, which the list advances. */
   now: number
   shortcut?: string
+  /** The list is holding its order under the pointer or the focus; the faces hold theirs with it. */
+  holdFaces?: boolean
   onClick: () => void
 }
 
-export default function SpaceCard({ space, now, shortcut, onClick }: SpaceCardProps) {
+const NO_FACES: NonNullable<Space['members']> = []
+
+export default function SpaceCard({ space, now, shortcut, holdFaces = false, onClick }: SpaceCardProps) {
   const { t, i18n } = useTranslation()
   const gradient = gradientForSpaceId(space.spaceId)
   // spaces:list rosters are slim (no avatars); the facepile reads the cached full roster and
-  // falls back to the slim entries (initials) until it lands.
-  const roster = useSpaceMembers(space.spaceId)
-  const facepile: { displayName: string; avatar?: string | null }[] = roster.length ? roster : space.members ?? []
+  // falls back to the slim entries (initials) until it lands. Who is online comes first, owners
+  // ahead of members, as in every row of faces.
+  const facepile = useSpaceFaces(space.spaceId, space.members ?? NO_FACES, holdFaces)
   const memberCount = space.memberCount ?? (space.members?.length || 0)
   const age = relativeAge(now - space.lastActivity)
   const activeWhen = new Intl.RelativeTimeFormat(i18n.language, { numeric: 'auto' }).format(-age.value, age.unit)
@@ -80,8 +84,8 @@ export default function SpaceCard({ space, now, shortcut, onClick }: SpaceCardPr
             announce="each"
             max={3}
             total={memberCount}
-            avatars={facepile.map((m, i) => ({
-              key: String(i),
+            avatars={facepile.map((m) => ({
+              key: m.publicKey,
               src: m.avatar ?? null,
               displayName: m.displayName,
             }))}

@@ -421,6 +421,24 @@ export const withFlows = (Base) => class extends Base {
 
   // Leave the current space via the More menu → Leave Space → confirm.
 
+  // An owner's row menu in the member list: open the list if it is folded to faces, then pick.
+  async openMemberMenu(memberName, timeout = 30000) {
+    const trigger = { name: `Actions for ${memberName}` }
+    const deadline = Date.now() + timeout
+    while (!(await this.has(trigger))) {
+      if (await this.has({ name: 'Show all' })) await this.click({ name: 'Show all' })
+      if (Date.now() > deadline) throw new Error(`no row menu for ${memberName}`)
+      await new Promise((r) => setTimeout(r, POLL_MS))
+    }
+    await this.click(trigger)
+    await new Promise((r) => setTimeout(r, POLL_MS))
+  }
+
+  async memberAction(memberName, item) {
+    await this.openMemberMenu(memberName)
+    await this.click({ name: item })
+  }
+
   async leaveSpace() {
     // The menu trigger has aria-haspopup → AX exposes it as a popup button, not
     // role "button", so match by name only.

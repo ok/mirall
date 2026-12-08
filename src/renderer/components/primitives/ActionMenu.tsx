@@ -19,7 +19,8 @@ export interface ActionMenuItemConfig {
   variant?: 'default' | 'danger'
   disabled?: boolean
   hint?: string
-  /** A second line under the label. */
+  /** A second line under the label. On a disabled item it is the reason, and wraps instead of
+   *  truncating: a reason cut short says nothing. */
   description?: string
   /** Set (true or false), the item is one of the menu's choices: a radio item, checked or not. An
    *  item without it is an action, whatever choices sit beside it. */
@@ -69,6 +70,7 @@ function MenuItemRow({ node, state, config, showSeparator }: {
   const isDanger = config.variant === 'danger'
   const isDisabled = config.disabled === true
   const isChoice = config.checked !== undefined
+  const isReason = isDisabled && !!config.description
 
   return (
     <>
@@ -85,7 +87,7 @@ function MenuItemRow({ node, state, config, showSeparator }: {
         aria-disabled={isDisabled || undefined}
         className={`
           w-full px-4 py-3 text-left text-sm font-medium
-          flex items-center gap-3 outline-none
+          flex ${isReason ? 'items-start' : 'items-center'} gap-3 outline-none
           ${isDisabled
       ? 'text-outline cursor-not-allowed opacity-60'
       : `cursor-pointer active:scale-[0.98] transition-all ${
@@ -99,10 +101,10 @@ function MenuItemRow({ node, state, config, showSeparator }: {
         {config.icon
           ? <Icon name={config.icon} filled={config.iconFilled} size={20} className="shrink-0" />
           : <span className="w-5 h-5 shrink-0" aria-hidden="true" />}
-        <span className="flex-grow min-w-0 whitespace-nowrap">
+        <span className={`flex-grow min-w-0 ${isReason ? 'max-w-[15rem]' : 'whitespace-nowrap'}`}>
           <span {...labelProps} className={config.description ? 'block truncate' : undefined}>{config.label}</span>
           {config.description && (
-            <span {...descriptionProps} className="block text-xs font-normal text-on-surface-variant truncate">{config.description}</span>
+            <span {...descriptionProps} className={`block text-xs font-normal text-on-surface-variant ${isReason ? 'mt-0.5' : 'truncate'}`}>{config.description}</span>
           )}
         </span>
         {isDisabled && config.hint && (

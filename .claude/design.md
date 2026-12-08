@@ -925,6 +925,22 @@ two-tier rule in §2), `transition-colors`, **no border, no shadow**:
 - **MemberCard** — `flex items-center justify-between`, no hover lift; presence is a 12 px
   `bg-online` / `bg-offline` dot overlaid on the avatar's bottom-right corner
   (`border-2 border-surface-container-low` to cut it out of the image), not `Avatar`'s status ring.
+  A role is text in the presence line ("Owner · Online"), never a pill or a colour: beside the row
+  menu a pill leaves no room for the name in the 300 px sidebar. An owner sees an `ActionMenu`
+  (`subtle` trigger, named "Actions for <name>") on every row in place of the presence tick; a
+  member sees no menus. An action the owner cannot take stays in the menu, `aria-disabled`, with
+  its reason as the item's second line, which wraps (`max-w-[15rem]`) where an ordinary description
+  truncates. The same form switches off "Leave Space" for a space's only owner.
+- **Member order** (`model/member-order.js`) — one order for the member list and every row of
+  member faces (the space card, the folded Members card): online owners, everyone else online,
+  offline owners, everyone else offline; by name inside a group. The viewer has no place of their
+  own and can fall into the "+N". The order follows presence live; on the spaces list the faces
+  hold still with the cards while the pointer or the focus is in the list.
+- **RemovedSpaceHero** (`components/space/RemovedSpaceHero.tsx`) — what a space shows to the
+  person removed from it: `PendingSpaceHero`'s layout (the remover's `Avatar` `xl`, heading and one
+  paragraph in a `role="status"` region), with no header actions and no button. In the spaces list
+  the space is a `RemovedSpaceCard`: `SpaceCard`'s geometry, the icon tile at `opacity-60`, and the
+  waiting pill's form reading "Removed". It leaves the list once the screen was seen.
 - **Navigation rows** (`components/layout/ActionRow.tsx`) — a row that leads to another screen: a
   `Tile` (`w-10 h-10 rounded-full bg-icon-tile`), label + description, `chevron_right` in
   `text-secondary`, grouped in `ROW_GROUP`. Used by Account → This device and by Network status →
