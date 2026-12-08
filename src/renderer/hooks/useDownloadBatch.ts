@@ -5,6 +5,8 @@ import { useSyncExternalStore } from 'react'
 
 export interface DownloadBatch {
   keys: readonly string[]
+  /** The size of the files asked for, where the caller knows it: a windowed list cannot sum its rows. */
+  bytes: number
   startedAt: number
 }
 
@@ -35,10 +37,10 @@ function spaceOf(scopeKey: string): string {
 // without waiting for an unrelated re-render.
 let graceTimer: ReturnType<typeof setTimeout> | null = null
 
-export function startDownloadBatch(scopeKey: string, keys: readonly string[]): void {
+export function startDownloadBatch(scopeKey: string, keys: readonly string[], bytes = 0): void {
   const prev = store.get(scopeKey)
   const merged = prev ? [...new Set([...prev.keys, ...keys])] : [...keys]
-  store.set(scopeKey, { keys: merged, startedAt: Date.now() })
+  store.set(scopeKey, { keys: merged, bytes: (prev?.bytes ?? 0) + bytes, startedAt: Date.now() })
   if (graceTimer) clearTimeout(graceTimer)
   graceTimer = setTimeout(() => { graceTimer = null; emit() }, BATCH_START_GRACE_MS + 50)
   emit()

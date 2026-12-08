@@ -61,11 +61,68 @@
     return { entries, complete: true, total: entries.length, totalBytes, truncated: false, fileLimit: null }
   }
 
+  // One page of one folder, worked out from the whole list the way the worker answers
+  // share:list-folder: subfolder rows with their numbers, then the folder's own files, by name.
+  const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+  const ON_DEVICE = ['downloaded', 'synced', 'modified']
+  const FETCHING = ['downloading', 'waiting', 'verifying']
+  const UNDER_WAY = [...FETCHING, 'paused-interrupted', 'paused-offline']
+  const matches = (relPath, needle) => !needle || relPath.split('/').some((part) => part.toLowerCase().includes(needle))
+  function listFolder(all, { dir = '', offset = 0, limit = 100, filter = '' }) {
+    const needle = String(filter).trim().toLowerCase()
+    const kept = all.filter((f) => matches(f.relPath, needle))
+    const held = kept.filter((f) => ON_DEVICE.includes(f.status))
+    const base = dir ? dir + '/' : ''
+    const rows = new Map()
+    const own = []
+    for (const file of kept) {
+      if (!file.relPath.startsWith(base)) continue
+      const rest = file.relPath.slice(base.length)
+      const cut = rest.indexOf('/')
+      if (cut < 0) { own.push(file); continue }
+      const name = rest.slice(0, cut)
+      const row = rows.get(name) || { name, path: base + name, fileCount: 0, totalBytes: 0, folderCount: 0, preparing: 0, onDevice: 0, downloading: 0 }
+      rows.set(name, row)
+      row.fileCount += 1
+      row.totalBytes += file.size || 0
+      if (!file.hash) row.preparing += 1
+      if (ON_DEVICE.includes(file.status)) row.onDevice += 1
+      if (FETCHING.includes(file.status)) row.downloading += 1
+    }
+    for (const row of rows.values()) {
+      const below = new Set()
+      for (const file of kept) {
+        if (!file.relPath.startsWith(row.path + '/')) continue
+        const parts = file.relPath.slice(row.path.length + 1).split('/').slice(0, -1)
+        parts.forEach((_, i) => below.add(parts.slice(0, i + 1).join('/')))
+      }
+      row.folderCount = below.size
+    }
+    own.sort((a, b) => byName.compare(a.relPath, b.relPath))
+    return {
+      dir,
+      folders: offset === 0 ? [...rows.values()].sort((a, b) => byName.compare(a.name, b.name)) : [],
+      entries: own.slice(offset, offset + limit),
+      offset,
+      count: own.length,
+      complete: true,
+      total: kept.length,
+      totalBytes: kept.reduce((sum, f) => sum + (f.size || 0), 0),
+      onDevice: held.length,
+      onDeviceBytes: held.reduce((sum, f) => sum + (f.size || 0), 0),
+    }
+  }
+
   function route(type, payload) {
+    const shareFiles = (window.__HARNESS_CFG && window.__HARNESS_CFG.shareFiles) || files
     switch (type) {
       case 'ping': return { ok: true }
       // A harness that needs its own tree seeds `shareFiles`; the default is the album above.
-      case 'share:list-files': return listing((window.__HARNESS_CFG && window.__HARNESS_CFG.shareFiles) || files)
+      case 'share:list-files': return listing(shareFiles)
+      case 'share:list-folder': return listFolder(shareFiles, payload)
+      case 'share:list-under-way': return { entries: shareFiles.filter((f) => UNDER_WAY.includes(f.status)) }
+      // A harness that selects seeds the answer it wants to see in the strip.
+      case 'share:selection-summary': return (window.__HARNESS_CFG && window.__HARNESS_CFG.selectionSummary) || { count: 0, bytes: 0, hidden: 0, onDevice: 0, download: 0, downloadBytes: 0, complete: true }
       case 'share:folder-info': return folderInfo()
       case 'spaces:list': return (window.__HARNESS_CFG && window.__HARNESS_CFG.spaces) || [space]
       case 'space:members': return (window.__HARNESS_CFG && window.__HARNESS_CFG.members) || members

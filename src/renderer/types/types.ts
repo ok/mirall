@@ -1,5 +1,5 @@
 import type {
-  ShareFileRow, CanaryState, CanaryResult, AuditCategory,
+  CanaryState, CanaryResult, AuditCategory,
 } from '../../shared/contract/responses.js'
 import type { BADGE_STATUSES } from '../../shared/contract/statuses.js'
 import type { VERDICTS, CAUSES, CONFIDENCES } from '../../shared/contract/reachability.js'
@@ -33,30 +33,6 @@ export interface PeerDownloadPeer {
 export type BadgeStatus = (typeof BADGE_STATUSES)[number]
 
 export type ShareRole = 'mine' | 'browse' | 'mirrored'
-
-export type FileTreeStatusCategory = 'on-device' | 'downloading' | 'preparing' | 'available' | 'paused' | 'error'
-
-export interface FileTreeFileNode {
-  kind: 'file'
-  name: string
-  path: string
-  depth: number
-  entry: ShareFileRow
-}
-
-export interface FileTreeFolderNode {
-  kind: 'folder'
-  name: string
-  path: string
-  depth: number
-  children: FileTreeNode[]
-  fileCount: number
-  folderCount: number
-  totalBytes: number
-  statusCounts: Record<FileTreeStatusCategory, number>
-}
-
-export type FileTreeNode = FileTreeFileNode | FileTreeFolderNode
 
 export interface PreviewProgress {
   phase: 'enumerating' | 'scanning' | 'hashing'

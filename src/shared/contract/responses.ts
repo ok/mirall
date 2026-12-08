@@ -419,6 +419,39 @@ export interface ShareFileListing extends ContentListing {
   entries: ShareFileRow[]
 }
 
+// A subfolder in a share:list-folder answer, with what lies below it: files, their size, the
+// folders, how many files their owner is still preparing, and how many this device holds or is
+// fetching. `onDevice` counts by this device's records, not by the files on its disk.
+export interface ShareFolderRow {
+  name: string
+  path: string
+  fileCount: number
+  totalBytes: number
+  folderCount: number
+  preparing: number
+  onDevice: number
+  downloading: number
+}
+
+// One page of one folder. `folders` come with the page at offset 0 only; `entries` are the files
+// directly in the folder from `offset` on, in listing order; `count` is how many such files the
+// folder holds, so any page of it can be asked for; a `limit` of 0 asks for the numbers alone. `total`
+// and `totalBytes` describe what the filter keeps in the whole share. `complete` is false when the
+// owner's catalog could not be read whole: the page and the numbers are then a floor.
+export interface ShareFolderListing {
+  dir: string
+  folders: ShareFolderRow[]
+  entries: ShareFileRow[]
+  offset: number
+  count: number
+  complete: boolean
+  total: number
+  totalBytes: number
+  // Of those, the files and bytes this device holds, by its records.
+  onDevice: number
+  onDeviceBytes: number
+}
+
 // `complete` is false when the owner's catalog read could not finish: the counts are a floor. Owner
 // presence is deliberately not consulted: the reader is about to mirror, and a floor matters even
 // while the owner is away.
@@ -452,6 +485,22 @@ export type BatchDownloadResult = FolderChange & (
   | { mirrored: true }
   | { started: number, alreadyHere: number, waitingOnOwner: number, removed: number, failed: number }
 )
+
+// What a selection rule covers in a member's share. `onDevice` goes by this device's records;
+// `download` is what a batch would still ask for. `complete` is false when the owner's catalog
+// could not be read to its end: the numbers are a floor.
+export interface ShareSelectionSummary {
+  count: number
+  bytes: number
+  hidden: number
+  onDevice: number
+  download: number
+  downloadBytes: number
+  complete: boolean
+}
+
+// A batch asked for by rule also says which files it asked for, so the strip can follow them.
+export type SelectionDownloadResult = BatchDownloadResult & { relPaths?: string[], bytes?: number }
 
 export interface OwnedMountResult { mount: OwnedFolderMount, advisories: MountValidationAdvisory[] }
 export interface ForeignMountResult { mount: ForeignFolderMount, advisories: MountValidationAdvisory[] }
@@ -842,8 +891,12 @@ interface Responses {
   'share:folder-info': FolderInfo
   'share:list': Share[]
   'share:list-files': ShareFileListing
+  'share:list-folder': ShareFolderListing
+  'share:list-under-way': { entries: ShareFileRow[] }
   'share:read-file': ShareDownloadResult
   'share:read-files': BatchDownloadResult
+  'share:read-selection': SelectionDownloadResult
+  'share:selection-summary': ShareSelectionSummary
   'share:rename': Share
   'share:reveal-file': RevealTarget
   'share:reveal-folder': RevealTarget

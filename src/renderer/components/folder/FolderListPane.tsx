@@ -10,7 +10,7 @@ import DownloadsToButton from '../listing/DownloadsToButton.js'
 import { downloadsToShown } from '../../model/download-folders.js'
 import type { ComponentProps, ReactNode } from 'react'
 import type { DownloadTo } from '../../hooks/useDownloadTo.js'
-import type { FileTreeNode, ShareFileRow, SpaceMember } from '../../types/types.js'
+import type { SpaceMember } from '../../types/types.js'
 
 // The row callbacks and member list are FolderTree's contract, not this pane's: it forwards them
 // untouched, so re-declaring them here would be a second copy to keep in step.
@@ -22,18 +22,22 @@ type FolderListPaneProps = Pick<TreeProps,
 > & {
   filter: string
   setFilter: (next: string) => void
-  deferredFilter: string
+  /** The term the list on screen was filtered by. */
+  shownFilter: string
+  /** How many files the filter keeps; null without a filter. */
   matched: number | null
+  /** How many files the share holds, filter or not. */
   filterableTotal: number
   anyExpanded: boolean
-  allFolderPaths: readonly string[]
+  hasFolders: boolean
   toggleAll: () => void
-  visibleTree: FileTreeNode[]
-  isExpanded: (path: string) => boolean
+  /** How many rows the list has, in view or not. */
+  length: number
+  rowAt: TreeProps['rowAt']
+  onRange: TreeProps['onRange']
   toggle: (path: string) => void
   loading: boolean
   error: unknown
-  files: readonly ShareFileRow[]
   sourceMissing: boolean
   owner: SpaceMember | null | undefined
   /** The top box, on a listing that offers selection. */
@@ -60,8 +64,8 @@ export default function FolderListPane(props: FolderListPaneProps) {
   const errorText = useErrorText()
   const { ref: filesRef, hasOverflow: filesOverflow } = useHasVerticalOverflow<HTMLDivElement>()
   const {
-    filter, setFilter, deferredFilter, matched, filterableTotal, anyExpanded, allFolderPaths,
-    toggleAll, visibleTree, isExpanded, toggle, loading, error, files, sourceMissing, owner,
+    filter, setFilter, shownFilter, matched, filterableTotal, anyExpanded, hasFolders,
+    toggleAll, length, rowAt, onRange, toggle, loading, error, sourceMissing, owner,
     selectAll, bar, selection, downloadTo,
     ...tree
   } = props
@@ -81,7 +85,7 @@ export default function FolderListPane(props: FolderListPaneProps) {
         selectAll={selectAll}
         expandLabel={anyExpanded ? t('folder.collapseAll') : t('folder.expandAll')}
         onToggleExpand={toggleAll}
-        showExpand={allFolderPaths.length > 0}
+        showExpand={hasFolders}
         trailing={showDownloadsTo ? <DownloadsToButton downloadTo={downloadTo} /> : null}
       />
       {bar}
@@ -102,7 +106,7 @@ export default function FolderListPane(props: FolderListPaneProps) {
             </div>
             <p className="text-on-surface-variant max-w-md leading-relaxed">{errorText(error)}</p>
           </div>
-        ) : files.length === 0 ? (
+        ) : filterableTotal === 0 && length === 0 ? (
           <div className="bg-surface-container-lowest rounded-xl p-12 flex flex-col items-center justify-center text-center">
             <h2 className="text-2xl font-headline font-bold text-accent mb-3">
               {sourceMissing ? t('share.mountPointGone') : t('folder.empty')}
@@ -117,26 +121,26 @@ export default function FolderListPane(props: FolderListPaneProps) {
                     : t('folder.emptyHintOther', { owner: owner?.displayName ?? '?' })}
             </p>
           </div>
-        ) : visibleTree.length === 0 ? (
+        ) : length === 0 ? (
           <div className="bg-surface-container-lowest rounded-xl p-12 flex flex-col items-center justify-center text-center">
             <h2 className="text-2xl font-headline font-bold text-accent mb-3">
-              {t('folder.filterEmptyTitle', { term: deferredFilter.trim() })}
+              {t('folder.filterEmptyTitle', { term: shownFilter })}
             </h2>
             <p className="text-on-surface-variant max-w-md leading-relaxed">
               {t('folder.filterEmptyHint', { count: filterableTotal })}
             </p>
           </div>
         ) : (
-          <div className="space-y-2">
-            <FolderTree
-              {...tree}
-              downloadTo={downloadTo}
-              selection={selection}
-              nodes={visibleTree}
-              isExpanded={isExpanded}
-              onToggle={toggle}
-            />
-          </div>
+          <FolderTree
+            {...tree}
+            downloadTo={downloadTo}
+            selection={selection}
+            length={length}
+            rowAt={rowAt}
+            onRange={onRange}
+            onToggle={toggle}
+            scrollRef={filesRef}
+          />
         )}
       </div>
     </div>

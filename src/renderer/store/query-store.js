@@ -188,6 +188,18 @@ export function fetchQuery(type, params = {}, scopes = null, { coalesceMs } = {}
   return /** @type {Promise<T>} */ (inFlight)
 }
 
+// A read whose failure has one reader, the entry: the store keeps the error there and the view
+// renders it, so the rejection itself is nobody's to handle.
+/**
+ * @param {RequestName} type
+ * @param {RequestParams} params
+ * @param {Scopes} scopes
+ * @param {{ coalesceMs?: number }} [opts]
+ */
+export function readQuery(type, params, scopes, opts) {
+  fetchQuery(type, params, scopes, opts).catch(() => {})
+}
+
 /** @param {ScopePattern} hint */
 export function invalidate(hint) {
   /** @type {string[]} */

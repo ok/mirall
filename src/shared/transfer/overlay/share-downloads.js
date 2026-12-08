@@ -5,7 +5,7 @@
 // for a folder.
 import os from 'bare-os'
 import path from 'bare-path'
-import { collectPeerShare, getPeerEntryState, isPeerCatalogWatched, peerCatalogVersion, resolvePeerCatalog, watchPeerCatalog } from '../../shares/peer-catalog.js'
+import { collectPeerShare, getPeerEntryState, isPeerCatalogWatched, peerCatalogVersion, readPeerEntries, readPeerFolderNames, resolvePeerCatalog, watchPeerCatalog } from '../../shares/peer-catalog.js'
 import { readCatalogKey } from '../../shares/catalog-keys.js'
 import { readPeerShareEntry } from '../../shares/shares.js'
 import { observePeerCatalog } from '../../audit/peer-records-watch.js'
@@ -93,6 +93,30 @@ export async function listPeerWithMeta(spaceId, share, { limit = Infinity, onEac
   if (!cat.readable) return { entries: [], complete: true, stalled: false, total: 0, totalBytes: 0 }
   ensureCatalogWatch(spaceId, share, cat)
   return await collectPeerShare(cat.keyHex, share.id, { sck: cat.sck, limit, onEach, timeoutMs })
+}
+
+// The paths of a share's files the download engine holds a slot for, fetching or parked.
+export function activeShareDownloads(share) {
+  const current = downloadEngine
+  if (!current) return []
+  const owns = slotOwnedBy(share)
+  const paths = []
+  for (const [, slot] of current.activeSlots()) if (owns(slot)) paths.push(slot.job.relPath)
+  return paths
+}
+
+// The names of the files directly in a peer share's folder, and the entries at given paths. Both
+// read what this device holds: the caller read the share's summary first, which synced the head.
+export async function listPeerFolderNames(spaceId, share, { space, ...at }) {
+  const cat = await resolvePeerCatalog(spaceId, share, { space })
+  if (!cat.readable) return { names: [], complete: true, stalled: false }
+  ensureCatalogWatch(spaceId, share, cat)
+  return await readPeerFolderNames(cat.keyHex, share.id, { sck: cat.sck, ...at })
+}
+
+export async function listPeerEntries(spaceId, share, relPaths, { space } = {}) {
+  const cat = await resolvePeerCatalog(spaceId, share, { space })
+  return cat.readable ? await readPeerEntries(cat.keyHex, share.id, relPaths, { sck: cat.sck }) : []
 }
 
 // The live catalog version, for a listing deciding whether it may skip the read. Null — read it —

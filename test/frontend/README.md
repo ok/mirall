@@ -139,7 +139,7 @@ One row per file in `scenarios/`; the id is the `run.mjs` argument (`node test/f
 | s70 | `s70-folder-card-hit-area.mjs` | The folder card's action menu is reachable above the full-bleed nav overlay, Escape dismisses it, clicking the card navigates. |
 | s75 | `s75-folder-peer-download-indicator.mjs` | FolderView parity for the owner's "who is downloading" indicator on an in-place folder file. |
 | s77 | `s77-folder-listing-no-flicker.mjs` | While the owner indexes a large folder, a browsing peer's open FolderView grows monotonically and never blanks. |
-| s78 | `s78-folder-truncated-listing.mjs` | A folder over the listing cap renders the first N rows with a `role=status` banner naming the total, the limit and the listed count. |
+| s78 | `s78-folder-truncated-listing.mjs` | A folder over the file limit lists every one of its files, and no banner speaks of a limit. |
 | s79 | `s79-folder-source-missing.mjs` | The "source missing" banner appears and clears while the owner's FolderView stays open. |
 | s103 | `s103-folder-tree.mjs` | Collapsible folder tree: top-level folders open by default, folder rows are AX-targetable buttons, expand / collapse-all / expand-all reveal and hide leaves. |
 | s104 | `s104-add-folder-over-limit.mjs` | A folder over the share file limit is refused in the preview step, naming count and limit, with the confirm disabled. |

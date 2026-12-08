@@ -333,6 +333,24 @@ export const REQUESTS = Object.freeze({
     spaceId: { type: ARG.spaceId },
   } },
   'share:list': { kind: 'query', args: { spaceId: { type: ARG.spaceId } } },
+  // One page of one folder of a share. `dir` is the folder's path inside the share, '' for its top;
+  // `filter` keeps what matches the term, '' for everything; `offset` and `limit` name the file rows
+  // wanted, counted in the folder's listing order.
+  'share:list-folder': { kind: 'query', deadlineMs: 60000, args: {
+    dir: { type: ARG.string, max: ARG_MAX.path },
+    filter: { type: ARG.string, max: ARG_MAX.text },
+    limit: { type: ARG.number },
+    offset: { type: ARG.number },
+    ownerKey: { type: ARG.string, max: ARG_MAX.key },
+    shareId: { type: ARG.shareId },
+    spaceId: { type: ARG.spaceId },
+  } },
+  // The rows of a member's share whose download is under way, wherever in the share they are.
+  'share:list-under-way': { kind: 'query', deadlineMs: 60000, args: {
+    ownerKey: { type: ARG.string, max: ARG_MAX.key },
+    shareId: { type: ARG.shareId },
+    spaceId: { type: ARG.spaceId },
+  } },
   'share:list-files': { kind: 'query', deadlineMs: 60000, args: {
     ownerKey: { type: ARG.string, max: ARG_MAX.key },
     shareId: { type: ARG.shareId },
@@ -355,6 +373,24 @@ export const REQUESTS = Object.freeze({
     destDir: DEST_DIR,
     ownerKey: { type: ARG.string, max: ARG_MAX.key },
     relPaths: { type: ARG.array, minItems: 1, maxItems: BATCH_MAX_ITEMS, itemMax: ARG_MAX.path },
+    shareId: { type: ARG.shareId },
+    spaceId: { type: ARG.spaceId },
+  } },
+  // A batch download of what a selection rule covers (contract/selection-rule.js, sent as JSON): the
+  // worker reads the names from the catalog, so a ticked folder needs none of its rows loaded.
+  'share:read-selection': { kind: 'command', deadlineMs: 0, args: {
+    destDir: DEST_DIR,
+    ownerKey: { type: ARG.string, max: ARG_MAX.key },
+    rule: { type: ARG.string, max: ARG_MAX.rule },
+    shareId: { type: ARG.shareId },
+    spaceId: { type: ARG.spaceId },
+  } },
+  // What a selection rule covers: how many files, how much, and what a batch could do with them.
+  // `filter` is the term in force, for the count of covered files it hides.
+  'share:selection-summary': { kind: 'query', deadlineMs: 60000, args: {
+    filter: { type: ARG.string, max: ARG_MAX.text },
+    ownerKey: { type: ARG.string, max: ARG_MAX.key },
+    rule: { type: ARG.string, max: ARG_MAX.rule },
     shareId: { type: ARG.shareId },
     spaceId: { type: ARG.spaceId },
   } },

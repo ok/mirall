@@ -206,6 +206,7 @@
     "collapseAll": "Tout réduire",
     "filterPlaceholder": "Filtrer les fichiers…",
     "filterLabel": "Filtrer les fichiers de ce dossier",
+    "listLabel": "Fichiers de ce dossier",
     "filterCount": "{{shown}} sur {{total}}",
     "filterClear": "Effacer le filtre",
     "filterEmptyTitle": "Aucun fichier ne correspond à « {{term}} »",

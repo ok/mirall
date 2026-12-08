@@ -6,10 +6,9 @@
 import './harness-bootstrap.js'
 import { createRoot } from 'react-dom/client'
 import '../../src/renderer/platform/i18n.js'
-import FolderTree from '../../src/renderer/components/folder/FolderTree.js'
-import { buildFileTree } from '../../src/renderer/model/file-tree.js'
+import FolderTree from './static-folder-tree.js'
 import type { Decoration, DecorationPhase } from '../../src/renderer/hooks/useDecorations.js'
-import type { ShareFileRow, FileTreeNode } from '../../src/renderer/types/types.js'
+import type { ShareFileRow } from '../../src/renderer/types/types.js'
 
 interface HarnessResults {
   pass: boolean
@@ -42,8 +41,7 @@ const base = {
   onReveal: noop,
   onPause: noop,
   onCancel: noop,
-  isExpanded: () => true,
-  onToggle: noop,
+  selection: null,
 }
 
 function entry(relPath: string, status: ShareFileRow['status']): ShareFileRow {
@@ -72,29 +70,29 @@ const ownCallbacks = { ...base, getDecoration: lookup({ [HUSTLE]: frame('publish
 const memberCallbacks = { ...base, getDecoration: lookup({ [HUSTLE]: frame('preparing') }) }
 const mixedCallbacks = { ...base, getDecoration: lookup({ [HUSTLE]: frame('preparing'), [ASTERIX]: frame() }) }
 
-const ownTree: FileTreeNode[] = buildFileTree([
+const ownTree: ShareFileRow[] = [
   entry(HUSTLE, 'publishing'),
   entry(ASTERIX, 'synced'),
-])
-const memberTree: FileTreeNode[] = buildFileTree([
+]
+const memberTree: ShareFileRow[] = [
   entry(HUSTLE, 'preparing'),
   entry(ASTERIX, 'remote'),
-])
-const mixedTree: FileTreeNode[] = buildFileTree([
+]
+const mixedTree: ShareFileRow[] = [
   entry(HUSTLE, 'preparing'),
   entry(ASTERIX, 'downloading'),
-])
+]
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <div className="bg-surface p-8 space-y-4" style={{ width: 1100 }}>
     <div id="own-host" className="space-y-2">
-      <FolderTree {...ownCallbacks} nodes={ownTree} isOwn manualControls={false} />
+      <FolderTree {...ownCallbacks} files={ownTree} isOwn manualControls={false} />
     </div>
     <div id="member-host" className="space-y-2">
-      <FolderTree {...memberCallbacks} nodes={memberTree} isOwn={false} manualControls />
+      <FolderTree {...memberCallbacks} files={memberTree} isOwn={false} manualControls />
     </div>
     <div id="mixed-host" className="space-y-2">
-      <FolderTree {...mixedCallbacks} nodes={mixedTree} isOwn={false} manualControls />
+      <FolderTree {...mixedCallbacks} files={mixedTree} isOwn={false} manualControls />
     </div>
   </div>,
 )
@@ -109,13 +107,13 @@ async function run(): Promise<void> {
   while (Date.now() < deadline && !/\d+ adding/i.test(textOf('#own-host button'))) await sleep(50)
 
   const ownFolderText = textOf('#own-host button')
-  const ownRowText = textOf('#own-host [role="group"]')
+  const ownRowText = textOf('#own-host [role="listitem"][aria-level="2"]')
   const ownBarLabel = barLabel('#own-host [role="progressbar"]')
   const memberFolderText = textOf('#member-host button')
-  const memberRowText = textOf('#member-host [role="group"]')
+  const memberRowText = textOf('#member-host [role="listitem"][aria-level="2"]')
   const memberBarLabel = barLabel('#member-host [role="progressbar"]')
   const mixedFolderText = textOf('#mixed-host button')
-  const rows = document.querySelectorAll('#mixed-host [role="group"] > div')
+  const rows = document.querySelectorAll('#mixed-host [role="listitem"][aria-level="2"]')
   const downloadBarLabel = rows[1]?.querySelector('[role="progressbar"]')?.getAttribute('aria-label') ?? ''
 
   const pass =

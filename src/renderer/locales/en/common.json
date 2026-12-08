@@ -236,6 +236,7 @@
     "collapseAll": "Collapse all",
     "filterPlaceholder": "Filter files…",
     "filterLabel": "Filter files in this folder",
+    "listLabel": "Files in this folder",
     "filterCount": "{{shown}} of {{total}}",
     "filterClear": "Clear filter",
     "filterEmptyTitle": "No files match “{{term}}”",

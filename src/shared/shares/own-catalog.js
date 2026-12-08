@@ -14,6 +14,8 @@ import { prefixRange } from '../core/bee-keys.js'
 /** @import { StoredSpace } from '../spaces/space.js' */
 import { fileKey, sharePrefixKey, catalogEntry, classifyEntryNode, mtimeRefreshedValue } from './catalog-keys.js'
 import { entryTally } from './catalog-tally.js'
+import { readFolderNames } from './catalog-page.js'
+import { resetFolderSummaries } from './folder-summary-cache.js'
 
 const log = createLogger('own-catalog')
 
@@ -147,8 +149,8 @@ export async function* listOwnShare(spaceId, shareId) {
 // Single-pass tolerant fold over an own share: the display list AND folder-info both read from
 // this one traversal, so the count can never disagree with the rows it shows. A storage
 // inconsistency degrades to a partial result (the display contract); any other error propagates.
-export async function collectOwnShare(spaceId, shareId, limit = Infinity) {
-  const tally = entryTally(limit)
+export async function collectOwnShare(spaceId, shareId, limit = Infinity, onEach = null) {
+  const tally = entryTally(limit, onEach)
   try {
     for await (const entry of listOwnShare(spaceId, shareId)) tally.add(entry)
   } catch (err) {
@@ -158,6 +160,31 @@ export async function collectOwnShare(spaceId, shareId, limit = Infinity) {
     log.warn(`own catalog read aborted (core ${dk}…): ${err.message} — returning partial listing for display`)
   }
   return tally.result()
+}
+
+// What a summary built from this catalog is valid for: any write moves it.
+export async function ownCatalogVersion(spaceId) {
+  return (await ownCatalog(spaceId)).version
+}
+
+// The names of the files directly in a folder of an own share, for display: a storage inconsistency
+// degrades to an incomplete answer, like the whole-share read above.
+export async function readOwnFolderNames(spaceId, shareId, { dir, keeps }) {
+  const bee = await ownCatalog(spaceId)
+  try {
+    return { names: await readFolderNames((range) => bee.createReadStream(range), { shareId, dir, keeps }), complete: true, stalled: false }
+  } catch (err) {
+    if (!isStorageInconsistency(err)) throw err
+    log.warn(`own catalog folder read aborted: ${err.message} — returning an incomplete folder for display`)
+    return { names: [], complete: false, stalled: false }
+  }
+}
+
+// The live entries at these paths, in the order asked; a path that is gone by now is left out.
+export async function readOwnEntries(spaceId, shareId, relPaths) {
+  const bee = await ownCatalog(spaceId)
+  const nodes = await Promise.all(relPaths.map((relPath) => bee.get(fileKey(shareId, relPath))))
+  return nodes.flatMap((node, i) => (node?.value && !node.value.deletedAt ? [catalogEntry(relPaths[i], node.value)] : []))
 }
 
 // Tolerant listing for DISPLAY paths only (the renderer's file list): a corrupt core degrades the
@@ -171,6 +198,8 @@ export async function listOwnShareForDisplay(spaceId, shareId) {
 /** @internal */
 export function dropOwnCatalog(spaceId) {
   ownCatalogs.delete(spaceId)
+  // A space left and joined again starts a new catalog whose versions repeat the old one's.
+  resetFolderSummaries()
 }
 
 // Delete this space's own catalog core on leave. Closes the bee first so the purge can release
@@ -230,6 +259,7 @@ export class OwnCatalogs extends Subsystem {
   async _closeAll() {
     const open = [...ownCatalogs.values()]
     ownCatalogs.clear()
+    resetFolderSummaries()
     await Promise.allSettled(open.map((bee) => bee.close()))
   }
 

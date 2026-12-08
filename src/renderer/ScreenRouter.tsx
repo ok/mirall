@@ -64,9 +64,9 @@ function FolderViewRoute({ nav, profile, spaceId, shareId }: {
   if (!share || state !== 'show') return null
   return (
     // Keyed, so a folder is a fresh mount rather than a reused instance carrying the previous one's
-    // fold, expansion snapshot and filter. Load-bearing: useShareFiles, useTreeExpansion and
-    // FolderScreen's preFilterRef all assume a mount per share, and a re-target without this key
-    // unions one folder's rows into another's first incomplete listing, silently.
+    // pages, expansion and filter. Load-bearing: useFolderListing, useFolderExpansion and
+    // useShareFiles all assume a mount per share, and a re-target without this key carries one
+    // folder's filter and open folders into another, silently.
     <FolderScreen
       key={share.id}
       spaceId={spaceId}

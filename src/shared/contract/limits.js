@@ -55,4 +55,5 @@ export const ARG_MAX = Object.freeze({
   text: 4096,      // search strings, cursors, invite codes, free text
   path: 32768,     // the Windows long-path ceiling
   recoveryFile: 65536,  // a recovery key file, which is a few hundred bytes
+  rule: 1048576,   // a selection rule as JSON: thousands of rows ticked one by one
 })

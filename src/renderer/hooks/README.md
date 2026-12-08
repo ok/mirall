@@ -37,7 +37,7 @@ local state only.
 `SpaceView` and `FolderView` re-render once a second under the decoration heartbeat while any
 transfer is live, and every row and tile is `memo`'d against that. The contract both sides keep:
 every prop a row receives is a primitive, a row object reconciled for identity
-(`../model/share-files-reconcile.js`), a per-key value from a Map (decoration, download summary), or a
+(`keepRowIdentity` in `../model/folder-pages.js`), a per-key value from a Map (decoration, download summary), or a
 handler whose identity is stable across renders. A hook that hands a callback to rows wraps it in
 `useCallback` over nothing but ids, or defines it at module level; a fresh closure per render makes
 every row's shallow compare fail and repaints the whole list on each heartbeat.

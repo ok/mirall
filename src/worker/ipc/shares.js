@@ -12,13 +12,16 @@
 /** @import { FolderChooser } from '../download-folder-push.js' */
 import { AppError, errorMessage } from '../../shared/core/errors.js'
 import { CODES } from '../../shared/contract/errors.js'
+import { BATCH_MAX_ITEMS } from '../../shared/contract/limits.js'
 import { TARGET_KIND } from '../../shared/contract/audit-kinds.js'
 import { getLocalPublicKeyHex, requireLocalPublicKeyHex } from '../../shared/spaces/profile.js'
 import { getSpace, getSpaceContentKey, isLegacySpace, LEGACY_SPACE_MESSAGE } from '../../shared/spaces/space.js'
 import { publishShare, tombstoneShare, readOwnShares, isValidShareName, generateShareId } from '../../shared/shares/shares.js'
 import { shareLabel } from '../../shared/shares/share-label.js'
 import { listSharesForSpace } from '../../shared/shares/share-registry.js'
-import { consumerFilePath, listOverlayShareFiles, readShareCatalog } from '../../shared/shares/share-listing.js'
+import { consumerFilePath, listOverlayShareFiles, listShareFolder, listShareUnderWay, readShareCatalog } from '../../shared/shares/share-listing.js'
+import { resolveSelection } from '../../shared/shares/share-selection.js'
+import { readRule } from '../../shared/contract/selection-rule.js'
 import { catalogKeyField } from '../../shared/shares/catalog-keys.js'
 import { ownCatalogPublish } from '../../shared/shares/own-catalog.js'
 import { isServableShare } from '../../shared/transfer/content-mode.js'
@@ -97,6 +100,47 @@ async function loadShareDescriptor(spaceId, ownerKey, shareId) {
   const share = all.find((s) => s.id === shareId && s.owner === ownerKey)
   if (!share) throw new AppError(CODES.SHARE_NOT_FOUND, 'Share not found')
   return share
+}
+
+// A member's share only: an own folder has nothing to select for download.
+/** @param {string} spaceId @param {string} ownerKey @param {string} shareId @param {string} text the rule, as JSON */
+async function selectionOf(spaceId, ownerKey, shareId, text) {
+  const share = await loadShareDescriptor(spaceId, ownerKey, shareId)
+  if (!isServableShare(share)) throw new AppError(CODES.SHARE_MODE_UNSUPPORTED, 'Share uses an unsupported content mode')
+  if (share.owner === getLocalPublicKeyHex()) throw new AppError(CODES.INVALID_ARGUMENT, 'selection: own folder')
+  const rule = readRule(text)
+  if (!rule) throw new AppError(CODES.INVALID_ARGUMENT, 'selection: not a rule')
+  return { share, rule }
+}
+
+/**
+ * Selection by rule, and the rows under way that a windowed list cannot count.
+ * @param {WorkerIpc} ipc
+ * @param {FolderChooser} chooseFolder
+ */
+function registerShareSelection(ipc, chooseFolder) {
+  ipc.handle('share:selection-summary', async (msg, ctx) => {
+    const { share, rule } = await selectionOf(msg.spaceId, msg.ownerKey, msg.shareId, msg.rule)
+    const { relPaths: _relPaths, ...summary } = await resolveSelection(msg.spaceId, share, backend, { rule, filter: msg.filter, signal: ctx?.signal ?? null })
+    return summary
+  })
+
+  ipc.handle('share:read-selection', async (msg) => {
+    const { share, rule } = await selectionOf(msg.spaceId, msg.ownerKey, msg.shareId, msg.rule)
+    const destDir = await chooseFolder.validate(msg.destDir)
+    const { relPaths, bytes } = await resolveSelection(msg.spaceId, share, backend, { rule })
+    if (relPaths.length === 0) return { started: 0, alreadyHere: 0, waitingOnOwner: 0, removed: 0, failed: 0 }
+    if (relPaths.length > BATCH_MAX_ITEMS) throw new AppError(CODES.INVALID_ARGUMENT, 'selection: more files than one batch takes')
+    const res = await backend.requestDownloads(msg.spaceId, share, relPaths, { destDir })
+    const done = await chooseFolder.commitDownload(msg.spaceId, destDir, res)
+    return 'mirrored' in done ? done : { ...done, relPaths, bytes }
+  })
+
+  ipc.handle('share:list-under-way', async (msg, ctx) => {
+    const share = await loadShareDescriptor(msg.spaceId, msg.ownerKey, msg.shareId)
+    if (!isServableShare(share) || isLegacySpace(await getSpace(msg.spaceId))) return { entries: [] }
+    return await listShareUnderWay(msg.spaceId, share, backend, { signal: ctx?.signal ?? null })
+  })
 }
 
 /**
@@ -224,6 +268,15 @@ export function registerShares(ipc, { log, intents, mountOwnedShare, chooseFolde
     return await listOverlayShareFiles(msg.spaceId, share, backend, undefined, { signal: ctx?.signal ?? null })
   })
 
+  ipc.handle('share:list-folder', async (msg, ctx) => {
+    const share = await loadShareDescriptor(msg.spaceId, msg.ownerKey, msg.shareId)
+    const empty = { dir: msg.dir, folders: [], entries: [], offset: 0, count: 0, complete: true, total: 0, totalBytes: 0, onDevice: 0, onDeviceBytes: 0 }
+    // Unservable and pre-encryption shares list empty, for the reasons share:list-files gives.
+    if (!isServableShare(share)) return empty
+    if (isLegacySpace(await getSpace(msg.spaceId))) return empty
+    return await listShareFolder(msg.spaceId, share, backend, { dir: msg.dir, offset: msg.offset, limit: msg.limit, filter: msg.filter, signal: ctx?.signal ?? null })
+  })
+
   ipc.handle('share:reveal-folder', async (msg) => {
     const share = await loadShareDescriptor(msg.spaceId, msg.ownerKey, msg.shareId)
     const isOwn = share.owner === getLocalPublicKeyHex()
@@ -294,4 +347,5 @@ export function registerShares(ipc, { log, intents, mountOwnedShare, chooseFolde
     const res = await backend.requestDownloads(msg.spaceId, share, msg.relPaths, { destDir })
     return await chooseFolder.commitDownload(msg.spaceId, destDir, res)
   })
+  registerShareSelection(ipc, chooseFolder)
 }

@@ -1,9 +1,10 @@
 import test from 'brittle'
 import {
-  AT_REST, TOP_BOX, triState, toggleKeys, dirId, gestureOf, visibleOrder, collectTreeKeys, keysFor,
+  AT_REST, TOP_BOX, triState, toggleKeys, dirId, gestureOf, keysFor,
   rangeKeys, nextSelection, selectAllMatching, keepMatching, summarize,
 } from '../../src/renderer/model/batch-selection.js'
-import { buildFileTree } from '../../src/renderer/model/file-tree.js'
+import { buildFileTree } from '../helpers/reference-file-tree.js'
+import { visibleOrder, collectTreeKeys } from '../helpers/reference-tree-selection.js'
 
 // The mockup's folder: two folders, one nested, and loose files at the root.
 const PATHS = [
@@ -15,7 +16,7 @@ const row = (relPath, status = 'remote', size = 10) => ({ relPath, size, hash: '
 const tree = buildFileTree(PATHS.map((p) => row(p)))
 const expandedAll = () => true
 const expandedTop = (path) => path === 'Contracts' || path === 'Photos'
-const { keys: ALL, under, shown: SHOWN } = collectTreeKeys(tree)
+const { keys: ALL, under } = collectTreeKeys(tree)
 const filesUnder = (path) => under.get(path) ?? []
 const ctx = (over = {}) => ({ order: visibleOrder(tree, expandedAll), filesUnder, matching: ALL, ...over })
 
@@ -34,30 +35,6 @@ test('toggleKeys: a mixed folder turns all on, an all-on folder turns all off, a
   const before = new Set(['a'])
   toggleKeys(before, keys)
   t.alike([...before], ['a'], 'the input set is never mutated')
-})
-
-test('visibleOrder: depth-first with folder ids interleaved; a collapsed folder hides its children', (t) => {
-  t.alike(visibleOrder(tree, expandedAll), [
-    dirId('Contracts'), 'Contracts/Agreement-2026.pdf', 'Contracts/Invoice-0412.pdf', 'Contracts/Invoice-0413.pdf',
-    dirId('Photos'), dirId('Photos/raw'), 'Photos/raw/site-01.cr3', 'Photos/raw/site-02.cr3', 'Photos/site-01.jpg',
-    'Floorplan-final.pdf', 'Handover-notes.md',
-  ])
-  t.alike(visibleOrder(tree, expandedTop), [
-    dirId('Contracts'), 'Contracts/Agreement-2026.pdf', 'Contracts/Invoice-0412.pdf', 'Contracts/Invoice-0413.pdf',
-    dirId('Photos'), dirId('Photos/raw'), 'Photos/site-01.jpg',
-    'Floorplan-final.pdf', 'Handover-notes.md',
-  ], 'the collapsed raw/ keeps its row but hides its files')
-})
-
-test('collectTreeKeys: every file, the files under each folder, and a selectable predicate that drops rows', (t) => {
-  t.is(ALL.size, 8)
-  t.is(SHOWN.size, 8, 'shown is every file the tree lists')
-  t.alike(filesUnder('Photos'), ['Photos/raw/site-01.cr3', 'Photos/raw/site-02.cr3', 'Photos/site-01.jpg'])
-  t.alike(filesUnder('Photos/raw'), ['Photos/raw/site-01.cr3', 'Photos/raw/site-02.cr3'])
-  const { keys, under: u, shown } = collectTreeKeys(tree, (key) => !key.startsWith('Photos/raw/'))
-  t.is(keys.size, 6)
-  t.is(shown.size, 8, 'a row without a box is still shown')
-  t.alike(u.get('Photos/raw'), [], 'a folder of unselectable rows stands for nothing')
 })
 
 test('keysFor: a file is itself, a folder is its files, a file outside the matching set is nothing', (t) => {

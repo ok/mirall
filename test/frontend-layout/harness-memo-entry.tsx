@@ -4,11 +4,12 @@
 // on the SCREEN, so the screen and every row under it re-rendered once a second. Fixing that has
 // two halves and this harness fails if either regresses:
 //   1. the rows are memoized, and
-//   2. the props they receive keep their identity — the listing rows across a reconcile
-//      (shareFilesReconcile.js) and the handlers across a render (useFiles/useTransferControls).
-//   3. a live transfer frame reaches ONE row without touching the listing array, so the two O(n)
-//      walks FolderScreen runs over it (buildFileTree, then filterTree) do not re-run per frame.
-//      `treeBuilds` is the measurement: it must not move when a decoration lands.
+//   2. the props they receive keep their identity — the listing rows across a re-read
+//      (keepRowIdentity in model/folder-pages.js) and the handlers across a render
+//      (useFiles/useTransferControls).
+//   3. a live transfer frame reaches ONE row without touching the listing array, so nothing that
+//      is worked out from the rows re-runs per frame. `treeBuilds` is the measurement: a memo on
+//      the rows, which must not move when a decoration lands.
 //   4. the space's Download-to state (the real useDownloadTo) keeps its identity when ANOTHER
 //      space's folder changes, so no row moves; a change of this space's folder reaches every row.
 //   5. it keeps its identity, too, when the worker answers settings or the folders' reachability
@@ -32,12 +33,11 @@ import FileRow, { type ShareFileRowProps } from '../../src/renderer/components/c
 import { ToastProvider } from '../../src/renderer/components/toast/ToastProvider.js'
 import { useDownloadTo } from '../../src/renderer/hooks/useDownloadTo.js'
 import { useSettings } from '../../src/renderer/hooks/useSettings.js'
-import { reconcileFiles } from '../../src/renderer/model/share-files-reconcile.js'
+import { keepRowIdentity } from '../../src/renderer/model/folder-pages.js'
 import { refetchQuery } from '../../src/renderer/store/query-store.js'
 import { SETTINGS_SCOPES } from '../../src/renderer/store/scopes.js'
-import { buildFileTree } from '../../src/renderer/model/file-tree.js'
 import type { Decoration } from '../../src/renderer/types/ui.js'
-import type { FileTreeNode, ShareFileRow as ShareFileRowData, SpaceMember, PeerDownloadSummary, FileRecipient, Space } from '../../src/renderer/types/types.js'
+import type { ShareFileRow as ShareFileRowData, SpaceMember, PeerDownloadSummary, FileRecipient, Space } from '../../src/renderer/types/types.js'
 
 interface HarnessResults {
   pass: boolean
@@ -75,7 +75,7 @@ function entry(relPath: string, extra: Partial<ShareFileRowData> = {}): ShareFil
 }
 
 // A fresh listing straight off the wire: every row is a NEW object, exactly as the worker sends
-// them. Whether the rows keep their identity is reconcileFiles' job, which is the point.
+// them. Whether the rows keep their identity is keepRowIdentity's job, which is the point.
 function freshListing(changed: string | null): ShareFileRowData[] {
   return PATHS.map((p) => entry(p, changed === p ? { size: 2048 } : {}))
 }
@@ -102,15 +102,12 @@ function snapshot(): Record<string, number> {
   return { ...renders }
 }
 
-// The memo under test lives in useFilteredTree, which FolderScreen calls: buildFileTree(files) on
-// [files], filterTree on [tree, …]. This harness re-implements the same useMemo rather than calling
-// the hook, because the hook also owns expansion state and a session store the harness has no
-// business driving — but that means it measures the SHAPE, not the hook. If useFilteredTree ever
-// drops a dep, this still passes. The hook's own deps are pinned in test/invariants/folder-memo-deps.
+// Stands for whatever a screen works out from its rows: memoized on the rows, so it re-runs exactly
+// when the listing array changes and never for a transfer frame.
 let treeBuilds = 0
-function countedTree(files: ShareFileRowData[]): FileTreeNode[] {
+function countedTree(files: ShareFileRowData[]): ShareFileRowData[] {
   treeBuilds++
-  return buildFileTree(files)
+  return files
 }
 
 const Counted = memo(function Counted(props: ShareFileRowProps) {
@@ -172,7 +169,7 @@ function Harness() {
 
   // A listing refetch through the REAL reconciler, complete:true — the ordinary owner-side read.
   window.__refetch = useCallback((changed: string | null) => {
-    setFiles((prev) => reconcileFiles(prev, freshListing(changed), { complete: true }))
+    setFiles((prev) => keepRowIdentity(prev, freshListing(changed)))
   }, [])
 
   const tree = useMemo(() => countedTree(files), [files])
@@ -259,7 +256,7 @@ async function run(): Promise<void> {
   const oneSummaryScoped = delta(afterIdleTick, afterOneSummary).join(',') === 'b.txt'
 
   // 3. A complete listing refetch whose content is unchanged must not re-render anything: every
-  //    row arrives as a new object and reconcileFiles has to hand back the previous ones.
+  //    row arrives as a new object and keepRowIdentity has to hand back the previous ones.
   window.__refetch(null)
   await sleep(100)
   const afterUnchangedRefetch = snapshot()

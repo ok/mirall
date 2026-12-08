@@ -14,7 +14,7 @@ import { useFolderRecipients } from '../hooks/useFileRecipients.js'
 import { useMembers } from '../hooks/useMembers.js'
 import { useSpaces } from '../hooks/useSpaces.js'
 import { useProfile } from '../hooks/useProfile.js'
-import { useFilteredTree } from '../hooks/useFilteredTree.js'
+import { useFolderListing, type FolderListing } from '../hooks/useFolderListing.js'
 import { useShareActions } from '../hooks/useShareActions.js'
 import { useFolderViewModel } from '../hooks/useFolderViewModel.js'
 import { useFolderMenu } from '../hooks/useFolderMenu.js'
@@ -146,6 +146,16 @@ function FolderDialogs({ showDelete, showEdit, share, spaceName, isYou, sourceMi
   )
 }
 
+/** The half of the list pane that is the listing itself. */
+function listPaneOf(listing: FolderListing) {
+  const { filter, setFilter, shownFilter, top, anyExpanded, segments, toggleAll, length, rowAt, onRange, toggle } = listing
+  return {
+    filter, setFilter, shownFilter, anyExpanded, toggleAll, length, rowAt, onRange, toggle,
+    matched: shownFilter && top ? top.total : null,
+    hasFolders: segments.some((s) => s.kind === 'folder'),
+  }
+}
+
 interface FolderViewProps {
   spaceId: string
   /** Resolved from the live listing by the router, so it is current rather than a snapshot of the
@@ -166,29 +176,21 @@ export default function FolderScreen({ spaceId, share, onBack, onMirror }: Folde
   const space = spaces.find((s) => s.spaceId === spaceId)
   const owner = members.find((m) => m.publicKey === share.owner) ?? null
   const isYou = share.role === 'mine'
-  const {
-    files, info, loading, error,
-    getDecoration, isSeeded, markSeeded,
-    downloadFile, revealFile,
-  } = useShareFiles(spaceId, share.owner, share.id)
+  const { decorations, getDecoration, isSeeded, markSeeded, downloadFile, revealFile } = useShareFiles(spaceId, share.owner, share.id)
+  const listing = useFolderListing(spaceId, share.owner, share.id)
+  const { numbers, loading, error } = listing
   const { cancelDownload, pauseDownload } = useTransferControls()
-  // The worker reports whether it capped the rows. Never inferred from (fileCount > files.length):
-  // on an incomplete peer read the count is itself partial, so that inference silently goes false
-  // exactly when the listing was truncated.
-  const listingTruncated = !loading && !error && !!info && info.truncated
   const { mount: foreignMount, status: foreignStatus } = useForeignMount(spaceId, share.role === 'mirrored' ? share.id : '')
   const [showDelete, setShowDelete] = useState(false)
   const [showEdit, setShowEdit] = useState(false)
-  const tree = useFilteredTree(share.id, files)
   const downloadTo = useDownloadTo(space)
-  const batch = useFolderBatch({ spaceId, share, offered: share.role === 'browse', files, tree, getDecoration, markSeeded, downloadTo })
+  const batch = useFolderBatch({ spaceId, share, offered: share.role === 'browse', listing, getDecoration, markSeeded, downloadTo })
 
   const {
     foreignEnabled, manualControls, ownedPaused, ownedPath, sourceMissing, ownerName,
-    strips, overLimit, workAnnouncement, onDeviceCount, folderStatus, busy, filterableTotal,
+    strips, overLimit, workAnnouncement, onDeviceCount, folderStatus, busy, filterableTotal, info,
   } = useFolderViewModel({
-    spaceId, share, isYou, owner, profile, files, info, loading, error, getDecoration,
-    listingTruncated, foreignMount, foreignStatus,
+    spaceId, share, isYou, owner, profile, numbers, loading, error, decorations, foreignMount, foreignStatus,
   })
   const {
     revealFolder, deleteShare, setPaused, unmount, rename, relocateTo, onStripAction,
@@ -262,11 +264,10 @@ export default function FolderScreen({ spaceId, share, onBack, onMirror }: Folde
           a long file name cannot stretch the 1fr track. Rings paint into the gutter and column gap. */}
       <div className="flex-1 min-h-0 grid grid-cols-[1fr_300px] gap-8 pb-8">
         <FolderListPane
-          {...tree}
+          {...listPaneOf(listing)}
           filterableTotal={filterableTotal}
           loading={loading}
           error={error}
-          files={files}
           sourceMissing={sourceMissing}
           owner={owner}
           isOwn={isYou}

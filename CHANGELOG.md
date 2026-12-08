@@ -32,6 +32,9 @@ changes do not appear here.
 
 ### Changed
 
+- **A folder opens at once, however many files it holds.** The folder
+  screen reads and shows only the files in view. Filtering, Expand all and
+  selecting work as before, and ticking a folder takes everything in it.
 - **Member lists show who is online first, owners ahead of members.** The
   faces on a space card follow the same order, so they match the list in
   the space; you no longer always come first.

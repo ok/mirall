@@ -3,12 +3,13 @@ import { useTranslation } from 'react-i18next'
 import { useOwnedMount } from './useFolderMount.js'
 import { useIndexProgress } from './useIndexProgress.js'
 import { deriveIndexSummary } from '../model/index-summary.js'
-import { deriveMirrorSync } from '../model/mirror-sync.js'
+import { mirrorSyncOf } from '../model/mirror-sync.js'
 import { deriveStrips } from '../model/folder-strips.js'
 import { deriveFolderStatus } from '../model/folder-status.js'
 import { mountFault } from '../../shared/contract/mount-fault.js'
-import { rowBytesOnDevice } from '../model/row-view.js'
-import { useShareFiles } from './useShareFiles.js'
+import { fetchingBytesOf } from '../model/row-view.js'
+import type { useShareFiles } from './useShareFiles.js'
+import type { FolderListing } from './useFolderListing.js'
 import { useForeignMount } from './useForeignMount.js'
 import type { ShareWithRole } from './useShares.js'
 import type { SpaceMember, Profile } from '../types/types.js'
@@ -16,7 +17,7 @@ import type { TFunction } from 'i18next'
 
 type Strip = ReturnType<typeof deriveStrips>[number]
 
-// Derived from the producers rather than restated: `files`/`info` are exactly what useShareFiles
+// Derived from the producers rather than restated: `numbers` is exactly what useFolderListing
 // returns, `foreignMount` what useForeignMount returns, `owner` a roster row. A hand-written copy
 // of any of these is a second contract to keep in step.
 type ShareFilesResult = ReturnType<typeof useShareFiles>
@@ -28,12 +29,11 @@ type FolderViewModelInput = {
   isYou: boolean
   owner: SpaceMember | null | undefined
   profile: Profile | null | undefined
-  files: ShareFilesResult['files']
-  info: ShareFilesResult['info']
-  loading: ShareFilesResult['loading']
-  error: ShareFilesResult['error']
-  getDecoration: ShareFilesResult['getDecoration']
-  listingTruncated: boolean
+  /** The share's own numbers, whatever the filter shows; null until read. */
+  numbers: FolderListing['numbers']
+  loading: FolderListing['loading']
+  error: FolderListing['error']
+  decorations: ShareFilesResult['decorations']
   foreignMount: ForeignMountResult['mount']
   foreignStatus: ForeignMountResult['status']
 }
@@ -95,25 +95,18 @@ function useMountState({ spaceId, share, isYou, owner, foreignMount, foreignStat
 /**
  * How much of a mirror is actually here. Only a mirror can answer honestly: an owner holds every
  * file by definition and a browser holds none, so for those roles the counts are null rather than
- * a number that would read as a claim.
+ * a number that would read as a claim. The numbers are the worker's, counted over the whole share:
+ * the list holds only the rows in view.
  */
-function useMirrorCounts({ share, files, info, listingTruncated, getDecoration }: FolderViewModelInput, foreignEnabled: boolean) {
+function useMirrorCounts({ share, numbers, decorations }: FolderViewModelInput, foreignEnabled: boolean) {
+  const mirrored = share.role === 'mirrored'
   const mirrorSync = useMemo(
-    () => (share.role === 'mirrored'
-      ? deriveMirrorSync(files, {
-        truncated: listingTruncated,
-        enabled: foreignEnabled,
-        bytesOf: (f) => rowBytesOnDevice(f, getDecoration(f.relPath)),
-      })
-      : null),
-    [share.role, files, listingTruncated, foreignEnabled, getDecoration],
+    () => (mirrored ? mirrorSyncOf(numbers, { enabled: foreignEnabled, fetchingBytes: fetchingBytesOf(decorations.values()) }) : null),
+    [mirrored, numbers, foreignEnabled, decorations],
   )
-  const onDeviceCount = share.role === 'mirrored' && !listingTruncated ? (mirrorSync?.onDevice ?? null) : null
-  // Only a gap we can prove. Truncated means onDeviceCount is null (a capped sample), and info may
-  // not have loaded; either way we do not know, so the pill does not claim.
-  const mirrorIncomplete = onDeviceCount !== null
-    && typeof info?.fileCount === 'number'
-    && onDeviceCount < info.fileCount
+  // Only a count we can stand behind: a read that did not finish counted part of the folder.
+  const onDeviceCount = mirrored && numbers?.complete ? (mirrorSync?.onDevice ?? null) : null
+  const mirrorIncomplete = onDeviceCount !== null && numbers !== null && onDeviceCount < numbers.total
   return { mirrorSync, onDeviceCount, mirrorIncomplete }
 }
 
@@ -128,8 +121,7 @@ function useMirrorCounts({ share, files, info, listingTruncated, getDecoration }
 export function useFolderViewModel(input: FolderViewModelInput) {
   const { t } = useTranslation()
   const {
-    share, isYou, owner, profile, files, info, loading, error,
-    listingTruncated, foreignMount, foreignStatus,
+    share, isYou, owner, profile, numbers, loading, error, foreignMount, foreignStatus,
   } = input
 
   const foreignEnabled = share.role === 'mirrored' && (foreignMount?.enabled ?? true) && foreignStatus !== 'paused'
@@ -153,10 +145,9 @@ export function useFolderViewModel(input: FolderViewModelInput) {
     foreignEnabled,
     mirrorSync,
     ownerOnline,
-    listing: listingTruncated && info
-      ? { truncated: true, shown: files.length, total: info.fileCount, limit: info.fileLimit ?? files.length }
-      : null,
-  }), [share.role, isYou, loading, error, sourceMissing, fault, indexing, foreignEnabled, mirrorSync, ownerOnline, listingTruncated, info, files.length])
+    // Every file of a folder is listed, a page at a time: nothing is cut off to report.
+    listing: null,
+  }), [share.role, isYou, loading, error, sourceMissing, fault, indexing, foreignEnabled, mirrorSync, ownerOnline])
 
   const overLimit = strips.find((strip) => strip.id === 'over-limit') ?? null
   const working = strips.find((strip) => strip.id === 'working') ?? null
@@ -181,11 +172,12 @@ export function useFolderViewModel(input: FolderViewModelInput) {
   // Unmount for its duration would leave the user with a dead control while the same action still
   // works from the folder card on the space screen.
   const busy = isYou && indexing.active && !indexing.paused
-  const filterableTotal = listingTruncated ? files.length : (info?.fileCount ?? files.length)
+  const filterableTotal = numbers?.total ?? 0
+  const info = useMemo(() => (numbers ? { fileCount: numbers.total, totalBytes: numbers.totalBytes } : null), [numbers])
 
   return {
     foreignEnabled, manualControls, ownedPaused, ownedPath, sourceMissing, fault, indexing,
     mirrorSync, ownerName, strips, overLimit, working, peerWorking, workAnnouncement,
-    onDeviceCount, mirrorIncomplete, folderStatus, busy, filterableTotal,
+    onDeviceCount, mirrorIncomplete, folderStatus, busy, filterableTotal, info,
   }
 }

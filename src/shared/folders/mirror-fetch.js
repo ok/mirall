@@ -82,6 +82,12 @@ export function foreignFetchActive(spaceId, shareId, relPath) {
   return !!inflight?.issued && inflight.relPath === relPath
 }
 
+// The path the mirror loop is fetching right now, for a folder row that counts what is under way.
+export function foreignFetchPath(spaceId, shareId) {
+  const inflight = activeOverlayFetches.get(mirrorKey(spaceId, shareId))
+  return inflight?.issued ? inflight.relPath : null
+}
+
 const integritySeen = createIntegritySeen({
   onCap: (mountKey, limit) => log.warn('mirror integrity rows capped at', limit, 'for', mountKey,
     '— further hash mismatches on this mount are logged but not audited until it is remounted'),

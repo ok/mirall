@@ -19,7 +19,7 @@ const subscribes = (src, eventName) => new RegExp(`subscribe(<[^>]*>)?\\(\\s*'${
 test('reconcile-driven hooks subscribe the reconcile channel, not the named poke events', (t) => {
   const banned = {
     'useFiles.ts': ['event:files-updated', 'event:share-files-updated'],
-    'useShareFiles.ts': ['event:share-files-updated', 'event:files-updated', 'event:share-file-progress'],
+    'useFolderListing.ts': ['event:share-files-updated', 'event:files-updated', 'event:share-file-progress'],
     'useMembers.ts': ['event:members-updated', 'event:member-left', 'event:member-avatar-updated',
       'event:member-join-request', 'event:join-requests-updated'],
     'useShares.ts': ['event:shares-updated', 'event:foreign-folder-mount-status', 'event:owned-folder-mount-status'],
@@ -43,7 +43,8 @@ test('reconcile-driven hooks subscribe the reconcile channel, not the named poke
   // test exists to catch.
   for (const [file, events] of Object.entries(banned)) {
     const src = hookSrc(file)
-    const usesStore = /useQuery[<(]/.test(src)
+    // readQuery is the store's own read for a hook that holds many entries at once.
+    const usesStore = /useQuery[<(]|readQuery\(/.test(src)
     if (usesStore) {
       // The type argument is gone — useQuery is keyed by the request name now — so the shape to
       // match is the third positional argument, which is where the scopes go.
@@ -65,7 +66,8 @@ const rendererSrc = (...parts) => readFileSync(path.join(here, '..', '..', 'src'
 test('REGRESSION (FIX-PEER-INFO-SCOPE): every file listing pins one share-files scope', (t) => {
   const views = {
     'components/modals/MirrorFolderModal.tsx': 'share:folder-info',
-    'hooks/useShareFiles.ts': 'share:list-files',
+    'hooks/useFolderListing.ts': 'share:list-folder',
+    'hooks/useFolderBatch.ts': 'share:list-under-way',
     'hooks/useFiles.ts': 'files:list',
     'hooks/useSpaceStorage.ts': 'space:storage-summary',
     'screens/settings/StorageSettings.tsx': 'storage:info',

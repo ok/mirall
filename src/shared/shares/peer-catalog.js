@@ -16,7 +16,9 @@ import { createRefCountedLru } from '../core/lru.js'
 import { prefixRange } from '../core/bee-keys.js'
 import { fileKey, sharePrefixKey, catalogEntry, isValidCatalogKey, readCatalogKey, classifyEntryNode } from './catalog-keys.js'
 import { entryTally } from './catalog-tally.js'
+import { readFolderNames } from './catalog-page.js'
 import { resetListingMemo } from '../transfer/listing-memo.js'
+import { resetFolderSummaries } from './folder-summary-cache.js'
 
 const log = createLogger('peer-catalog')
 
@@ -143,6 +145,42 @@ export async function collectPeerShare(catalogKeyHex, shareId, { sck = null, lim
   }
 }
 
+// A local read of a peer catalog under one time budget, for a caller that holds the catalog's live
+// version already (an armed append watch keeps the head current), so reading a folder waits on the
+// owner once, for its summary, and not again here. Null when the read could not finish.
+async function readPeerLocal(catalogKeyHex, sck, timeoutMs, read) {
+  const bee = openPeerCatalog(catalogKeyHex, sck)
+  if (!bee) return null
+  peerCatalogs.acquire(catalogKeyHex)
+  try {
+    const live = new Set()
+    const openRange = (range) => { const stream = bee.createReadStream(range); live.add(stream); return stream }
+    const work = bee.ready().then(() => (bee.core.length > 0 ? read(bee, openRange) : null))
+      .catch((err) => { log.debug('peer catalog folder read error:', err.message); return null })
+    const result = await withReadTimeout(work, timeoutMs, null)
+    if (result === null) for (const stream of live) { try { stream.destroy() } catch {} }
+    return result
+  } finally {
+    peerCatalogs.release(catalogKeyHex)
+  }
+}
+
+// The names of the files directly in a folder of a peer's share. A read that could not finish is
+// empty and stalled: the reader keeps what it showed.
+export async function readPeerFolderNames(catalogKeyHex, shareId, { sck = null, dir, keeps, timeoutMs = peerReadTimeoutMs() }) {
+  const names = await readPeerLocal(catalogKeyHex, sck, timeoutMs, (bee, openRange) => readFolderNames(openRange, { shareId, dir, keeps }))
+  return names ? { names, complete: true, stalled: false } : { names: [], complete: false, stalled: true }
+}
+
+// The live entries at these paths, in the order asked; a path that is gone by now is left out. Null
+// when the read could not finish.
+export async function readPeerEntries(catalogKeyHex, shareId, relPaths, { sck = null, timeoutMs = peerReadTimeoutMs() } = {}) {
+  return await readPeerLocal(catalogKeyHex, sck, timeoutMs, async (bee) => {
+    const nodes = await Promise.all(relPaths.map((relPath) => bee.get(fileKey(shareId, relPath))))
+    return nodes.flatMap((node, i) => (node?.value && !node.value.deletedAt ? [catalogEntry(relPaths[i], node.value)] : []))
+  })
+}
+
 // The bounded drain: `complete` is false on timeout or read fault, and the rows read so far are
 // still returned. `onEach` observes every counted entry regardless of `limit`.
 function drainWithTimeout(stream, prefix, timeoutMs, limit = Infinity, onEach = null) {
@@ -244,12 +282,14 @@ export class PeerCatalogs extends Subsystem {
   }
 
   // The watchers hold the same bees peerCatalogs does, and their 'append' listeners sit on the
-  // core session, so closing the bee drops them too. The listing memo goes with them.
+  // core session, so closing the bee drops them too. The listing memo and the folder summaries go
+  // with them.
   async _closeAll() {
     const open = peerCatalogs.values()
     peerCatalogs.clear()
     peerCatalogWatchers.clear()
     resetListingMemo()
+    resetFolderSummaries()
     await Promise.allSettled(open.map((bee) => bee.close()))
   }
 
