@@ -8,6 +8,7 @@ import {
   socketMsgHandlers,
   resetRegistries,
   authorizedOn,
+  socketCarriesMemberOf,
   peersInSpace,
   safeSend,
   broadcastToSpace,
@@ -55,6 +56,21 @@ test('authorizedOn stays true on a draining socket after a reconnect', (t) => {
 
   t.ok(authorizedOn(oldSock, 'owner'), 'the draining socket still answers')
   t.ok(authorizedOn(newSock, 'owner'), 'and so does the fresh one')
+})
+
+test('socketCarriesMemberOf answers for the peers bound on that socket only', (t) => {
+  resetRegistries()
+  t.teardown(resetRegistries)
+  const here = {}
+  const elsewhere = {}
+  connectedPeers.set('in-a', { socket: here, spaces: new Set(['space-a']) })
+  connectedPeers.set('in-b', { socket: elsewhere, spaces: new Set(['space-b']) })
+  socketToPeers.set(here, new Set(['in-a', 'gone']))
+  socketToPeers.set(elsewhere, new Set(['in-b']))
+
+  t.ok(socketCarriesMemberOf(here, 'space-a'), 'a peer on the socket is in the space')
+  t.absent(socketCarriesMemberOf(here, 'space-b'), 'a peer on another socket does not count')
+  t.absent(socketCarriesMemberOf({}, 'space-a'), 'nor does a socket nobody is bound on')
 })
 
 test('peersInSpace yields only the peers that share that space', (t) => {

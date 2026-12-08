@@ -50,6 +50,15 @@ export function authorizedOn(socket, profileKeyHex) {
   return !!socketToPeers.get(socket)?.has(profileKeyHex)
 }
 
+// True when someone on this socket is in the space with us. The space is the peer's, the socket is
+// where that peer proved who it is: a peer's other socket answers for itself.
+export function socketCarriesMemberOf(socket, spaceId) {
+  for (const profileKey of socketToPeers.get(socket) ?? []) {
+    if (connectedPeers.get(profileKey)?.spaces.has(spaceId)) return true
+  }
+  return false
+}
+
 // The channel a frame addressed to one peer goes out on. A pending joiner has no handshake yet, so
 // it isn't in connectedPeers — fall back to the socket recorded when its membership:request arrived.
 export function channelForPeer(profileKeyHex) {

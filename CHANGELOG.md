@@ -69,6 +69,13 @@ changes do not appear here.
 - **A paused mirrored folder shows the files it already holds.** While it
   was paused, the folder said that none of its files were on this device.
 
+### Security
+
+- **A space's file lists are given only to its members.** Someone connected
+  to you through one space no longer receives the file lists of your other
+  spaces, and a removed member gets no file list of the space on any new
+  connection.
+
 ## v1.14.1
 
 ### 2026-12-03

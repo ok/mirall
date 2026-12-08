@@ -16,6 +16,7 @@ import { fileKey, sharePrefixKey, catalogEntry, classifyEntryNode, mtimeRefreshe
 import { entryTally } from './catalog-tally.js'
 import { readFolderNames } from './catalog-page.js'
 import { resetFolderSummaries } from './folder-summary-cache.js'
+import { noteCatalogCore } from './catalog-spaces.js'
 
 const log = createLogger('own-catalog')
 
@@ -60,6 +61,7 @@ export async function ownCatalog(spaceId) {
   if (!sck) throw new Error('ownCatalog: space ' + spaceId + ' has no SCK')
   const bee = createBee(catalogNameForSpace(spaceId, space), { encryptionKey: sck })
   await bee.ready()
+  noteCatalogCore(spaceId, b4a.toString(bee.core.discoveryKey, 'hex'))
   ownCatalogs.set(spaceId, bee)
   // Attached at creation, so no writer or reader can forget it, and read through `ownAppendHook`
   // at fire time, so a bee opened before the backend installed the hook still reports. The guard

@@ -563,7 +563,7 @@ export const pureSpacesModules = [
 
 // The pure half of shares/ — the catalog key grammar and the listing fold, loaded by test/unit
 // under plain Node.
-export const pureSharesModules = ['catalog-keys', 'catalog-page', 'catalog-tally', 'folder-summary']
+export const pureSharesModules = ['catalog-keys', 'catalog-page', 'catalog-spaces', 'catalog-tally', 'folder-summary']
 
 // The overlay engine is a closed import graph: packages and its own files, never the app. The
 // wrapper passes collaborators in (overlay-instance.js). A relative climb out of engine/ is one

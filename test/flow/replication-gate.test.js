@@ -1,5 +1,6 @@
 import test from 'brittle'
 import crypto from 'crypto'
+import fs from 'fs'
 import path from 'path'
 import b4a from 'b4a'
 import Corestore from 'corestore'
@@ -53,6 +54,18 @@ async function memberIdentity(store, noisePublicKey, spaceId) {
   }
 }
 
+// The raw peer knocks, Alice approves it, and its handshake is admitted.
+async function joinAsMember(A, atk, me, spaceId, handshake) {
+  const knocked = A.waitFor('event:member-join-request', (m) => m.publicKey === me.key)
+  atk.send({ type: 'membership:request', profileKey: me.key, displayName: handshake.displayName, topicRef: handshake.topicRef, inviteId: null, ...me.binding })
+  await knocked
+  await A.request('space:approve-member', { spaceId, publicKey: me.key })
+  await atk.waitFrame((m) => m.type === 'membership:grant', scaled(20000))
+  const joined = A.waitFor('event:member-joined', (m) => m.member?.publicKey === me.key)
+  atk.send(handshake)
+  await joined
+}
+
 test('REGRESSION (MIR-47: a stranger on the topic replicates none of our cores)', { timeout: scaled(180000) }, async (t) => {
   const bootstrap = await localTestnet(t)
   const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage: idStore(t), downloads: mkTmpDir(t), flags: bindFlags() })
@@ -84,14 +97,7 @@ test('REGRESSION (MIR-47: a former member stops replicating our cores when it le
   const topicRef = deriveTopicRef(topic, noise.publicKey)
   const handshake = { type: 'handshake', profileKey: me.key, displayName: 'Mallory', topicRef, ...me.binding }
 
-  const knocked = A.waitFor('event:member-join-request', (m) => m.publicKey === me.key)
-  atk.send({ type: 'membership:request', profileKey: me.key, displayName: 'Mallory', topicRef, inviteId: null, ...me.binding })
-  await knocked
-  await A.request('space:approve-member', { spaceId, publicKey: me.key })
-  await atk.waitFrame((m) => m.type === 'membership:grant', scaled(20000))
-  const joined = A.waitFor('event:member-joined', (m) => m.member?.publicKey === me.key)
-  atk.send(handshake)
-  await joined
+  await joinAsMember(A, atk, me, spaceId, handshake)
 
   const mirror = await mirrorOf(store, (await A.request('profile:get')).personKey)
   t.ok(await blockAt(mirror, 0, 20000), 'control: an admitted member replicates Alice\'s profile')
@@ -114,4 +120,38 @@ test('REGRESSION (MIR-47: a former member stops replicating our cores when it le
   await A.request('profile:set', { displayName: 'Alice 3' })
   t.is(await blockAt(mirror, atLeave, 8000), null, 'no profile block written after the leave reaches it')
   t.is(mirror.length, atLeave, 'nor does her new length')
+})
+
+test('a member of one space reads that space\'s file list from us and none of another space\'s', { timeout: scaled(300000) }, async (t) => {
+  const bootstrap = await localTestnet(t)
+  const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage: idStore(t), downloads: mkTmpDir(t), flags: bindFlags() })
+  const shared = await A.request('space:create', { name: 'Shared' })
+  const other = await A.request('space:create', { name: 'Other' })
+  const catalogs = {}
+  for (const [label, { spaceId }] of Object.entries({ shared, other })) {
+    const share = await A.request('share:create', { spaceId, name: 'Vault', contentMode: 'overlay' })
+    const folder = mkTmpDir(t)
+    fs.writeFileSync(path.join(folder, 'note.txt'), label)
+    const scanned = A.waitFor('event:owned-folder-scan-completed', (m) => m.shareId === share.id)
+    await A.request('owned-folder:mount', { spaceId, shareId: share.id, mountPath: folder })
+    await scanned
+    catalogs[label] = share.catalogKeyEnc
+  }
+  t.ok(catalogs.shared && catalogs.other && catalogs.shared !== catalogs.other, 'precondition: each space has its own catalog')
+  const topic = await topicFor(A, shared.spaceId)
+
+  const store = new Corestore(mkTmpDir(t))
+  t.teardown(() => store.close())
+  const noise = hcrypto.keyPair()
+  const me = await memberIdentity(store, noise.publicKey, shared.spaceId)
+  const atk = await rawPeer(t, { bootstrap, topicHex: topic, keyPair: noise, store })
+  await atk.waitConnected()
+  const topicRef = deriveTopicRef(topic, noise.publicKey)
+  await joinAsMember(A, atk, me, shared.spaceId, { type: 'handshake', profileKey: me.key, displayName: 'Mallory', topicRef, ...me.binding })
+
+  const mine = await mirrorOf(store, catalogs.shared)
+  const theirs = await mirrorOf(store, catalogs.other)
+  t.ok(await blockAt(mine, 0, 20000), 'the catalog of the space it is in reaches it')
+  t.is(await blockAt(theirs, 0, 8000), null, 'no block of the other space\'s catalog does')
+  t.is(theirs.length, 0, 'nor its length')
 })

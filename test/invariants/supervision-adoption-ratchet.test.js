@@ -64,7 +64,7 @@ const UNSUPERVISED = {
 const DURABLE = [
   'Store', 'SpaceKeysVault', 'ProfileBee', 'SpacesBee', 'DownloadsBee', 'PendingTransfersBee',
   'MountsBee', 'IntentsBee', 'AuditLog', 'SpaceActivity', 'ActivityFeed', 'FileRecipients', 'ServeLedger', 'OwnCatalogs',
-  'PeerCatalogs',
+  'PeerCatalogs', 'CatalogSpaces',
 ]
 
 test('every subsystem listed as supervised declares units and can recover one', (t) => {

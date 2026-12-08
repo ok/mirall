@@ -17,6 +17,7 @@ import { prefixRange } from '../core/bee-keys.js'
 import { fileKey, sharePrefixKey, catalogEntry, isValidCatalogKey, readCatalogKey, classifyEntryNode } from './catalog-keys.js'
 import { entryTally } from './catalog-tally.js'
 import { readFolderNames } from './catalog-page.js'
+import { noteCatalogKey } from './catalog-spaces.js'
 import { resetListingMemo } from '../transfer/listing-memo.js'
 import { resetFolderSummaries } from './folder-summary-cache.js'
 
@@ -53,9 +54,11 @@ function openPeerCatalog(catalogKeyHex, sck = null) {
 // names, which is the one place a peer catalog's key is chosen. `readable` folds the whole gate:
 // false when there's no key, or the catalog is encrypted but we hold no SCK for its epoch (a
 // pending joiner) — callers return their empty value. `space` may be injected to skip a getSpace
-// read in hot loops.
+// read in hot loops. Every peer catalog key passes through here with its space, so this is where
+// the core is named for that space (catalog-spaces.js), readable or not.
 export async function resolvePeerCatalog(spaceId, rec, { space } = {}) {
   const { keyHex, encrypted, epoch } = readCatalogKey(rec)
+  noteCatalogKey(spaceId, keyHex)
   const sck = encrypted && keyHex ? getSpaceContentKeyForEpoch(spaceId, space || await getSpace(spaceId), epoch) : null
   return { keyHex, sck, encrypted, epoch, readable: !!keyHex && (!encrypted || !!sck) }
 }

@@ -30,6 +30,7 @@ import { cleanupDownloadHistory } from '../../shared/transfer/files.js'
 import { clearPendingForSpace } from '../../shared/transfer/pending-transfers.js'
 import { discardRowPartials } from '../../shared/transfer/partial-sweep.js'
 import { forgetListingMemo } from '../../shared/transfer/listing-memo.js'
+import { forgetSpaceCatalogs } from '../../shared/shares/catalog-spaces.js'
 import { disconnectPeersFromSpace, leaveSpaceTopic } from '../../shared/network/space-topics.js'
 import { awaitLeaveAcks, hasPendingCancel, hasPendingLeave, isSpaceLeaving, joinPendingCancelTopic, joinPendingLeaveTopic, markSpaceLeaving, registerPendingCancel, registerPendingLeave, sendLeaveFrameToConnectedPeers, sendPendingCancelToConnected, takeLeaveAckedKeys, unmarkSpaceLeaving } from '../../shared/network/leave-protocol.js'
 import { compactStore } from '../../shared/storage/compaction.js'
@@ -216,6 +217,9 @@ export async function tearDownSpace(spaceId, held, { announce, tracker = { phase
     try { await forgetUnreferencedPeerCores(members) } catch (err) {
       log.warn('leave: peer-core gc failed:', errorMessage(err))
     }
+    // Last, after the purges: while a catalog of this space is still on disk it stays known as
+    // one, and nobody is in the space with us any more to be served it.
+    forgetSpaceCatalogs(spaceId)
     // One background compaction pass for everything purged above — never awaited, so the
     // leave completes as soon as the cores are tombstoned; the bytes come back shortly after.
     compactStore()
