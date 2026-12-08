@@ -9,7 +9,7 @@ import { getStore } from '../../src/shared/core/store.js'
 import { connectedPeers, detachPeerFromSpace, socketToPeers } from '../../src/shared/network/swarm-registries.js'
 import { noteCatalogCore, resetCatalogSpaces } from '../../src/shared/shares/catalog-spaces.js'
 import { getProfileKey } from '../../src/shared/spaces/profile.js'
-import { attachPeerCore, gateReplication, holdPeerCore, initReplicationGate, lendPeerCores, replicateOn, resetReplicationGate } from '../../src/shared/network/replication-gate.js'
+import { attachPeerCore, gateReplication, holdPeerCore, initReplicationGate, lendPeerCores, replicateOn, resetReplicationGate, withdrawOn } from '../../src/shared/network/replication-gate.js'
 
 // Our side runs the gate on a real Noise socket; the remote is a plain corestore that replicates
 // everything, as any peer on the topic can. The remote needs nothing but a core key to ask for a
@@ -366,4 +366,85 @@ test('a peer taken out of a space gets no further catalog of it on the same sock
 
   detachPeerFromSpace(peer, 'space-a')
   t.is(await firstBlock(await mirrorOf(remote, after.key), 1500), null, 'a catalog asked for after the removal is refused')
+})
+
+const blockAt = (core, index, ms) => core.get(index, { timeout: scaled(ms) }).catch(() => null)
+
+test('a peer taken out of a space stops receiving a catalog it was already reading', async (t) => {
+  await freshPeer(t)
+  const catalog = await catalogOf(t, 'gate-withdraw-served', ['space-a'])
+  const kept = await catalogOf(t, 'gate-withdraw-kept', ['space-b'])
+  const { ours, remote } = await connect(t)
+  const peer = seat(t, ours, ['space-a', 'space-b'])
+  replicateOn(ours)
+  const mirror = await mirrorOf(remote, catalog.key)
+  const keptMirror = await mirrorOf(remote, kept.key)
+  const profile = await mirrorOf(remote, getProfileKey())
+  t.ok(await firstBlock(mirror, 5000), 'precondition: the member reads the catalog')
+  t.ok(await firstBlock(keptMirror, 5000), 'precondition: and one of the other space')
+  t.ok(await firstBlock(profile, 5000), 'precondition: and our profile')
+
+  detachPeerFromSpace(peer, 'space-a')
+  withdrawOn(ours)
+  await catalog.append('after')
+  await kept.append('after')
+
+  t.is(await blockAt(mirror, 1, 1500), null, 'a block appended after it does not reach the peer')
+  t.is(mirror.length, 1, 'nor does the new length')
+  t.ok(await blockAt(keptMirror, 1, 5000), 'a catalog of the space it is still in keeps flowing')
+  t.ok(profile.peers.length > 0, 'as does a core of no space')
+  t.absent(ours.destroying || ours.destroyed, 'and the socket stays open')
+
+  peer.spaces.add('space-a')
+  replicateOn(ours)
+  t.ok(await blockAt(mirror, 1, 5000), 'back in the space, the peer reads the catalog again on the same socket')
+})
+
+test('a catalog we were reading from a peer stops when the peer is taken out of its space', async (t) => {
+  await freshPeer(t)
+  const { ours, remote } = await connect(t)
+  const theirs = remote.store.get({ name: 'gate-withdraw-read' })
+  await theirs.ready()
+  await theirs.append('first')
+  claim(t, theirs.discoveryKey, ['space-a'])
+  const peer = seat(t, ours, ['space-a', 'space-b'])
+  replicateOn(ours)
+  const reader = getStore().get({ key: theirs.key })
+  t.teardown(() => reader.close())
+  t.ok(await firstBlock(reader, 5000), 'precondition: we read the peer\'s catalog')
+
+  detachPeerFromSpace(peer, 'space-a')
+  withdrawOn(ours)
+  await theirs.append('second')
+  t.is(await blockAt(reader, 1, 1500), null, 'what the peer appends afterwards is not fetched from it')
+  t.is(reader.length, 1, 'nor its new length')
+})
+
+test('a core two spaces name is withdrawn when the peer leaves either of them', async (t) => {
+  await freshPeer(t)
+  const catalog = await catalogOf(t, 'gate-withdraw-two-claims', ['space-a', 'space-b'])
+  const { ours, remote } = await connect(t)
+  const peer = seat(t, ours, ['space-a', 'space-b'])
+  replicateOn(ours)
+  const mirror = await mirrorOf(remote, catalog.key)
+  t.ok(await firstBlock(mirror, 5000), 'precondition: a member of both reads it')
+
+  detachPeerFromSpace(peer, 'space-b')
+  withdrawOn(ours)
+  await catalog.append('after')
+  t.is(await blockAt(mirror, 1, 1500), null, 'out of one of them, the peer gets nothing more of it')
+})
+
+test('withdrawing takes nothing off a socket whose peer lost no space', async (t) => {
+  await freshPeer(t)
+  const catalog = await catalogOf(t, 'gate-withdraw-nothing', ['space-a'])
+  const { ours, remote } = await connect(t)
+  seat(t, ours, ['space-a'])
+  replicateOn(ours)
+  const mirror = await mirrorOf(remote, catalog.key)
+  t.ok(await firstBlock(mirror, 5000), 'precondition: the member reads the catalog')
+
+  withdrawOn(ours)
+  await catalog.append('after')
+  t.ok(await blockAt(mirror, 1, 5000), 'the catalog keeps flowing')
 })

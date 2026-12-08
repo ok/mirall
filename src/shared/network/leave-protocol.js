@@ -24,7 +24,7 @@ import { record } from '../audit/audit-log.js'
 import { peerLeft } from '../audit/network-watch.js'
 import { markLeft, applyLocalRevocation, adoptVouchees, isLeft, persistTombstoneWithinCap, noteLeaveApplied } from '../spaces/member-registry.js'
 import { capturePeerBee } from '../spaces/peer-bee.js'
-import { attachPeerCore, closeIfUnadmitted, holdPeerCore } from './replication-gate.js'
+import { attachPeerCore, closeIfUnadmitted, holdPeerCore, withdrawOn } from './replication-gate.js'
 import { connectedPeers, socketToPeers, spaceTopics, spaceDiscoveries, socketMsgHandlers, pendingRequesters, authorizedOn, detachPeerFromSpace, forgetPeerOnSocket, forgetBoundSignerKey } from './swarm-registries.js'
 import { TARGET_KIND } from '../contract/audit-kinds.js'
 import { peerActor, spaceRef, targetRef } from '../audit/audit-record.js'
@@ -126,10 +126,18 @@ async function appliedStamp(spaceId, profileKey, leaveTs) {
 // across a reconnect). Returns those left carrying nobody admitted, for the caller to close.
 function disconnectLeaver(profileKey, spaceId, frameSocket) {
   const peer = connectedPeers.get(profileKey)
-  if (!peer || !detachPeerFromSpace(peer, spaceId)) return []
-  connectedPeers.delete(profileKey)
+  if (!peer) return []
   const sockets = [...new Set([peer.socket, frameSocket])].filter(Boolean)
-  for (const s of sockets) forgetPeerOnSocket(s, profileKey)
+  // A socket that stays open, for another space or another peer, loses this space's catalogs.
+  if (!detachPeerFromSpace(peer, spaceId)) {
+    for (const s of sockets) withdrawOn(s)
+    return []
+  }
+  connectedPeers.delete(profileKey)
+  for (const s of sockets) {
+    forgetPeerOnSocket(s, profileKey)
+    if (socketToPeers.has(s)) withdrawOn(s)
+  }
   // The socket's close handler may run long after this, so the bound signer key has to be dropped
   // here or it outlives every index that says the peer is reachable.
   forgetBoundSignerKey(profileKey)

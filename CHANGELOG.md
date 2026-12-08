@@ -73,8 +73,8 @@ changes do not appear here.
 
 - **A space's file lists are given only to its members.** Someone connected
   to you through one space no longer receives the file lists of your other
-  spaces, and a removed member gets no file list of the space on any new
-  connection.
+  spaces, and a removed member stops receiving the space's file lists at
+  once, even while another space keeps the connection open.
 
 ## v1.14.1
 

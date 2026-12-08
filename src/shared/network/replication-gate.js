@@ -8,7 +8,8 @@
 // them has a member, which lets a false claim narrow who gets a core and never widen it. A core no
 // space names (a profile, which carries the membership records) is served to every admitted
 // socket. A refusal is silent: to the asker it is a core we do not hold, so membership cannot be
-// probed. A core once attached stays served until the socket closes.
+// probed. When a peer stops being in a space, that space's catalogs are taken off its socket and
+// everything else on it keeps flowing.
 //
 // Protomux rejects a channel the remote opens before anything is paired for it, and the remote does
 // not ask again until its core next turns downloading. So an ask we do not answer, before admission
@@ -141,6 +142,41 @@ function serveAllowed(store, socket) {
   for (const hex of allowed) asked.delete(hex)
   mapLimit(allowed, OFFERS_IN_FLIGHT, (hex) => offerCore(socket, hex))
     .catch((err) => log.debug('offer of an asked core failed:', err.message))
+}
+
+// Takes off an admitted socket every core it may no longer have, for a peer that is no longer in a
+// space with us. Hypercore has no call that stops one core on one connection: detaching only
+// unpairs, so the core's channels are closed here, found on the mux because a channel that is still
+// opening has no peer yet. A core attached in this same turn gets its channel only once the wait
+// for the socket's open has run, so the channels are closed again after it. What is taken off is
+// remembered as asked for, and offered again if the peer comes back into the space.
+/** @param {object} socket */
+export function withdrawOn(socket) {
+  const store = currentStore()
+  if (!store || !admitted.has(socket)) return
+  const mux = socket.userData
+  const refused = new Set()
+  for (const core of store.cores) {
+    if (core.discoveryKey === null) continue
+    const discoveryKeyHex = b4a.toString(core.discoveryKey, 'hex')
+    if (mayServe(socket, discoveryKeyHex)) continue
+    if (core.replicator.attached(mux)) remember(unanswered.get(socket), discoveryKeyHex)
+    core.replicator.detachFrom(mux)
+    refused.add(core)
+  }
+  if (refused.size === 0) return
+  closeChannelsOf(refused, mux)
+  socket.opened.then(() => {
+    const still = [...refused].filter((core) => !core.replicator.attached(mux) && !mayServe(socket, b4a.toString(core.discoveryKey, 'hex')))
+    closeChannelsOf(new Set(still), mux)
+  })
+}
+
+function closeChannelsOf(cores, mux) {
+  const replicators = new Set([...cores].map((core) => core.replicator))
+  for (const channel of [...mux]) {
+    if (replicators.has(channel.userData?.replicator)) channel.close()
+  }
 }
 
 // A core whose discovery key is not known yet is not offered: nothing says which space it is of.

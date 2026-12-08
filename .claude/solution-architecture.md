@@ -880,10 +880,23 @@ space widen who receives a catalog of another by claiming it, while this one let
 only narrow it. A refusal is silent and looks like a core we do not hold, so membership cannot be
 probed, as on the content plane. An ask that is refused, or made before the peer's handshake for
 the space arrived, is remembered and offered once the peer is in the space, because the remote
-does not ask twice. Known limitations: a catalog already attached to a socket stays served until
-the socket closes, so a removal stops new catalogs on that connection and every catalog on the
-next; and a catalog left on disk after a failed purge is no longer named by any space after a
-restart, so it is served like a profile until the leftover sweep removes it.
+does not ask twice.
+
+When a peer stops being in a space with us and its socket stays open, for another space or another
+peer on it, the gate takes that space's catalogs off the socket (`withdrawOn`, called where a leave,
+a removal or our own leave detaches the peer from the space); a socket left with nobody admitted
+is closed as before. Hypercore has no call that stops one core on one connection, so the gate
+unpairs the core with `replicator.detachFrom` and closes the core's channels itself. Two details
+decide whether that leaks. The channels are found by iterating the mux and matching
+`channel.userData.replicator`, because a channel that is still opening has no peer yet. And they
+are closed a second time after the socket's open, because a core attached in the same turn gets its
+channel only then. `test/raw/selective-detach.test.js` pins all of it, with the same warning as
+above for a Holepunch update; `core.unreplicate` (holepunchto/hypercore#959) would replace it.
+
+Known limitations: a catalog left on disk after a failed purge is no longer named by any space
+after a restart, so it is served like a profile until the leftover sweep removes it; and a catalog
+that a second space claims only after it was attached stays on that socket until it closes, since
+nothing tells the gate that the index grew.
 
 | Frame | Fields |
 |---|---|
