@@ -29,6 +29,8 @@ export default async function s209({ runDir, bootstrap }) {
 
     await r.ok('B starts again as the owner, with the row menus', async () => {
       await B.launch({ onboard: false })
+      // Told on start what changed while the app was closed.
+      await B.waitText('Alice made you an owner of', 60000)
       await B.click({ name: 'Open Aurora' })
       await waitFor(async () => {
         if (await B.has({ name: 'Show all' })) await B.click({ name: 'Show all' })
@@ -46,6 +48,7 @@ export default async function s209({ runDir, bootstrap }) {
     await r.ok('the creator is made an owner again, and holds the menus again', async () => {
       await B.memberAction('Alice', 'Make owner')
       await B.waitText('Alice is now an owner of', 30000)
+      await A.waitText('Bob made you an owner of', 30000)
       await A.focus()
       await waitFor(() => A.has({ name: 'Actions for Bob' }), 60000, 'Alice has row menus as an owner again')
     })

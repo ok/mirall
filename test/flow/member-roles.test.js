@@ -13,6 +13,8 @@ const flags = () => ({ identityKEK: crypto.randomBytes(32).toString('hex') })
 const idStore = (t) => path.join(mkTmpDir(t), 'app-storage')
 const roleOf = (roles, key) => roles?.members.find((m) => m.publicKey === key)?.role ?? null
 const entryOf = (roles, key) => roles?.members.find((m) => m.publicKey === key) ?? null
+const roleTold = (peer, spaceId, match) => peer.waitFor('event:member-role-changed', (m) => m.spaceId === spaceId && match(m), 60000)
+const logged = (peer, kind) => peer.until('audit:list', { limit: 50 }, (r) => r.entries.some((e) => e.kind === kind), { ms: 30000 })
 const refused = async (t, promise, code, why) => {
   try { await promise; t.fail(why + ' — was not refused') } catch (err) { t.is(err.code, code, why) }
 }
@@ -60,11 +62,17 @@ test('the creator is the owner, makes another, and every member settles on the s
   await refused(t, A.request('space:leave', { spaceId }), 'LAST_OWNER', 'the last owner cannot leave a space with other members')
   await refused(t, A.request('space:set-member-role', { spaceId, publicKey: aKey, owner: false }), 'LAST_OWNER', 'nor step down')
 
+  const bobTold = roleTold(B, spaceId, (m) => m.self && m.owner)
   await A.request('space:set-member-role', { spaceId, publicKey: bKey, owner: true })
   for (const peer of [A, B, C]) {
     await peer.until('space:member-roles', { spaceId }, (r) => roleOf(r, bKey) === 'owner', { ms: 60000 })
   }
   t.pass('all three read Bob as an owner')
+  const told = await bobTold
+  t.is(told.changedBy, aKey, 'Bob is told who made him an owner')
+  t.is(told.changedByName, 'Alice', 'by name')
+  await logged(B, 'membership.owner_received')
+  t.pass('and it is in his Activity Log')
 
   const asJunior = await B.request('space:member-roles', { spaceId })
   t.ok(asJunior.viewerIsOwner)
@@ -87,15 +95,31 @@ test('an owner takes the role back, steps down, and removes a member', { timeout
 
   await A.request('space:set-member-role', { spaceId, publicKey: bKey, owner: true })
   await B.until('space:member-roles', { spaceId }, (r) => r?.viewerIsOwner, { ms: 60000 })
+
+  // Bob owns the space now, so he is told what the creator does about Carol; Carol is told herself.
+  let bobTold = roleTold(B, spaceId, (m) => m.publicKey === cKey && m.owner)
+  let carolTold = roleTold(C, spaceId, (m) => m.self && m.owner)
+  await A.request('space:set-member-role', { spaceId, publicKey: cKey, owner: true })
+  await C.until('space:member-roles', { spaceId }, (r) => r?.viewerIsOwner, { ms: 60000 })
+  t.alike([(await bobTold).self, (await bobTold).changedBy, (await bobTold).displayName], [false, aKey, 'Carol'], 'the other owner is told who was made an owner, and by whom')
+  t.is((await carolTold).changedBy, aKey, 'Carol is told she is an owner')
+  bobTold = roleTold(B, spaceId, (m) => m.publicKey === cKey && !m.owner)
+  carolTold = roleTold(C, spaceId, (m) => m.self && !m.owner)
+  await A.request('space:set-member-role', { spaceId, publicKey: cKey, owner: false })
+  await C.until('space:member-roles', { spaceId }, (r) => r && !r.viewerIsOwner, { ms: 60000 })
+  t.is((await bobTold).changedBy, aKey, 'the other owner is told the role was taken back')
+  t.is((await carolTold).changedBy, aKey, 'and so is Carol')
+  t.pass('the creator took Carol\'s role back')
+  for (const kind of ['member.owner_granted', 'member.owner_withdrawn']) await logged(B, kind)
+  for (const kind of ['membership.owner_received', 'membership.owner_lost']) await logged(C, kind)
+  t.pass('each of them has both changes in the Activity Log')
+
+  const aliceTold = roleTold(A, spaceId, (m) => m.publicKey === bKey && !m.owner)
   await B.request('space:set-member-role', { spaceId, publicKey: bKey, owner: false })
   for (const peer of [A, C]) await peer.until('space:member-roles', { spaceId }, (r) => roleOf(r, bKey) === 'member', { ms: 60000 })
   t.pass('Bob stepped down, and the others read it')
-
-  await A.request('space:set-member-role', { spaceId, publicKey: cKey, owner: true })
-  await C.until('space:member-roles', { spaceId }, (r) => r?.viewerIsOwner, { ms: 60000 })
-  await A.request('space:set-member-role', { spaceId, publicKey: cKey, owner: false })
-  await C.until('space:member-roles', { spaceId }, (r) => r && !r.viewerIsOwner, { ms: 60000 })
-  t.pass('the creator took Carol\'s role back')
+  t.is((await aliceTold).changedBy, bKey, 'the creator is told Bob stepped down himself')
+  await logged(A, 'member.stepped_down')
 
   await A.request('space:remove-member', { spaceId, publicKey: bKey })
   for (const peer of [A, C]) {

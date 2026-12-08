@@ -47,6 +47,7 @@ export default async function s207({ runDir, bootstrap }) {
     await r.ok('Make owner acts at once; the new owner gets the menus', async () => {
       await A.memberAction('Bob', 'Make owner')
       await A.waitText('Bob is now an owner of', 30000)
+      await B.waitText('Alice made you an owner of', 30000)
       await B.focus()
       await waitFor(() => B.has({ name: 'Actions for Alice' }), 60000, 'Bob has row menus as an owner')
     })
@@ -59,6 +60,7 @@ export default async function s207({ runDir, bootstrap }) {
       await A.shot('s207-A-step-down-dialog', runDir)
       await A.click({ role: 'button', name: 'Step Down' })
       await A.waitText('You are now a member of', 30000)
+      await B.waitText('Alice stepped down as owner of', 30000)
       await waitFor(async () => !(await A.has({ name: 'Actions for Bob' })), 30000, 'Alice has no row menus as a member')
     })
   } catch {}

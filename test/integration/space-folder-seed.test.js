@@ -1,6 +1,8 @@
 import test from 'brittle'
 import crypto from 'hypercore-crypto'
 import { freshPeer, rebootPeer } from '../helpers/store.js'
+import { until } from '../helpers/bare-poll.js'
+import { loadSeenOwners } from '../../src/shared/spaces/leave-records.js'
 import { createSpace, joinSpace } from '../../src/shared/spaces/space-lifecycle.js'
 import { getSpace, mutateSpace, setSpaceDownloadFolder, _spacesBeeForTests } from '../../src/shared/spaces/space.js'
 import { getDownloadDir, getNewSpaceDownloadDir } from '../../src/shared/core/paths.js'
@@ -65,6 +67,8 @@ test('boot backfills a record with no folder, leaves one that has a folder, and 
   t.is(getDownloadDir(kept.spaceId), own)
   t.alike(getSettings().downloads.recent, [app, own], 'the recent list starts from the folders in use, the app folder first')
 
+  // A space's owners are noted once, when its records were first read, in the same store.
+  await until(async () => await loadSeenOwners(legacy.spaceId) && await loadSeenOwners(kept.spaceId))
   const length = _spacesBeeForTests().core.length
   const recent = getSettings().downloads.recent
   useAppFolder(t, ctx.tmpDir('dl-app-2'))

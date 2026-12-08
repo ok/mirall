@@ -109,6 +109,7 @@ const memberRegistry = {
   emitRolesUpdated: (/** @type {string} */ spaceId) => ipc.emit('event:members-updated', { spaceId }),
   rolesSettled: (/** @type {string} */ spaceId, /** @type {any} */ roles) => { void keepStandIns(spaceId, roles) },
   memberRemoved: onMemberRemoved,
+  roleChanged: onRoleChanged,
   selfRemoved: (/** @type {string} */ spaceId, /** @type {import('./space-removed.js').OwnRemoval} */ removal) => { void applyOwnRemoval(spaceId, removal) },
   emitJoinRequest: (/** @type {string} */ spaceId, /** @type {JoinRequest} */ req) => {
     ipc.emit('event:member-join-request', { spaceId, ...req })
@@ -713,6 +714,27 @@ async function keepStandIns(spaceId, roles) {
   } finally {
     keepingStandIns.delete(spaceId)
   }
+}
+
+// Another owner changed a role, or stepped down: told to the window and written to the Activity
+// Log once, when the records first show it. Our own changes are recorded where they are made.
+/** @param {string} spaceId @param {import('../../shared/spaces/membership/role-changes.js').RoleChange} change */
+function onRoleChanged(spaceId, { key, owner, by }) {
+  const self = getLocalPublicKeyHex()
+  const kind = key === self
+    ? (owner ? 'membership.owner_received' : 'membership.owner_lost')
+    : by === key ? 'member.stepped_down' : owner ? 'member.owner_granted' : 'member.owner_withdrawn'
+  const held = getSpace(spaceId)
+  held.then((space) => {
+    ipc.emit('event:member-role-changed', { spaceId, publicKey: key, displayName: peerActorIn(space, key).name, self: key === self, owner, changedBy: by, changedByName: peerActorIn(space, by).name })
+  }, (err) => log.warn('role change not announced:', spaceId, errorMessage(err)))
+  recordResolved(kind, async () => {
+    const space = await held
+    const target = key === self || by === key
+      ? targetRef(TARGET_KIND.SPACE, spaceId, space?.name ?? null)
+      : targetRef(TARGET_KIND.MEMBER, key, peerActorIn(space, key).name)
+    return { actor: peerActorIn(space, by), space: spaceRefOf(space), target }
+  }, { context: { space: spaceId.slice(0, 12) }, spaceId })
 }
 
 // An owner's removal of a member took effect on this device. The peer is told before its connection

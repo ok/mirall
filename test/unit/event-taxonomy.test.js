@@ -55,6 +55,8 @@ const TAXONOMY = {
   'event:membership-denied': 'signal',
   // The roster change itself rides event:members-updated; this names who removed whom, for a toast.
   'event:member-removed': 'signal',
+  // The roles themselves ride event:members-updated; this names who changed whose, for a toast.
+  'event:member-role-changed': 'signal',
   // Backstopped by spaces:removed, which holds the notice until it was seen.
   'event:membership-removed': 'signal',
   'event:membership-creator-divergence': 'signal',

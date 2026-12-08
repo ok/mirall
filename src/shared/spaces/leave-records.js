@@ -85,6 +85,7 @@ async function clearAllLeftTombstones(spaceId) {
   await clearLeaveRows(leftRange(spaceId), 'a leave tombstone')
   await clearLeaveRows(appliedRange(spaceId), 'an applied-leave stamp')
   await clearLeaveRows(appliedRemovalRange(spaceId), 'an applied-removal stamp')
+  await clearSeenOwners(spaceId)
 }
 
 // ── applied removals ────────────────────────────────────────────────────────────
@@ -107,6 +108,30 @@ export async function loadAppliedRemovals(spaceId) {
     out.set(entry.key.slice((APPLIED_REMOVAL_PREFIX + spaceId + '/').length), sanitizeLeaveTs(entry.value?.ts))
   }
   return out
+}
+
+// ── owners last seen ────────────────────────────────────────────────────────────
+// The owners this device last saw in a space, and each step-down's place in its author's log,
+// kept so that a role changed while the app was closed is still told when it starts. Absent until the space's records were read once.
+const SEEN_OWNERS_PREFIX = 'ownersseen/'
+
+/** @param {string} spaceId @param {import('./membership/role-changes.js').SeenRoles} seen */
+export async function persistSeenOwners(spaceId, seen) {
+  await spacesMeta().put(SEEN_OWNERS_PREFIX + spaceId, seen)
+}
+
+/** @param {string} spaceId @returns {Promise<import('./membership/role-changes.js').SeenRoles | null>} */
+export async function loadSeenOwners(spaceId) {
+  const held = (await spacesMeta().get(SEEN_OWNERS_PREFIX + spaceId))?.value
+  if (!Array.isArray(held?.owners)) return null
+  const stepped = Object.entries(held.stepped || {}).filter(([, seq]) => typeof seq === 'number')
+  return { owners: held.owners.filter((key) => typeof key === 'string'), stepped: Object.fromEntries(stepped) }
+}
+
+async function clearSeenOwners(spaceId) {
+  try { await spacesMeta().del(SEEN_OWNERS_PREFIX + spaceId) } catch (err) {
+    log.warn('could not clear the owners last seen with their space:', spaceId, '-', err.message)
+  }
 }
 
 // A leave broadcast that provably reached no member (nobody connected, or no ack)

@@ -49,6 +49,7 @@ export function useNotificationClickRouter(navigateToSpace: (spaceId: string) =>
         case 'join-request':
         case 'membership-granted':
         case 'membership-removed':
+        case 'role-changed':
         case 'new-shares':
         case 'file-received':
         case 'mirror-synced':

@@ -19,6 +19,7 @@ const EVENTS = Object.freeze({
   MEMBER_JOINED: 'event:member-joined',
   MEMBER_LEFT: 'event:member-left',
   MEMBER_REMOVED: 'event:member-removed',
+  MEMBER_ROLE_CHANGED: 'event:member-role-changed',
   MEMBERS_UPDATED: 'event:members-updated',
   MEMBERSHIP_CREATOR_DIVERGENCE: 'event:membership-creator-divergence',
   MEMBERSHIP_DENIED: 'event:membership-denied',
