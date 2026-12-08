@@ -12,10 +12,10 @@ import { getOwnedMount, getForeignMount } from '../folders/mount-store.js'
 import { listPendingForSpace } from '../transfer/pending-transfers.js'
 import { isOwnerOnline } from '../network/presence-leases.js'
 import { getLocalPublicKeyHex } from '../spaces/profile.js'
-import { foreignFetchActive } from '../folders/mirror-fetch.js'
+import { foreignFetchActive, foreignFetchPath } from '../folders/mirror-fetch.js'
 import { requestMirrorWalk } from '../folders/foreign-verbs.js'
 import { localRelOf } from '../folders/mirror-state.js'
-import { shareDownloadPhase } from '../transfer/overlay/share-downloads.js'
+import { shareDownloadPhase, activeShareDownloads } from '../transfer/overlay/share-downloads.js'
 import { markListIncomplete } from '../transfer/list-deficits.js'
 import {
   claimedPathFor,
@@ -25,19 +25,25 @@ import {
   statOrNull,
   listVerifiedRecordsForShare,
   listDownloadClaimsForShare,
+  listVerifiedForShare,
+  downloadRecordsVersion,
   pruneDownloadClaims,
 } from '../transfer/files.js'
 import { COPY_VERDICT, verifiedCopyVerdict } from '../transfer/verified-copy.js'
 import { isDetachedCopy } from '../transfer/download-claim.js'
 import { FILE_STATUS } from '../contract/statuses.js'
+import { createFolderSummary, filterNeedle } from './folder-summary.js'
+import { compareCatalogOrder, compareListingOrder } from '../contract/listing-order.js'
+import { takeFolderSummary, keepFolderSummary, takeFolderNames, keepFolderNames } from './folder-summary-cache.js'
 /** @import { CancellationSignal } from '../core/cancellation.js' */
 /** @import { StoredShare } from './shares.js' */
-/** @import { ShareFileListing } from '../contract/responses.js' */
+/** @import { ShareFileListing, ShareFolderListing, ShareFolderRow } from '../contract/responses.js' */
+/** @import { FolderRecord, FolderSummary } from './folder-summary.js' */
 
 const log = createLogger('share-listing')
 
 // What production passes for `deps`; a test passes doubles instead.
-const productionDeps = {
+export const listingDeps = {
   getOwnedMount,
   getForeignMount,
   listPendingForSpace,
@@ -50,6 +56,10 @@ const productionDeps = {
   verdictForClaim,
   listVerifiedRecordsForShare,
   listDownloadClaimsForShare,
+  listVerifiedForShare,
+  downloadRecordsVersion,
+  foreignFetchPath,
+  activeShareDownloads,
   pruneDownloadClaims,
 }
 
@@ -129,13 +139,18 @@ function overlayConsumerRow(spaceId, share, entry, { ownerOnline, foreignMount, 
 // pure path arithmetic), and a mounted mirror reads only the verified namespace (its rows never
 // consult a download claim). Every row then sees ONE consistent snapshot instead of its own
 // moment, so a listing can no longer render two of its rows against different states of the world.
-async function prefetchRowState(spaceId, share, entries, { isOwn, foreignMount, deps }) {
-  if (isOwn) return { verified: new Map(), claims: new Map() }
+//
+// `paged` entries are one page of a folder: their records sit between the page's lowest and highest
+// path in catalog order, so the scans cover that span instead of the share.
+async function prefetchRowState(spaceId, share, entries, { isOwn, foreignMount, deps, paged = false }) {
+  if (isOwn || entries.length === 0) return { verified: new Map(), claims: new Map() }
   const relPaths = new Set(entries.map((entry) => entry.relPath))
-  const verified = await deps.listVerifiedRecordsForShare(spaceId, share.id, { keep: relPaths })
+  const byCatalog = paged ? entries.map((entry) => entry.relPath).sort(compareCatalogOrder) : []
+  const span = paged ? { first: byCatalog[0], last: byCatalog[byCatalog.length - 1] } : null
+  const verified = await deps.listVerifiedRecordsForShare(spaceId, share.id, { keep: relPaths, span })
   if (foreignMount && foreignMount.enabled) return { verified, claims: new Map() }
   const keep = new Set([...relPaths].map((relPath) => '/' + share.name + '/' + relPath))
-  return { verified, claims: await deps.listDownloadClaimsForShare(spaceId, share.name, { keep }) }
+  return { verified, claims: await deps.listDownloadClaimsForShare(spaceId, share.name, { keep, span }) }
 }
 
 function ownerRow(entry, ownedMount) {
@@ -159,7 +174,7 @@ async function loadListingContext(spaceId, share, isOwn, deps) {
 
 // One share's catalog read for an interactive reader. A peer read that stalled or threw flags the
 // space as a list deficit (list-deficits.js), so the convergence tick re-pokes it; a cancelled read
-// flags nothing. `onEach` observes every counted peer entry regardless of `limit`.
+// flags nothing. `onEach` observes every counted entry regardless of `limit`.
 /**
  * @param {{ spaceId: string, share: StoredShare, isOwn: boolean, backend: typeof import('../transfer/overlay/index.js').overlayBackend, limit?: number, onEach?: ((entry: { relPath: string, size: number, contentHash: string | null }) => void) | null, signal?: CancellationSignal | null }} opts
  */
@@ -167,7 +182,7 @@ export async function readShareCatalog({ spaceId, share, isOwn, backend, limit =
   let read
   try {
     // A local read never waits on a peer, so it is never stalled.
-    read = isOwn ? { ...await backend.listOwn(spaceId, share.id, limit), stalled: false } : await backend.listPeerWithMeta(spaceId, share, { limit, onEach })
+    read = isOwn ? { ...await backend.listOwn(spaceId, share.id, limit, onEach), stalled: false } : await backend.listPeerWithMeta(spaceId, share, { limit, onEach })
   } catch (err) {
     if (!isOwn && !signal?.aborted) markListIncomplete(spaceId)
     throw err
@@ -177,31 +192,9 @@ export async function readShareCatalog({ spaceId, share, isOwn, backend, limit =
   return read
 }
 
-// `signal` is the router's cancellation token. The checkpoints sit at the await boundaries, not in
-// the row loop: that loop is synchronous, so `aborted` cannot change mid-pass. The one that pays is
-// the catalog read above it, network-bound for a peer share and carrying its own timeout.
-/**
- * @param {string} spaceId
- * @param {StoredShare} share
- * @param {typeof import('../transfer/overlay/index.js').overlayBackend} backend
- * @param {typeof productionDeps} [deps]
- * @param {{ signal?: CancellationSignal | null }} [opts]
- * @returns {Promise<ShareFileListing>}
- */
-export async function listOverlayShareFiles(spaceId, share, backend, deps = productionDeps, { signal = null } = {}) {
-  throwIfAborted(signal)
-  const isOwn = share.owner === deps.getLocalPublicKeyHex()
-  // One bounded pass returns the first `cap` catalog entries AND the true {total, totalBytes}
-  // for the whole share, so a huge folder never materialises a 150k-row array and the count is
-  // always consistent with the rows (total >= entries.length). The rich display rows below are
-  // built only for the capped entries.
-  const cap = getListFilesCap()
-  const { entries, total, totalBytes, complete = true } = await readShareCatalog({ spaceId, share, isOwn, backend, limit: cap, signal })
-  const { ownerOnline, ownedMount, foreignMount, pending } = await loadListingContext(spaceId, share, isOwn, deps)
-  const { verified, claims } = await prefetchRowState(spaceId, share, entries, { isOwn, foreignMount, deps })
-  // The last point an abort can land: everything below is synchronous until the prune.
-  throwIfAborted(signal)
-
+// The display rows for a set of catalog entries, against one snapshot of the row state. Synchronous
+// until the prune: the row loop never yields, so an abort cannot land inside it.
+async function buildRows(spaceId, share, entries, { isOwn, ownerOnline, ownedMount, foreignMount, pending, verified, claims, deps }) {
   const prune = []
   // One probe for the whole pass: a detached download folder is one question, not one per row. A
   // memo this pass makes for itself, so it stays out of `deps` and every test double.
@@ -233,12 +226,206 @@ export async function listOverlayShareFiles(spaceId, share, backend, deps = prod
   // — so the listing asks for that pass now rather than leaving it to the full-walk backstop.
   if (wantsWalk) deps.requestMirrorWalk(spaceId, share.id)
 
+  return out
+}
+
+// `signal` is the router's cancellation token. The checkpoints sit at the await boundaries, not in
+// the row loop: that loop is synchronous, so `aborted` cannot change mid-pass. The one that pays is
+// the catalog read above it, network-bound for a peer share and carrying its own timeout.
+/**
+ * @param {string} spaceId
+ * @param {StoredShare} share
+ * @param {typeof import('../transfer/overlay/index.js').overlayBackend} backend
+ * @param {typeof listingDeps} [deps]
+ * @param {{ signal?: CancellationSignal | null }} [opts]
+ * @returns {Promise<ShareFileListing>}
+ */
+export async function listOverlayShareFiles(spaceId, share, backend, deps = listingDeps, { signal = null } = {}) {
+  throwIfAborted(signal)
+  const isOwn = share.owner === deps.getLocalPublicKeyHex()
+  // One bounded pass returns the first `cap` catalog entries AND the true {total, totalBytes}
+  // for the whole share, so a huge folder never materialises a 150k-row array and the count is
+  // always consistent with the rows (total >= entries.length). The rich display rows below are
+  // built only for the capped entries.
+  const cap = getListFilesCap()
+  const { entries, total, totalBytes, complete = true } = await readShareCatalog({ spaceId, share, isOwn, backend, limit: cap, signal })
+  const { ownerOnline, ownedMount, foreignMount, pending } = await loadListingContext(spaceId, share, isOwn, deps)
+  const { verified, claims } = await prefetchRowState(spaceId, share, entries, { isOwn, foreignMount, deps })
+  // The last point an abort can land: the rows are built without yielding.
+  throwIfAborted(signal)
+  const out = await buildRows(spaceId, share, entries, { isOwn, ownerOnline, ownedMount, foreignMount, pending, verified, claims, deps })
+
   // Truncation is a FACT the worker reports, never something the renderer infers from
   // (total > rows): on an incomplete read `total` is itself partial, so that inference collapses
   // to false exactly when the rows were capped — and the truncation goes silent.
   const truncated = listingTruncated({ rowCount: entries.length, total, cap, complete })
   if (truncated) log.debug(`share:list-files showing ${out.length} of ${total} rows for share ${share.id} (capped at ${cap})`)
   return { entries: out, complete, total, totalBytes, truncated, fileLimit: truncated ? cap : null }
+}
+
+// Whether this device holds an entry's content, answered from one read of its records: an owner
+// holds what it has finished preparing; a mirror, what it verified; a browser, what it downloaded.
+// By record, not by looking at the disk. The map lives for one pass over the catalog.
+export async function heldBy(spaceId, share, { isOwn, mirrored, deps }) {
+  if (isOwn) return (entry) => Boolean(entry.contentHash)
+  if (mirrored) {
+    const verified = await deps.listVerifiedForShare(spaceId, share.id)
+    return (entry) => Boolean(entry.contentHash) && verified.get(entry.relPath) === entry.contentHash
+  }
+  const claims = await deps.listDownloadClaimsForShare(spaceId, share.name)
+  return (entry) => {
+    const claim = claims.get('/' + share.name + '/' + entry.relPath)
+    return Boolean(claim) && Boolean(entry.contentHash) && (!claim.hash || claim.hash === entry.contentHash)
+  }
+}
+
+// The summary of a share's folders at its catalog's live version and under one filter term. A
+// version this device already summarised is answered from memory; anything else is one pass over the
+// catalog that keeps no rows. A member's summary counts what the device holds, so it is valid for
+// one version of the download history too. Only a whole read is kept: a partial summary describes a
+// moment that the next read must not inherit. `version` is the catalog's alone, for what depends on
+// nothing else.
+async function folderSummaryFor({ spaceId, share, isOwn, mirrored, backend, filter, signal, deps }) {
+  const needle = filterNeedle(filter)
+  const version = isOwn ? await backend.ownVersion(spaceId) : await backend.watchedPeerVersion(spaceId, share)
+  const stamp = (at) => (isOwn ? String(at) : [at, deps.downloadRecordsVersion(), mirrored ? 'mirror' : 'browse'].join(':'))
+  const known = version === null ? null : takeFolderSummary(spaceId, share, stamp(version), needle)
+  if (known) return { summary: known, complete: true, version }
+  const heldAt = stamp('')
+  const build = createFolderSummary({ term: filter, holds: await heldBy(spaceId, share, { isOwn, mirrored, deps }) })
+  const read = await readShareCatalog({ spaceId, share, isOwn, backend, limit: 0, onEach: build.add, signal })
+  const summary = build.result()
+  const complete = read.complete !== false
+  const readAt = isOwn ? version : read.version
+  // A record written during the pass may or may not be counted: such a summary is not kept.
+  const kept = complete && typeof readAt === 'number' && stamp('') === heldAt
+  if (kept) keepFolderSummary(spaceId, share, stamp(readAt), summary)
+  return { summary, complete, version: kept ? readAt : null }
+}
+
+// The sorted names of the files directly in a folder, at the version its summary was read at. Kept
+// only when read whole at a known version.
+async function folderNamesFor({ spaceId, share, isOwn, backend, summary, version, dir, signal }) {
+  const at = { version, needle: summary.needle, dir }
+  const known = version === null ? null : takeFolderNames(spaceId, share, at)
+  if (known) return { names: known, complete: true }
+  let read
+  try {
+    read = isOwn ? await backend.listOwnNames(spaceId, share.id, { dir, keeps: summary.keeps }) : await backend.listPeerNames(spaceId, share, { dir, keeps: summary.keeps })
+  } catch (err) {
+    if (!isOwn && !signal?.aborted) markListIncomplete(spaceId)
+    throw err
+  }
+  if (!isOwn && read.stalled) markListIncomplete(spaceId)
+  const names = read.names.sort(compareListingOrder)
+  if (read.complete && version !== null) keepFolderNames(spaceId, share, at, names)
+  return { names, complete: read.complete }
+}
+
+// How many files below each subfolder of `dir` are being fetched: by the mirror loop, which an
+// offline owner stops, or by the download engine.
+function fetchingBelow(spaceId, share, summary, dir, { isOwn, ownerOnline, mirrored, deps }) {
+  const counts = new Map()
+  if (isOwn) return counts
+  const fetching = mirrored ? (ownerOnline ? [deps.foreignFetchPath(spaceId, share.id)] : []) : deps.activeShareDownloads(share)
+  const base = dir ? dir + '/' : ''
+  for (const relPath of fetching) {
+    if (relPath === null || !relPath.startsWith(base)) continue
+    const below = relPath.slice(base.length)
+    const cut = below.indexOf('/')
+    const inside = relPath.slice(0, relPath.lastIndexOf('/'))
+    if (cut < 0 || !summary.keeps(inside, relPath.slice(inside.length + 1))) continue
+    counts.set(below.slice(0, cut), (counts.get(below.slice(0, cut)) ?? 0) + 1)
+  }
+  return counts
+}
+
+/** @param {FolderSummary} summary @param {string} dir @param {Map<string, number>} fetching @returns {ShareFolderRow[]} */
+function folderRows(summary, dir, fetching) {
+  const record = /** @type {FolderRecord} */ (summary.dirs.get(dir))
+  return record.folders.map((name) => {
+    const { path, fileCount, totalBytes, folderCount, preparing, onDevice } = /** @type {FolderRecord} */ (summary.dirs.get(dir ? dir + '/' + name : name))
+    return { name, path, fileCount, totalBytes, folderCount, preparing, onDevice, downloading: fetching.get(name) ?? 0 }
+  })
+}
+
+// How many file rows one request may ask for.
+export const FOLDER_PAGE_MAX = 500
+
+// One page of one folder of a share: its subfolders with their numbers (with the page at offset 0
+// only), then `limit` of the files directly in it from `offset` on, both in listing order. `count`
+// is how many files the folder holds directly, so a reader can ask for any page of it. No read here
+// holds more rows than the page; what is held beyond it is the names of the folder's files.
+// `total` and `totalBytes` describe what the filter keeps in the whole share.
+/**
+ * @param {string} spaceId
+ * @param {StoredShare} share
+ * @param {typeof import('../transfer/overlay/index.js').overlayBackend} backend
+ * @param {{ dir?: string, offset?: number, limit?: number, filter?: string, signal?: CancellationSignal | null }} [page]
+ * @param {typeof listingDeps} [deps]
+ * @returns {Promise<ShareFolderListing>}
+ */
+export async function listShareFolder(spaceId, share, backend, { dir = '', offset = 0, limit = FOLDER_PAGE_MAX, filter = '', signal = null } = {}, deps = listingDeps) {
+  throwIfAborted(signal)
+  const isOwn = share.owner === deps.getLocalPublicKeyHex()
+  const { ownerOnline, ownedMount, foreignMount, pending } = await loadListingContext(spaceId, share, isOwn, deps)
+  const mirrored = !!foreignMount && foreignMount.enabled
+  const { summary, complete: summarised, version } = await folderSummaryFor({ spaceId, share, isOwn, mirrored, backend, filter, signal, deps })
+  const root = /** @type {FolderRecord} */ (summary.dirs.get(''))
+  const totals = { total: root.fileCount, totalBytes: root.totalBytes, onDevice: root.onDevice, onDeviceBytes: root.onDeviceBytes }
+  // A folder the summary does not hold has nothing the filter keeps, or is gone.
+  if (!summary.dirs.has(dir)) return { dir, folders: [], entries: [], offset: 0, count: 0, complete: summarised, ...totals }
+
+  const folder = await folderNamesFor({ spaceId, share, isOwn, backend, summary, version, dir, signal })
+  throwIfAborted(signal)
+  const start = Math.min(Math.max(0, Math.floor(offset)), folder.names.length)
+  const names = folder.names.slice(start, start + Math.min(Math.max(0, Math.floor(limit)), FOLDER_PAGE_MAX))
+  const relPaths = names.map((name) => (dir ? dir + '/' + name : name))
+  const read = { entries: isOwn ? await backend.ownEntries(spaceId, share.id, relPaths) : await backend.peerEntries(spaceId, share, relPaths) }
+  throwIfAborted(signal)
+  const paged = read.entries !== null
+  if (!paged) {
+    markListIncomplete(spaceId)
+    read.entries = []
+  }
+
+  const { verified, claims } = await prefetchRowState(spaceId, share, read.entries, { isOwn, foreignMount, deps, paged: true })
+  throwIfAborted(signal)
+  const entries = await buildRows(spaceId, share, read.entries, { isOwn, ownerOnline, ownedMount, foreignMount, pending, verified, claims, deps })
+  return {
+    dir,
+    folders: start === 0 ? folderRows(summary, dir, fetchingBelow(spaceId, share, summary, dir, { isOwn, ownerOnline, mirrored, deps })) : [],
+    entries,
+    offset: start,
+    count: folder.names.length,
+    complete: summarised && folder.complete && paged,
+    ...totals,
+  }
+}
+
+// The rows of a member's share whose download is under way: fetching, waiting, paused or failed. It
+// is what the strip above a windowed list counts, since the window holds only the rows in view.
+// Read by path, from the download engine's slots and the downloads kept across a restart.
+/**
+ * @param {string} spaceId
+ * @param {StoredShare} share
+ * @param {typeof import('../transfer/overlay/index.js').overlayBackend} backend
+ * @param {{ signal?: CancellationSignal | null }} [opts]
+ * @param {typeof listingDeps} [deps]
+ * @returns {Promise<{ entries: ShareFileRow[] }>}
+ */
+export async function listShareUnderWay(spaceId, share, backend, { signal = null } = {}, deps = listingDeps) {
+  if (share.owner === deps.getLocalPublicKeyHex()) return { entries: [] }
+  const { ownerOnline, ownedMount, foreignMount, pending } = await loadListingContext(spaceId, share, false, deps)
+  const prefix = '/' + share.name + '/'
+  const relPaths = new Set(deps.activeShareDownloads(share))
+  for (const drivePath of /** @type {Map<string, unknown>} */ (pending).keys()) if (drivePath.startsWith(prefix)) relPaths.add(drivePath.slice(prefix.length))
+  if (relPaths.size === 0) return { entries: [] }
+  const found = await backend.peerEntries(spaceId, share, [...relPaths])
+  throwIfAborted(signal)
+  if (found === null) return { entries: [] }
+  const { verified, claims } = await prefetchRowState(spaceId, share, found, { isOwn: false, foreignMount, deps, paged: true })
+  return { entries: await buildRows(spaceId, share, found, { isOwn: false, ownerOnline, ownedMount, foreignMount, pending, verified, claims, deps }) }
 }
 
 // Where a consumer's copy of a share file sits, by the rule its row's localPath follows: an enabled

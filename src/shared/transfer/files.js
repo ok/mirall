@@ -108,14 +108,20 @@ export async function listVerifiedForShare(spaceId, shareId, { keep = null } = {
 
 // The same scan keeping the whole record, for a listing that must judge whether each local copy is
 // still the file the record fingerprinted. `keep` bounds retention to the rows it renders.
-export async function listVerifiedRecordsForShare(spaceId, shareId, { keep = null } = {}) {
-  return await scanVerified(spaceId, shareId, keep, (rec) => rec)
+export async function listVerifiedRecordsForShare(spaceId, shareId, { keep = null, span = null } = {}) {
+  return await scanVerified(spaceId, shareId, keep, (rec) => rec, span)
 }
 
-async function scanVerified(spaceId, shareId, keep, project) {
+// The range of one share's records, or of the `span` of paths a page of its listing covers: the
+// records are keyed by path like the catalog, so a page's rows sit between its first and last path.
+function recordRange(prefix, span) {
+  return span ? { gte: prefix + span.first, lte: prefix + span.last } : prefixRange(prefix)
+}
+
+async function scanVerified(spaceId, shareId, keep, project, span = null) {
   const prefix = verifiedPrefix(spaceId, shareId)
   const map = new Map()
-  for await (const node of downloadsBee.createReadStream(prefixRange(prefix))) {
+  for await (const node of downloadsBee.createReadStream(recordRange(prefix, span))) {
     const relPath = node.key.slice(prefix.length)
     if (keep && !keep.has(relPath)) continue
     if (node.value?.hash) map.set(relPath, project(node.value))
@@ -132,16 +138,20 @@ async function scanVerified(spaceId, shareId, keep, project) {
 // question: a share named 'a' scans the claims of a share named 'a/b' too — their keys are
 // genuinely under that prefix — and those are dropped here, where a lookup by exact drivePath
 // could never have matched them anyway.
-export async function listDownloadClaimsForShare(spaceId, shareName, { keep = null } = {}) {
+export async function listDownloadClaimsForShare(spaceId, shareName, { keep = null, span = null } = {}) {
   const prefix = spaceId + ':/' + shareName + '/'
   const map = new Map()
-  for await (const node of downloadsBee.createReadStream(prefixRange(prefix))) {
+  for await (const node of downloadsBee.createReadStream(recordRange(prefix, span))) {
     const drivePath = node.key.slice(spaceId.length + 1)
     if (keep && !keep.has(drivePath)) continue
     if (node.value) map.set(drivePath, node.value)
   }
   return map
 }
+
+// Moves with every write to the download history: what a reader counted from it is valid for
+// exactly this version.
+export const downloadRecordsVersion = () => downloadsBee.version
 
 // The loose claims of one space: drivePath -> claim record. A loose file's drivePath is '/' + its
 // flat name, so its claim key has no separator after the space prefix, while a folder share's
