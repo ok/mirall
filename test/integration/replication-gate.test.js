@@ -4,6 +4,7 @@ import b4a from 'b4a'
 import hcrypto from 'hypercore-crypto'
 import { freshPeer } from '../helpers/store.js'
 import { makePeer } from '../helpers/peer-bee.js'
+import { until } from '../helpers/bare-poll.js'
 import { scaled } from '../helpers/bare-timing.js'
 import { getStore } from '../../src/shared/core/store.js'
 import { connectedPeers, detachPeerFromSpace, socketToPeers } from '../../src/shared/network/swarm-registries.js'
@@ -19,6 +20,11 @@ async function connect(t) {
   initReplicationGate({ getStore })
   t.teardown(resetReplicationGate)
   const remote = await makePeer(t)
+  return { ours: await link(t, remote), remote }
+}
+
+// One more gated socket of ours to the remote's store.
+async function link(t, remote) {
   const ours = new NoiseSecretStream(true)
   const theirs = new NoiseSecretStream(false)
   ours.rawStream.pipe(theirs.rawStream).pipe(ours.rawStream)
@@ -27,7 +33,7 @@ async function connect(t) {
   gateReplication(ours)
   remote.store.replicate(theirs)
   await ours.opened
-  return { ours, remote }
+  return ours
 }
 
 async function mirrorOf(remote, key) {
@@ -247,8 +253,8 @@ function claim(t, discoveryKey, spaces) {
 }
 
 // Someone on the socket who is in these spaces with us, as a handshake leaves it.
-function seat(t, socket, spaces) {
-  const peer = { socket, profileKey: 'peer-on-the-socket', spaces: new Set(spaces), looseCatalogKeys: new Map() }
+function seat(t, socket, spaces, profileKey = 'peer-on-the-socket') {
+  const peer = { socket, profileKey, spaces: new Set(spaces), looseCatalogKeys: new Map() }
   connectedPeers.set(peer.profileKey, peer)
   socketToPeers.set(socket, new Set([peer.profileKey]))
   t.teardown(() => {
@@ -447,4 +453,52 @@ test('withdrawing takes nothing off a socket whose peer lost no space', async (t
   withdrawOn(ours)
   await catalog.append('after')
   t.ok(await blockAt(mirror, 1, 5000), 'the catalog keeps flowing')
+})
+
+// How many of these cores have an open channel on the socket: what the socket is being served.
+function servedOn(socket, cores) {
+  const open = new Set([...socket.userData].filter((channel) => channel.opened).map((channel) => channel.userData?.replicator))
+  return cores.filter((core) => open.has(core.replicator)).length
+}
+
+test('fifty members in two spaces: each socket is served its spaces\' catalogs, and a removal withdraws one socket\'s', { timeout: scaled(120000) }, async (t) => {
+  const MEMBERS = 50
+  await freshPeer(t)
+  const catalogs = { 'space-a': [], 'space-b': [] }
+  for (let i = 0; i < MEMBERS; i++) {
+    for (const spaceId of Object.keys(catalogs)) catalogs[spaceId].push(await catalogOf(t, `gate-scale-${spaceId}-${i}`, [spaceId]))
+  }
+  const { ours: first, remote } = await connect(t)
+  const sockets = [first]
+  while (sockets.length < MEMBERS) sockets.push(await link(t, remote))
+  // The remote asks for every catalog on every socket, as a store that replicates everything does.
+  for (const core of [...catalogs['space-a'], ...catalogs['space-b']]) await mirrorOf(remote, core.key)
+  // Every member is in the first space, every second one also in the other.
+  const inBoth = (i) => i % 2 === 0
+  const peers = sockets.map((socket, i) => seat(t, socket, inBoth(i) ? ['space-a', 'space-b'] : ['space-a'], `member-${i}`))
+
+  const served = (spaceId) => sockets.map((socket) => servedOn(socket, catalogs[spaceId]))
+  const expected = (spaceId, without = -1) => sockets.map((_, i) => (spaceId === 'space-a' || (inBoth(i) && i !== without) ? MEMBERS : 0))
+  const settled = (without) => until(() => ['space-a', 'space-b'].every((spaceId) => served(spaceId).join() === expected(spaceId, without).join()), 60000)
+
+  const admitStart = Date.now()
+  for (const socket of sockets) replicateOn(socket)
+  const admitCalls = Date.now() - admitStart
+  await settled()
+  await settle()
+  t.alike(served('space-a'), expected('space-a'), 'every socket is served every catalog of the space all are in')
+  t.alike(served('space-b'), expected('space-b'), 'the other space\'s catalogs are served to its members\' sockets and to no other')
+  t.comment(`admitting ${MEMBERS} sockets over ${MEMBERS * 2} catalogs: ${admitCalls} ms in the calls, ${Date.now() - admitStart} ms until every channel was open`)
+
+  const removed = 2
+  detachPeerFromSpace(peers[removed], 'space-b')
+  const withdrawStart = Date.now()
+  withdrawOn(sockets[removed])
+  const withdrawCall = Date.now() - withdrawStart
+  await settled(removed)
+  await settle()
+  t.alike(served('space-b'), expected('space-b', removed), 'the removed member\'s socket loses that space\'s catalogs, and only that socket')
+  t.alike(served('space-a'), expected('space-a'), 'no socket loses a catalog of the space all are still in')
+  t.absent(sockets.some((socket) => socket.destroying || socket.destroyed), 'and every socket stays open')
+  t.comment(`withdrawing one space from one socket: ${withdrawCall} ms in the call`)
 })
