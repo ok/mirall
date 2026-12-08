@@ -7,11 +7,9 @@ export interface TransferRate {
   /** Bytes per second. */
   down: number
   up: number
-  /** A mirrored folder is fetching, which the list of transfers does not show. */
-  mirror: boolean
 }
 
-const IDLE: TransferRate = { down: 0, up: 0, mirror: false }
+const IDLE: TransferRate = { down: 0, up: 0 }
 // Rate frames are not replayed, so a missed final frame would freeze the last rate on screen.
 const STALE_MS = 3000
 
@@ -22,7 +20,7 @@ export function useTransferRate(): TransferRate {
     const unsub = subscribe<TransferRate>('event:transfer-rate', (m) => {
       clearTimeout(stale)
       const moving = m.down > 0 || m.up > 0
-      setRate(moving ? { down: m.down, up: m.up, mirror: m.mirror } : IDLE)
+      setRate(moving ? { down: m.down, up: m.up } : IDLE)
       if (moving) stale = setTimeout(() => setRate(IDLE), STALE_MS)
     })
     return () => { unsub(); clearTimeout(stale) }

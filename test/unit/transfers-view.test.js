@@ -3,7 +3,8 @@ import { transferCounts, filterTransfers, orderTransferSpaces, spaceTransferSumm
 
 const dl = (status) => ({ kind: 'loose', shareId: '__loose__', ownerKey: 'o', folder: null, file: { path: '/' + status, status } })
 const serve = (path) => ({ spaceId: 's', path, peers: ['p'], bytes: 0, total: 0, pausedKeys: [], waitingKeys: [], shareId: '__loose__', size: 1 })
-const space = (spaceId, statuses, serving = []) => ({ spaceId, downloads: statuses.map(dl), serving: serving.map(serve) })
+const mirror = (state) => ({ shareId: 'm-' + state, ownerKey: 'o', ownerName: 'Maya', name: state, state, faultCode: null, blocked: 0 })
+const space = (spaceId, statuses, serving = [], mirrors = []) => ({ spaceId, downloads: statuses.map(dl), serving: serving.map(serve), mirrors: mirrors.map(mirror) })
 
 const SPACES = [
   space('dailies', ['downloading', 'downloading', 'waiting'], ['/luts.zip']),
@@ -51,4 +52,35 @@ test('Pause All while something moves, Resume All once only paused downloads are
   t.is(transferBulkVerb([SPACES[3]]), null, 'a download waiting for its owner resumes by itself')
   t.is(transferBulkVerb([space('s', [], ['/a'])]), null, 'sending is not paused from here')
   t.is(transferBulkVerb([]), null)
+})
+
+// A folder and a file in the same state are counted the same way, in every figure the page shows.
+const FOLDERS = [
+  space('dailies', ['downloading'], [], ['syncing']),
+  space('family', [], [], ['waiting', 'paused']),
+  space('archive', [], [], ['fault']),
+]
+
+test('a mirrored folder is counted as a file in the same state is', (t) => {
+  t.alike(transferCounts(FOLDERS), { all: 5, downloading: 2, sending: 0, attention: 3 })
+  t.alike(spaceTransferSummary(FOLDERS[0]), { transfers: 2, paused: 0, failed: 0 })
+  t.alike(spaceTransferSummary(FOLDERS[1]), { transfers: 2, paused: 2, failed: 0 }, 'waiting for the owner reads as paused')
+  t.alike(spaceTransferSummary(FOLDERS[2]), { transfers: 1, paused: 0, failed: 1 })
+})
+
+test('the filters and the order of spaces treat a folder as a file', (t) => {
+  const downloading = filterTransfers(FOLDERS, 'downloading')
+  t.alike(downloading.map((s) => [s.spaceId, s.downloads.length, s.mirrors.length]), [['dailies', 1, 1]])
+  const attention = filterTransfers(FOLDERS, 'attention')
+  t.alike(attention.map((s) => [s.spaceId, s.mirrors.map((m) => m.state)]), [['family', ['waiting', 'paused']], ['archive', ['fault']]])
+  t.alike(filterTransfers(FOLDERS, 'sending'), [], 'a mirrored folder is never sent from here')
+  t.alike(orderTransferSpaces(FOLDERS, (id) => id).map((s) => s.spaceId), ['archive', 'family', 'dailies'])
+})
+
+test('Pause Downloads and Resume Downloads reach mirrored folders', (t) => {
+  t.is(transferBulkVerb([space('a', [], [], ['syncing'])]), 'pause')
+  t.is(transferBulkVerb([space('a', [], [], ['paused'])]), 'resume')
+  t.is(transferBulkVerb([space('a', [], [], ['paused', 'syncing'])]), 'pause', 'while anything moves')
+  t.is(transferBulkVerb([space('a', [], [], ['waiting'])]), null, 'a folder waiting for its owner resumes by itself')
+  t.is(transferBulkVerb([space('a', [], [], ['fault'])]), null)
 })

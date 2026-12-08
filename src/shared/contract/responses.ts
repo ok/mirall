@@ -12,7 +12,7 @@
 // type: a handler returning a value inferred as `any` from an untyped data-layer callee is not held
 // until that callee is typed. The map at the bottom is total over RequestName by construction, so a
 // request with no response cannot compile.
-import type { FILE_STATUSES, OWNED_MOUNT_STATUSES, FOREIGN_MOUNT_STATUSES, MIRROR_STATES } from './statuses.js'
+import type { FILE_STATUSES, OWNED_MOUNT_STATUSES, FOREIGN_MOUNT_STATUSES, MIRROR_STATES, TRANSFER_MIRROR_STATES } from './statuses.js'
 import type { CATEGORIES, OUTCOMES, ACTOR_TYPES, TARGET_KINDS, FILE_CHECK_VERDICTS } from './audit-kinds.js'
 import type { CANARY_STATES } from './reachability.js'
 import type { DENY_OUTCOMES } from './deny-outcome.js'
@@ -560,13 +560,26 @@ export type TransferDownload =
 // sums across downloaders are not.
 export interface TransferServing extends ServeSummary { shareId: string, size: number }
 
-export interface TransferSpace { spaceId: string, downloads: TransferDownload[], serving: TransferServing[] }
+// A folder this device mirrors that is not complete here: one row for the folder, whatever number
+// of its files is still to come. `faultCode` names a local fault that stopped it, and is null for a
+// folder whose remaining files it has stopped asking for, which `blocked` counts.
+export interface TransferMirror {
+  shareId: string
+  ownerKey: PersonKey
+  ownerName: string
+  name: string
+  state: (typeof TRANSFER_MIRROR_STATES)[number]
+  faultCode: string | null
+  blocked: number
+}
+
+export interface TransferSpace { spaceId: string, downloads: TransferDownload[], serving: TransferServing[], mirrors: TransferMirror[] }
 
 // One point of the transfer rate history: bytes per second down and up, averaged over the step
 // that ends at `t`.
 export interface TransferRateSample { t: number, down: number, up: number }
 
-// How many downloads a pause-all or resume-all reached.
+// How many downloads and mirrored folders a pause-all or resume-all reached.
 export interface TransferBulkResult { count: number }
 
 export interface ServeDetailPeer { personKey: PersonKey, bytes: number, total: number, paused: boolean, waiting: boolean }
@@ -837,6 +850,7 @@ interface Responses {
   'foreign-folder:mount': ForeignMountResult
   'foreign-folder:preview': ScanPreview
   'foreign-folder:relocate': ForeignMountResult
+  'foreign-folder:retry': Ack
   'foreign-folder:set-enabled': ForeignFolderMount
   'foreign-folder:unmount': Ack
   'folders:reveal-roots': RevealRoots

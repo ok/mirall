@@ -5,11 +5,14 @@
 // A download is listed while it is a transfer: moving, waiting for a slot, paused, or failed. A row
 // that is still waiting for its owner to hash the file is not one yet, and a finished download has
 // no pending row. A serve is listed once a member is fetching; one that only has members waiting
-// while the file is hashed is not.
+// while the file is hashed is not. A folder this device mirrors is one row while it is not complete
+// here, never a row per file.
 import { consumerRowStatusFor } from './transfer-status.js'
-import { FILE_STATUS } from '../contract/statuses.js'
+import { FILE_STATUS, MIRROR_STATE, TRANSFER_MIRROR_STATE } from '../contract/statuses.js'
+import { isMountFault, mountFault } from '../contract/mount-fault.js'
 import { LOOSE_SHARE_ID, transferIdFor } from './transfer-id.js'
-/** @import { TransferDownload, TransferServing, TransferSpace } from '../contract/responses.js' */
+/** @import { TransferDownload, TransferMirror, TransferServing, TransferSpace } from '../contract/responses.js' */
+/** @import { TransferMirrorState } from '../contract/statuses.js' */
 
 const LISTED = new Set([
   FILE_STATUS.DOWNLOADING, FILE_STATUS.WAITING, FILE_STATUS.PAUSED_INTERRUPTED, FILE_STATUS.PAUSED_OFFLINE, FILE_STATUS.ERROR,
@@ -44,19 +47,48 @@ export function downloadRowFor(spaceId, row, { phase, ownerOnline, ownerName }) 
   return { kind: 'share', shareId: row.shareId, ownerKey: row.ownerKey, folder: folderNameOf(row), file: { relPath: row.relPath, ...content } }
 }
 
+// Read from what the mirror records, never by counting its files. A local fault outranks a pause,
+// since a mirror the disk stopped is disabled too. A paused mirror is a transfer only when it was
+// short of files as it was paused, and an enabled one only while its last pass left files missing.
 /**
- * @param {{ downloads: Array<{ spaceId: string, download: TransferDownload }>, serving: TransferServing[] }} input
+ * @param {{ mount: { enabled?: boolean, status?: string, pausedIncomplete?: boolean }, recordState: string | null, mayFetch: boolean, blocked: number }} facts
+ * @returns {TransferMirrorState | null}
+ */
+export function mirrorTransferState({ mount, recordState, mayFetch, blocked }) {
+  if (isMountFault(mount.status)) return TRANSFER_MIRROR_STATE.FAULT
+  if (mount.enabled === false) return mount.pausedIncomplete ? TRANSFER_MIRROR_STATE.PAUSED : null
+  if (recordState !== MIRROR_STATE.SYNCING) return null
+  if (blocked > 0) return TRANSFER_MIRROR_STATE.FAULT
+  return mayFetch ? TRANSFER_MIRROR_STATE.SYNCING : TRANSFER_MIRROR_STATE.WAITING
+}
+
+/**
+ * The row of one mirrored folder, or null when it is complete on this device.
+ * @param {{ shareId: string, ownerKey: string, enabled?: boolean, status?: string, lastError?: string | null, pausedIncomplete?: boolean }} mount
+ * @param {{ name: string, ownerName: string, recordState: string | null, mayFetch: boolean, blocked: number }} facts
+ * @returns {TransferMirror | null}
+ */
+export function mirrorRowFor(mount, { name, ownerName, recordState, mayFetch, blocked }) {
+  const state = mirrorTransferState({ mount, recordState, mayFetch, blocked })
+  if (!state) return null
+  const fault = mountFault(mount.status, mount.lastError)
+  return { shareId: mount.shareId, ownerKey: mount.ownerKey, ownerName, name, state, faultCode: fault ? fault.code : null, blocked: fault ? 0 : blocked }
+}
+
+/**
+ * @param {{ downloads: Array<{ spaceId: string, download: TransferDownload }>, serving: TransferServing[], mirrors: Array<{ spaceId: string, mirror: TransferMirror }> }} input
  * @returns {TransferSpace[]}
  */
-export function groupTransfers({ downloads, serving }) {
+export function groupTransfers({ downloads, serving, mirrors }) {
   /** @type {Map<string, TransferSpace>} */
   const bySpace = new Map()
   const group = (spaceId) => {
     let g = bySpace.get(spaceId)
-    if (!g) bySpace.set(spaceId, (g = { spaceId, downloads: [], serving: [] }))
+    if (!g) bySpace.set(spaceId, (g = { spaceId, downloads: [], serving: [], mirrors: [] }))
     return g
   }
   for (const { spaceId, download } of downloads) group(spaceId).downloads.push(download)
   for (const s of serving) if (s.peers.length > 0) group(s.spaceId).serving.push(s)
+  for (const { spaceId, mirror } of mirrors) group(spaceId).mirrors.push(mirror)
   return [...bySpace.values()]
 }

@@ -21,26 +21,11 @@ test('a frame is sent while bytes move and once more when they stop', async (t) 
   countDownloaded(2_000_000)
   countUploaded(500_000)
   meter._sample(t0 + 1000)
-  t.alike(frames(fake)[0], { down: 2_000_000, up: 500_000, mirror: false })
+  t.alike(frames(fake)[0], { down: 2_000_000, up: 500_000 })
   meter._sample(t0 + 2000)
-  t.alike(frames(fake)[1], { down: 0, up: 0, mirror: false }, 'the closing zero frame')
+  t.alike(frames(fake)[1], { down: 0, up: 0 }, 'the closing zero frame')
   meter._sample(t0 + 3000)
   t.is(frames(fake).length, 2, 'then silence')
-})
-
-test('a mirrored folder\'s bytes count as download and mark the frame', async (t) => {
-  const { fake, meter } = await setup(t)
-  const t0 = Date.now() + 1000
-  meter._sample(t0)
-  countDownloaded(1_000_000, true)
-  meter._sample(t0 + 1000)
-  t.alike(frames(fake)[0], { down: 1_000_000, up: 0, mirror: true })
-  countUploaded(1000)
-  meter._sample(t0 + 2000)
-  t.ok(frames(fake)[1].mirror, 'held across the gap between two of the mirror\'s files')
-  countUploaded(1000)
-  meter._sample(t0 + 8000)
-  t.absent(frames(fake)[2].mirror, 'and dropped once the mirror has been quiet')
 })
 
 test('a late tick is a rate over the time that passed, not a burst', async (t) => {

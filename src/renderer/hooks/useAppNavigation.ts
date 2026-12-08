@@ -16,6 +16,7 @@ export interface AppNavigation {
   setCurrentScreen: Dispatch<SetStateAction<Screen>>
   setSelectedShareId: Dispatch<SetStateAction<string | null>>
   navigateToSpace: (spaceId: string) => void
+  openFolder: (spaceId: string, shareId: string) => void
   requestSpaceAction: (action: SpaceAction) => void
   requestMirror: (shareId: string) => void
   clearPendingSpaceAction: () => void
@@ -127,6 +128,14 @@ export function useAppNavigation(): AppNavigation {
     setCurrentScreen('space-view')
   }, [])
 
+  // A folder opened from outside its space. Back from it leads to that space, the folder screen's
+  // one parent.
+  const openFolder = useCallback((spaceId: string, shareId: string) => {
+    setSelectedSpaceId(spaceId)
+    setSelectedShareId(shareId)
+    setCurrentScreen('folder-view')
+  }, [])
+
   // Both of these go to the space screen first — from the folder screen it is not mounted, and
   // from the space screen the pending action is picked up on the same render.
   const toSpaceView = useCallback((pending: PendingSpaceAction) => {
@@ -173,6 +182,7 @@ export function useAppNavigation(): AppNavigation {
     setCurrentScreen,
     setSelectedShareId,
     navigateToSpace,
+    openFolder,
     requestSpaceAction,
     requestMirror,
     clearPendingSpaceAction,

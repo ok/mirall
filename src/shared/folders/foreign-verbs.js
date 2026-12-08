@@ -6,9 +6,9 @@ import { AppError } from '../core/errors.js'
 import { CODES } from '../contract/errors.js'
 import { createLogger } from '../core/logger.js'
 import { getForeignMount, mutateForeignMount, deleteForeignMount } from './mount-store.js'
-import { setMirrorState, tombstoneMirror } from './mirror-records.js'
+import { mirrorIncomplete, setMirrorState, tombstoneMirror } from './mirror-records.js'
 import { emitMirrorEvent, emitStatus, syncMirrorRecord } from './mirror-signals.js'
-import { forgetMirrorFetch } from './mirror-fetch.js'
+import { forgetMirrorAttempts, forgetMirrorFetch } from './mirror-fetch.js'
 import { initialMaterializeScan, runMaterializeTick } from './mirror-pass.js'
 import { recordMirrorScanFault } from './foreign-pause.js'
 import { mirrorKey } from './mirror-policy.js'
@@ -61,6 +61,15 @@ export function requestMirrorWalk(spaceId, shareId, { now = false } = {}) {
   const key = mirrorKey(spaceId, shareId)
   const converged = state?.requestWalk(key)
   if ((converged || now) && loops.live(key)) loops.debounce(key, { spaceId, shareId }, WALK_REQUEST_DEBOUNCE_MS)
+}
+
+// Ask again for the files the mirror stopped asking for: their attempt budgets are forgotten and a
+// walk runs now.
+export function retryBlockedFiles(spaceId, shareId) {
+  const key = mirrorKey(spaceId, shareId)
+  forgetMirrorAttempts(key)
+  if (state.noteBlocked(key, 0)) emitMirrorEvent('event:transfers-updated', {})
+  requestMirrorWalk(spaceId, shareId, { now: true })
 }
 
 // The owner key the mirror materialized at `localRel`, or null for a path it never wrote. Read from
@@ -187,9 +196,11 @@ async function rearmAfterFailedPause(spaceId, shareId) {
 }
 
 // The record half of setForeignEnabled. Resolves the mount as written, and whether it was enabled
-// before.
+// before. Only the pause that stops a mirror decides `pausedIncomplete` (mirrorIncomplete says
+// why it is kept): a second pause would read the state the first one wrote.
 async function writeEnabled(spaceId, shareId, enabled) {
   let wasEnabled = false
+  const incomplete = enabled ? false : await mirrorIncomplete(spaceId, shareId)
   const mount = await mutateForeignMount(spaceId, shareId, (m) => {
     wasEnabled = m.enabled !== false
     return {
@@ -197,6 +208,7 @@ async function writeEnabled(spaceId, shareId, enabled) {
       enabled,
       status: enabled ? MOUNT_STATUS.ACTIVE : MOUNT_STATUS.PAUSED,
       ...(enabled ? { lastError: null } : {}),
+      pausedIncomplete: enabled ? false : (wasEnabled ? incomplete : !!m.pausedIncomplete),
       ...state.syncFields(m),
     }
   })

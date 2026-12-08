@@ -7,15 +7,15 @@ import { RATE_WINDOW } from '../../src/shared/contract/rate-window.js'
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'shared', 'transfer')
 
-test('download counts every byte, and a mirrored folder\'s share apart', (t) => {
+test('download and upload count every byte', (t) => {
   resetCounts()
   countDownloaded(100)
-  countDownloaded(40, true)
+  countDownloaded(40)
   countUploaded(7)
   countDownloaded(0)
   countDownloaded(-5)
-  t.alike(takeCounts(), { down: 140, up: 7, mirror: 40 })
-  t.alike(takeCounts(), { down: 0, up: 0, mirror: 0 }, 'a take starts the next interval at zero')
+  t.alike(takeCounts(), { down: 140, up: 7 })
+  t.alike(takeCounts(), { down: 0, up: 0 }, 'a take starts the next interval at zero')
 })
 
 // A resumed download reports the bytes its partial already holds before it fetches anything.

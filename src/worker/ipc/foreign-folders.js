@@ -12,7 +12,7 @@ import { MOUNT_STATUS } from '../../shared/contract/statuses.js'
 import { getSpace } from '../../shared/spaces/space.js'
 import { validateMountPath } from '../../shared/folders/mount-validate.js'
 import { publishMirror } from '../../shared/folders/mirror-records.js'
-import { startForeignLoop, scanForeignMount, setForeignEnabled, relocateForeignFolder, unmountForeignFolder } from '../../shared/folders/foreign-verbs.js'
+import { startForeignLoop, scanForeignMount, setForeignEnabled, relocateForeignFolder, unmountForeignFolder, retryBlockedFiles } from '../../shared/folders/foreign-verbs.js'
 import { insertForeignMount, getForeignMount, listForeignMounts } from '../../shared/folders/mount-store.js'
 import { record } from '../../shared/audit/audit-log.js'
 import { selfActor, targetRef } from '../../shared/audit/audit-record.js'
@@ -78,6 +78,11 @@ export function registerForeignFolders(ipc, { log, intents }) {
   ipc.handle('foreign-folder:set-enabled', async (msg) => {
     assertProfileWritable()
     return wire(await setForeignEnabled(msg.spaceId, msg.shareId, !!msg.enabled))
+  })
+
+  ipc.handle('foreign-folder:retry', async (msg) => {
+    retryBlockedFiles(msg.spaceId, msg.shareId)
+    return { ok: true }
   })
 
   // Re-point a mirror at a new folder on disk. The bytes already written stay where they are — this

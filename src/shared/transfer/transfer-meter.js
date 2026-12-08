@@ -7,8 +7,6 @@ import { createRateHistory, isRateWindow, resetCounts, takeCounts } from './tran
 /** @import { RateSample } from './transfer-rates.js' */
 
 const SAMPLE_INTERVAL_MS = 1000
-// A mirror fetches file by file with gaps between; the page's line should not flicker with them.
-const MIRROR_HOLD_MS = 5000
 
 let current = null
 
@@ -31,7 +29,6 @@ export class TransferMeter extends Subsystem {
     this.history = createRateHistory()
     this._at = Date.now()
     this._moving = false
-    this._mirrorUntil = 0
     current = this
     this.timers.setInterval(() => this._sample(), SAMPLE_INTERVAL_MS)
   }
@@ -42,15 +39,14 @@ export class TransferMeter extends Subsystem {
   }
 
   _sample(now = Date.now()) {
-    const { down, up, mirror } = takeCounts()
+    const { down, up } = takeCounts()
     // Over the time that really passed: a late tick would otherwise read as a burst.
     const seconds = Math.max(now - this._at, SAMPLE_INTERVAL_MS) / 1000
     this._at = now
     const rate = { down: Math.round(down / seconds), up: Math.round(up / seconds) }
     this.history.push(now, rate.down, rate.up)
-    if (mirror > 0) this._mirrorUntil = now + MIRROR_HOLD_MS
     const moving = rate.down > 0 || rate.up > 0
-    if (moving || this._moving) this.deps.ipc.emit('event:transfer-rate', { ...rate, mirror: now < this._mirrorUntil })
+    if (moving || this._moving) this.deps.ipc.emit('event:transfer-rate', rate)
     this._moving = moving
   }
 }

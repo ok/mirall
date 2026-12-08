@@ -68,6 +68,9 @@ export function createMirrorState() {
   // mirrorKeys a reader asked to have walked. Cleared when a walk starts, so a request that lands
   // while a walk is already past the file keeps that walk from converging and the next one runs.
   const walkRequests = new Set()
+  // mirrorKey -> how many files the last complete walk found the mirror has stopped asking for,
+  // kept only when nothing else was missing: such a mirror reads as syncing with nothing to fetch.
+  const blockedFiles = new Map()
 
   function syncedSetFor(mount) {
     const key = mirrorKey(mount.spaceId, mount.shareId)
@@ -201,6 +204,15 @@ export function createMirrorState() {
       return converged
     },
     beginWalk: (key) => walkRequests.delete(key),
+
+    blocked: (key) => blockedFiles.get(key) || 0,
+    // Returns whether the count changed, so a caller announces only a change.
+    noteBlocked(key, count) {
+      if ((blockedFiles.get(key) || 0) === count) return false
+      if (count > 0) blockedFiles.set(key, count)
+      else blockedFiles.delete(key)
+      return true
+    },
     walkRequested: (key) => walkRequests.has(key),
 
     // Every cache here is keyed by mount PATH in effect, not by path itself: the synced set
@@ -214,6 +226,7 @@ export function createMirrorState() {
       convergedHeads.delete(key)
       skippedTicks.delete(key)
       walkRequests.delete(key)
+      blockedFiles.delete(key)
     },
   }
 }

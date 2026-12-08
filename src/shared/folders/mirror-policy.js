@@ -80,6 +80,7 @@ export function shouldWalk({ watermark = null, version = null, skipped = 0, full
 // A self-mirror is always reachable: presence leases track REMOTE peers only, so our own key is
 // never in the map and a bare isOwnerOnline(ownerKey) reads every self-mirror as permanently
 // offline. share-listing.js carries the same special case for the same reason.
+/** @param {{ ownerKey?: string | null, localKey?: string | null, ownerOnline?: boolean }} [facts] @returns {boolean} */
 export function mirrorMayFetch({ ownerKey = null, localKey = null, ownerOnline = false } = {}) {
   // Unknown falls open: a mirror that goes quiet on a missing field is a silent sync outage, where
   // a wasted pass is a log line.

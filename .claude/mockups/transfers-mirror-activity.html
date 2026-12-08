@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Transfers: show mirrored folders that are syncing — mockup</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        colors: {
+          'accent': 'var(--color-accent)',
+          'icon-tile': 'var(--color-icon-tile)',
+          'on-icon-tile': 'var(--color-on-icon-tile)',
+          'success': 'var(--color-success)',
+          'on-success': 'var(--color-on-success)',
+          'info': 'var(--color-info)',
+          'on-info': 'var(--color-on-info)',
+          'info-container': 'var(--color-info-container)',
+          'on-info-container': 'var(--color-on-info-container)',
+          'chart-1': 'var(--color-chart-1)',
+          'chart-2': 'var(--color-chart-2)',
+          'online': 'var(--color-online)',
+          'offline': 'var(--color-offline)',
+          'primary': 'var(--color-primary)',
+          'on-primary': 'var(--color-on-primary)',
+          'secondary': 'var(--color-secondary)',
+          'secondary-container': 'var(--color-secondary-container)',
+          'on-secondary': 'var(--color-on-secondary)',
+          'on-secondary-container': 'var(--color-on-secondary-container)',
+          'surface': 'var(--color-surface)',
+          'surface-container': 'var(--color-surface-container)',
+          'surface-container-low': 'var(--color-surface-container-low)',
+          'surface-container-high': 'var(--color-surface-container-high)',
+          'surface-container-highest': 'var(--color-surface-container-highest)',
+          'surface-container-lowest': 'var(--color-surface-container-lowest)',
+          'progress-track': 'var(--color-progress-track)',
+          'on-surface': 'var(--color-on-surface)',
+          'on-surface-variant': 'var(--color-on-surface-variant)',
+          'on-background': 'var(--color-on-background)',
+          'background': 'var(--color-background)',
+          'outline': 'var(--color-outline)',
+          'outline-variant': 'var(--color-outline-variant)',
+          'error': 'var(--color-error)',
+          'error-container': 'var(--color-error-container)',
+          'error-container-hover': 'var(--color-error-container-hover)',
+          'on-error-container': 'var(--color-on-error-container)',
+          'warning': 'var(--color-warning)',
+          'on-warning': 'var(--color-on-warning)',
+          'primary-hover': 'var(--color-primary-hover)',
+          'surface-control': 'var(--color-surface-control)',
+          'surface-control-hover': 'var(--color-surface-control-hover)',
+          'warning-container': 'var(--color-warning-container)',
+          'on-warning-container': 'var(--color-on-warning-container)',
+        },
+        fontFamily: {
+          headline: ['Plus Jakarta Sans', 'sans-serif'],
+          body: ['Manrope', 'sans-serif'],
+          label: ['Manrope', 'sans-serif'],
+        },
+        borderRadius: {
+          DEFAULT: '0.25rem',
+          lg: '0.5rem',
+          xl: '0.75rem',
+          '2xl': '1.5rem',
+          '3xl': '2rem',
+          full: '9999px',
+        },
+      },
+    },
+  }
+</script>
+
+<style>
+  :root {
+    --color-icon-tile: #fec78a;
+    --color-on-icon-tile: #0a4742;
+    --color-success: #c1ecc4;
+    --color-on-success: #0c4d20;
+    --color-info: #d6e6f5;
+    --color-on-info: #1f4a78;
+    --color-info-container: #c9ddf1;
+    --color-on-info-container: #0f355c;
+    --color-chart-1: #2a78d6;
+    --color-chart-2: #eb6834;
+    --color-online: #0d8b80;
+    --color-offline: #a0a4ac;
+    --color-accent: #33253b;
+    --color-primary: #42304a;
+    --color-primary-hover: #52405b;
+    --color-on-primary: #ffffff;
+    --color-secondary: #904d00;
+    --color-secondary-container: #fd9c42;
+    --color-on-secondary: #ffffff;
+    --color-on-secondary-container: #6b3800;
+    --color-surface: #fbf9f5;
+    --color-surface-container: #efeeea;
+    --color-surface-container-low: #f5f3ef;
+    --color-surface-container-high: #eae8e4;
+    --color-surface-control: #eae8e4;
+    --color-surface-control-hover: #dcdad6;
+    --color-surface-container-highest: #e4e2de;
+    --color-surface-container-lowest: #ffffff;
+    --color-progress-track: #d0cec9;
+    --avatar-recess: rgb(0 0 0 / 0.36);
+    --color-on-surface: #1b1c1a;
+    --color-on-surface-variant: #4a454b;
+    --color-on-background: #1b1c1a;
+    --color-background: #fbf9f5;
+    --color-outline: #7c757c;
+    --color-outline-variant: #ccc4cc;
+    --color-error: #ba1a1a;
+    --color-error-container: #f6c8c4;
+    --color-error-container-hover: #e8bab6;
+    --color-on-error-container: #93000a;
+    --color-warning: #fcd34d;
+    --color-on-warning: #1b1c1a;
+    --color-warning-container: #fdefc6;
+    --color-on-warning-container: #6d4c00;
+  }
+  .dark {
+    --color-icon-tile: #fec78a;
+    --color-on-icon-tile: #0a4742;
+    --color-success: #20492a;
+    --color-on-success: #8fd99b;
+    --color-info: #1f3a52;
+    --color-on-info: #9bc6e8;
+    --color-info-container: #2b4f70;
+    --color-on-info-container: #e1eefa;
+    --color-chart-1: #3987e5;
+    --color-chart-2: #d95926;
+    --color-online: #5cc4b8;
+    --color-offline: #5b6270;
+    --color-accent: #fce8d2;
+    --color-primary: #fd9c42;
+    --color-primary-hover: #dd8837;
+    --color-on-primary: #282c34;
+    --color-secondary: #e4bf7a;
+    --color-secondary-container: #4a3e28;
+    --color-on-secondary: #282c34;
+    --color-on-secondary-container: #ecd09a;
+    --color-surface: #282c34;
+    --color-surface-container: #2e323a;
+    --color-surface-container-low: #2e3239;
+    --color-surface-container-high: #5c6068;
+    --color-surface-control: #434955;
+    --color-surface-control-hover: #4f5561;
+    --color-surface-container-highest: #393f4a;
+    --color-surface-container-lowest: #21252b;
+    --color-progress-track: #4a5160;
+    --avatar-recess: rgb(0 0 0 / 0.62);
+    --color-on-surface: #fefaf3;
+    --color-on-surface-variant: #ebe2d2;
+    --color-on-background: #fefaf3;
+    --color-background: #282c34;
+    --color-outline: #5b6270;
+    --color-outline-variant: #393f4a;
+    --color-error: #ec9199;
+    --color-error-container: #6f3338;
+    --color-error-container-hover: #7c3f43;
+    --color-on-error-container: #ffd2cf;
+    --color-warning: #fbbf24;
+    --color-on-warning: #1b1c1a;
+    --color-warning-container: #4e4229;
+    --color-on-warning-container: #fbe3a4;
+  }
+
+  /* App rules from tailwind.css that the CDN build cannot express. */
+  .font-headline { font-family: 'Plus Jakarta Sans', sans-serif; }
+  .focus-ring:focus { outline: none; }
+  .focus-ring:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-secondary) 30%, transparent); }
+  .avatar-recess { position: relative; }
+  .avatar-recess::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; box-shadow: inset 0 1px 2px var(--avatar-recess); pointer-events: none; }
+  .control-hover:hover { background-color: var(--color-surface-container-high); }
+  @keyframes progress-indeterminate-sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+  .progress-indeterminate { position: absolute; top: 0; left: 0; height: 100%; width: 40%; border-radius: 9999px; background: var(--color-on-info); animation: progress-indeterminate-sweep 1.4s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .progress-indeterminate { animation: none; width: 100%; opacity: 0.4; } }
+
+  /* Mockup canvas (not app UI). */
+  body { font-family: 'Manrope', sans-serif; background: #d8d4cc; }
+  .dark body, body.dark { background: #15171c; }
+
+  .device-frame {
+    position: relative;
+    background: var(--color-background);
+    border-radius: 16px;
+    box-shadow: 0 30px 80px rgba(15, 12, 20, 0.18), 0 8px 24px rgba(15, 12, 20, 0.12);
+    overflow: hidden;
+  }
+  .traffic-lights { position: absolute; top: 20px; left: 20px; z-index: 60; display: inline-flex; gap: 8px; }
+  .traffic-lights span { width: 12px; height: 12px; border-radius: 9999px; display: inline-block; }
+  .traffic-lights .r { background: #ff5f57; }
+  .traffic-lights .y { background: #febc2e; }
+  .traffic-lights .g { background: #28c840; }
+
+  .nav-glass {
+    background: color-mix(in srgb, var(--color-surface-container-lowest) 70%, transparent);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    box-shadow: 0 12px 40px rgba(74, 59, 82, 0.06);
+  }
+  .dark .nav-glass { box-shadow: none; }
+
+  /* Annotation chrome (not app UI, so literal colours are fine here). */
+  .badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 9999px; padding: 3px 10px; font-size: 11px; font-weight: 800; letter-spacing: .01em; }
+  .badge-real { background: #d6e6f5; color: #1f4a78; }
+  .badge-proposed { background: #fce8d2; color: #6b3800; }
+  .badge-a11y { background: #ccebe6; color: #0d4d49; }
+  .badge-pick { background: #33253b; color: #fff; }
+  .badge-cost { background: #e4e2de; color: #33253b; }
+  .anno-h { color: #33253b; }
+  .dark .anno-h { color: #f2ebe0; }
+  .anno { color: #4a454b; }
+  .anno code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: rgba(0,0,0,.05); padding: 1px 6px; border-radius: 6px; color: #4a454b; }
+  .dark .anno { color: #cfc8be; }
+  .dark .anno code { background: rgba(255,255,255,.08); color: #cfc8be; }
+  /* Marks what a proposal adds or changes. Off with the "Outlines" button. */
+  .marks .proposed { outline: 2px dashed #e08a2e; outline-offset: 4px; }
+</style>
+</head>
+
+<body class="min-h-screen pb-24 marks">
+
+<div class="max-w-[1240px] mx-auto px-6 pt-10 pb-2 flex items-start justify-between gap-6">
+  <div class="anno">
+    <h1 class="anno-h font-headline font-extrabold text-2xl tracking-tight">Transfers: show mirrored folders that are syncing — mockup</h1>
+    <p class="text-sm mt-1 max-w-3xl">The page promises “Everything moving between this device and your spaces”, but a mirrored folder’s fetches are not in its list, so the list says “No transfers right now” beside a live rate. Three ways to close that gap, from most to least complete. Extends <code>TransfersScreen.tsx</code> and <code>SpeedCard.tsx</code>. Baseline: <code>origin/main @ 00b5247f</code>.</p>
+  </div>
+  <div class="flex gap-2 shrink-0">
+    <button id="marks-toggle" type="button" aria-pressed="true" class="rounded-xl border border-black/10 px-3 py-2 text-sm font-bold bg-white shadow-sm hover:shadow" style="color:#33253b">Outlines</button>
+    <button id="theme-toggle" type="button" aria-pressed="false" class="rounded-xl border border-black/10 px-3 py-2 text-sm font-bold bg-white shadow-sm hover:shadow" style="color:#33253b">Toggle dark</button>
+  </div>
+</div>
+
+<div class="max-w-[1240px] mx-auto px-6 pt-4">
+  <div class="anno rounded-2xl p-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm" style="background:var(--color-surface-container-lowest)">
+    <span class="flex items-center gap-2"><span class="badge badge-real">Recreated from code</span> reproduced from the shipped <code>.tsx</code></span>
+    <span class="flex items-center gap-2"><span class="badge badge-proposed">Proposed new</span> dashed outline; built from existing primitives and <code>design.md</code> tokens</span>
+    <span class="flex items-center gap-2"><span class="badge badge-a11y">a11y</span> name / role / state intent</span>
+    <span class="flex items-center gap-2"><span class="badge badge-cost">Needs</span> what the worker has to supply</span>
+  </div>
+</div>
+
+<div id="sections"></div>
+
+<script>
+  const P = {
+    arrow_back: 'm274-450 248 248-42 42-320-320 320-320 42 42-248 248h526v60H274Z',
+    bar_chart: 'M660-160v-280h140v280H660Zm-250 0v-640h140v640H410Zm-250 0v-440h140v440H160Z',
+    chevron_right: 'M530-481 332-679l43-43 241 241-241 241-43-43 198-198Z',
+    description: 'M319-250h322v-60H319v60Zm0-170h322v-60H319v60ZM220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h361l219 219v521q0 24-18 42t-42 18H220Zm331-554v-186H220v680h520v-494H551ZM220-820v186-186 680-680Z',
+    expand_more: 'M480-345 240-585l43-43 197 198 197-197 43 43-240 239Z',
+    folder: 'M140-160q-24 0-42-18.5T80-220v-520q0-23 18-41.5t42-18.5h281l60 60h339q23 0 41.5 18.5T880-680v460q0 23-18.5 41.5T820-160H140Zm0-60h680v-460H456l-60-60H140v520Zm0 0v-520 520Z',
+    folder_download: 'M480-298 320-458l42-42 88 88v-228h60v228l88-88 42 42-160 160Zm-340 138q-24 0-42-18t-18-42v-520q0-23 18-41.5t42-18.5h281l60 60h339q23 0 41.5 18.5T880-680v460q0 23-18.5 41.5T820-160H140Zm0-60h680v-460H456l-60-60H140v520Zm0 0v-520 520Z',
+    hub: 'M153-73q-33-33-33-81t33.25-81q33.25-33 80.75-33 14 0 24.5 2.5T280-258l85-106q-19-23-29-52.5t-5-61.5l-121-41q-15 25-39.5 39T114-466q-47.5 0-80.75-33.25T0-580q0-47.5 33.25-80.75T114-694q47.5 0 80.75 33.25T228-580v4l122 42q18-32 43.5-49t56.5-24v-129q-39-11-61.5-43T366-846q0-47.5 33-80.75T480-960q48 0 81 33.25T594-846q0 35-23 67t-61 43v129q31 7 57 24t44 49l121-42v-4q0-47.5 33.25-80.75T846-694q47.5 0 80.75 33T960-580q0 48-33.25 81T846-466q-32 0-57-14t-39-39l-121 41q5 32-4.5 61.5T595-364l85 106q11-5 21.5-7.5t24.06-2.5Q774-268 807-235t33 81q0 48-33 81t-81 33q-48 0-81-33.25T612-154q0-20 5.5-36t15.5-31l-85-106q-32.13 17-68.56 17Q443-310 411-327l-84 107q10 15 15.5 30.5T348-154q0 47.5-33 80.75T234-40q-48 0-81-33Zm-38.96-453q22.96 0 38.46-15.54 15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5Q91-634 75.5-618.46 60-602.93 60-579.96 60-557 75.54-541.5q15.53 15.5 38.5 15.5ZM272.5-115.54q15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5-22.96 0-38.46 15.54-15.5 15.53-15.5 38.5 0 22.96 15.54 38.46 15.53 15.5 38.5 15.5 22.96 0 38.46-15.54Zm246-692q15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5-22.96 0-38.46 15.54-15.5 15.53-15.5 38.5 0 22.96 15.54 38.46 15.53 15.5 38.5 15.5 22.96 0 38.46-15.54ZM480.5-370q37.5 0 63.5-26.5t26-64q0-37.5-26.1-63.5T480-550q-37 0-63.5 26.1T390-460q0 37 26.5 63.5t64 26.5Zm284 254.46q15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5-22.96 0-38.46 15.54-15.5 15.53-15.5 38.5 0 22.96 15.54 38.46 15.53 15.5 38.5 15.5 22.96 0 38.46-15.54Zm120-426q15.5-15.53 15.5-38.5 0-22.96-15.54-38.46-15.53-15.5-38.5-15.5-22.96 0-38.46 15.54-15.5 15.53-15.5 38.5 0 22.96 15.54 38.46 15.53 15.5 38.5 15.5 22.96 0 38.46-15.54ZM480-846ZM114-580Zm366 120Zm366-120ZM234-154Zm492 0Z',
+    lock: 'M220-80q-24.75 0-42.37-17.63Q160-115.25 160-140v-434q0-24.75 17.63-42.38Q195.25-634 220-634h70v-96q0-78.85 55.61-134.42Q401.21-920 480.11-920q78.89 0 134.39 55.58Q670-808.85 670-730v96h70q24.750 0 42.38 17.62Q800-598.75 800-574v434q0 24.75-17.62 42.37Q764.75-80 740-80H220Zm0-60h520v-434H220v434Zm314.5-162.03Q557-324.06 557-355q0-30-22.67-54.500t-54.5-24.5q-31.83 0-54.33 24.5t-22.5 55q0 30.5 22.67 52.5t54.5 22q31.83 0 54.33-22.03ZM350-634h260v-96q0-54.17-37.88-92.08-37.88-37.92-92-37.92T388-822.08q-38 37.91-38 92.08v96ZM220-140v-434 434Z',
+    movie: 'm140-800 74 152h130l-74-152h89l74 152h130l-74-152h89l74 152h130l-74-152h112q24 0 42 18t18 42v520q0 24-18 42t-42 18H140q-24 0-42-18t-18-42v-520q0-24 18-42t42-18Zm0 212v368h680v-368H140Zm0 0v368-368Z',
+    pause: 'M525-200v-560h235v560H525Zm-325 0v-560h235v560H200Zm385-60h115v-440H585v440Zm-325 0h115v-440H260v440Zm0-440v440-440Zm325 0v440-440Z',
+    refresh: 'M480-160q-133 0-226.5-93.5T160-480q0-133 93.5-226.5T480-800q85 0 149 34.5T740-671v-129h60v254H546v-60h168q-38-60-97-97t-137-37q-109 0-184.5 75.5T220-480q0 109 75.5 184.5T480-220q83 0 152-47.5T728-393h62q-29 105-115 169t-195 64Z',
+    play_arrow: 'M320-203v-560l440 280-440 280Zm60-280Zm0 171 269-171-269-171v342Z',
+    swap_vert: 'M323-450v-316L202-645l-42-42 193-193 193 193-42 42-121-121v316h-60ZM607-80 414-273l42-42 121 121v-316h60v316l121-121 42 42L607-80Z',
+    tune: 'M427-120v-225h60v83h353v60H487v82h-60Zm-307-82v-60h247v60H120Zm187-166v-82H120v-60h187v-84h60v226h-60Zm120-82v-60h413v60H427Zm166-165v-225h60v82h187v60H653v83h-60Zm-473-83v-60h413v60H120Z',
+    feedback: 'M479.98-367q14.02 0 23.52-9.48t9.5-23.5q0-14.02-9.48-23.52t-23.5-9.5q-14.02 0-23.52 9.48t-9.5 23.5q0 14.02 9.48 23.52t23.5 9.5ZM450-509h60v-251h-60v251ZM80-80v-740q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H240L80-80Zm134-220h606v-520H140v600l74-80Zm-74 0v-520 520Z',
+    settings: 'm388-80-20-126q-19-7-40-19t-37-25l-118 54-93-164 108-79q-2-9-2.5-20.5T185-480q0-9 .5-20.5T188-521L80-600l93-164 118 54q16-13 37-25t40-18l20-127h184l20 126q19 7 40.5 18.5T669-710l118-54 93 164-108 77q2 10 2.5 21.5t.5 21.5q0 10-.5 21t-2.5 21l108 78-93 164-118-54q-16 13-36.5 25.5T592-206L572-80H388Zm48-60h88l14-112q33-8 62.5-25t53.5-41l106 46 40-72-94-69q4-17 6.5-33.5T715-480q0-17-2-33.5t-7-33.5l94-69-40-72-106 46q-23-26-52-43.5T538-708l-14-112h-88l-14 112q-34 7-63.5 24T306-642l-106-46-40 72 94 69q-4 17-6.5 33.5T245-480q0 17 2.5 33.5T254-413l-94 69 40 72 106-46q24 24 53.5 41t62.5 25l14 112Zm44-210q54 0 92-38t38-92q0-54-38-92t-92-38q-54 0-92 38t-38 92q0 54 38 92t92 38Zm0-130Z',
+  }
+  const ic = (name, size = 24, cls = '') =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 -960 960 960" fill="currentColor" class="${cls}" aria-hidden="true"><path d="${P[name]}"/></svg>`
+
+  const LOGO = `<svg viewBox="0 0 2835 844" class="h-5 w-auto" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" aria-hidden="true" focusable="false"><g transform="matrix(4.166667,0,0,4.166667,-356.081667,-1351.366667)"><path transform="matrix(1,0,0,1,251.3906,523.7084)" d="M0,-196.22L-62.292,-111.171L-126.424,-196.22L-165.931,-196.22L-165.931,0L-125.107,0L-125.107,-129.2L-65.846,-50.043L-60.578,-50.043L-1.317,-126.442L-1.317,0L39.507,0L39.507,-196.22L0,-196.22Z" /><rect transform="matrix(1,0,0,1,0,-155.911)" x="314.601" y="483.399" width="39.507" height="39.507" /><rect transform="matrix(1,0,0,1,0,53.215)" x="314.601" y="326.686" width="39.507" height="143.807" /><path transform="matrix(1,0,0,1,528.4458,424.5448)" d="M0,57.681C-2.725,62.512 -6.543,66.331 -11.457,69.138C-16.375,71.949 -22.083,73.352 -28.577,73.352C-33.495,73.352 -37.623,72.126 -40.956,69.665C-44.294,67.208 -45.96,63.784 -45.96,59.393C-45.96,54.652 -44.471,51.01 -41.483,48.463C-38.499,45.919 -34.199,44.117 -28.577,43.063L4.082,37.231L4.082,41.746C4.082,47.541 2.72,52.854 0,57.681M35.952,-18.305C30.857,-26.733 23.573,-33.227 14.091,-37.795C4.609,-42.359 -6.716,-44.643 -19.885,-44.643L-149.265,-44.643L-149.265,99.164L-109.758,99.164L-109.758,-10.404L-22.519,-10.404C-13.918,-10.404 -7.334,-8.206 -2.766,-3.819C0.584,-0.596 2.694,3.438 3.586,8.268L-35.689,14.618C-47.104,16.375 -56.627,19.359 -64.266,23.573C-71.904,27.787 -77.566,33.014 -81.254,39.244C-84.941,45.479 -86.785,52.636 -86.785,60.71C-86.785,69.315 -84.768,76.735 -80.727,82.966C-76.69,89.2 -70.895,93.987 -63.344,97.32C-55.796,100.653 -46.841,102.324 -36.479,102.324C-28.754,102.324 -21.729,101.312 -15.408,99.295C-9.087,97.279 -3.383,94.205 1.712,90.077C3.431,88.684 5.096,87.155 6.716,85.511L6.716,99.164L43.59,99.164L43.59,11.721C43.59,0.132 41.042,-9.877 35.952,-18.305" /><rect transform="matrix(1,0,0,1,0,-2.357)" x="598.477" y="326.685" width="39.507" height="199.381" /><rect transform="matrix(1,0,0,1,0,-2.357)" x="663.056" y="326.685" width="39.507" height="199.381" /><rect transform="matrix(1,0,0,1,0,157.259)" x="726.267" y="326.814" width="39.507" height="39.507" fill="#fd9c42" /></g></svg>`
+
+  const ICON_BTN = 'w-10 h-10 shrink-0 flex items-center justify-center rounded-full control-hover active:scale-95 transition-all focus-ring'
+  const iconBtn = (icon, label, iconCls = 'text-accent', extra = '') =>
+    `<button type="button" aria-label="${label}" title="${label}" class="${ICON_BTN} ${extra}">${ic(icon, 24, iconCls)}</button>`
+
+  // TopNav.tsx + TransfersButton.tsx: the pill while bytes move, on the transfers page itself.
+  const nav = (navName) => `
+    <nav class="absolute top-0 w-full z-50"><div class="nav-glass">
+      <div class="flex items-center py-4 px-8 w-full max-w-7xl mx-auto relative">
+        <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <button type="button" aria-label="Home" title="Home" class="pointer-events-auto flex h-8 items-center text-black dark:text-white rounded-lg px-2 active:scale-95 transition-all focus-ring">${LOGO}</button>
+        </div>
+        <div class="flex items-center gap-4 ml-auto">
+          <button type="button" aria-label="${navName}" aria-current="page" title="Transfers" class="h-10 shrink-0 flex items-center gap-1.5 rounded-full pl-2 pr-4 text-sm font-semibold tabular-nums text-on-surface-variant hover:bg-surface-control-hover active:scale-95 transition-all focus-ring bg-surface-control-hover">
+            ${ic('swap_vert', 24, 'text-accent')}<span aria-hidden="true">560.9 KB/s</span>
+          </button>
+          ${iconBtn('feedback', 'Send Feedback')}
+          ${iconBtn('settings', 'Settings')}
+          <button type="button" aria-label="Profile" title="Profile" class="w-10 h-10 rounded-full flex items-center justify-center hover:opacity-90 active:scale-95 transition-all focus-ring">
+            <div aria-hidden="true" class="avatar-recess rounded-full bg-progress-track flex items-center justify-center overflow-hidden" style="width:36px;height:36px;box-shadow:0 0 0 2px var(--color-surface-container-highest)"><span class="text-on-surface-variant font-bold" style="font-size:13px">OK</span></div>
+          </button>
+        </div>
+      </div>
+    </div></nav>`
+
+  // PageHeader.tsx, with the screen's bulk button beside it when a download can be paused.
+  const header = (bulk) => `
+    <div class="flex items-start justify-between gap-6">
+      <div class="flex items-start gap-4 mb-8">
+        ${iconBtn('arrow_back', 'Back', 'text-accent', 'mt-1')}
+        <div>
+          <h1 class="text-4xl font-headline font-extrabold text-accent tracking-tight">Transfers</h1>
+          <p class="text-on-surface-variant text-lg leading-relaxed">Everything moving between this device and your spaces.</p>
+        </div>
+      </div>
+      ${bulk ? `<button type="button" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 bg-surface-control text-on-surface-variant hover:bg-surface-control-hover px-5 py-2.5 text-sm mt-1 shrink-0">${ic('pause', 20)}Pause Downloads</button>` : ''}
+    </div>`
+
+  const seg = (label, selected, aria) => `
+    <button type="button" aria-pressed="${selected}" ${aria ? `aria-label="${aria}"` : ''} class="flex items-center gap-2 px-4 py-2 rounded-full text-sm transition-all active:scale-95 focus-ring ${selected ? 'bg-surface-container-lowest shadow-sm text-accent font-semibold' : 'text-on-surface-variant hover:text-accent font-medium'}">${label}</button>`
+  const segmented = (items, cls) => `<div class="flex bg-surface-container-high dark:bg-surface-container-highest p-1 rounded-full ${cls}">${items.join('')}</div>`
+
+  // SpeedCard.tsx. `note` is the line under the window picker; null drops it.
+  const speedCard = (note) => `
+    <div class="bg-surface-container-low rounded-2xl p-8">
+      <div class="flex items-center gap-2 mb-6">${ic('bar_chart', 24, 'text-secondary shrink-0')}<h3 class="text-xl font-headline font-bold text-accent">Speed</h3></div>
+      <div class="space-y-1">
+        <div class="flex items-baseline justify-between gap-3"><p class="flex items-center gap-2 text-xs font-medium text-on-surface-variant"><span aria-hidden="true" class="w-2.5 h-2.5 rounded-full shrink-0 bg-chart-1"></span>Download</p><p class="text-2xl font-headline font-extrabold text-accent tracking-tight leading-tight tabular-nums whitespace-nowrap">560.9 KB/s</p></div>
+        <div class="flex items-baseline justify-between gap-3"><p class="flex items-center gap-2 text-xs font-medium text-on-surface-variant"><span aria-hidden="true" class="w-2.5 h-2.5 rounded-full shrink-0 bg-chart-2"></span>Upload</p><p class="text-2xl font-headline font-extrabold text-accent tracking-tight leading-tight tabular-nums whitespace-nowrap">0 B/s</p></div>
+      </div>
+      <div class="relative mt-5">
+        <svg width="236" height="150" viewBox="0 0 236 150" role="img" aria-label="Transfer speed over the last 5 minutes: download 560.9 KB/s, upload 0 B/s" class="block overflow-visible">
+          <line x1="0" x2="236" y1="6" y2="6" stroke="var(--color-outline-variant)" stroke-width="1"/>
+          <line x1="0" x2="236" y1="58" y2="58" stroke="var(--color-outline-variant)" stroke-width="1"/>
+          <line x1="0" x2="236" y1="111" y2="111" stroke="var(--color-outline)" stroke-width="1"/>
+          <line x1="0" x2="236" y1="132" y2="132" stroke="var(--color-outline-variant)" stroke-width="1"/>
+          <path d="M195,111 L197,95 199,60 201,30 202,22 204,70 206,105 208,90 210,62 212,40 213,48 215,96 217,108 219,84 221,66 223,90 225,104 227,80 229,72 231,100 233,84 236,62 L236,111 Z" fill="var(--color-chart-1)" opacity="0.22"/>
+          <path d="M195,111 L197,95 199,60 201,30 202,22 204,70 206,105 208,90 210,62 212,40 213,48 215,96 217,108 219,84 221,66 223,90 225,104 227,80 229,72 231,100 233,84 236,62" fill="none" stroke="var(--color-chart-1)" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M0,111 L236,111" fill="none" stroke="var(--color-chart-2)" stroke-width="2"/>
+          <text x="2" y="17" class="fill-on-surface-variant text-[10px] tabular-nums">2 MB/s</text>
+          <text x="2" y="129" class="fill-on-surface-variant text-[10px] tabular-nums">500 KB/s</text>
+          <text x="236" y="148" text-anchor="end" class="fill-on-surface-variant text-[10px]">now</text>
+        </svg>
+      </div>
+      ${segmented([seg('5 min', true, 'Speed over the last 5 minutes'), seg('1 hour', false, 'Speed over the last hour'), seg('Today', false, 'Speed over today')], 'mt-4 w-fit mx-auto')}
+      ${note ? `<p class="mt-4 text-sm font-medium text-on-surface-variant">${note}</p>` : ''}
+    </div>`
+
+  // TransferLimitsCard.tsx.
+  const limitRow = (name) => `
+    <div class="flex items-center justify-between gap-3"><p class="font-semibold text-accent">${name}</p>
+      <button type="button" aria-label="${name} limit: Unlimited" class="flex items-center gap-2 rounded-xl px-5 py-2.5 font-headline font-bold text-sm transition-all focus-ring bg-surface-control text-on-surface-variant hover:bg-surface-control-hover">Unlimited${ic('expand_more', 20)}</button>
+    </div>`
+  const limitsCard = () => `
+    <div class="bg-surface-container-low rounded-2xl p-8">
+      <div class="flex items-center gap-2 mb-6">${ic('tune', 24, 'text-secondary shrink-0')}<h3 class="text-xl font-headline font-bold text-accent">Transfer Limits</h3></div>
+      <div class="space-y-4">${limitRow('Download')}${limitRow('Upload')}</div>
+      <div class="flex justify-end mt-6"><button type="button" class="-m-1 p-1 shrink-0 rounded-lg text-sm font-bold text-secondary hover:underline focus-ring">Network Settings</button></div>
+    </div>`
+
+  const BADGE = 'inline-flex items-center leading-none px-3 pt-[7px] pb-[5px] text-[10px] font-bold rounded-full uppercase tracking-wider border border-outline shrink-0'
+  const badge = (label, tone, sr) => `<span aria-label="${sr}" class="${BADGE} ${tone}">${label}</span>`
+
+  // DownloadProgressLane.tsx on the surface host.
+  const lane = ({ pct, meta, label, indeterminate }) => `
+    <div class="w-full flex flex-col justify-center gap-1.5">
+      <p class="text-[11px] leading-none text-on-surface-variant text-right truncate min-h-[11px] tabular-nums">${meta ?? ''}</p>
+      <div role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" ${indeterminate ? 'aria-valuetext="In progress, remaining time unknown"' : `aria-valuenow="${pct}"`} class="relative h-1.5 w-full bg-progress-track rounded-full overflow-hidden">
+        ${indeterminate ? '<div class="progress-indeterminate"></div>' : `<div class="h-full bg-on-info rounded-full" style="width:${pct}%"></div>`}
+      </div>
+    </div>`
+
+  const ROW = 'group relative rounded-xl transition-colors bg-surface-container-lowest dark:bg-surface-container-low hover:bg-surface-container-highest'
+  const tile = (icon, mirrored) => `
+    <div class="relative w-12 h-12 shrink-0">
+      <div class="w-12 h-12 bg-surface-container-high rounded-lg flex items-center justify-center">${ic(icon, 24, 'text-accent')}</div>
+      ${mirrored ? `<div class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-surface-container-highest text-accent flex items-center justify-center border-2 border-surface-container-lowest">${ic('lock', 12)}</div>` : ''}
+    </div>`
+
+  // FileRow.tsx, flat, a folder file that is downloading (TransferDownloadRow.tsx).
+  const fileRow = ({ name, size, pct, meta }) => `
+    <div class="${ROW}"><div class="flex items-center p-5">
+      <div class="flex items-center gap-4 min-w-0 flex-grow">
+        ${tile('movie', false)}
+        <div class="min-w-0 flex-grow"><span class="block truncate font-bold text-accent">${name}</span><p class="text-xs text-on-surface-variant mt-0.5 truncate">${size}</p></div>
+      </div>
+      <div class="ml-6 basis-40 shrink-0 self-center">${lane({ pct, meta, label: 'Download progress' })}</div>
+      <div class="ml-5 mr-3 shrink-0 self-center flex items-center">${badge('Downloading', 'bg-info text-accent', `${name}: Downloading`)}</div>
+      <div class="flex items-center gap-1 shrink-0"><div class="w-10 h-10"></div>${iconBtn('pause', 'Pause Download')}</div>
+    </div></div>`
+
+  // PROPOSED: one row per mirrored folder with files still to fetch. ShareCard's tile (folder plus
+  // the lock of a mirror), FileRow's lane and badge slot, and the folder's own two verbs.
+  const MIRROR_STATE = {
+    syncing: { word: 'Syncing', tone: 'bg-info text-accent', icon: 'pause', verb: (n) => `Pause syncing ${n}` },
+    paused: { word: 'Paused', tone: 'bg-warning text-on-warning', icon: 'play_arrow', verb: (n) => `Resume syncing ${n}` },
+    waiting: { word: 'Owner offline', tone: 'bg-surface-container-highest text-accent', icon: 'pause', verb: (n) => `Pause syncing ${n}` },
+    fault: { word: 'Problem', tone: 'bg-error-container text-accent', icon: 'refresh', verb: (n) => `Try again: ${n}` },
+  }
+  const mirrorRow = ({ name, line, error, pct, state }) => {
+    const st = MIRROR_STATE[state]
+    return `
+    <div class="${ROW} proposed"><div class="flex items-center p-5">
+      <div class="flex items-center gap-4 min-w-0 flex-grow">
+        ${tile('folder', true)}
+        <div class="min-w-0 flex-grow"><span class="block truncate font-bold text-accent">${name}</span><p class="text-xs text-on-surface-variant mt-0.5 truncate">${error ? `<span role="alert" class="text-error">${error}</span> • ` : ''}${line}</p></div>
+      </div>
+      <div class="ml-6 basis-40 shrink-0 self-center">${lane({ pct, meta: `${pct}%`, label: 'Download progress' })}</div>
+      <div class="ml-5 mr-3 shrink-0 self-center flex items-center">${badge(st.word, st.tone, `${name}: ${st.word}`)}</div>
+      <div class="flex items-center gap-1 shrink-0">
+        ${iconBtn(st.icon, st.verb(name))}
+        ${iconBtn('chevron_right', `Open ${name}`, 'text-secondary')}
+      </div>
+    </div></div>`
+  }
+
+  // TransferSpaceGroup.tsx.
+  const group = ({ name, tint, line, rows }) => `
+    <section aria-label="${name}" class="mb-8">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-lg ${tint} flex items-center justify-center shrink-0">${ic('hub', 20, 'text-on-primary')}</div>
+        <div class="min-w-0 flex-grow"><h2 class="text-lg font-headline font-bold text-accent leading-tight truncate">${name}</h2><p class="text-xs text-on-surface-variant tabular-nums">${line}</p></div>
+        <button type="button" aria-label="Open Space ${name}" class="-m-1 p-1 shrink-0 rounded-lg text-sm font-bold text-secondary hover:underline focus-ring">Open Space</button>
+      </div>
+      <div class="space-y-2">${rows.join('')}</div>
+    </section>`
+
+  const filters = (counts) => segmented(
+    ['All', 'Downloading', 'Sending', 'Needs attention'].map((label, i) => seg(`${label} ${counts[i]}`, i === 0, `${label}, ${counts[i]}`)),
+    'w-fit mb-5',
+  )
+
+  const empty = (title, body, proposed) => `
+    <div class="text-center pt-24">
+      <div class="${proposed ? 'proposed inline-block rounded-lg px-2' : ''}">
+        <h2 class="text-xl font-headline font-bold text-accent">${title}</h2>
+        <p class="text-sm text-on-surface-variant mt-2 max-w-xl mx-auto">${body}</p>
+      </div>
+    </div>`
+
+  // PROPOSED (option B): a third tile in the 300px column.
+  const mirrorTile = (items) => `
+    <div class="bg-surface-container-low rounded-2xl p-8 proposed">
+      <div class="flex items-center gap-2 mb-6">${ic('folder_download', 24, 'text-secondary shrink-0')}<h3 class="text-xl font-headline font-bold text-accent">Mirroring</h3></div>
+      <ul class="space-y-5">${items.map((m) => `
+        <li>
+          <button type="button" aria-label="Open ${m.name}" class="-m-1 p-1 w-[calc(100%+0.5rem)] text-left rounded-lg focus-ring group/m">
+            <span class="flex items-baseline justify-between gap-3"><span class="font-semibold text-accent truncate group-hover/m:underline">${m.name}</span><span class="text-sm font-semibold text-on-surface-variant tabular-nums">${m.pct}%</span></span>
+            <span role="progressbar" aria-label="Download progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${m.pct}" class="block relative h-1.5 w-full bg-progress-track rounded-full overflow-hidden mt-2"><span class="block h-full bg-on-info rounded-full" style="width:${m.pct}%"></span></span>
+            <span class="block text-xs text-on-surface-variant mt-2 truncate">${m.line}</span>
+          </button>
+        </li>`).join('')}
+      </ul>
+    </div>`
+
+  const frame = ({ main, aside, bulk, height, navName = 'Transfers' }) => `
+    <div class="device-frame mx-auto" style="width:1180px">
+      <span class="traffic-lights" aria-hidden="true"><span class="r"></span><span class="y"></span><span class="g"></span></span>
+      ${nav(navName)}
+      <div class="bg-surface font-body" style="height:${height}px; overflow:hidden">
+        <main class="pt-20">
+          <div class="pt-8 px-8 mx-auto">
+            ${header(bulk)}
+            <div class="grid grid-cols-[1fr_300px] gap-8">
+              <div class="min-w-0">${main}</div>
+              <aside class="space-y-6">${aside}</aside>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>`
+
+  const section = ({ title, tags, desc, body, notes }) => `
+    <section class="max-w-[1240px] mx-auto px-6 pt-14">
+      <h2 class="anno-h font-headline font-extrabold text-xl">${title}</h2>
+      <div class="anno flex flex-wrap items-center gap-2 mt-2 mb-4 text-sm">${tags}<span>${desc}</span></div>
+      <div class="overflow-x-auto pb-6">${body}</div>
+      ${notes.map((n) => `<p class="anno text-sm mt-2 max-w-4xl">${n}</p>`).join('')}
+    </section>`
+
+  const REAL = '<span class="badge badge-real">Recreated from code</span>'
+  const NEW = '<span class="badge badge-proposed">Proposed new</span>'
+  const A11Y = '<span class="badge badge-a11y">a11y</span>'
+  const NEEDS = '<span class="badge badge-cost">Needs</span>'
+  const DAILIES = 'Syncing 212 files from Mara · 3.4 GB to fetch'
+
+  document.getElementById('sections').innerHTML = [
+    section({
+      title: 'Today — the contradiction',
+      tags: `${REAL}<code>TransfersScreen.tsx</code><code>SpeedCard.tsx</code>`,
+      desc: '— a mirrored folder is fetching: the list is empty, the rate is live, and the only explanation is the last line of the Speed tile.',
+      body: frame({
+        height: 700,
+        main: empty('No transfers right now', 'Downloads you start and files other members fetch from you show up here.'),
+        aside: speedCard('Mirrored folders are syncing.') + limitsCard(),
+      }),
+      notes: [],
+    }),
+
+    section({
+      title: 'A — A syncing mirrored folder is a row in the list',
+      tags: `<span class="badge badge-pick">Recommended</span>${NEW}`,
+      desc: '— one row per folder, not per file, inside its space. The same case as above.',
+      body: frame({
+        height: 700,
+        navName: 'Transfers — 1 active',
+        main: filters([1, 1, 0, 0]) + group({
+          name: 'Northlight Studio', tint: 'bg-[#1f6660] dark:bg-[#6abab1]', line: '1 transfer',
+          rows: [mirrorRow({ name: 'Dailies', line: DAILIES, pct: 38, state: 'syncing' })],
+        }),
+        aside: speedCard(null) + limitsCard(),
+      }),
+      notes: [
+        `${NEW} The row borrows only shipped parts: the folder tile with the mirror’s lock from <code>ShareCard.tsx</code>, the progress lane and badge slot from <code>FileRow.tsx</code>, and the sentence the folder screen already shows (<code>folder.syncingSummaryPeer</code> · <code>folder.syncingFetchSize</code>). The badge is the existing <code>folder.statusSyncing</code>. The Speed tile loses its footnote: the list now says it. The folder counts under All and Downloading, and in the header button’s “1 active”.`,
+        `${A11Y} Pause is an icon button named “Pause syncing Dailies” (<code>shortcuts.folderPause</code>, the existing command name); the chevron is “Open Dailies” (<code>share.openFolder</code>). The bar is a <code>progressbar</code> with <code>aria-valuenow</code>; when the folder’s listing is over its display limit it runs indeterminate with the existing “In progress, remaining time unknown”. No live region: the sentence changes twice a second.`,
+        `${NEEDS} A list of this device’s mirrors that still have files to fetch, with file count, bytes left and a percentage. The numbers exist per folder (<code>mirrorSyncOf</code> in <code>src/renderer/model/mirror-sync.js</code> takes them); <code>transfers:list</code> does not carry them today. Whether one read can supply them for every space at once is <b>unverified</b> — I have not traced the worker side.`,
+      ],
+    }),
+
+    section({
+      title: 'A — every state a folder row can be in, beside a download',
+      tags: NEW,
+      desc: '— stopped by a problem, waiting for its owner, paused by you, and syncing. Spaces that need you come first, as today.',
+      body: frame({
+        height: 990, bulk: true,
+        navName: 'Transfers — 2 active',
+        main: filters([5, 2, 0, 3])
+          + group({
+            name: 'Archive', tint: 'bg-[#4e3f80] dark:bg-[#9c8fd6]', line: '1 transfer · 1 failed',
+            rows: [mirrorRow({ name: 'Masters', line: '96 files not on this device yet', error: 'Syncing stopped — Disk full', pct: 71, state: 'fault' })],
+          })
+          + group({
+            name: 'Family', tint: 'bg-[#6e2c46] dark:bg-[#c87b95]', line: '2 transfers · 2 paused',
+            rows: [
+              mirrorRow({ name: 'Photos 2026', line: '1,840 files not on this device yet • Jonas is offline', pct: 12, state: 'waiting' }),
+              mirrorRow({ name: 'Home videos', line: 'Paused • 23 files from Jonas not on this device yet', pct: 80, state: 'paused' }),
+            ],
+          })
+          + group({
+            name: 'Northlight Studio', tint: 'bg-[#1f6660] dark:bg-[#6abab1]', line: '2 transfers',
+            rows: [
+              mirrorRow({ name: 'Dailies', line: DAILIES, pct: 38, state: 'syncing' }),
+              fileRow({ name: 'Grade/Reel_03_v2.mov', size: '1.2 GB', pct: 64, meta: '412.0 KB/s · 17 min' }),
+            ],
+          }),
+        aside: speedCard(null) + limitsCard(),
+      }),
+      notes: [
+        `${REAL} The file row and the group headers are the shipped ones (<code>TransferDownloadRow.tsx</code>, <code>TransferSpaceGroup.tsx</code>); the file row’s second action slot is empty at rest, as in the app. The four badges are existing ones: <code>folder.statusFault</code>, <code>status.ownerOffline</code>, <code>folder.statusPaused</code>, <code>folder.statusSyncing</code>, in the tones <code>status-badge.js</code> gives them.`,
+        `${NEW} A folder is counted exactly as a file in the same state is. <b>Problem</b> counts as failed; <b>Owner offline</b> and <b>Paused</b> count as paused; all three are under Needs attention and raise the header’s dot, as a failed, an owner-held and a paused download do today (<code>transfers-view.js</code>). So the filters, the group line (“2 transfers · 2 paused”) and the order of spaces need no new rule and no new copy. The reason of a problem leads the meta line in the error colour, so it is the last thing to truncate, and its verb is “Try again” (<code>folder.faultRetry</code>), not Resume. The bar keeps the last percentage. The three meta lines are new copy.`,
+        `${A11Y} The problem reason is one <code>role="alert"</code> node, as in <code>FileRow.tsx</code>. Each state is carried by the badge word, never by colour alone; the badge’s name is “Masters: Problem”. By the same rule “Pause Downloads” and “Resume Downloads” in the header reach folders as well as files.`,
+      ],
+    }),
+
+    section({
+      title: 'B — A “Mirroring” tile beside the list',
+      tags: NEW,
+      desc: '— the list stays “what you started”; mirrors get their own tile under Speed.',
+      body: frame({
+        height: 980,
+        main: empty('No downloads or uploads right now', 'Mirrored folders keep themselves up to date. Their progress is on the right.', true),
+        aside: speedCard(null) + mirrorTile([
+          { name: 'Dailies', pct: 38, line: '212 files · 3.4 GB to fetch' },
+          { name: 'Photos 2026', pct: 12, line: '1,840 files · 21.6 GB to fetch' },
+        ]) + limitsCard(),
+      }),
+      notes: [
+        `${NEW} Smaller change to the list and its filters, but the page’s main area still reads as empty while the rate is live, so the empty title has to be reworded to stay true. No Pause here: 236px leaves room for a name, a bar and one line. Each entry opens its folder.`,
+        `${A11Y} Each entry is one button named “Open Dailies”, holding a <code>progressbar</code>. ${NEEDS} The same per-folder numbers as A.`,
+      ],
+    }),
+
+    section({
+      title: 'C — Words only: the empty state says what is happening',
+      tags: NEW,
+      desc: '— while a mirror is fetching, the empty state is replaced; nothing is listed.',
+      body: frame({
+        height: 700,
+        main: empty('Mirrored folders are syncing', 'Folders you mirror fetch their files on their own, so they are not listed here one by one. Open a folder to see what is left.', true),
+        aside: speedCard(null) + limitsCard(),
+      }),
+      notes: [
+        `${NEW} Removes the contradiction and nothing more: no folder name, no progress, no way to pause. The title is the existing <code>transfers.mirrorSyncing</code> moved from the Speed tile; the body is new copy.`,
+        `${NEEDS} Nothing new. It reads the <code>mirror</code> flag the rate frame already carries (<code>useTransferRate.ts</code>), which the worker holds for five seconds between files (<code>transfer-meter.js</code>), so the title does not flicker.`,
+      ],
+    }),
+  ].join('')
+
+  document.getElementById('theme-toggle').addEventListener('click', (e) => {
+    const dark = document.documentElement.classList.toggle('dark')
+    document.body.classList.toggle('dark', dark)
+    e.currentTarget.setAttribute('aria-pressed', String(dark))
+  })
+  document.getElementById('marks-toggle').addEventListener('click', (e) => {
+    const on = document.body.classList.toggle('marks')
+    e.currentTarget.setAttribute('aria-pressed', String(on))
+  })
+</script>
+
+</body>
+</html>

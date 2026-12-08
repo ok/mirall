@@ -157,7 +157,7 @@ function crossLinkedRoute(screen: CrossLinkedScreen, nav: AppNavigation, selfKey
         />
       )
     case 'transfers':
-      return <TransfersScreen selfKey={selfKey} onBack={nav.goBack} onOpenSpace={nav.navigateToSpace} onOpenNetworkSettings={nav.openNetworkSettingsFromTransfers} />
+      return <TransfersScreen selfKey={selfKey} onBack={nav.goBack} onOpenSpace={nav.navigateToSpace} onOpenFolder={nav.openFolder} onOpenNetworkSettings={nav.openNetworkSettingsFromTransfers} />
   }
 }
 

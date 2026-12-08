@@ -14,6 +14,7 @@ import type { TransferDownload, TransferSpace } from '../../../shared/contract/r
 import Icon from '../primitives/Icon.js'
 import TextButton from '../primitives/TextButton.js'
 import TransferDownloadRow from './TransferDownloadRow.js'
+import TransferMirrorRow from './TransferMirrorRow.js'
 import TransferServingRow from './TransferServingRow.js'
 
 interface TransferSpaceGroupProps {
@@ -22,11 +23,12 @@ interface TransferSpaceGroupProps {
   space: Space | undefined
   selfKey: string | null
   onOpenSpace: (spaceId: string) => void
+  onOpenFolder: (spaceId: string, shareId: string) => void
 }
 
 const decoKeyOf = (d: TransferDownload) => (d.kind === 'loose' ? d.file.path : shareDecoKey(d.shareId, d.file.relPath))
 
-export default function TransferSpaceGroup({ group, space, selfKey, onOpenSpace }: TransferSpaceGroupProps) {
+export default function TransferSpaceGroup({ group, space, selfKey, onOpenSpace, onOpenFolder }: TransferSpaceGroupProps) {
   const { t } = useTranslation()
   const { spaceId } = group
   const { getDecoration } = useDecorations('transfer', spaceId)
@@ -55,6 +57,9 @@ export default function TransferSpaceGroup({ group, space, selfKey, onOpenSpace 
         </TextButton>
       </div>
       <div className="space-y-2">
+        {group.mirrors.map((mirror) => (
+          <TransferMirrorRow key={mirror.shareId} spaceId={spaceId} mirror={mirror} onOpenFolder={onOpenFolder} />
+        ))}
         {group.downloads.map((download) => (
           <TransferDownloadRow
             key={download.file.transferId}

@@ -197,6 +197,10 @@ export const REQUESTS = Object.freeze({
     shareId: { type: ARG.shareId },
     spaceId: { type: ARG.spaceId },
   } },
+  'foreign-folder:retry': { kind: 'command', args: {
+    shareId: { type: ARG.shareId },
+    spaceId: { type: ARG.spaceId },
+  } },
   'foreign-folder:set-enabled': { kind: 'command', args: {
     enabled: { type: ARG.boolean },
     shareId: { type: ARG.shareId },

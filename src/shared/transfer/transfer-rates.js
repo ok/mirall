@@ -3,8 +3,7 @@
 // written to disk, so the history starts empty with the app.
 //
 // Download counts every byte fetched, a mirrored folder's included, so a busy connection never
-// reads as idle; upload counts every byte served. The share fetched by mirrors is counted apart,
-// which is what lets the page say where a rate with no listed transfer comes from.
+// reads as idle; upload counts every byte served.
 
 import { RATE_WINDOW } from '../contract/rate-window.js'
 /** @import { RateWindow } from '../contract/rate-window.js' */
@@ -21,13 +20,11 @@ const RINGS = Object.freeze({
 /** @param {string} window @returns {window is RateWindow} */
 export const isRateWindow = (window) => Object.hasOwn(RINGS, window)
 
-const counts = { down: 0, up: 0, mirror: 0 }
+const counts = { down: 0, up: 0 }
 
-/** @param {number} bytes @param {boolean} [mirror] the bytes were fetched by a mirrored folder */
-export function countDownloaded(bytes, mirror = false) {
-  if (!(bytes > 0)) return
-  counts.down += bytes
-  if (mirror) counts.mirror += bytes
+/** @param {number} bytes */
+export function countDownloaded(bytes) {
+  if (bytes > 0) counts.down += bytes
 }
 
 /** @param {number} bytes */
@@ -45,7 +42,6 @@ export function takeCounts() {
 export function resetCounts() {
   counts.down = 0
   counts.up = 0
-  counts.mirror = 0
 }
 
 // A download reports the bytes it holds so far, starting from what a resumed partial already had.
