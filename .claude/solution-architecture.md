@@ -893,6 +893,13 @@ are closed a second time after the socket's open, because a core attached in the
 channel only then. `test/raw/selective-detach.test.js` pins all of it, with the same warning as
 above for a Holepunch update; `core.unreplicate` (holepunchto/hypercore#959) would replace it.
 
+A member on a release before this rule is served like any other member and may ask for anything;
+the rule is ours alone, so it needs nothing from the remote. What such a member holds, it still
+hands to every socket it admits, and it takes no notice of a removal. A space's file lists
+therefore stay inside the space only between devices that enforce this, which the removal
+dialog counts as "not enforcing" (`enforcesRemoval`). `test/flow/removal-mixed-versions.test.js` runs a
+removal with such a member in the space, and as the one removed.
+
 Known limitations: a catalog left on disk after a failed purge is no longer named by any space
 after a restart, so it is served like a profile until the leftover sweep removes it; and a catalog
 that a second space claims only after it was attached stays on that socket until it closes, since
@@ -1444,7 +1451,11 @@ in between a restart and the view's first fold; the applied stamp is durable for
   removed, or an owner it outranks. A member that lies can therefore put one person's app out of a
   space; it cannot touch anyone else's view. The creator's app believes no such word until the
   creator has stepped down: nobody can remove them before that, and stepping down is their own
-  statement, so their app always knows of it.
+  statement, so their app always knows of it. The notice already names the remover and the
+  position of each removal in the remover's records, so the app could check instead of believe:
+  the refuser would lend the remover's profile core, and the cores that make the remover an owner,
+  on the refused socket, as a denial lends its roster path (§4.2), and the removed app would read
+  the record before it takes the space off. That check is not built.
 - **A removal is not undone by a record that failed to load.** A fold that could not read every
   record says nothing about what the unread ones hold. A removal this device applied stays applied
   through such a fold while the record of an owner who made it is among the unread; one failed
@@ -2032,10 +2043,12 @@ not await async listeners.
   admits the joiner only once that bee reaches it from the approver or another admitted member.
   Serving the approver's bee to the joiner to read it back would hand member records to an
   unapproved peer.
-- **Replication is gated per socket, not per space.** A peer admitted to one space can replicate any
-  core it holds a key for over that socket, including another space's catalog. The profile bee
-  holds every space's `member/`, `share/` and catalog-key records, so separating spaces needs a
-  per-space layout or encrypted fields, not a finer gate.
+- **Profiles are served per socket, not per space.** A space's catalogs go only to its members
+  (§4.2), but a profile bee goes to every admitted socket, and it holds every space's `member/`,
+  `share/` and catalog-key records. Separating those needs a per-space layout or encrypted fields,
+  not a finer gate. A member on a release before per-space serving hands on every core it holds.
+- **A removal notice is believed, not checked.** A member that lies can put one person's app out of
+  a space (§6); the check that would stop it is described there and not built.
 - **DHT nodes see topics.** Hyperswarm announces and looks up the raw topic as the DHT target, so
   the nodes storing that key observe it. The wire between peers never carries it (§4.2).
 - **Some transfer faults wait for the user.** A checksum fault clears only when the owner
