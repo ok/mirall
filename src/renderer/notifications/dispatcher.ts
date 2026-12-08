@@ -39,6 +39,8 @@ interface TransferCompleteMessage {
   localPath: string
   // Whose disk localPath is on; the click router refuses to hand a daemon path to this machine.
   host?: PathHost
+  // The file's size; the timing counts only the bytes that moved since a resume.
+  size?: number | null
   timing?: TransferTiming | null
 }
 
@@ -51,7 +53,7 @@ function completedBody(t: Translate, msg: TransferCompleteMessage): string {
   if (!timing || timing.activeMs <= 0 || timing.endedAt - timing.startedAt < TIMED_NOTICE_MS) return file
   return t('notifications.transferCompleteTimedBody', {
     file,
-    size: formatSize(timing.bytes),
+    size: formatSize(msg.size || timing.bytes),
     took: formatDuration(timing.endedAt - timing.startedAt),
     speed: formatSpeed(Math.round((timing.bytes * 1000) / timing.activeMs)),
   })
