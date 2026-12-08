@@ -13,6 +13,7 @@ import { forgetPeer } from './handshake-apply.js'
 import { connectedPeers, spaceTopics, spaceDiscoveries, socketMsgHandlers, detachPeerFromSpace } from './swarm-registries.js'
 import { memberWaits } from './share-wait.js'
 import { adoptUnheldTopics } from './topic-refs.js'
+import { withdrawOn } from './replication-gate.js'
 
 const log = createLogger('space-topics')
 
@@ -121,7 +122,11 @@ export function disconnectPeersFromSpace(spaceId) {
   memberWaits.forget({ spaceId })
   for (const [key, peer] of connectedPeers) {
     if (!peer.spaces.has(spaceId)) continue
-    if (!detachPeerFromSpace(peer, spaceId)) continue
+    // A peer we still share another space with keeps its socket, without this space's catalogs.
+    if (!detachPeerFromSpace(peer, spaceId)) {
+      withdrawOn(peer.socket)
+      continue
+    }
     try { peer.socket.destroy() } catch {}
     // The overlay content channel rides the CONTENT socket, not this one. Dropping only the
     // control socket leaves the bulk plane serving a space we have just left.
