@@ -1,5 +1,5 @@
-// Every transfer on this device, across all spaces: the downloads the user asked for and the files
-// members are fetching from it, grouped by space.
+// Every transfer on this device, across all spaces: the downloads the user asked for, the folders
+// it mirrors that are not complete yet and the files members are fetching from it, grouped by space.
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { request } from '../ipc/ipc.js'
@@ -20,6 +20,7 @@ interface TransfersScreenProps {
   selfKey: string | null
   onBack: () => void
   onOpenSpace: (spaceId: string) => void
+  onOpenFolder: (spaceId: string, shareId: string) => void
   onOpenNetworkSettings: () => void
 }
 
@@ -30,7 +31,7 @@ const FILTER_LABEL: Record<TransferFilter, string> = {
   attention: 'transfers.filterAttention',
 }
 
-export default function TransfersScreen({ selfKey, onBack, onOpenSpace, onOpenNetworkSettings }: TransfersScreenProps) {
+export default function TransfersScreen({ selfKey, onBack, onOpenSpace, onOpenFolder, onOpenNetworkSettings }: TransfersScreenProps) {
   const { t } = useTranslation()
   const { ref, hasOverflow } = useHasVerticalOverflow<HTMLDivElement>()
   const run = useRunAction()
@@ -98,6 +99,7 @@ export default function TransfersScreen({ selfKey, onBack, onOpenSpace, onOpenNe
                     space={spaceById.get(group.spaceId)}
                     selfKey={selfKey}
                     onOpenSpace={onOpenSpace}
+                    onOpenFolder={onOpenFolder}
                   />
                 ))}
               </>

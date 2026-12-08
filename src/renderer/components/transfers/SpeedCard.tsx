@@ -99,7 +99,6 @@ export default function SpeedCard() {
           <Segment key={id} label={t(WINDOW_LABEL[id])} ariaLabel={t('transfers.windowNamed', { window: t(WINDOW_NAME[id]) })} selected={window === id} onSelect={() => setWindow(id)} />
         ))}
       </SegmentedControl>
-      {rate.mirror && <p className="mt-4 text-sm font-medium text-on-surface-variant">{t('transfers.mirrorSyncing')}</p>}
     </div>
   )
 }

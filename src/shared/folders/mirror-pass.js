@@ -103,10 +103,13 @@ export async function materializeCatalogFile(mount, share, entry, opts = {}) {
 // `stopped` is a cancelled pass, which its caller must return from without writing anything;
 // `noPeers` is a pass that gave up early because there was nothing to fetch from, which leaves its
 // view of the catalog a prefix — the same partial view a truncated listing gives. `faulted` is a walk
-// in which some entry threw rather than reporting an outcome.
+// in which some entry threw rather than reporting an outcome. `blocked` counts the files the mirror
+// has stopped asking for, and is reported only by a whole walk that found nothing else missing.
 async function materializeEntries(mount, share, entries, { key, gen, synced, label }) {
   let allPresent = true
   let faulted = false
+  let blocked = 0
+  let retriable = 0
   const probe = createMountProbe(mount)
   // Asked once, not per entry: a walk that cannot fetch can still ADOPT — reporting what is already
   // on disk needs no holder, and it is the difference between a fully-mirrored folder converging
@@ -115,7 +118,7 @@ async function materializeEntries(mount, share, entries, { key, gen, synced, lab
   const canFetch = mayFetch(mount)
   if (!canFetch) log.debug('mirror pass will adopt only — owner offline:', mount.shareId)
   for (const entry of entries) {
-    if (mirrorStopped(key, gen)) return { allPresent, noPeers: false, stopped: true, faulted }
+    if (mirrorStopped(key, gen)) return { allPresent, noPeers: false, stopped: true, faulted, blocked: 0 }
     // A walk over files already on disk fetches nothing, so the entry itself is the heartbeat.
     loops.noteProgress(key)
     try {
@@ -125,19 +128,27 @@ async function materializeEntries(mount, share, entries, { key, gen, synced, lab
       // pass was stopped meanwhile: the bytes landed, and the registry outlives the pause.
       if (outcome === 'present') state.recordSynced(key, synced, entry.relPath)
       else allPresent = false
+      if (outcome === 'blocked') blocked++
+      else if (outcome !== 'present') retriable++
       if (outcome === 'no-peers') {
         log.debug('mirror pass stopped early — nothing to fetch from:', mount.shareId)
-        return { allPresent, noPeers: true, stopped: false, faulted }
+        return { allPresent, noPeers: true, stopped: false, faulted, blocked: 0 }
       }
     } catch (err) {
       allPresent = false
       faulted = true
+      retriable++
       log.debug(label, entry.relPath, '-', err.message)
     }
   }
   // An adopt-only walk read the whole catalog and every file on disk, so its view is COMPLETE — it
   // simply could not fetch what was missing. Calling it a prefix would stop the scan ever settling.
-  return { allPresent, noPeers: false, stopped: false, faulted }
+  return { allPresent, noPeers: false, stopped: false, faulted, blocked: retriable === 0 ? blocked : 0 }
+}
+
+// The transfers list shows a mirror with only blocked files left as stopped, so it hears a change.
+function noteBlockedFiles(key, walk) {
+  if (state.noteBlocked(key, walk.blocked)) emitMirrorEvent('event:transfers-updated', {})
 }
 
 // The initial scan is launched unawaited at boot and on a fresh mount, and it walks the whole
@@ -225,6 +236,7 @@ async function initialMaterializeScanCatalog(mount, share, gen) {
     key, gen, synced, label: 'catalog initial materialize failed:',
   })
   if (walk.stopped || mirrorStopped(key, gen)) return { stopped: true }
+  noteBlockedFiles(key, walk)
   const allPresent = walk.allPresent
   // A pass that stopped early walked a PREFIX of the catalog, which is the same thing a truncated
   // listing is — so it may not replace the synced record or stamp the scan done either.
@@ -339,6 +351,7 @@ async function materializeOnceCatalog(mount, share, { gen, writer }) {
     key, gen, synced, label: 'catalog materialize failed:',
   })
   if (walk.stopped || mirrorStopped(key, gen)) return
+  noteBlockedFiles(key, walk)
   const allPresent = walk.allPresent
   // A pass that stopped early walked a PREFIX of the catalog — the same partial view a truncated
   // listing gives, and the two things that must not act on one are the same: the deletion reconcile

@@ -75,6 +75,20 @@ export const MIRROR_STATE = Object.freeze({
 export const MIRROR_STATES = Object.freeze(Object.values(MIRROR_STATE))
 /** @typedef {(typeof MIRROR_STATES)[number]} MirrorState */
 
+// What a mirrored folder that is not complete on this device is doing, as the transfers list shows
+// it beside single downloads. Local to the device, unlike the replicated MIRROR_STATE: 'waiting' is
+// a mirror whose owner cannot be reached, and 'fault' one that stopped on a local fault or has only
+// files left that it can no longer fetch.
+export const TRANSFER_MIRROR_STATE = Object.freeze({
+  SYNCING: 'syncing',
+  WAITING: 'waiting',
+  PAUSED: 'paused',
+  FAULT: 'fault',
+})
+
+export const TRANSFER_MIRROR_STATES = Object.freeze(Object.values(TRANSFER_MIRROR_STATE))
+/** @typedef {(typeof TRANSFER_MIRROR_STATES)[number]} TransferMirrorState */
+
 // A mount's durable status, per role. Two vocabularies rather than one: 'idle' is a mirror-only
 // state, and the two roles mean different things by a fault — a mirror's pause stops its loop,
 // while an owner's fault only labels the last pass and the ordinary cadence keeps retrying.

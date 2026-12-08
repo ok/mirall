@@ -1090,8 +1090,8 @@ scrolls.
 
 ### Transfers page — `screens/TransfersScreen.tsx`, `components/transfers/`
 Every transfer on this device, grouped by space, reached from the header's Transfers control.
-`PageHeader` with one secondary `Button` beside it: `Pause Downloads` while a download is moving,
-`Resume Downloads` once none is and one is paused, absent otherwise. The label names downloads
+`PageHeader` with one secondary `Button` beside it: `Pause Downloads` while a download or a
+mirrored folder is moving, `Resume Downloads` once none is and one is paused, absent otherwise. The label names downloads
 because files being sent to others are not paused. Under it a `SegmentedControl` filter whose
 segments carry their count (All, Downloading, Sending, Needs attention; named "Downloading, 4").
 Each space is a `section` named by its `h2` (`text-lg font-headline font-bold`), led by a 40 px
@@ -1099,7 +1099,17 @@ Each space is a `section` named by its `h2` (`text-lg font-headline font-bold`),
 `text-xs` line counts its transfers and what is paused or failed. The rows are `FileRow`s with
 their shipped lanes, pills and buttons: a download is its listing's row, a file being sent is the
 owner's row with the Sending lane and Reveal in Folder. A folder file passes `flat`, which drops the
-tree's leading gutter so every row starts on one edge. Spaces that need the user come first. With
+tree's leading gutter so every row starts on one edge. A folder this device mirrors that is not
+complete here is one row (`transfers/TransferMirrorRow.tsx`), above the space's downloads: the
+`ShareCard` folder tile with the mirror's lock, the folder's name, a `text-xs` line saying how many
+files are to come and from whom, a `DownloadProgressLane` showing the share of the folder that is
+here as a percentage (never a speed or a time; indeterminate until the count is read), a `Badge`,
+and two `IconButton`s: the folder's verb and a chevron that opens the folder. Its four states use
+the file pills' tones and count as a file in that state does: Syncing (`bg-info`, Downloading,
+Pause), Owner offline (`surface-container-highest`, Needs attention, Pause), Paused (`bg-warning`,
+Needs attention, Resume), Problem (`bg-error-container`, Needs attention, Try again). A Problem
+row leads its line with the reason as an `InlineError` of size `xs`. Spaces that need the user come
+first. With
 nothing to show the page is one sentence; a filter that matches nothing says so in a `role="status"`
 line.
 
@@ -1123,8 +1133,7 @@ the zero line `outline`; the two ends of the scale are labelled in `on-surface-v
 A direction with no traffic keeps a quarter of the other's height. The chart is `role="img"`, named
 with the window and both rates; the figures are the readable source. Hover shows a crosshair and a
 `surface-container-lowest` tooltip with the time and both rates. A `SegmentedControl` picks the
-window (5 min, 1 hour, Today). While a mirrored folder is fetching, a `text-sm` line says so, since
-the list above does not show it.
+window (5 min, 1 hour, Today).
 
 **Transfer Limits tile** (`transfers/TransferLimitsCard.tsx`, the sidebar tile anatomy): one row per
 direction, the label (`font-semibold text-accent`) left and an `ActionMenu` `neutral` trigger right

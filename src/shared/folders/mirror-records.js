@@ -94,8 +94,16 @@ export async function readOwnMirrors(spaceId) {
   return out
 }
 
+/** @param {string} spaceId @param {string} shareId @returns {Promise<{ shareId: string, state: string, mountedAt: number, ts: number } | null>} */
 export function readOwnMirror(spaceId, shareId) {
   return getProfileBee().get(keyFor(spaceId, shareId)).then((e) => (e?.value && !e.value.unmirroredAt ? e.value : null))
+}
+
+// Whether this device's mirror of a share was short of files at its last pass. A pause overwrites
+// the state this reads, so the mount record keeps the answer as `pausedIncomplete`: a mirror paused
+// while whole has nothing to transfer. No record reads as incomplete, since nothing says it is whole.
+export async function mirrorIncomplete(spaceId, shareId) {
+  return (await readOwnMirror(spaceId, shareId))?.state !== MIRROR_STATE.SYNCED
 }
 
 export async function readPeerMirrors(profileKeyHex, spaceId, timeoutMs = peerReadTimeoutMs()) {

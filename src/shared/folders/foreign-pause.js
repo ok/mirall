@@ -14,7 +14,7 @@ import { folderWritable } from '../transfer/folder-write-probe.js'
 import { faultFromError, STATUS_MOUNT_GONE, statusForFaultCode, isAutoPauseStatus } from './mount-fault.js'
 import { getForeignMount, mutateForeignMount } from './mount-store.js'
 import { mirrorKey } from './mirror-policy.js'
-import { setMirrorState } from './mirror-records.js'
+import { mirrorIncomplete, setMirrorState } from './mirror-records.js'
 import { emitStatus, syncMirrorRecord } from './mirror-signals.js'
 import { mountRootAvailable } from './publish-service.js'
 
@@ -41,6 +41,7 @@ export function initForeignPause(d) {
 export async function pauseMount(mount, status, reason, { writer = null } = {}) {
   const { spaceId, shareId } = mount
   const mutate = writer ? writer.mutate : (apply) => mutateForeignMount(spaceId, shareId, apply)
+  const pausedIncomplete = await mirrorIncomplete(spaceId, shareId)
   const written = await mutate((m) => {
     if (m.enabled === false || m.mountPath !== mount.mountPath) return null
     loops.invalidate(mirrorKey(spaceId, shareId))
@@ -51,6 +52,7 @@ export async function pauseMount(mount, status, reason, { writer = null } = {}) 
       // Durable, like the status itself: the reason is what the folder screen names the fault by,
       // and an event-only reason left the strip generic after every reload.
       lastError: reason ?? null,
+      pausedIncomplete,
       // Carry the Set and the collision map: a pause cancels the pass, so this write is what
       // persists whatever it landed. Both come from the mirror state, where a pass records them.
       ...state.syncFields(mount),

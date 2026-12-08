@@ -11,7 +11,7 @@ import { createLogger } from '../core/logger.js'
 import { Subsystem } from '../core/subsystem.js'
 import { setOverlayCatalogChangeHook } from '../transfer/overlay/share-downloads.js'
 import { drainFetchSlots, FETCH_OWNER_MIRROR } from '../transfer/overlay/fetch-gate.js'
-import { mirrorVerdict } from './mirror-policy.js'
+import { mirrorKey, mirrorVerdict } from './mirror-policy.js'
 import { createMirrorLoops } from './mirror-loop.js'
 import { createMirrorState } from './mirror-state.js'
 import { createPassWriters } from './pass-writer.js'
@@ -93,6 +93,12 @@ export function onPeerDriveChanged(spaceId) {
 export function onOwnerOnline(_ownerKey, spaceId) {
   for (const loop of loops.entries()) if (loop.spaceId === spaceId) state.forgetConverged(loop.key)
   pokeSpaceMirrors(spaceId)
+}
+
+// How many files a mirror has stopped asking for while nothing else of it is missing: zero for a
+// mirror that is whole, still fetching, or not walked yet.
+export function mirrorBlockedFiles(spaceId, shareId) {
+  return state.blocked(mirrorKey(spaceId, shareId))
 }
 
 // One verdict per mount with a live loop (loops.entries() says why the others are not reported).

@@ -446,7 +446,6 @@ async function fetchOverlayEntry(mount, share, entry, { overlay, abs, verifyKey,
     let err
     ;({ res, err, attempted, diag } = await callVendor(overlay, entry.contentHash, {
       label: 'overlay mirror',
-      mirror: true,
       relPath: entry.relPath,
       size: total,
       ownerKey: mount.ownerKey,
@@ -590,5 +589,11 @@ export function resetMirrorFetch() {
 // health restart: those re-run, and re-arming there would re-record the same mismatch every resume.
 export function forgetMirrorFetch(key) {
   integritySeen.forget(key)
+  attempts.forget(key)
+}
+
+// The user asked for the files this mount gave up on to be tried again. The integrity rows stay:
+// a holder that fails the same hash again is the same fact, not a new one.
+export function forgetMirrorAttempts(key) {
   attempts.forget(key)
 }
