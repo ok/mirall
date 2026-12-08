@@ -91,7 +91,9 @@ jobs:
         run: |
           # Cheap checks that the right bytes were fetched, not a substitute for the build's own.
           # The signed MSIX carries its signature as AppxSignature.p7x; the unsigned build has none.
-          unzip -l "files/Mirall-$VERSION-windows-x64.msix" | grep -q 'AppxSignature.p7x' \
+          # Asked for by name, with no pipe: under pipefail a grep that stops at its first match
+          # can end unzip early and read as "no signature".
+          unzip -l "files/Mirall-$VERSION-windows-x64.msix" AppxSignature.p7x > /dev/null \
             || { echo "::error::The MSIX at win32-x64/signed/ has no signature"; exit 1; }
           for ARCH in amd64 arm64; do
             DEB="files/Mirall-$VERSION-linux-$ARCH.deb"

@@ -85,7 +85,7 @@ export function createOverlayChannel({ emit, resolvePendingRow }) {
     },
 
     emitComplete: (job, localPath) => {
-      emit('event:transfer-complete', daemonPaths({ transferId: job.transferId, spaceId: job.spaceId, path: job.path, localPath, timing: job.clock?.summary() ?? null }))
+      emit('event:transfer-complete', daemonPaths({ transferId: job.transferId, spaceId: job.spaceId, path: job.path, localPath, size: job.size ?? null, timing: job.clock?.summary() ?? null }))
       decoJob(job, { done: true })
     },
 

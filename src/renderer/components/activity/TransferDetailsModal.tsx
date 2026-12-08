@@ -10,7 +10,7 @@ import TextButton from '../primitives/TextButton.js'
 import VerifiedCheck from '../primitives/VerifiedCheck.js'
 import { formatSize, formatSpeed } from '../../format/utils.js'
 import { formatDuration } from '../../model/connectivity.js'
-import { curveChart, detailsTiming, transferFigures } from '../../model/transfer-details.js'
+import { curveChart, detailsSize, detailsTiming, transferFigures } from '../../model/transfer-details.js'
 import type { AuditEntry, TransferCurve, TransferTiming } from '../../types/types.js'
 
 interface TransferDetailsModalProps {
@@ -91,7 +91,7 @@ export default function TransferDetailsModal({ entry, onClose, onCheckFile }: Tr
           {figures.peakRate !== null && (
             <Figure label={t('transferDetails.fastest')} value={formatSpeed(figures.peakRate)} note={t('transferDetails.fastestNote')} />
           )}
-          <Figure label={t('transferDetails.size')} value={formatSize(timing.bytes)} />
+          <Figure label={t('transferDetails.size')} value={formatSize(detailsSize(entry, timing))} />
           <Figure label={t('transferDetails.started')} value={clock(figures.startedAt)} />
           <Figure label={t('transferDetails.finished')} value={clock(figures.endedAt)} />
         </dl>

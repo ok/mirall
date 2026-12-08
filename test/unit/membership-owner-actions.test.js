@@ -142,3 +142,20 @@ test('a creator made an owner again answers to that owner, like any owner', (t) 
   t.is(roleChangeBlock(s, A, C), null)
   t.alike(removalBlock(s, C, A), { block: 'senior', by: A })
 })
+
+// REGRESSION (FIX-4: an owner made an owner again could demote the owner who let them back)
+test('an owner made an owner again cannot demote an owner who ranks before them', (t) => {
+  const again = (seq, over, resume) => ({ role: 'owner', seq, over, resume: { length: resume, fork: null } })
+  const s = standing({
+    [C]: rec({ approvals: { [A]: 10 }, roles: { [A]: owner(20), [C]: { role: 'member', seq: 50 } } }),
+    [A]: rec({ roles: { [C]: again(6, 50, 60) } }),
+  })
+  t.alike(roleChangeBlock(s, C, A), { block: 'senior', by: A }, 'although the grant that made them an owner was the creator\'s own')
+  const chain = standing({
+    [C]: rec({ approvals: { [A]: 10, [B]: 11 }, roles: { [A]: owner(20) } }),
+    [A]: rec({ roles: { [B]: owner(5), [A]: { role: 'member', seq: 8 } } }),
+    [B]: rec({ roles: { [A]: again(6, 8, 9) } }),
+  })
+  t.alike(roleChangeBlock(chain, A, B), { block: 'senior', by: B })
+  t.is(roleChangeBlock(chain, C, B), null, 'the creator still may')
+})

@@ -1349,6 +1349,13 @@ rules:
   whoever they vouched for while they were out. If two owners removed the member, both removals
   have to be named. Tying each membership record to the space key in force would make the resume
   place unnecessary; that belongs to key rotation.
+- **A readmission stands alone:** an owner keeps one removal and one readmission per member, and a
+  later one replaces the earlier. Each lift therefore carries the cut of the removal it answers
+  and its own resume place, and an owner's next readmission of the member carries the lifts of the
+  one it replaces. Otherwise a second removal would forget the stretch the member was out the
+  first time, and a second readmission would bring an earlier owner's removal back. A readmission
+  names sixteen lifts at most; past that, the oldest one whose author has removed the member again
+  since is dropped, and only its uncounted stretch is forgotten.
 - **Handing a space on is a person's decision:** the last owner cannot step down, be removed, or
   leave while the space has other members (`membership/owner-actions.js`, which answers before a
   command what the fold would make of its statement afterwards, so the member list and the worker
@@ -1382,14 +1389,22 @@ in between a restart and the view's first fold; the applied stamp is durable for
   app believes this from a peer it holds as a member, as it believes a denial, unless its own
   records speak against it (`membership/removal-notice.js`): the remover is someone it knows to be
   removed, or an owner it outranks. A member that lies can therefore put one person's app out of a
-  space; it cannot touch anyone else's view.
+  space; it cannot touch anyone else's view. The creator's app believes no such word until the
+  creator has stepped down: nobody can remove them before that, and stepping down is their own
+  statement, so their app always knows of it.
+- **A removal is not undone by a record that failed to load.** A fold that could not read every
+  record says nothing about what the unread ones hold. A removal this device applied stays applied
+  through such a fold while the record of an owner who made it is among the unread; one failed
+  read would otherwise let the removed peer back in on an old vouch.
 - **Its own app takes the space off the device as a leave does** but writes no departure and sends
   no leave: the members already hold it as gone, and "left" would be the wrong word in their logs.
   What remains is a local notice (`removednotice/` in `spaces-meta`) until the person has seen it.
 - **Only owners see a removed peer's request to come back.** Everyone else keeps the receipt
   unseen, so an owner who is offline still hears of it, and neither a link that admits by itself
-  nor a member's approval lets the peer in. A receipt counts only if it is newer than the moment
-  the removal was applied here; older ones are from the first joining.
+  nor a member's approval lets the peer in. A receipt counts when it names a joining nobody
+  vouched the peer for: each join is another joining, so that request was made after the removal,
+  and no clocks of different devices are compared. Only a receipt that names no joining falls back
+  to time: newer than the moment the removal was applied here.
 - **The grant that lets someone back in names the removals it lifted,** and their app keeps them
   (`readmittedOver`). Members read the readmission at different times, and one that is behind still
   says "removed" when the returning peer reaches it; without the list that word would put the peer
@@ -2389,11 +2404,15 @@ organization's drive key and an API base, and is trusted for nothing: main check
     (`audit/audit-forward-state.js`), not a file beside the instance key. A wiped log takes it
     along, where a position kept elsewhere would outlive the rows it points into. While one exists,
     `initAuditLog` never starts `seq` below it, so a log that retention emptied cannot hand out a seq
-    the Console already holds.
+    the Console already holds. The person cannot delete the log while forwarding is locked on
+    (`recordKept` in `core/managed-overlay.js`): a log started again would number its rows from 0,
+    and the Console drops a seq it holds as a duplicate.
   - **Answers.** A 2xx moves the position past the batch; a position that is not stored sends the
-    batch again, which the Console counts as duplicates. A refused batch (400, 413, 422 or another
-    4xx) is passed over, not retried: it is refused the same way every time, and stopping would end
-    that computer's forwarding over one bad batch. The events stay in the person's own log. The
+    batch again, which the Console counts as duplicates. A batch the Console refused (a 4xx whose
+    body names its error, such as 400, 413 or 422) is passed over, not retried: it is refused the
+    same way every time, and stopping would end that computer's forwarding over one bad batch. A
+    4xx without the Console's error came from something in between and is tried again like a 5xx:
+    passing it over would throw the whole backlog away during a gateway outage. The events stay in the person's own log. The
     refusal is logged with its status, error and field name only. It is not an Activity Log kind,
     which would itself be forwarded and put the Console's faults into the person's record.
     `forwarding_off` and any other 401 wait for the next accepted report (a 401 asks for one), and

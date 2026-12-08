@@ -12,6 +12,7 @@ import { clampDisplayName, sanitizeAvatar } from '../contract/identity-limits.js
 import { CODES } from '../contract/errors.js'
 import { AppError } from '../core/errors.js'
 import { principalRef, isPersonKey } from '../contract/principals.js'
+import { carriedLifts } from './membership/removal-notice.js'
 import { UNKNOWN_DISPLAY_NAME } from '../contract/limits.js'
 import { isEpoch } from '../shares/catalog-keys.js'
 import b4a from 'b4a'
@@ -154,12 +155,16 @@ export async function markRemoval(spaceId, memberKeyHex, cut) {
 }
 
 // Lifts the removals named, each by its author and its place in that author's log; the member's word
-// counts again from `resume`.
-/** @param {string} spaceId @param {string} memberKeyHex @param {{ lifts: { by: string, seq: number }[], resume: { length: number, fork: number | null } }} readmission */
+// counts again from `resume`. The record replaces this owner's earlier readmission of the member and
+// carries what that one lifted (removal-notice.js). Returns every lift the record now holds.
+/** @param {string} spaceId @param {string} memberKeyHex @param {{ lifts: { by: string, seq: number, cut?: { length: number, fork: number | null } | null }[], resume: { length: number, fork: number | null } }} readmission */
 export async function markReadmission(spaceId, memberKeyHex, { lifts, resume }) {
   await ensureMembershipManifestCap()
   await ensureRolesCap()
-  await profileBee.put('readmitted/' + spaceId + '/' + memberKeyHex, { lifts, resume, ts: Date.now() })
+  const key = 'readmitted/' + spaceId + '/' + memberKeyHex
+  const all = carriedLifts((await profileBee.get(key))?.value, lifts, resume)
+  await profileBee.put(key, { lifts: all, resume, ts: Date.now() })
+  return all
 }
 
 // `joining` is the participation id of the joining this record opens; an approval that names a
@@ -461,6 +466,7 @@ function loadPeerEntries(profileKeyHex, prefix) {
         displayName: clampDisplayName(v.displayName || UNKNOWN_DISPLAY_NAME),
         avatar: sanitizeAvatar(v.avatar || null, getMembershipCaps().maxAvatarBytes),
         ts: v.ts || 0,
+        joining: typeof v.joining === 'string' ? v.joining : null,
       })
     }
     return out

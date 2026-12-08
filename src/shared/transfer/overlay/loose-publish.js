@@ -146,10 +146,14 @@ async function enqueueLooseRetire(spaceId, relPath, priority) {
 // the file was NOT shared. Either one drops the unhashed entry admission advertised: a run that
 // never reached the hash has no revert of its own. A cancel by the supervisor (the item stopped
 // advancing) is a failure the user is told about, and it does not wait for an executor that may
-// never return: the same cleanup runs once it does.
+// never return: the unhashed entry is dropped at once, so the file is not left listed as being
+// added, and the source link once the executor has returned.
 async function settledWithTail(spaceId, relPath, ticket, absPath) {
   const outcome = await ticket.settled
   if (outcome.outcome === 'cancelled' && outcome.reason === CANCEL_REASON.STALLED) {
+    withSpaceLock(spaceId, async () => {
+      if (!getPublishScheduler().awaitsRun(spaceId, LOOSE_SHARE_ID, relPath)) await revertUnhashedPlaceholder(spaceId, relPath)
+    }).then(() => filesUpdated(spaceId)).catch((err) => log.debug('stalled placeholder revert skipped:', relPath, '-', err.message))
     ticket.exited
       .then(() => withSpaceLock(spaceId, () => clearOwnedSourceIfUnshared(spaceId, relPath, absPath, { unless: getPublishScheduler().isPending(spaceId, LOOSE_SHARE_ID, relPath) })))
       .catch((err) => log.debug('stalled publish cleanup skipped:', relPath, '-', err.message))

@@ -247,6 +247,27 @@ test('REGRESSION (FIX-4: purge under a recording lock): the Activity Log cannot 
   t.ok((await p.fake.call('audit:purge', {})).purged > 0, 'leaving the organization allows it again')
 })
 
+// REGRESSION (FIX-PURGE-FORWARDED: with only forwarding locked on, the log could be deleted; its rows
+// were then numbered from 0 again and the organization dropped them as ones it already held)
+test('the Activity Log cannot be deleted while the organization has its activity sent to it', async (t) => {
+  const p = await setup(t)
+  await p.fake.call('audit:configure', { enabled: true })
+  p.serve({ 'audit.forwardingEnabled': true })
+  await p.fake.call('managed:accept', { code: p.org.code })
+  const locked = (await p.fake.call('managed:get', {})).locked
+  t.ok(locked.includes('audit.forwardingEnabled') && !locked.includes('audit.enabled'), 'precondition: forwarding alone is locked')
+  await waitFor(async () => (await p.fake.call('audit:stats', {})).count > 0, 5000, { label: 'a recorded row' })
+  await flushAudit()
+  const before = (await p.fake.call('audit:stats', {})).count
+  t.ok((await p.fake.call('audit:get-config', {})).deleteLocked, 'the view says the log cannot be deleted')
+  await t.exception(p.fake.call('audit:purge', {}), /set by your organization/)
+  await t.exception(purgeAudit(), /set by your organization/, 'the data layer refuses it too')
+  await flushAudit()
+  t.is((await p.fake.call('audit:stats', {})).count, before, 'every row is kept')
+  await p.fake.call('managed:leave', {})
+  t.ok((await p.fake.call('audit:purge', {})).purged > 0, 'leaving the organization allows it again')
+})
+
 test('an organization cannot lock recording off, so the Activity Log stays the person\'s to delete', async (t) => {
   const p = await setup(t)
   await p.fake.call('audit:configure', { enabled: true })

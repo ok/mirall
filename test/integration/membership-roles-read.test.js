@@ -3,7 +3,8 @@ import { freshPeer } from '../helpers/store.js'
 import { makePeer, replicate, waitFor } from '../helpers/peer-bee.js'
 import { getStore } from '../../src/shared/core/store.js'
 import {
-  getLocalPublicKeyHex, getProfileBee, markOwnMembership, clearOwnMembership, markApproval, readMembershipRecord,
+  getLocalPublicKeyHex, getProfileBee, markOwnMembership, clearOwnMembership, markApproval, markReadmission, peerBeeCut,
+  peerBeeLength, readMembershipRecord,
 } from '../../src/shared/spaces/profile.js'
 import { deriveMemberSet } from '../../src/shared/spaces/member-view.js'
 
@@ -127,7 +128,7 @@ test('the walk over real profiles brings a readmitted member back, and counts wh
 
   const out = await walk()
   t.alike(sorted(out.removed), [B.key])
-  t.alike(out.removals.get(B.key), { by: me, standing: [{ by: me, seq: removalSeq }] }, 'the walk names the removal to lift')
+  t.alike(out.removals.get(B.key), { by: me, standing: [{ by: me, seq: removalSeq, cut: { length: 3, fork: 0 } }] }, 'the walk names the removal to lift, with its cut')
   t.absent(out.approved.has(B.key))
 
   await getProfileBee().put('readmitted/' + S + '/' + B.key, { lifts: [{ by: me, seq: removalSeq }], resume: { length: B.bee.core.length, fork: 0 }, ts: 4 })
@@ -160,4 +161,33 @@ test('the walk over real profiles makes every member an owner once the creator h
   const { members, owners } = await walk()
   t.alike(sorted(members), [B.key, E.key].sort())
   t.alike(sorted(owners), [B.key, E.key].sort())
+})
+
+// REGRESSION (FIX-3: letting a member back in a second time forgot the first removal it lifted)
+test('a second readmission of a member carries what the first one lifted', async (t) => {
+  await freshPeer(t)
+  const S = 'space-readmit-twice'
+  const me = getLocalPublicKeyHex()
+  const member = 'a'.repeat(64)
+  const other = 'b'.repeat(64)
+  await markOwnMembership(S)
+  await markReadmission(S, member, { lifts: [{ by: other, seq: 10, cut: { length: 5, fork: 0 } }], resume: { length: 25, fork: 0 } })
+  const all = await markReadmission(S, member, { lifts: [{ by: me, seq: 40, cut: { length: 38, fork: 0 } }], resume: { length: 45, fork: 0 } })
+  t.alike(all.map((l) => l.by + '@' + l.seq), [other + '@10', me + '@40'])
+
+  const lifts = (await readMembershipRecord(me, S)).readmissions.get(member).lifts
+  t.alike(lifts, [
+    { by: other, seq: 10, cut: { length: 5, fork: 0 }, resume: { length: 25, fork: 0 } },
+    { by: me, seq: 40, cut: { length: 38, fork: 0 }, resume: { length: 45, fork: 0 } },
+  ], 'each with the stretch the member was out that time')
+})
+
+// REGRESSION (FIX-8: a failed read of the member's log wrote a cut at length 0)
+test('where a peer\'s log stands is measured or refused, never guessed', async (t) => {
+  await freshPeer(t)
+  const peer = await memberPeer(t, 'space-cut')
+  await waitFor(async () => (await peerBeeCut(peer.key)).length > 0)
+  t.is((await peerBeeCut(peer.key)).fork, 0)
+  await t.exception(peerBeeCut('not a key'), 'a log that cannot be opened has no cut')
+  t.is(await peerBeeLength('not a key'), 0, 'the length a scheduler polls still reads as none')
 })

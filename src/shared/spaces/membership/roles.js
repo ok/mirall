@@ -39,12 +39,16 @@
 // their word counts again. A removal nobody lifted keeps the member out whoever vouches for them, and
 // a removal written afterwards is another removal. What the member wrote between a lifted removal's
 // cut and the readmission's resume position never counts: an owner who lets someone back in does not
-// thereby approve what they wrote while they were out.
+// thereby approve what they wrote while they were out. An owner keeps one removal and one readmission
+// per member, and a later one replaces the earlier, so a readmission carries what it needs to stand
+// alone: each removal it lifts with that removal's cut and its own resume position, those of the
+// owner's earlier readmissions of the member included. The stretch a member was out is then read off
+// the readmission, whether or not the removal it answered is still in its author's log.
 
 /** @typedef {{ length: number, fork: number | null }} Cut */
 /** @typedef {{ role: 'owner' | 'member', seq: number | null, cut: Cut | null, joining: string | null, over?: number | null, resume?: Cut | null }} RoleStatement `over` and `resume` are a grant's: the stepping down it lifts, and where the member's owner statements count again */
 /** @typedef {{ seq: number | null, cut: Cut }} RemovalStatement */
-/** @typedef {{ seq: number | null, lifts: { by: string, seq: number }[], resume: Cut }} ReadmissionStatement */
+/** @typedef {{ seq: number | null, lifts: { by: string, seq: number, cut?: Cut | null, resume?: Cut | null }[], resume: Cut }} ReadmissionStatement a lift without its own resume resumes where the readmission does */
 /** @typedef {{ cut: Cut, resume: Cut }} Gap a stretch of a readmitted member's log that never counts */
 
 /**
@@ -166,11 +170,13 @@ function sayReadmissions(rec, counts, { removed, lifts, gaps }) {
   for (const [target, readmission] of rec.readmissions) {
     if (!counts(readmission.seq)) continue
     const held = removed.get(target)
-    for (const { by, seq } of readmission.lifts) {
-      lifts.set(liftKey(target, by, seq), readmission.resume)
+    for (const { by, seq, cut, resume: own } of readmission.lifts) {
+      const resume = own || readmission.resume
+      lifts.set(liftKey(target, by, seq), resume)
+      if (cut) addGap(gaps, target, cut, resume)
       const at = held ? held.standing.findIndex((s) => s.by === by && s.seq === seq) : -1
       if (at < 0) continue
-      addGap(gaps, target, held.standing[at].cut, readmission.resume)
+      if (!cut) addGap(gaps, target, held.standing[at].cut, resume)
       held.standing.splice(at, 1)
     }
     if (!held) continue
@@ -249,11 +255,17 @@ export function foldRoles(records, creatorKey, standIns = null) {
   }
 
   // A stand-in nobody spoke about is an owner by default. Settling that before its statements are
-  // read is what keeps a more junior stand-in from speaking about it afterwards.
+  // read is what keeps a more junior stand-in from speaking about it afterwards. One who stepped
+  // down is no owner by default, so a junior's grant that names the stepping down is still open;
+  // whoever a stand-in makes an owner again is heard again, as in the chain above.
   for (const author of bySeniority(standIns)) {
     if (authors.has(author)) continue
-    if (!said.has(author)) said.set(author, STAND_IN)
-    hear(author)
+    const rec = records.get(author)
+    if (!said.has(author) && !(rec && steppedDown(rec, author))) said.set(author, STAND_IN)
+    for (const again = hear(author); again.length;) {
+      const target = again.shift()
+      if (authors.has(target)) again.push(...hear(target))
+    }
   }
 
   const cuts = new Map()

@@ -447,7 +447,7 @@ test('a removed member is not approved, whoever vouches for them', (t) => {
   t.absent(r.approved.has(A), 'no vouch lets a removed member back in')
   t.absent(r.vouchedJoinings.has(A))
   t.absent(r.members.has(A))
-  t.alike(r.removals.get(A), { by: C, standing: [{ by: C, seq: 30 }] }, 'the removal to lift is named')
+  t.alike(r.removals.get(A), { by: C, standing: [{ by: C, seq: 30, cut: cut(5) }] }, 'the removal to lift is named, with its cut')
 })
 
 test('what a removed member vouched for before the cut is still reached', (t) => {
@@ -509,7 +509,7 @@ test('two owners removed the member: both removals have to be lifted', (t) => {
   const both = { roles: { [B]: owner(20) }, removals: { [A]: removal(30, 5) } }
   const one = fold(space(others, { ...both, readmissions: { [A]: readmit(31, [[C, 30]], 41) } }))
   t.alike(sorted(one.removed), [A], 'the other owner\'s removal still stands')
-  t.alike(one.removals.get(A), { by: B, standing: [{ by: B, seq: 8 }] })
+  t.alike(one.removals.get(A), { by: B, standing: [{ by: B, seq: 8, cut: cut(6) }] })
   t.alike(one.cuts.get(A), { all: cut(6) }, 'and gives the cut')
   const all = fold(space(others, { ...both, readmissions: { [A]: readmit(31, [[C, 30], [B, 8]], 41) } }))
   t.alike(sorted(all.removed), [])
@@ -671,4 +671,61 @@ test('stepping down and coming back fold the same in any record order', (t) => {
     t.alike(sorted(got.removed), sorted(want.removed))
     t.alike([...got.authors], [...want.authors])
   }
+})
+
+// REGRESSION (FIX-1: a stand-in's grant to someone who stepped down was never read)
+test('a stand-in makes a senior stand-in who stepped down an owner again', (t) => {
+  const r = fold(twoDeep({ roles: { [B]: member(8) } }, { roles: { [B]: lift(4, 8, 9) } }))
+  t.alike(sorted(r.owners), [B, E])
+  const stale = fold(twoDeep({ roles: { [B]: member(8) } }, { roles: { [B]: owner(4) } }))
+  t.alike(sorted(stale.owners), [E], 'a grant that names no stepping down still lifts none')
+})
+
+test('a stand-in makes a creator who stepped down an owner again', (t) => {
+  const r = fold(space({ [A]: rec({ roles: { [C]: lift(4, 50, 60) } }) }, { roles: { [C]: member(50) } }))
+  t.alike(sorted(r.owners), [A, C])
+  t.is(r.roleBy.get(C), A)
+})
+
+// REGRESSION (FIX-2: removing a member again forgot the stretch they were out the first time)
+const liftOf = (by, seq, length, resume) => ({ by, seq, cut: cut(length), ...(resume ? { resume: cut(resume) } : {}) })
+
+test('a second removal does not bring back what the member wrote while out the first time', (t) => {
+  const records = (removals) => ({
+    [C]: rec({ approvals: { [A]: 10 }, removals, readmissions: { [A]: { seq: 31, lifts: [liftOf(C, 30, 20)], resume: cut(25) } } }),
+    [A]: rec({ approvals: { [B]: 22 } }),
+    [B]: rec(),
+  })
+  t.alike(sorted(fold(records({})).members), [A, C], 'back in, and the vouch from while they were out does not count')
+  const again = fold(records({ [A]: removal(50, 40) }))
+  t.alike(sorted(again.removed), [A])
+  t.alike(sorted(again.members), [C], 'the second removal admits nobody')
+})
+
+// REGRESSION (FIX-3: letting a member back in a second time forgot the first removal it lifted)
+test('a readmission carries the removals lifted before, each with its own stretch', (t) => {
+  const r = fold({
+    [C]: rec({
+      approvals: { [A]: 10, [B]: 11 }, roles: { [B]: owner(12) },
+      removals: { [A]: removal(40, 38) },
+      readmissions: { [A]: { seq: 46, lifts: [liftOf(B, 10, 5, 25), liftOf(C, 40, 38)], resume: cut(45) } },
+    }),
+    [B]: rec({ removals: { [A]: removal(10, 5) } }),
+    [A]: rec({ approvals: { [D]: 30, [E]: 41 } }),
+    [D]: rec(), [E]: rec(),
+  })
+  t.alike(sorted(r.removed), [], 'both removals are lifted')
+  t.ok(r.members.has(D), 'a vouch between the first return and the second removal counts')
+  t.absent(r.members.has(E), 'a vouch from while they were out the second time does not')
+})
+
+test('the joinings a removed member was vouched for are kept apart from the approved ones', (t) => {
+  const J = '1'.repeat(64)
+  const r = fold({
+    [C]: rec({ approvals: { [A]: { seq: 10, joining: J } }, removals: { [A]: removal(30, 5) } }),
+    [A]: rec({ joining: J }),
+  })
+  t.alike([...r.outJoinings.get(A)], [J])
+  t.absent(r.vouchedJoinings.has(A))
+  t.absent(r.approved.has(A))
 })

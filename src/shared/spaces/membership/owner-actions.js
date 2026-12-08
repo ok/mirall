@@ -38,8 +38,10 @@ export function roleChangeBlock(standing, actor, target) {
   const rank = rankOf(standing)
   const said = standing.roleBy.get(target)
   if (said && said !== actor && rank(said) < rank(actor)) return { block: BLOCK.SENIOR, by: said }
-  // An owner nobody named stands in for a space without one, and is settled before anyone junior speaks.
-  if (!said && standing.owners.has(target) && rank(target) < rank(actor)) return { block: BLOCK.SENIOR, by: target }
+  // An owner heard before the actor is not theirs to demote, whoever named them: a stand-in is
+  // settled before anyone junior speaks, and an owner made an owner again ranks after whoever let
+  // them back, although their own earlier grant may be the word that stands.
+  if (standing.owners.has(target) && rank(target) < rank(actor)) return { block: BLOCK.SENIOR, by: target }
   return null
 }
 

@@ -40,8 +40,15 @@ export function assertUnlocked(key, next, current, channel) {
 
 // An organization that keeps recording on keeps the record: nothing may delete what it requires,
 // neither a purge nor a smaller row cap. A gate locks only toward on, so locked means recording.
-export const recordKept = () => overlay !== null && overlay.settings['audit.enabled'] === true
+// One that has the activity sent to it keeps the record as well: rows not yet sent would be lost,
+// and a log started again would number its rows like ones the organization already holds, which
+// it drops as duplicates.
+const RECORD_KEEPING_KEYS = ['audit.enabled', 'audit.forwardingEnabled']
+const recordKeptBy = () => (overlay === null ? null : RECORD_KEEPING_KEYS.find((key) => overlay.settings[key] === true) ?? null)
+
+export const recordKept = () => recordKeptBy() !== null
 
 export function assertRecordKept(channel) {
-  if (recordKept()) throw lockedError('audit.enabled', channel)
+  const key = recordKeptBy()
+  if (key) throw lockedError(key, channel)
 }

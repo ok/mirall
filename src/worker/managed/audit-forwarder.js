@@ -29,6 +29,14 @@ const random = (n) => {
 }
 const isLocked = () => getManagedOverlay()?.settings['audit.forwardingEnabled'] === true
 
+// A batch is passed over only when the Console itself refused it: a 4xx whose body names the
+// Console's error. A 4xx without one came from something in between (a gateway, a filter, a proxy)
+// and says nothing about the batch, and neither does a timeout or a too-early answer; those are
+// tried again, so an outage in between never costs the events behind it.
+function refusedByConsole(status, error) {
+  return status >= 400 && status < 500 && status !== 408 && status !== 425 && status !== 429 && typeof error === 'string' && error !== ''
+}
+
 export class AuditForwarder {
   constructor({ timers, log, reporter, getState }) {
     this.timers = timers
@@ -187,7 +195,7 @@ export class AuditForwarder {
       this.log.warn('activity forwarding waits for the next report:', status, error ?? '')
       this.reported = null
       this.reporter.changed()
-    } else if (status >= 400 && status < 500 && status !== 429) {
+    } else if (refusedByConsole(status, error)) {
       this.log.warn('forwarded activity refused:', status, error ?? '', detail ?? '')
       return this.advance(records, generation)
     } else {

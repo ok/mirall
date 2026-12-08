@@ -11,6 +11,14 @@ export function detailsTiming(entry) {
   return TIMED_KINDS.has(entry.kind) && timing && timing.activeMs > 0 && timing.bytes > 0 ? timing : null
 }
 
+// The size of the file the row is about. The timing counts only the bytes its clock saw move,
+// which is less than the file after a resume or when this device served a part of it.
+/** @param {AuditEntry} entry @param {TransferTiming} timing */
+export function detailsSize(entry, timing) {
+  const size = entry.subject?.bytes
+  return typeof size === 'number' && size > 0 ? size : timing.bytes
+}
+
 /**
  * @param {TransferTiming} timing
  * @returns {{ tookMs: number, activeMs: number, pauses: number, rate: number, peakRate: number | null, startedAt: number, endedAt: number }}
