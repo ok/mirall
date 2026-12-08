@@ -73,7 +73,7 @@ export function foldMembership(records, creatorKey) {
     const [target, by, seq] = key.split('/')
     lifted.set(target, [...(lifted.get(target) || []), { by, seq: Number(seq) }])
   }
-  return { members, authorized, approved, vouchedJoinings, owners, removed: new Set(roles.removed.keys()), removals, lifted, roleBy: roles.roleBy, cuts: roles.cuts, authors: roles.authors }
+  return { members, authorized, approved, vouchedJoinings, owners, removed: new Set(roles.removed.keys()), removals, lifted, roleBy: roles.roleBy, steppedDown: roles.steppedDown, cuts: roles.cuts, authors: roles.authors }
 }
 
 function settle(norm, creatorKey, standIns) {
@@ -177,7 +177,10 @@ const seqOf = (raw) => (typeof raw?.seq === 'number' ? raw.seq : null)
 
 function roleStatement(raw) {
   if (raw?.role !== 'owner' && raw?.role !== 'member') return null
-  return { role: raw.role, seq: seqOf(raw), cut: validCut(raw.cut), joining: typeof raw.joining === 'string' ? raw.joining : null }
+  return {
+    role: raw.role, seq: seqOf(raw), cut: validCut(raw.cut), joining: typeof raw.joining === 'string' ? raw.joining : null,
+    over: Number.isInteger(raw.over) ? raw.over : null, resume: validCut(raw.resume),
+  }
 }
 
 function removalStatement(raw) {

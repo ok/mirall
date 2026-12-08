@@ -581,3 +581,94 @@ test('fifty members and five owners: removals and readmissions settle', (t) => {
   t.alike(sorted(r.removed), [key(40), key(42)])
   t.is(r.members.size, 48)
 })
+
+// Stepping down, and being made an owner again (F-63, F-64).
+const lift = (seq, over, resume) => owner(seq, { over, resume: cut(resume) })
+const backAgain = (granter, extra = {}) => space(
+  {
+    [A]: rec({ roles: { [A]: member(8) }, ...extra }),
+    [B]: rec(granter),
+  },
+  { roles: { [A]: owner(20), [B]: owner(21) } },
+)
+
+test('a grant from before the stepping down does not make them an owner again', (t) => {
+  const r = fold(backAgain({ roles: { [A]: owner(30) } }))
+  t.alike(sorted(r.owners), [B, C], 'a grant that names no stepping down lifts none')
+  t.is(r.steppedDown.get(A), 8, 'the fold says which statement a grant has to name')
+})
+
+test('a grant that names the stepping down makes them an owner again, whoever wrote it', (t) => {
+  const r = fold(backAgain({ roles: { [A]: lift(30, 8, 9) } }))
+  t.alike(sorted(r.owners), [A, B, C], 'a junior owner lifts it although the creator\'s old grant stands')
+  const bySenior = fold(space({ [A]: rec({ roles: { [A]: member(8) } }) }, { roles: { [A]: lift(40, 8, 9) } }))
+  t.alike(sorted(bySenior.owners), [A, C])
+})
+
+test('a grant that names another stepping down, or another fork, lifts nothing', (t) => {
+  t.alike(sorted(fold(backAgain({ roles: { [A]: lift(30, 7, 9) } })).owners), [B, C], 'the wrong position')
+  const forked = backAgain({ roles: { [A]: owner(30, { over: 8, resume: cut(9, 1) }) } })
+  forked[A].fork = 0
+  t.alike(sorted(fold(forked).owners), [B, C], 'a log rewritten since the grant')
+})
+
+test('stepping down again after being made an owner again holds', (t) => {
+  const spec = backAgain({ roles: { [A]: lift(30, 8, 9) } })
+  spec[A].roles.set(A, member(15))
+  const r = fold(spec)
+  t.alike(sorted(r.owners), [B, C], 'the old grant does not name the new statement')
+  t.is(r.steppedDown.get(A), 15)
+})
+
+test('what they wrote between stepping down and coming back never counts', (t) => {
+  const r = fold(backAgain(
+    { roles: { [A]: lift(30, 8, 12) } },
+    { removals: { [D]: { seq: 6, cut: cut(1) }, [E]: { seq: 10, cut: cut(1) }, [B]: { seq: 14, cut: cut(1) } } },
+  ))
+  t.ok(r.removed.has(D), 'written as an owner, before stepping down')
+  t.absent(r.removed.has(E), 'written while a member')
+  t.absent(r.removed.has(B), 'written as an owner again, but about the owner who is senior by that grant')
+})
+
+test('a creator who stepped down is removed like any member', (t) => {
+  const r = fold(space(
+    { [A]: rec({ removals: { [C]: { seq: 6, cut: cut(60) } } }) },
+    { roles: { [A]: owner(20), [C]: member(50) } },
+  ))
+  t.alike(sorted(r.removed), [C])
+  t.alike(sorted(r.owners), [A])
+})
+
+test('a creator who stepped down is made an owner again, and ranks by that grant', (t) => {
+  const again = (creatorRemovals = {}, aRemovals = {}) => fold(space(
+    { [A]: rec({ roles: { [C]: lift(6, 50, 60) }, removals: aRemovals }) },
+    { roles: { [A]: owner(20), [C]: member(50) }, removals: creatorRemovals },
+  ))
+  const r = again()
+  t.alike(sorted(r.owners), [A, C])
+  t.alike([...r.authors], [A, C], 'the owner who made them an owner again is the senior one now')
+  t.absent(again({ [A]: { seq: 70, cut: cut(1) } }).removed.has(A), 'the creator no longer removes the owner they answer to')
+  t.ok(again({}, { [C]: { seq: 9, cut: cut(80) } }).removed.has(C), 'and that owner can remove the creator')
+})
+
+test('what the creator did before stepping down stands after they come back', (t) => {
+  const r = fold(space(
+    { [A]: rec({ roles: { [C]: lift(6, 50, 60) } }), [B]: rec() },
+    { roles: { [A]: owner(20), [C]: member(50) }, removals: { [B]: { seq: 30, cut: cut(1) } } },
+  ))
+  t.alike(sorted(r.removed), [B])
+  t.is(r.removals.get(B).standing.length, 1, 'read once, although the creator is heard twice')
+})
+
+test('stepping down and coming back fold the same in any record order', (t) => {
+  const spec = backAgain({ roles: { [A]: lift(30, 8, 12) } }, { removals: { [D]: { seq: 6, cut: cut(1) } } })
+  const want = fold(spec)
+  const keys = Object.keys(spec)
+  for (let i = 0; i < keys.length; i++) {
+    const order = [...keys.slice(i), ...keys.slice(0, i)].reverse()
+    const got = foldMembership(new Map(order.map((k) => [k, spec[k]])), C)
+    t.alike(sorted(got.owners), sorted(want.owners))
+    t.alike(sorted(got.removed), sorted(want.removed))
+    t.alike([...got.authors], [...want.authors])
+  }
+})

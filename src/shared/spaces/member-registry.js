@@ -544,6 +544,7 @@ function noteRoles(spaceId, entry, roles) {
   const keys = (set) => [...(set || [])].sort().join(',')
   const sig = keys(roles.owners) + '|' + keys(roles.removed) + '|' + keys(roles.enforcing) + '|' + (roles.seniority || []).join(',')
     + '|' + [...(roles.roleBy || [])].map(([k, by]) => k + ':' + by).sort().join(',')
+    + '|' + [...(roles.steppedDown || [])].map(([k, seq]) => k + ':' + seq).sort().join(',')
   entry.roles = roles
   if (sig === entry.rolesSig) return
   const first = entry.rolesSig === undefined
@@ -563,6 +564,7 @@ export function roleStanding(spaceId) {
     members: entry.members,
     seniority: roles.seniority || [],
     roleBy: roles.roleBy || new Map(),
+    steppedDown: roles.steppedDown || new Map(),
     creatorKey: entry.creatorKey,
     removed: roles.removed || new Set(),
     removals: roles.removals || new Map(),

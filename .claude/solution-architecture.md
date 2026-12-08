@@ -1318,7 +1318,15 @@ rules:
   grants, then the key. Owners are worked through in that order. The most senior word on a role
   stands, and a removal counts unless its target is a standing owner more senior than its author, so
   two owners who remove each other leave exactly one, and a space cannot lose its owners that way.
-  The creator is never removed or demoted by anyone else.
+  The creator is never removed or demoted by anyone else, until they step down: a creator who
+  stepped down is a member like any other, or they could neither be removed nor get the role back.
+- **Stepping down holds until a grant names it:** an owner's own "I am a member" statement stands
+  until an owner makes them an owner again with a grant that points at it (its position in their
+  own log) and says where their owner statements count again. With no shared clock, pointing at
+  the statement is the only way a grant can be later than it; stepping down again is a new
+  statement the old grant does not name. A grant from before the stepping down says nothing more
+  about the person, so any owner can lift it, and whoever is made an owner again ranks by that
+  grant, the creator included. They cannot lift it themselves.
 - **A cut replaces the clock:** a removal carries the removed member's log length and fork as the
   remover saw them, and nothing that member writes from there on counts. A demotion's cut does the
   same for owner statements only. An owner's own statements count while they held the role, again
