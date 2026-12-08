@@ -9,6 +9,7 @@ import { request, subscribe } from '../../../ipc/ipc.js'
 import { useSpaces } from '../../../hooks/useSpaces.js'
 import { useRemovedSpaces } from '../../../hooks/useRemovedSpaces.js'
 import { useToast } from '../ToastProvider.js'
+import { roleChangeKey, type RoleChangedMessage } from '../../../model/role-change.js'
 
 interface JoinRequestMessage {
   spaceId: string
@@ -120,6 +121,16 @@ export default function JoinRequestToastBridge({ navigateToSpace, selfKey, openS
       const by = space?.members?.find((m) => m.publicKey === msg.removedBy)?.displayName || t('member.unknown')
       toast.info(t('member.removedBy', { by, name: msg.displayName || t('member.unknown'), space: space?.name ?? '' }))
     })
+    // Another owner's change of a role, ours or someone else's. Our own is answered where it is made.
+    const unsubRole = subscribe<RoleChangedMessage>('event:member-role-changed', (msg) => {
+      const unknown = t('member.unknown')
+      const text = t(roleChangeKey(msg), { by: msg.changedByName || unknown, name: msg.displayName || unknown, space: nameOf(msg.spaceId) })
+      // With the space open there is nothing to open.
+      const action = openSpaceRef.current === msg.spaceId ? undefined : { label: t('member.open'), onClick: () => navigateToSpace(msg.spaceId) }
+      const opts = { id: `role:${msg.spaceId}:${msg.publicKey}`, action }
+      if (msg.self && msg.owner) toast.success(text, opts)
+      else toast.info(text, opts)
+    })
     // Fires before and after the space is taken down, and the second can land after the toast was
     // opened, so a removal is told once. It stays until dismissed: the space is leaving the list.
     const unsubRemoved = subscribe<SpaceMessage>('event:membership-removed', (msg) => {
@@ -137,7 +148,7 @@ export default function JoinRequestToastBridge({ navigateToSpace, selfKey, openS
         action: { label: t('member.open'), onClick: () => { toast.dismiss(id); navigateToSpace(msg.spaceId) } },
       })
     })
-    return () => { unsubReq(); unsubResolved(); unsubJoined(); unsubGranted(); unsubDenied(); unsubMemberRemoved(); unsubRemoved() }
+    return () => { unsubReq(); unsubResolved(); unsubJoined(); unsubGranted(); unsubDenied(); unsubMemberRemoved(); unsubRole(); unsubRemoved() }
   }, [navigateToSpace, selfKey, t, toast])
 
   return null

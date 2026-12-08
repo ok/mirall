@@ -37,7 +37,7 @@ export interface TransferClickPayload {
 
 export type NotificationClickPayload =
   | { kind: 'presence' | 'membership-denied' }
-  | { kind: 'join-request' | 'membership-granted' | 'membership-removed' | 'new-shares' | 'file-received' | 'mirror-synced', spaceId: string }
+  | { kind: 'join-request' | 'membership-granted' | 'membership-removed' | 'role-changed' | 'new-shares' | 'file-received' | 'mirror-synced', spaceId: string }
   | TransferClickPayload
 
 import type { PathHost } from '../../shared/contract/paths.js'

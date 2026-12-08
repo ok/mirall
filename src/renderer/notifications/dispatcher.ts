@@ -14,6 +14,7 @@ import { getPrefs } from './prefs.js'
 import type { NotificationEventPrefs } from './prefs-shape.js'
 import { pausedBodyKey, pausedManyBodyKey } from './pausedToast.js'
 import { createCoalescer } from './coalesce.js'
+import { roleChangeKey, type RoleChangedMessage } from '../model/role-change.js'
 
 interface JoinRequestMessage {
   spaceId: string
@@ -178,6 +179,16 @@ function startMembership(deps: DispatcherDeps, t: Translate): () => void {
         title: t('notifications.membershipDeniedTitle'),
         body: t('member.membershipDenied', { space: deps.getSpaceName(msg.spaceId) }),
         payload: { kind: 'membership-denied' },
+      })
+    }),
+    subscribe<RoleChangedMessage>('event:member-role-changed', (msg) => {
+      if (!getPrefs().events.joinRequests) return
+      const unknown = t('member.unknown')
+      show({
+        id: `role-changed:${msg.spaceId}:${msg.publicKey}`,
+        title: t('notifications.roleChangedTitle'),
+        body: t(roleChangeKey(msg), { by: msg.changedByName || unknown, name: msg.displayName || unknown, space: deps.getSpaceName(msg.spaceId) }),
+        payload: { kind: 'role-changed', spaceId: msg.spaceId },
       })
     }),
     // Twice per removal, before and after the space is taken down; the name is only there the
