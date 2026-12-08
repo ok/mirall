@@ -865,12 +865,25 @@ offers those cores from our side on admission.
 An admitted socket is not handed to `store.replicate`. The gate does for it what the store would:
 it answers each ask for a core, offers the cores we are reading at admission, and offers a core we
 start reading later on every admitted socket. Which core reaches which socket is therefore decided
-in this one module, core by core. Today an admitted socket is served every core the store holds,
-so the gate still acts per socket. Known limitation: this rests on calls neither library documents
+in this one module, core by core. Known limitation: this rests on calls neither library documents
 (corestore's `_attachMaybe`, `cores` and `watch`; hypercore's `replicator.attachTo`, `attached`,
 `downloading` and `ondownloading`), so `test/raw/selective-attach.test.js` pins their behaviour and
 `test/integration/replication-gate.test.js` the gate's use of them. A Holepunch update that turns
 either red changed something the gate depends on.
+
+**What an admitted socket is served.** A space's catalog goes only to a socket that carries a
+member of that space (`socketCarriesMemberOf`, the peers a handshake seated on that socket). A core
+no space names as a catalog, which is a profile with its membership records, goes to every admitted
+socket. Since a catalog key is self-asserted, two spaces can name one core; it is then served only
+where each of them has a member. The other reading, any one of them, would let a member of one
+space widen who receives a catalog of another by claiming it, while this one lets a false claim
+only narrow it. A refusal is silent and looks like a core we do not hold, so membership cannot be
+probed, as on the content plane. An ask that is refused, or made before the peer's handshake for
+the space arrived, is remembered and offered once the peer is in the space, because the remote
+does not ask twice. Known limitations: a catalog already attached to a socket stays served until
+the socket closes, so a removal stops new catalogs on that connection and every catalog on the
+next; and a catalog left on disk after a failed purge is no longer named by any space after a
+restart, so it is served like a profile until the leftover sweep removes it.
 
 | Frame | Fields |
 |---|---|
@@ -990,9 +1003,11 @@ foreign mirrors (§7.3) and re-drive pending downloads (§4.5).
 is filled at boot from the catalogs on disk (`CatalogSpaces` in
 `src/shared/storage/space-catalog-cores.js`, before the swarm starts), when an own catalog opens,
 and when a peer's catalog key is resolved for a space, which is the one place every such key passes
-with its space. A leave forgets the space. A member's catalog key is self-asserted, so two spaces
-can name one core: the index keeps every claim and its reader decides what several mean. A core it
-does not know is not a catalog of a current space.
+with its space, and before the core is opened: a core is offered the moment it is read, so the
+index has to know it by then. A leave forgets the space last, after its catalogs are purged. A
+member's catalog key is self-asserted, so two spaces can name one core: the index keeps every claim
+and the replication gate (§4.2, "What an admitted socket is served") decides what several mean. A
+core it does not know is not a catalog of a current space.
 
 ### 4.4 Disconnect & multi-socket handling
 

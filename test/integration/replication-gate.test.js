@@ -1,11 +1,13 @@
 import test from 'brittle'
 import NoiseSecretStream from '@hyperswarm/secret-stream'
 import b4a from 'b4a'
+import hcrypto from 'hypercore-crypto'
 import { freshPeer } from '../helpers/store.js'
 import { makePeer } from '../helpers/peer-bee.js'
 import { scaled } from '../helpers/bare-timing.js'
 import { getStore } from '../../src/shared/core/store.js'
-import { socketToPeers } from '../../src/shared/network/swarm-registries.js'
+import { connectedPeers, detachPeerFromSpace, socketToPeers } from '../../src/shared/network/swarm-registries.js'
+import { noteCatalogCore, resetCatalogSpaces } from '../../src/shared/shares/catalog-spaces.js'
 import { getProfileKey } from '../../src/shared/spaces/profile.js'
 import { attachPeerCore, gateReplication, holdPeerCore, initReplicationGate, lendPeerCores, replicateOn, resetReplicationGate } from '../../src/shared/network/replication-gate.js'
 
@@ -227,4 +229,141 @@ test('closing an attached core\'s session leaves it served on the socket', async
   t.teardown(() => writer.close())
   await writer.append('second')
   t.ok(await mirror.get(1, { timeout: scaled(5000) }).catch(() => null), 'an append after the close still reaches the remote')
+})
+
+// A core of ours that the given spaces name as a catalog.
+async function catalogOf(t, name, spaces) {
+  const core = getStore().get({ name, active: false })
+  await core.ready()
+  await core.append(name)
+  t.teardown(() => core.close())
+  claim(t, core.discoveryKey, spaces)
+  return core
+}
+
+function claim(t, discoveryKey, spaces) {
+  for (const spaceId of spaces) noteCatalogCore(spaceId, b4a.toString(discoveryKey, 'hex'))
+  t.teardown(resetCatalogSpaces)
+}
+
+// Someone on the socket who is in these spaces with us, as a handshake leaves it.
+function seat(t, socket, spaces) {
+  const peer = { socket, profileKey: 'peer-on-the-socket', spaces: new Set(spaces), looseCatalogKeys: new Map() }
+  connectedPeers.set(peer.profileKey, peer)
+  socketToPeers.set(socket, new Set([peer.profileKey]))
+  t.teardown(() => {
+    connectedPeers.delete(peer.profileKey)
+    socketToPeers.delete(socket)
+  })
+  return peer
+}
+
+test('a space\'s catalog is served to a socket carrying a member of that space', async (t) => {
+  await freshPeer(t)
+  const catalog = await catalogOf(t, 'gate-catalog-member', ['space-a'])
+  const { ours, remote } = await connect(t)
+  seat(t, ours, ['space-a'])
+  replicateOn(ours)
+
+  t.ok(await firstBlock(await mirrorOf(remote, catalog.key), 5000), 'the member reads the catalog')
+})
+
+test('a space\'s catalog is not served to a socket whose peer is only in another space', async (t) => {
+  await freshPeer(t)
+  const catalog = await catalogOf(t, 'gate-catalog-outsider', ['space-a'])
+  const { ours, remote } = await connect(t)
+  seat(t, ours, ['space-b'])
+  replicateOn(ours)
+
+  t.is(await firstBlock(await mirrorOf(remote, catalog.key), 1500), null, 'the catalog does not reach it')
+  t.ok(await firstBlock(await mirrorOf(remote, getProfileKey()), 5000), 'a core of no space does')
+})
+
+test('a refused ask is served once the peer is in the space, without a second ask', async (t) => {
+  await freshPeer(t)
+  const catalog = await catalogOf(t, 'gate-catalog-later-member', ['space-a'])
+  const { ours, remote } = await connect(t)
+  const peer = seat(t, ours, ['space-b'])
+  replicateOn(ours)
+  const mirror = await mirrorOf(remote, catalog.key)
+  t.is(await firstBlock(mirror, 1500), null, 'precondition: refused while the peer is not in the space')
+
+  peer.spaces.add('space-a')
+  replicateOn(ours)
+  t.ok(await firstBlock(mirror, 5000), 'the catalog it asked for is offered to it')
+})
+
+test('an ask made before admission is held to the same rule when the socket is admitted', async (t) => {
+  await freshPeer(t)
+  const catalog = await catalogOf(t, 'gate-catalog-early-ask', ['space-a'])
+  const { ours, remote } = await connect(t)
+  const mirror = await mirrorOf(remote, catalog.key)
+  await settle()
+  const peer = seat(t, ours, ['space-b'])
+
+  t.ok(replicateOn(ours), 'the gated socket attaches')
+  t.is(await firstBlock(mirror, 1500), null, 'the catalog asked for early is not offered to an outsider')
+  peer.spaces.add('space-a')
+  replicateOn(ours)
+  t.ok(await firstBlock(mirror, 5000), 'and is once the peer is in the space')
+})
+
+test('a catalog we read is offered only where a member of its space is', async (t) => {
+  await freshPeer(t)
+  const { ours, remote } = await connect(t)
+  const key = await heldByRemote(remote, 'gate-catalog-read')
+  const peer = seat(t, ours, ['space-b'])
+  replicateOn(ours)
+
+  // Named before it is opened, as a catalog key is when it is resolved: the offer is decided the
+  // moment the core turns downloading.
+  claim(t, hcrypto.discoveryKey(key), ['space-a'])
+  const reader = getStore().get({ key })
+  t.teardown(() => reader.close())
+  t.is(await firstBlock(reader, 1500), null, 'it is not offered on an outsider\'s socket')
+
+  peer.spaces.add('space-a')
+  replicateOn(ours)
+  t.ok(await firstBlock(reader, 5000), 'and is once the peer is in the space')
+})
+
+test('a core two spaces name is served only to a peer in both', async (t) => {
+  await freshPeer(t)
+  const catalog = await catalogOf(t, 'gate-catalog-two-claims', ['space-a', 'space-b'])
+  const { ours, remote } = await connect(t)
+  const peer = seat(t, ours, ['space-a'])
+  replicateOn(ours)
+  const mirror = await mirrorOf(remote, catalog.key)
+  t.is(await firstBlock(mirror, 1500), null, 'a member of one of them does not get it')
+
+  peer.spaces.add('space-b')
+  replicateOn(ours)
+  t.ok(await firstBlock(mirror, 5000), 'a member of both does')
+})
+
+test('a catalog is not held or lent on a socket nobody was admitted on', async (t) => {
+  await freshPeer(t)
+  const catalog = await catalogOf(t, 'gate-catalog-held', ['space-a'])
+  const { ours, remote } = await connect(t)
+  const mirror = await mirrorOf(remote, catalog.key)
+  await settle()
+  const keyHex = b4a.toString(catalog.key, 'hex')
+
+  t.absent(await holdPeerCore(ours, keyHex), 'holding it attaches nothing')
+  await lendPeerCores(ours, [keyHex], scaled(500))
+  t.is(await attachPeerCore(ours, keyHex), null, 'nor does reading it as a peer\'s own core')
+  t.is(await firstBlock(mirror, 1500), null, 'and the remote reads nothing of it')
+})
+
+test('a peer taken out of a space gets no further catalog of it on the same socket', async (t) => {
+  await freshPeer(t)
+  const before = await catalogOf(t, 'gate-catalog-before-removal', ['space-a'])
+  const after = await catalogOf(t, 'gate-catalog-after-removal', ['space-a'])
+  const { ours, remote } = await connect(t)
+  const peer = seat(t, ours, ['space-a', 'space-b'])
+  replicateOn(ours)
+  t.ok(await firstBlock(await mirrorOf(remote, before.key), 5000), 'precondition: a member reads a catalog of the space')
+
+  detachPeerFromSpace(peer, 'space-a')
+  t.is(await firstBlock(await mirrorOf(remote, after.key), 1500), null, 'a catalog asked for after the removal is refused')
 })

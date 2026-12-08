@@ -1,20 +1,27 @@
 // Core replication on a control socket waits for membership: a socket replicates only once it
 // carries a peer admitted to a space we share, or one we exchanged a membership grant with. A socket
 // is never handed to the store. The gate answers each ask for a core itself and offers the cores we
-// are reading, so what a socket is served is decided here, core by core. An admitted socket is
-// served every core the store holds, and a socket stops replicating only by closing.
+// are reading, so what a socket is served is decided here, core by core.
+//
+// A space's catalog reaches only a socket that carries a member of that space. A catalog key is
+// self-asserted, so several spaces can name one core: it is then served only where every one of
+// them has a member, which lets a false claim narrow who gets a core and never widen it. A core no
+// space names (a profile, which carries the membership records) is served to every admitted
+// socket. A refusal is silent: to the asker it is a core we do not hold, so membership cannot be
+// probed. A core once attached stays served until the socket closes.
 //
 // Protomux rejects a channel the remote opens before anything is paired for it, and the remote does
-// not ask again until its core next turns downloading. So the cores a socket asks for before
-// admission are remembered and offered from our side once it is admitted; the remote's own per-core
-// pairing answers that open.
+// not ask again until its core next turns downloading. So an ask we do not answer, before admission
+// or for a space its peer is not in yet, is remembered and offered from our side once the socket
+// may have the core; the remote's own per-core pairing answers that open.
 import Hypercore from 'hypercore'
 import Protomux from 'protomux'
 import b4a from 'b4a'
 import { createLogger } from '../core/logger.js'
 import { mapLimit } from '../core/concurrency.js'
 import { createTimers } from '../core/timers.js'
-import { socketToPeers } from './swarm-registries.js'
+import { socketCarriesMemberOf, socketToPeers } from './swarm-registries.js'
+import { spacesOfCore } from '../shares/catalog-spaces.js'
 
 const log = createLogger('replication-gate')
 
@@ -27,8 +34,11 @@ const HEX64 = /^[0-9a-f]{64}$/i
 // socket → hex discovery keys asked for before admission. Present only while the socket is gated.
 const earlyAsks = new WeakMap()
 
-// Muxes of the admitted sockets: a core we start reading is offered on each of them.
-const admittedMuxes = new Set()
+// socket → hex discovery keys an admitted socket asked for and may not have yet.
+const unanswered = new WeakMap()
+
+// The admitted sockets: a core we start reading is offered on each one that may have it.
+const admitted = new Set()
 // Stores whose cores already report their turn to downloading here. A core is chained once, so a
 // store that outlives a reset is not watched again.
 const watchedStores = new WeakSet()
@@ -42,32 +52,42 @@ export function initReplicationGate(deps) {
 
 export function resetReplicationGate() {
   currentStore = () => null
-  admittedMuxes.clear()
+  admitted.clear()
   timers.close()
   timers = createTimers()
 }
 
 export function gateReplication(socket) {
   const asked = new Set()
-  let capped = false
   earlyAsks.set(socket, asked)
   Hypercore.createProtocolStream(socket, {
     ondiscoverykey(discoveryKey) {
-      if (asked.size < MAX_EARLY_ASKS) {
-        asked.add(b4a.toString(discoveryKey, 'hex'))
-      } else if (!capped) {
-        capped = true
-        log.debug('early asks past the cap are not offered back on admission')
-      }
+      remember(asked, b4a.toString(discoveryKey, 'hex'))
     },
   })
 }
 
+function remember(asked, discoveryKeyHex) {
+  if (asked.size < MAX_EARLY_ASKS) asked.add(discoveryKeyHex)
+  else if (!asked.has(discoveryKeyHex)) log.debug('an ask past the cap is not offered back later')
+}
+
+function mayServe(socket, discoveryKeyHex) {
+  return spacesOfCore(discoveryKeyHex).every((spaceId) => socketCarriesMemberOf(socket, spaceId))
+}
+
+// Admits a gated socket. Called again for an admitted one, when its peer has joined us in another
+// space, it serves what the socket may have since then.
 /**
  * @param {object} socket
- * @returns {boolean}
+ * @returns {boolean} whether this call admitted the socket
  */
 export function replicateOn(socket) {
+  if (admitted.has(socket)) {
+    const live = currentStore()
+    if (live && !live.closing) serveAllowed(live, socket)
+    return false
+  }
   const asked = earlyAsks.get(socket)
   // An admitted socket is forgotten only on its 'close', which a socket already closing has emitted
   // or is about to: attaching it now would keep its mux for good.
@@ -76,13 +96,11 @@ export function replicateOn(socket) {
   if (!store || store.closing) return false
   earlyAsks.delete(socket)
   try {
-    attachSelectively(store, socket)
+    attachSelectively(store, socket, asked)
   } catch (err) {
     log.warn('replication attach failed:', err.message)
     return false
   }
-  mapLimit([...asked], OFFERS_IN_FLIGHT, (hex) => offerCore(socket, hex))
-    .catch((err) => log.debug('early-ask offer failed:', err.message))
   return true
 }
 
@@ -90,28 +108,46 @@ export function replicateOn(socket) {
 // through this module: the remote's ask for a core is answered, the cores we are reading are offered
 // now, and one we start reading later is offered then. Rests on corestore and hypercore internals
 // (see "Replication gate" in .claude/solution-architecture.md).
-function attachSelectively(store, socket) {
+function attachSelectively(store, socket, asked) {
   const mux = socket.userData
   Hypercore.createProtocolStream(socket, {
     // Protomux rejects the remote's channel unless the core is paired by the time the handler
     // returns, or by the time the promise it returns settles.
     ondiscoverykey(discoveryKey) {
       if (store.closing) return
+      const discoveryKeyHex = b4a.toString(discoveryKey, 'hex')
+      if (!mayServe(socket, discoveryKeyHex)) return remember(asked, discoveryKeyHex)
       return store._attachMaybe(mux, discoveryKey)
     },
   })
   offerLaterReads(store)
-  admittedMuxes.add(mux)
-  socket.once('close', () => admittedMuxes.delete(mux))
-  mux.cork()
-  for (const core of store.cores) {
-    if (core.opened && core.replicator.downloading) offerOn(mux, core)
-  }
-  socket.opened.then(() => mux.uncork())
+  unanswered.set(socket, asked)
+  admitted.add(socket)
+  socket.once('close', () => admitted.delete(socket))
+  serveAllowed(store, socket)
 }
 
-function offerOn(mux, core) {
-  if (!core.replicator.attached(mux)) core.replicator.attachTo(mux)
+// Everything the socket may have and does not have yet: the cores we are reading, and the cores it
+// asked for.
+function serveAllowed(store, socket) {
+  const mux = socket.userData
+  mux.cork()
+  for (const core of store.cores) {
+    if (core.opened && core.replicator.downloading) offerOn(socket, core)
+  }
+  socket.opened.then(() => mux.uncork())
+  const asked = unanswered.get(socket)
+  const allowed = [...asked].filter((hex) => mayServe(socket, hex))
+  for (const hex of allowed) asked.delete(hex)
+  mapLimit(allowed, OFFERS_IN_FLIGHT, (hex) => offerCore(socket, hex))
+    .catch((err) => log.debug('offer of an asked core failed:', err.message))
+}
+
+// A core whose discovery key is not known yet is not offered: nothing says which space it is of.
+function offerOn(socket, core) {
+  const mux = socket.userData
+  if (core.discoveryKey === null || core.replicator.attached(mux)) return
+  if (mayServe(socket, b4a.toString(core.discoveryKey, 'hex'))) core.replicator.attachTo(mux)
 }
 
 // A core turns downloading when its first reader opens, which is the only signal that we want it
@@ -124,7 +160,7 @@ function offerLaterReads(store) {
     const inner = core.replicator.ondownloading
     core.replicator.ondownloading = () => {
       inner?.()
-      for (const mux of admittedMuxes) offerOn(mux, core)
+      for (const socket of admitted) offerOn(socket, core)
     }
   }
   for (const core of store.cores) chain(core)
@@ -149,8 +185,8 @@ export async function attachPeerCore(socket, profileKeyHex) {
 }
 
 // One peer's own core on a socket that replicates nothing yet, held until the socket closes, for a
-// peer that has to read it before either side admits the other. An admitted socket is already served
-// every core.
+// peer that has to read it before either side admits the other. An admitted socket is served a
+// profile without it.
 export async function holdPeerCore(socket, profileKeyHex) {
   if (!earlyAsks.has(socket)) return false
   const core = await attachPeerCore(socket, profileKeyHex)
@@ -164,7 +200,7 @@ export async function holdPeerCore(socket, profileKeyHex) {
 // Peers' own cores on a socket that replicates nothing yet, for `holdMs`: long enough for its peer to
 // read them once, not to follow them. A core another session keeps open stays served after its lent
 // session closes, so the window ends by closing the socket unless it was admitted meanwhile. An
-// admitted socket already reads every core.
+// admitted socket reads a profile without it.
 export async function lendPeerCores(socket, profileKeysHex, holdMs) {
   if (!earlyAsks.has(socket)) return
   const cores = (await Promise.all(profileKeysHex.map((key) => attachPeerCore(socket, key)))).filter((core) => core !== null)
@@ -186,7 +222,8 @@ export async function lendPeerCores(socket, profileKeysHex, holdMs) {
 
 // An inactive session, so the core turns downloading only for a reader that wants it and is not
 // pushed to every other replicating stream. It attaches to the mux gateReplication gave the socket,
-// and only once the session opened: attaching one that failed would destroy the mux.
+// and only once the session opened: attaching one that failed would destroy the mux. No caller
+// reaches a socket with a core the socket may not have.
 async function attachCore(socket, opts) {
   const mux = socket.userData
   const store = currentStore()
@@ -196,6 +233,10 @@ async function attachCore(socket, opts) {
     await core.ready()
   } catch (err) {
     log.debug('core not attached:', err.message)
+    await core.close().catch(() => {})
+    return null
+  }
+  if (!mayServe(socket, b4a.toString(core.discoveryKey, 'hex'))) {
     await core.close().catch(() => {})
     return null
   }

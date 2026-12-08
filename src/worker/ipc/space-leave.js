@@ -201,7 +201,6 @@ export async function tearDownSpace(spaceId, held, { announce, tracker = { phase
     await cleanupDownloadHistory(spaceId)
     await discardRowPartials(await clearPendingForSpace(spaceId), { live: overlay.engine?.activeDests() ?? [] })
     forgetListingMemo(spaceId)
-    forgetSpaceCatalogs(spaceId)
     try { await purgeOwnCatalog(spaceId, space) } catch (err) {
       log.warn('leave: own catalog purge failed:', errorMessage(err))
     }
@@ -218,6 +217,9 @@ export async function tearDownSpace(spaceId, held, { announce, tracker = { phase
     try { await forgetUnreferencedPeerCores(members) } catch (err) {
       log.warn('leave: peer-core gc failed:', errorMessage(err))
     }
+    // Last, after the purges: while a catalog of this space is still on disk it stays known as
+    // one, and nobody is in the space with us any more to be served it.
+    forgetSpaceCatalogs(spaceId)
     // One background compaction pass for everything purged above — never awaited, so the
     // leave completes as soon as the cores are tombstoned; the bytes come back shortly after.
     compactStore()

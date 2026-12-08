@@ -63,6 +63,13 @@ changes do not appear here.
   When reading it stopped, for example on a network drive that went away,
   the error was shown but the row stayed until Mirall was restarted.
 
+### Security
+
+- **A space's file lists are given only to its members.** Someone connected
+  to you through one space no longer receives the file lists of your other
+  spaces, and a removed member gets no file list of the space on any new
+  connection.
+
 ## v1.14.1
 
 ### 2026-12-03
