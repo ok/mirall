@@ -1,0 +1,138 @@
+import test from 'brittle'
+import crypto from 'crypto'
+import path from 'path'
+import { localTestnet } from '../helpers/testnet.js'
+import { launchPeer } from '../helpers/peer.js'
+import { mkTmpDir } from '../helpers/fixtures.js'
+import { scaled } from '../helpers/timing.js'
+
+// Owners act: the commands an owner has, what each refuses, and that every member's app settles on
+// the same roles. What an app then does about a removed member is member-removal.test.js.
+
+const flags = () => ({ identityKEK: crypto.randomBytes(32).toString('hex') })
+const idStore = (t) => path.join(mkTmpDir(t), 'app-storage')
+const roleOf = (roles, key) => roles?.members.find((m) => m.publicKey === key)?.role ?? null
+const entryOf = (roles, key) => roles?.members.find((m) => m.publicKey === key) ?? null
+const refused = async (t, promise, code, why) => {
+  try { await promise; t.fail(why + ' — was not refused') } catch (err) { t.is(err.code, code, why) }
+}
+
+async function joinApproved(approver, joiner, spaceId, inviteCode) {
+  const joinerKey = (await joiner.request('profile:get')).personKey
+  const seen = approver.waitFor('event:member-join-request', (m) => m.spaceId === spaceId && m.publicKey === joinerKey)
+  await joiner.request('space:join', { inviteCode })
+  await seen
+  const granted = joiner.waitFor('event:membership-granted', (m) => m.spaceId === spaceId, 120000)
+  await approver.request('space:approve-member', { spaceId, publicKey: joinerKey })
+  await granted
+  return joinerKey
+}
+
+async function trio(t) {
+  const bootstrap = await localTestnet(t)
+  const mk = (displayName) => launchPeer(t, { bootstrap, displayName, storage: idStore(t), downloads: mkTmpDir(t), flags: flags() })
+  const [A, B, C] = [await mk('Alice'), await mk('Bob'), await mk('Carol')]
+  const { spaceId } = await A.request('space:create', { name: 'Roles' })
+  const invite = await A.request('space:invite', { spaceId })
+  const aKey = (await A.request('profile:get')).personKey
+  const bKey = await joinApproved(A, B, spaceId, invite)
+  const cKey = await joinApproved(A, C, spaceId, invite)
+  const settled = (roles) => roles?.members.length === 3
+  for (const peer of [A, B, C]) await peer.until('space:member-roles', { spaceId }, settled, { ms: 60000 })
+  return { A, B, C, spaceId, aKey, bKey, cKey }
+}
+
+test('the creator is the owner, makes another, and every member settles on the same roles', { timeout: scaled(300000) }, async (t) => {
+  const { A, B, C, spaceId, aKey, bKey, cKey } = await trio(t)
+
+  const start = await A.request('space:member-roles', { spaceId })
+  t.ok(start.viewerIsOwner, 'the creator is an owner with no record saying so')
+  t.is(roleOf(start, bKey), 'member')
+  t.alike(start.leave, { block: 'last-owner' }, 'and is told it cannot leave yet')
+  t.alike(entryOf(start, aKey).roleChange, { block: 'last-owner' }, 'nor step down')
+  t.alike(entryOf(start, bKey).removal, null, 'a member can be removed')
+
+  const asMember = await B.request('space:member-roles', { spaceId })
+  t.absent(asMember.viewerIsOwner)
+  t.alike(entryOf(asMember, cKey).removal, { block: 'not-owner' })
+  await refused(t, B.request('space:remove-member', { spaceId, publicKey: cKey }), 'NOT_AN_OWNER', 'a member removes nobody')
+  await refused(t, B.request('space:set-member-role', { spaceId, publicKey: bKey, owner: true }), 'NOT_AN_OWNER', 'and does not make itself an owner')
+  await refused(t, A.request('space:leave', { spaceId }), 'LAST_OWNER', 'the last owner cannot leave a space with other members')
+  await refused(t, A.request('space:set-member-role', { spaceId, publicKey: aKey, owner: false }), 'LAST_OWNER', 'nor step down')
+
+  await A.request('space:set-member-role', { spaceId, publicKey: bKey, owner: true })
+  for (const peer of [A, B, C]) {
+    await peer.until('space:member-roles', { spaceId }, (r) => roleOf(r, bKey) === 'owner', { ms: 60000 })
+  }
+  t.pass('all three read Bob as an owner')
+
+  const asJunior = await B.request('space:member-roles', { spaceId })
+  t.ok(asJunior.viewerIsOwner)
+  t.alike(entryOf(asJunior, aKey).removal, { block: 'senior', by: aKey }, 'the creator is above every other owner')
+  await refused(t, B.request('space:remove-member', { spaceId, publicKey: aKey }), 'MEMBER_SENIOR', 'a junior owner does not remove a senior one')
+  await refused(t, B.request('space:set-member-role', { spaceId, publicKey: aKey, owner: false }), 'MEMBER_SENIOR', 'nor demote them')
+
+  const kinds = new Set((await A.request('audit:list', { limit: 50 })).entries.map((e) => e.kind))
+  t.ok(kinds.has('membership.owner_granted'), 'the grant is in the Activity Log')
+
+  // With a second owner the creator may go, and the space keeps an owner.
+  t.alike((await A.request('space:member-roles', { spaceId })).leave, null)
+  await A.request('space:leave', { spaceId })
+  await C.until('space:member-roles', { spaceId }, (r) => r?.members.length === 2 && roleOf(r, bKey) === 'owner', { ms: 60000 })
+  t.pass('after the creator left, Bob is still the owner Carol reads')
+})
+
+test('an owner takes the role back, steps down, and removes a member', { timeout: scaled(300000) }, async (t) => {
+  const { A, B, C, spaceId, aKey, bKey, cKey } = await trio(t)
+
+  await A.request('space:set-member-role', { spaceId, publicKey: bKey, owner: true })
+  await B.until('space:member-roles', { spaceId }, (r) => r?.viewerIsOwner, { ms: 60000 })
+  await B.request('space:set-member-role', { spaceId, publicKey: bKey, owner: false })
+  for (const peer of [A, C]) await peer.until('space:member-roles', { spaceId }, (r) => roleOf(r, bKey) === 'member', { ms: 60000 })
+  t.pass('Bob stepped down, and the others read it')
+
+  await A.request('space:set-member-role', { spaceId, publicKey: cKey, owner: true })
+  await C.until('space:member-roles', { spaceId }, (r) => r?.viewerIsOwner, { ms: 60000 })
+  await A.request('space:set-member-role', { spaceId, publicKey: cKey, owner: false })
+  await C.until('space:member-roles', { spaceId }, (r) => r && !r.viewerIsOwner, { ms: 60000 })
+  t.pass('the creator took Carol\'s role back')
+
+  await A.request('space:remove-member', { spaceId, publicKey: bKey })
+  for (const peer of [A, C]) {
+    await peer.until('space:member-roles', { spaceId }, (r) => r && !entryOf(r, bKey) && r.members.length === 2, { ms: 60000 })
+  }
+  t.pass('the creator and Carol no longer count Bob as a member')
+  await refused(t, A.request('space:remove-member', { spaceId, publicKey: 'f'.repeat(64) }), 'NOT_A_MEMBER', 'a key that is no member is not removed')
+  await refused(t, A.request('space:remove-member', { spaceId, publicKey: aKey }), 'INVALID_ARGUMENT', 'and an owner does not remove itself')
+
+  const kinds = new Set((await A.request('audit:list', { limit: 50 })).entries.map((e) => e.kind))
+  for (const kind of ['membership.owner_granted', 'membership.owner_withdrawn', 'membership.removed']) t.ok(kinds.has(kind), kind)
+  const own = new Set((await B.request('audit:list', { limit: 50 })).entries.map((e) => e.kind))
+  t.ok(own.has('membership.stepped_down'), 'membership.stepped_down')
+})
+
+test('a creator who comes back keeps what the members who stood in as owners did', { timeout: scaled(300000) }, async (t) => {
+  const bootstrap = await localTestnet(t)
+  const mk = (displayName, extra = {}) => launchPeer(t, { bootstrap, displayName, storage: idStore(t), downloads: mkTmpDir(t), flags: { ...flags(), ...extra } })
+  // The creator leaves as a release that predates owners would: as the last owner, with members in the space.
+  const [A, B, D] = [await mk('Alice', { testLegacyOwnerLeave: true }), await mk('Bob'), await mk('Dave')]
+  const { spaceId } = await A.request('space:create', { name: 'Handover' })
+  const aKey = (await A.request('profile:get')).personKey
+  const bKey = await joinApproved(A, B, spaceId, await A.request('space:invite', { spaceId }))
+  await A.request('space:leave', { spaceId })
+  await B.until('space:member-roles', { spaceId }, (r) => r?.viewerIsOwner && r.members.length === 1, { ms: 60000 })
+  t.pass('with the creator gone, Bob stands in as the owner')
+
+  const dKey = await joinApproved(B, D, spaceId, await B.request('space:invite', { spaceId }))
+  await B.until('space:member-roles', { spaceId }, (r) => r?.members.length === 2, { ms: 60000 })
+  await B.request('space:remove-member', { spaceId, publicKey: dKey })
+  await B.until('space:member-roles', { spaceId }, (r) => r?.members.length === 1, { ms: 60000 })
+  t.pass('and removes Dave')
+
+  await joinApproved(B, A, spaceId, await B.request('space:invite', { spaceId }))
+  const kept = (r) => r?.viewerIsOwner && roleOf(r, bKey) === 'owner' && roleOf(r, aKey) === 'owner' && !entryOf(r, dKey) && r.members.length === 2
+  await A.until('space:member-roles', { spaceId }, kept, { ms: 90000 })
+  t.pass('back, the creator reads Bob as an owner and Dave as removed')
+  await B.until('space:member-roles', { spaceId }, kept, { ms: 90000 })
+  t.pass('and so does Bob')
+})

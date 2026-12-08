@@ -170,13 +170,20 @@ function sweepBlocks(core, target, parallel, deadline) {
 // already-cached core (the member view follows it), so `length` reads synchronously;
 // close it anyway — corestore tracks a session per get() until it is closed.
 export async function peerBeeLength(profileKeyHex) {
+  return (await peerBeeCut(profileKeyHex)).length
+}
+
+// Where a peer's log stands as currently known locally: its length and the fork it is on. What an
+// owner's removal or demotion names as the place the peer's word stops counting.
+/** @param {string} profileKeyHex @returns {Promise<{ length: number, fork: number }>} */
+export async function peerBeeCut(profileKeyHex) {
   let bee
   try {
     bee = openProfileBee(b4a.from(profileKeyHex, 'hex'))
     await bee.ready()
-    return bee.core.length
+    return { length: bee.core.length, fork: bee.core.fork }
   } catch {
-    return 0
+    return { length: 0, fork: 0 }
   } finally {
     if (bee) await bee.close().catch(() => {})
   }

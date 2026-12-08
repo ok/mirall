@@ -5,7 +5,8 @@
 // A factory over three collaborators: `connectedPeers` is the shared peer registry
 // (swarm-registries.js), `log` the swarm's named logger, and `getIpc` reaches the pipe lazily —
 // the IPC handle is null until the worker wires it, so it is read at emit time, not captured.
-// `readApproval` and `isFoldApproved` default to the production readers and are test seams.
+// `readApproval`, `isFoldApproved` and `isRemovedMember` default to the production readers and are
+// test seams.
 import { getLocalPublicKeyHex, readPeerApproval, hasOwnApproval, readOwnInvite, readPeerInvite, readPeerInviteSnapshot, revokeInvite } from '../spaces/profile.js'
 import { getSpace } from '../spaces/space.js'
 import { recordJoinRequest } from '../spaces/join-requests.js'
@@ -13,7 +14,7 @@ import { pinCreatorKey, markCreatorDivergence, clearCreatorDivergence } from '..
 import { getAdmissionReadTimeoutMs } from '../core/runtime-config.js'
 import { reconcileAssertedRoot } from '../spaces/creator-root.js'
 import { snapshotCandidates } from '../spaces/invites.js'
-import { isLeft, openMemberView, closeMemberView, isApprovedJoiner, keepVouchOnJoining } from '../spaces/member-registry.js'
+import { isLeft, isRemoved, openMemberView, closeMemberView, isApprovedJoiner, keepVouchOnJoining } from '../spaces/member-registry.js'
 import { isParticipationId } from '../spaces/participation.js'
 import { someWithin } from '../core/concurrency.js'
 import { verifiedMembersOf, isVerifiedMemberOf } from '../spaces/membership/read.js'
@@ -22,6 +23,7 @@ const MAX_APPROVAL_READS_IN_FLIGHT = 8
 
 export function createAdmissionGates({
   connectedPeers, log, getIpc, readApproval = readPeerApproval, isFoldApproved = isApprovedJoiner,
+  isRemovedMember = isRemoved,
 }) {
   // A v2 peer is admitted if we already hold them as a member, or any member we know has an
   // authored `approved/<S>/<joiner>` record for them (an approval by one member propagates
@@ -29,6 +31,8 @@ export function createAdmissionGates({
   // records the fold has not seen yet are read from the other members' bees, all under one
   // admission budget, the first approval winning.
   async function isApprovedByPeers(space, joinerKey) {
+    // An owner's removal outranks every vouch, our own included, until an owner lifts it.
+    if (isRemovedMember(space.spaceId, joinerKey)) return false
     // Our OWN approval counts: the fold may not yet hold the joiner's (not-yet-replicated) record,
     // and without this the owner could not admit a peer it approved itself.
     if (await hasOwnApproval(space.spaceId, joinerKey)) return true
@@ -51,7 +55,7 @@ export function createAdmissionGates({
 
   async function isApprovedMember(spaceId, joinerKey) {
     const space = await getSpace(spaceId)
-    if (!space) return false
+    if (!space || isRemovedMember(spaceId, joinerKey)) return false
     if (isVerifiedMemberOf(space, joinerKey)) return true
     return await isApprovedByPeers(space, joinerKey)
   }
@@ -132,11 +136,16 @@ export function createAdmissionGates({
   // member), but we raise no approve banner, since under replication lag that would let a co-member
   // "re-approve" a peer who already joined. (Genuine joiners come through onJoinRequest, which
   // still does.) `onDeferred` runs for that recorded case, so the caller can park the socket for the
-  // readmit that follows once the fold vouches for the peer.
-  async function admitMember(spaceId, space, msg, { onDeferred = null } = {}) {
+  // readmit that follows once the fold vouches for the peer. A peer an owner removed is refused
+  // before anything else and nothing is recorded for it; `onRemoved` runs so the caller can tell it.
+  async function admitMember(spaceId, space, msg, { onDeferred = null, onRemoved = null } = {}) {
     // A peer we just saw leave: ignore lingering handshakes (the connection often outlives the leave
     // frame during teardown). Cleared when they send a fresh join request.
     if (isLeft(spaceId, msg.profileKey)) return false
+    if (isRemovedMember(spaceId, msg.profileKey)) {
+      onRemoved?.()
+      return false
+    }
     const known = isVerifiedMemberOf(space, msg.profileKey)
     if (!known && !(await isApprovedByPeers(space, msg.profileKey))) {
       recordJoinRequest(spaceId, msg.profileKey, msg.displayName, null, msg.driveKey || null)

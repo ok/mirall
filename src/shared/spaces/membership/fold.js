@@ -25,13 +25,14 @@
 //
 // REMOVAL is an owner's statement about someone else, settled by seniority in roles.js. A removed
 // peer is not a member whoever vouches for them, and their own records count only up to the removal's
-// cut. A peer whose bee hasn't replicated yet is simply absent from `records` — it (and anyone only
+// cut. Only an owner's readmission that names the removal brings them back (roles.js), and an
+// approval of a removed peer counts for nothing until then. A peer whose bee hasn't replicated yet is simply absent from `records` — it (and anyone only
 // it approved) stays out until it arrives, then the next fold self-heals.
 //
 
 import { UNKNOWN_DISPLAY_NAME } from '../../contract/limits.js'
 import { isPersonKey } from '../../contract/principals.js'
-import { foldRoles, forkMatches, sameJoining, validCut } from './roles.js'
+import { foldRoles, forkMatches, inGap, sameJoining, validCut } from './roles.js'
 
 /**
  * Members plus the authorization tree behind them. Callers that only need the roster take
@@ -48,7 +49,9 @@ import { foldRoles, forkMatches, sameJoining, validCut } from './roles.js'
  *   `vouchedJoinings` holds, per vouched peer, the joinings its standing vouches name (null for a
  *   vouch that names none), so a caller can tell a peer vouched for another joining from one
  *   vouched for this one before that peer's own record is readable.
- * @returns {{ members: Set<string>, authorized: Set<string>, approved: Set<string>, vouchedJoinings: Map<string, Set<string | null>>, owners: Set<string>, removed: Set<string>, cuts: Map<string, { all?: import('./roles.js').Cut, owner?: import('./roles.js').Cut }>, authors: Set<string> }}
+ *   `removals` names, per removed peer, who removed them and every removal a readmission must lift;
+ *   `lifted` the removals a readmission did lift, per peer.
+ * @returns {{ members: Set<string>, authorized: Set<string>, approved: Set<string>, vouchedJoinings: Map<string, Set<string | null>>, owners: Set<string>, removed: Set<string>, removals: Map<string, { by: string, standing: { by: string, seq: number | null }[] }>, roleBy: Map<string, string>, cuts: Map<string, { all?: import('./roles.js').Cut, owner?: import('./roles.js').Cut }>, authors: Set<string> }}
  */
 export function foldMembership(records, creatorKey) {
   const norm = new Map()
@@ -57,16 +60,25 @@ export function foldMembership(records, creatorKey) {
   let { roles, tree, members, owners } = settle(norm, creatorKey, null)
   // A space without an owner: every member stands in, and what they say as owners is folded.
   if (!owners.size && norm.has(creatorKey)) {
-    ({ roles, tree, members, owners } = settle(norm, creatorKey, distances(norm, creatorKey, members, roles.removed)))
+    ({ roles, tree, members, owners } = settle(norm, creatorKey, distances(norm, creatorKey, members, roles)))
   }
   const { authorized, approved, vouchedJoinings } = tree
 
-  return { members, authorized, approved, vouchedJoinings, owners, removed: new Set(roles.removed.keys()), cuts: roles.cuts, authors: roles.authors }
+  const removals = new Map()
+  for (const [key, { by, standing }] of roles.removed) removals.set(key, { by, standing: standing.map((s) => ({ by: s.by, seq: s.seq })) })
+  // The removals a standing readmission lifted, per member: what a member who came back is no
+  // longer bound by, whoever tells them of it.
+  const lifted = new Map()
+  for (const key of roles.lifts.keys()) {
+    const [target, by, seq] = key.split('/')
+    lifted.set(target, [...(lifted.get(target) || []), { by, seq: Number(seq) }])
+  }
+  return { members, authorized, approved, vouchedJoinings, owners, removed: new Set(roles.removed.keys()), removals, lifted, roleBy: roles.roleBy, cuts: roles.cuts, authors: roles.authors }
 }
 
 function settle(norm, creatorKey, standIns) {
   const roles = foldRoles(norm, creatorKey, standIns)
-  const tree = reach(norm, creatorKey, roles.removed)
+  const tree = reach(norm, creatorKey, roles)
   const members = new Set()
   for (const k of tree.admitted) if (norm.get(k)?.active && !roles.removed.has(k)) members.add(k)
   const owners = new Set()
@@ -76,7 +88,7 @@ function settle(norm, creatorKey, standIns) {
 
 // Each member's distance from the creator along the vouches that admit it: the shortest, so the
 // order the records arrived in does not matter.
-function distances(norm, creatorKey, members, removed) {
+function distances(norm, creatorKey, members, { removed, gaps }) {
   const dist = new Map()
   const seen = new Set([creatorKey])
   for (let depth = 1, frontier = [creatorKey]; frontier.length; depth++) {
@@ -84,7 +96,7 @@ function distances(norm, creatorKey, members, removed) {
     for (const key of frontier) {
       const rec = norm.get(key)
       if (!rec) continue
-      const standing = { admitted: true, cut: removed.get(key)?.cut ?? null }
+      const standing = { admitted: true, cut: removed.get(key)?.cut ?? null, gaps: gaps.get(key) }
       for (const j of rec.approvals) {
         if (seen.has(j) || !vouchStands(rec, j, standing)) continue
         if (!sameJoining(rec.approvalJoinings?.get(j), norm.get(j)?.joining)) continue
@@ -102,8 +114,10 @@ function distances(norm, creatorKey, members, removed) {
 // creatorKey unconditionally so the root anchors the tree even when its own record has not
 // replicated — it then contributes no edges, leaving the tree at {creator}. `admitted` is the part
 // reached by a vouch for the joining the peer is in; a peer first reached otherwise is walked again
-// once admitted, since only then do the vouches it wrote after its member record count.
-function reach(norm, creatorKey, removed) {
+// once admitted, since only then do the vouches it wrote after its member record count. A removed
+// peer is still walked, for what it vouched for before its cut, but is not `approved`: no vouch
+// lets it back in.
+function reach(norm, creatorKey, { removed, gaps }) {
   const authorized = new Set()
   const admitted = new Set()
   const approved = new Set()
@@ -114,13 +128,15 @@ function reach(norm, creatorKey, removed) {
     const key = pending.pop()
     const rec = norm.get(key)
     if (!rec) continue
-    const standing = { admitted: admitted.has(key), cut: removed.get(key)?.cut ?? null }
+    const standing = { admitted: admitted.has(key), cut: removed.get(key)?.cut ?? null, gaps: gaps.get(key) }
     for (const j of rec.approvals) {
       if (!vouchStands(rec, j, standing)) continue
-      approved.add(j)
       const named = rec.approvalJoinings?.get(j) ?? null
-      if (!vouchedJoinings.has(j)) vouchedJoinings.set(j, new Set())
-      vouchedJoinings.get(j).add(named)
+      if (!removed.has(j)) {
+        approved.add(j)
+        if (!vouchedJoinings.has(j)) vouchedJoinings.set(j, new Set())
+        vouchedJoinings.get(j).add(named)
+      }
       const admits = !admitted.has(j) && sameJoining(named, norm.get(j)?.joining)
       if (authorized.has(j) && !admits) continue
       authorized.add(j)
@@ -142,6 +158,7 @@ function normalizeRecord(rec) {
     fork: typeof rec?.fork === 'number' ? rec.fork : null,
     roles: statements(rec?.roles, roleStatement),
     removals: statements(rec?.removals, removalStatement),
+    readmissions: statements(rec?.readmissions, readmissionStatement),
   }
 }
 
@@ -168,19 +185,30 @@ function removalStatement(raw) {
   return cut ? { seq: seqOf(raw), cut } : null
 }
 
+// A readmission that names no removal, or no place to resume from, lifts nothing.
+const MAX_LIFTS = 16
+
+function readmissionStatement(raw) {
+  const resume = validCut(raw?.resume)
+  if (!resume || !Array.isArray(raw.lifts)) return null
+  const lifts = raw.lifts.slice(0, MAX_LIFTS).filter((l) => isPersonKey(l?.by) && Number.isInteger(l.seq)).map((l) => ({ by: l.by, seq: l.seq }))
+  return lifts.length ? { seq: seqOf(raw), lifts, resume } : null
+}
+
 // The approvals in one peer's record that count as vouches in the fold, for a peer that is admitted
 // and not removed.
 export function standingApprovals(rec) {
   const norm = normalizeRecord(rec)
-  return [...norm.approvals].filter((j) => vouchStands(norm, j, { admitted: true, cut: null }))
+  return [...norm.approvals].filter((j) => vouchStands(norm, j, { admitted: true, cut: null, gaps: null }))
 }
 
 // A vouch stands when the log shows it was authored while its author stood: before the cut of the
 // author's removal, and, for an author who departed or is in a joining nobody vouched for, before
-// their member record.
-function vouchStands(rec, joiner, { admitted, cut }) {
+// their member record. A readmitted author's vouch from while they were out never stands.
+function vouchStands(rec, joiner, { admitted, cut, gaps }) {
   const seq = rec.approvalSeqs?.get(joiner)
   if (cut && (!forkMatches(rec, cut) || (seq !== undefined && seq >= cut.length))) return false
+  if (gaps && (!gaps.every((gap) => forkMatches(rec, gap.resume)) || (seq !== undefined && inGap(gaps, seq)))) return false
   if ((rec.active && admitted) || rec.memberSeq === null || !rec.approvalSeqs) return true
   return seq === undefined || seq < rec.memberSeq
 }

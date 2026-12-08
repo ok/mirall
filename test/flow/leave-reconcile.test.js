@@ -5,7 +5,8 @@ import { scaled } from '../helpers/timing.js'
 
 test('when A leaves a shared space, B prunes A from membership', { timeout: scaled(90000) }, async (t) => {
   const bootstrap = await localTestnet(t)
-  const A = await launchPeer(t, { bootstrap, displayName: 'Alice' })
+  // The creator leaves with members still in the space, as a release that predates owners lets it.
+  const A = await launchPeer(t, { bootstrap, displayName: 'Alice', flags: { testLegacyOwnerLeave: true } })
   const B = await launchPeer(t, { bootstrap, displayName: 'Bob' })
   const spaceId = await connectInSpace(t, A, B)
   const aKey = (await A.request('profile:get')).personKey

@@ -35,9 +35,11 @@ test('recurring folder-sync churn is deliberately absent', (t) => {
   t.ok(isKnownKind('share.mounted'), 'the deliberate act of mounting carries the file totals instead')
 })
 
-test('there is no member-removal kind — the app has no eject capability', (t) => {
-  t.absent(isKnownKind('member.removed'))
-  t.ok(isKnownKind('membership.approval_revoked'), 'withdrawing our own vouch is what actually happens')
+test('a removal is told apart by who made it, and never mistaken for a withdrawn vouch', (t) => {
+  t.is(tierOf('membership.removed'), 'A', 'our own removal of a member is our own act')
+  t.is(tierOf('member.removed'), 'C', 'another owner\'s removal is read from that owner\'s record')
+  t.is(tierOf('space.removed_from'), 'B', 'our own removal may be all a member tells us')
+  t.ok(isKnownKind('membership.approval_revoked'), 'withdrawing our own vouch after a leave is its own kind')
   t.is(tierOf('membership.approval_revoked'), 'C', 'it is learned through replication, not a live frame')
 })
 
@@ -91,6 +93,7 @@ test('a settling verdict and a canary result are deliberately not kinds', (t) =>
 // Every kind takes a side, so a new kind cannot reorder the spaces list without a decision.
 const NOT_SPACE_ACTIVITY = [
   'space.left',
+  'space.removed_from',
   'invite.minted',
   'transfer.failed',
   'file.share_failed',

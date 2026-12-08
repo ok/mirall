@@ -108,6 +108,35 @@ test('the walk over real profiles drops a removed member and what they vouched f
   t.absent(considered.has(late.key), 'the one vouched for after it is never fetched')
 })
 
+test('the walk over real profiles brings a readmitted member back, and counts who applies removals', async (t) => {
+  await freshPeer(t)
+  const S = 'space-readmission-walk'
+  const me = getLocalPublicKeyHex()
+  await markOwnMembership(S)
+
+  const B = await memberPeer(t, S)
+  const during = await memberPeer(t, S)
+  await markApproval(S, B.key)
+  const length = B.bee.core.length
+  await getProfileBee().put('removed/' + S + '/' + B.key, { cut: { length, fork: 0 }, ts: 3 })
+  const removalSeq = (await getProfileBee().get('removed/' + S + '/' + B.key)).seq
+  await B.bee.put('approved/' + S + '/' + during.key, { ts: 2 })
+  await B.bee.put('caps/roles-v1', true)
+  t.ok(await vouchArrived(B, S, during.key), 'the removed member’s log replicated')
+  const walk = () => deriveMemberSet({ creatorKey: me, selfKey: me, readRecord: (key, cuts) => readMembershipRecord(key, S, { cuts }) })
+
+  const out = await walk()
+  t.alike(sorted(out.removed), [B.key])
+  t.alike(out.removals.get(B.key), { by: me, standing: [{ by: me, seq: removalSeq }] }, 'the walk names the removal to lift')
+  t.absent(out.approved.has(B.key))
+
+  await getProfileBee().put('readmitted/' + S + '/' + B.key, { lifts: [{ by: me, seq: removalSeq }], resume: { length: B.bee.core.length, fork: 0 }, ts: 4 })
+  const back = await walk()
+  t.alike(sorted(back.removed), [])
+  t.alike(sorted(back.members), [B.key, me].sort(), 'back, without the peer vouched for while removed')
+  t.ok(back.enforcing.has(B.key), 'B published the capability, so it counts as applying removals')
+})
+
 test('the walk over real profiles makes every member an owner once the creator has left', async (t) => {
   await freshPeer(t)
   const S = 'space-ownerless-walk'

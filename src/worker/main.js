@@ -15,6 +15,7 @@ import path from 'bare-path'
 import { createIPC } from '../shared/core/ipc.js'
 import { createHealthMonitor } from '../shared/core/health.js'
 import { registerSpaceLeave } from './ipc/space-leave.js'
+import { registerSpaceRemoved } from './ipc/space-removed.js'
 import { registerWorkerProcess } from './ipc/worker-process.js'
 import { registerAudit } from './ipc/audit.js'
 import { registerFileCheck } from './ipc/file-check.js'
@@ -399,7 +400,8 @@ function goLive(opened) {
 
   registerBackup(ipc, { backup: opened.backup, paused: opened.backupPaused, openRecovery })
 
-  registerSpaceLeave(ipc, { log, mounts, overlayBackend, discardPendingSpace, dropSpaceDownloadRoot })
+  const { tearDownRemovedSpace } = registerSpaceLeave(ipc, { log, mounts, overlayBackend, discardPendingSpace, dropSpaceDownloadRoot })
+  registerSpaceRemoved(ipc, { log, tearDownRemovedSpace })
 
   // === IPC: presence, file & transfer handlers ===
 

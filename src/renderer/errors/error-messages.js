@@ -60,6 +60,9 @@ export const ERROR_I18N_KEY_BY_CODE = {
   INVITE_EXPIRED: 'inviteExpired',
   LEAVE_IN_PROGRESS: 'leaveInProgress',
   NOT_A_MEMBER: 'notAMember',
+  NOT_AN_OWNER: 'notAnOwner',
+  LAST_OWNER: 'lastOwner',
+  MEMBER_SENIOR: 'memberSenior',
   EOWNERSHIP: 'notApprovedForSpace',
   CREATOR_DIVERGENCE_UNRESOLVED: 'approveBlockedDivergence',
   // The renderer's own channel failures. Without copy of their own they render the generic

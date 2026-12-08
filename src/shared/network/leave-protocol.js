@@ -128,7 +128,7 @@ function disconnectLeaver(profileKey, spaceId, frameSocket) {
   const peer = connectedPeers.get(profileKey)
   if (!peer || !detachPeerFromSpace(peer, spaceId)) return []
   connectedPeers.delete(profileKey)
-  const sockets = [...new Set([peer.socket, frameSocket])]
+  const sockets = [...new Set([peer.socket, frameSocket])].filter(Boolean)
   for (const s of sockets) forgetPeerOnSocket(s, profileKey)
   // The socket's close handler may run long after this, so the bound signer key has to be dropped
   // here or it outlives every index that says the peer is reachable.
@@ -255,6 +255,17 @@ async function applyLeave(socket, space, msg, { spaceId, alreadyLeft }) {
   await captured
   for (const s of unadmitted) closeIfUnadmitted(s)
   return true
+}
+
+// An owner removed this peer: it goes offline in the space at once and loses every socket that
+// carried nothing else, whether or not it is still connected elsewhere with us. The roster and the
+// serve grants are the member registry's to drop; this is the connection half.
+export function dropRemovedPeer(spaceId, profileKey) {
+  presence.clear(profileKey, spaceId)
+  memberWaits.forget({ spaceId, ownerKey: profileKey })
+  clearWaitingFor(profileKey, spaceId)
+  peerLeft(profileKey, spaceId)
+  for (const s of disconnectLeaver(profileKey, spaceId, null)) closeIfUnadmitted(s)
 }
 
 function announceLeft(spaceId, profileKey, leftSnapshot) {

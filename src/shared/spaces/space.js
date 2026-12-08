@@ -1,11 +1,15 @@
 // The `spaces-meta` bee: this peer's record of every space it belongs to, and the serialized
-// writers that mutate one. Five key namespaces live in the bee, `left/`, `leaveapplied/` and
-// `pendingleave/` written by leave-records.js and `recipient/` by transfer/file-recipients.js:
+// writers that mutate one. Seven key namespaces live in the bee, `left/`, `leaveapplied/`,
+// `removalapplied/` and `pendingleave/` written by leave-records.js, `removednotice/` by
+// removed-notice.js and `recipient/` by transfer/file-recipients.js:
 //   space/<spaceId>            the space record (below)
 //   left/<spaceId>/<memberKey> a leave tombstone: { leaveTs }
 //   leaveapplied/<spaceId>/<memberKey>
 //                              the stamp of the last leave applied for a member: { ts }
+//   removalapplied/<spaceId>/<memberKey>
+//                              when an owner's removal of a member was first applied here: { ts }
 //   pendingleave/<spaceId>     an interrupted leave boot must finish: { topic, ts, members }
+//   removednotice/<spaceId>    a space an owner removed us from, until it was seen: { name, removedBy, at }
 //   recipient/<spaceId>/<shareId>/<memberKey>/<relPath>
 //                              a member holding a verified copy of our file: { contentHash, ts }
 //
@@ -18,7 +22,8 @@
 // an invite and marked `creatorUnverified` until onGrant pins it), `inviteId` and `inviteOwner`
 // (the inviter it names, a hint the grant check reads) from the invite we joined through, `leaving`
 // while a leave runs, `left`/`joined`/`updated` as timestamps,
-// `favorite` as a user choice, and `creatorDivergence`, `creatorMigrated` and
+// `favorite` as a user choice, `readmittedOver` (the removals of us a readmission lifted, from the
+// grant that let us back in), and `creatorDivergence`, `creatorMigrated` and
 // `legacyWarning` as diagnoses a later pass records. A member entry flagged `unverified` is display
 // only (member-standing.js).
 import { createLocalBee, storeEpoch, deriveSpaceContentKey } from '../core/store.js'
@@ -110,7 +115,7 @@ export async function listSpaces() {
 
 /**
  * The stored record: the wire shape plus the fields only the worker keeps.
- * @typedef {SpaceRecord & { creatorKey?: string, creatorUnverified?: boolean, creatorDivergence?: boolean, leaving?: boolean, inviteOwner?: string, membershipRefresh?: boolean }} StoredSpace
+ * @typedef {SpaceRecord & { creatorKey?: string, creatorUnverified?: boolean, creatorDivergence?: boolean, leaving?: boolean, inviteOwner?: string, membershipRefresh?: boolean, keepStandIns?: boolean, readmittedOver?: { by: string, seq: number }[] }} StoredSpace
  */
 
 /** @param {string} spaceId @returns {Promise<StoredSpace | null>} */

@@ -84,6 +84,29 @@ async function clearLeaveRows(range, what) {
 async function clearAllLeftTombstones(spaceId) {
   await clearLeaveRows(leftRange(spaceId), 'a leave tombstone')
   await clearLeaveRows(appliedRange(spaceId), 'an applied-leave stamp')
+  await clearLeaveRows(appliedRemovalRange(spaceId), 'an applied-removal stamp')
+}
+
+// ── applied removals ────────────────────────────────────────────────────────────
+// When this device first acted on an owner's removal of a member. A request to come back counts
+// only when it was heard after that, and a restart must not move the stamp past such a request.
+const APPLIED_REMOVAL_PREFIX = 'removalapplied/'
+const appliedRemovalRange = (spaceId) => prefixRange(APPLIED_REMOVAL_PREFIX + spaceId + '/')
+
+export async function persistAppliedRemoval(spaceId, key, ts) {
+  await spacesMeta().put(APPLIED_REMOVAL_PREFIX + spaceId + '/' + key, { ts: sanitizeLeaveTs(ts) })
+}
+
+export async function clearAppliedRemoval(spaceId, key) {
+  await spacesMeta().del(APPLIED_REMOVAL_PREFIX + spaceId + '/' + key)
+}
+
+export async function loadAppliedRemovals(spaceId) {
+  const out = new Map()
+  for await (const entry of spacesMeta().createReadStream(appliedRemovalRange(spaceId))) {
+    out.set(entry.key.slice((APPLIED_REMOVAL_PREFIX + spaceId + '/').length), sanitizeLeaveTs(entry.value?.ts))
+  }
+  return out
 }
 
 // A leave broadcast that provably reached no member (nobody connected, or no ack)

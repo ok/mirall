@@ -290,6 +290,10 @@ export function isLegacyTopicWireForced() {
   return read('testLegacyTopicWire') === true
 }
 
+export function isLegacyOwnerLeaveForced() {
+  return read('testLegacyOwnerLeave') === true
+}
+
 export function areFileWatchersOff() {
   return read('testFileWatchersOff') === true
 }

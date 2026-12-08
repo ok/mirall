@@ -14,7 +14,8 @@ import { scaled } from '../helpers/timing.js'
 // completion re-writing a purged row, an orphaned partial-as-final, or a hung leave.
 const kekHex = () => crypto.randomBytes(32).toString('hex')
 const idStore = (t) => path.join(mkTmpDir(t), 'app-storage')
-const v2flags = () => ({ identityKEK: kekHex() })
+// The creator leaves with members still in the space, as a release that predates owners lets it.
+const v2flags = () => ({ identityKEK: kekHex(), testLegacyOwnerLeave: true })
 const sleep = (ms) => new Promise((r) => setTimeout(r, scaled(ms)))
 
 async function startAndFlow(peer, spaceId, name, ownerKey) {

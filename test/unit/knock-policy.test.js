@@ -103,3 +103,19 @@ test('REGRESSION (MIR-48: a deny from anyone discarded our pending request)', (t
   t.is(denierVerdict({ denierKey: X, inviteOwner: O, creatorKey: C, enforce: false }), 'accept-unvetted', 'until then a co-member the joiner cannot vet is honoured')
   t.is(denierVerdict({ denierKey: null, inviteOwner: O, creatorKey: C, enforce: false }), 'accept-unvetted', 'and so is an older member naming nobody')
 })
+
+test('no standing record lets a removed peer back in', (t) => {
+  t.is(knockSettledByRecords(records({ isRemoved: true, isMember: true })), null, 'not a roster entry the removal has yet to drop')
+  t.is(knockSettledByRecords(records({ isRemoved: true, isApproved: true })), null, 'not a vouch from before the removal')
+  t.is(knockSettledByRecords(records({ isRemoved: true, selfPending: true })), 'ignore', 'and a pending device still answers nobody')
+})
+
+test('a removed peer comes back only by an owner\'s answer', (t) => {
+  t.is(knockInviteVerdict(invite({ isRemoved: true, inviteVerdict: 'auto', hasInviteRecord: true, selfIsOwner: true })), 'review',
+    'a link that admits by itself does not admit them')
+  t.is(knockInviteVerdict(invite({ isRemoved: true, selfIsOwner: true })), 'review', 'an owner is asked')
+  t.is(knockInviteVerdict(invite({ isRemoved: true, selfIsOwner: false })), 'carry', 'everyone else passes the request on unseen')
+  t.is(knockInviteVerdict(invite({ isRemoved: true, inviteVerdict: 'auto', hasInviteRecord: true })), 'carry')
+  t.is(knockInviteVerdict(invite({ isRemoved: true, inviteVerdict: 'expired', selfIsOwner: true })), 'deny-expired', 'an expired link is refused as for anyone')
+  t.is(knockInviteVerdict(invite({ isRemoved: true, isDenied: true })), 'deny-replay', 'an owner\'s no is repeated by any member')
+})

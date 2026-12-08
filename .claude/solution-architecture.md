@@ -871,9 +871,10 @@ no per-peer serve hook, and the profile bee spans every space anyway.
 | `presence` | `profileKey, topicRef, offline?` |
 | `membership:cancel` / `membership:cancel-ack` | `topicRef, joinerKey, profileKey`, binding / `topicRef, joinerKey, applied` |
 | `membership:deny` | `topicRef, profileKey`, binding |
+| `membership:removed` | `topicRef, profileKey`, binding, `by` (the remover), `removals` (`by, seq` of each that stands). To a peer an owner removed, from whoever refuses it |
 | `space-ref` | `topicRef`. Sent instead of an identity frame to a socket that has not named the space, with topic refs enforced |
 
-`membership:grant/deny/cancel` go to `handleMembershipControl` (`src/worker/ipc/membership.js`) with
+`membership:grant/deny/cancel/removed` go to `handleMembershipControl` (`src/worker/ipc/membership.js`) with
 the space already resolved. The swarm answers `membership:cancel-ack` itself.
 
 **Naming a space.** No frame carries a space's topic by default. A frame that names a space carries
@@ -1332,11 +1333,59 @@ rules:
   approvals and then by key: by key alone, any member could approve an account with a low key that
   outranks everyone, while by distance a newcomer is junior to whoever let them in.
 
+- **Coming back is an owner's record too:** `readmitted/<S>/<member>` names each removal it lifts,
+  by its author and its place in that author's log, and the place in the member's own log from
+  which their word counts again. Any owner may lift any removal, so nobody is locked out while the
+  remover is away; a removal written afterwards is another removal. What the member wrote between
+  the cut and the resume place never counts, because letting someone back in must not also approve
+  whoever they vouched for while they were out. If two owners removed the member, both removals
+  have to be named. Tying each membership record to the space key in force would make the resume
+  place unnecessary; that belongs to key rotation.
+- **Handing a space on is a person's decision:** the last owner cannot step down, be removed, or
+  leave while the space has other members (`membership/owner-actions.js`, which answers before a
+  command what the fold would make of its statement afterwards, so the member list and the worker
+  refuse the same things). The stand-in rule above is only the net for what an app cannot prevent:
+  a space whose creator already left, a creator leaving on a release that predates owners, two
+  owners leaving at once.
+- **A creator who comes back outranks the stand-ins,** so nothing they did would count any more.
+  The creator's app therefore repeats it in the creator's name on its first settled fold after
+  rejoining: an owner grant for each stand-in, and each of their removals with its original cut
+  (`keepStandIns`). The removals are repeated, not left to the grants, because grants put the
+  stand-ins in key order, where one of them may now outrank the owner who removed them.
+
 The price of a clock-free cut is that a vouch the removed member wrote just before the removal,
 which the remover had not seen, falls past it; the person vouched for needs a fresh approval. A
-member's vouch never brings a removed member back. Ordering by time stamps was ruled out because
+member's vouch never brings a removed member back, and a removed member is not counted as approved. Ordering by time stamps was ruled out because
 two devices' clocks decide differently; a log held by the creator, because it works only while the
 creator is online.
+
+**A removal applied** (`applyRemovals` in `src/shared/spaces/member-registry.js`). On every other
+member's app the removed peer leaves the roster even while connected, loses its serve grants and
+its sockets, and is refused at the handshake, the serve gate and the knock (`isRemoved`), whoever
+vouches for it. The roster and the connection are put right on every fold, because a peer can slip
+in between a restart and the view's first fold; the applied stamp is durable for the same window.
+- **Our own vouch is left standing.** The fold counts no approval of a removed peer, so revoking
+  adds nothing on an app that applies removals, and it could not be undone: a removal that a more
+  senior owner's statement later overrides would leave the member out for good, and the member's
+  own vouchees stranded. The cost is that a member on an older release, who reads our vouch and no
+  removal, keeps the peer; the removal dialog says so.
+- **The removed peer is told** (`membership:removed`, naming the remover and each removal that
+  stands), by whoever refuses it. Refused everywhere, it can read the owner's record nowhere. Its
+  app believes this from a peer it holds as a member, as it believes a denial, unless its own
+  records speak against it (`membership/removal-notice.js`): the remover is someone it knows to be
+  removed, or an owner it outranks. A member that lies can therefore put one person's app out of a
+  space; it cannot touch anyone else's view.
+- **Its own app takes the space off the device as a leave does** but writes no departure and sends
+  no leave: the members already hold it as gone, and "left" would be the wrong word in their logs.
+  What remains is a local notice (`removednotice/` in `spaces-meta`) until the person has seen it.
+- **Only owners see a removed peer's request to come back.** Everyone else keeps the receipt
+  unseen, so an owner who is offline still hears of it, and neither a link that admits by itself
+  nor a member's approval lets the peer in. A receipt counts only if it is newer than the moment
+  the removal was applied here; older ones are from the first joining.
+- **The grant that lets someone back in names the removals it lifted,** and their app keeps them
+  (`readmittedOver`). Members read the readmission at different times, and one that is behind still
+  says "removed" when the returning peer reaches it; without the list that word would put the peer
+  out again. A removal written later is not on the list and counts.
 
 **Local tombstone.** A leaver's `del` may not replicate before it disconnects, and the fold would
 re-add it. Peers we saw leave go into `lefts` (`src/shared/spaces/member-registry.js`, persisted in

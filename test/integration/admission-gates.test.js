@@ -241,6 +241,28 @@ test('a verified member on the same roster still vouches and is served', async (
   t.alike(reader.calls, [M], 'read from its bee')
 })
 
+test('a member an owner removed is refused at every gate, whoever vouches for them', async (t) => {
+  await freshPeer(t)
+  withConfig(t, { peerReadTimeoutMs: 300, admissionReadTimeoutMs: 1000 })
+  const R = hex()
+  // Still on the roster: the removal is applied a fold later than the gate may be asked.
+  const space = await seededSpace({ publicKey: R, displayName: 'Rae', avatar: null })
+  const reader = recordingReader({ approves: () => true, ms: 5 })
+  const told = []
+  const g = gates({
+    readApproval: reader.read,
+    isFoldApproved: () => true,
+    isRemovedMember: (spaceId, key) => spaceId === space.spaceId && key === R,
+  })
+
+  t.absent(await g.isApprovedMember(space.spaceId, R), 'not served')
+  t.absent(await g.isApprovedByPeers(space, R), 'no vouch counts')
+  t.absent(await g.admitMember(space.spaceId, space, { profileKey: R, displayName: 'Rae' }, { onRemoved: () => told.push(R) }), 'not admitted')
+  t.alike(told, [R], 'and the caller is told, so it can say so to the peer')
+  t.is(reader.calls.length, 0, 'no member bee was read for them')
+  t.ok(await g.isApprovedByPeers(space, hex()), 'someone else is judged as before')
+})
+
 async function inviteFromPeer(t, entryFor) {
   await freshPeer(t)
   withConfig(t, { peerReadTimeoutMs: 3000 })

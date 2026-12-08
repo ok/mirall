@@ -14,8 +14,11 @@ import { stopOwnedFolder } from '../../shared/folders/owned-folders.js'
 import { stopPublishingForSpace } from '../../shared/folders/publish-service.js'
 import { purgeOwnCatalog } from '../../shared/shares/own-catalog.js'
 import { readOwnShares, tombstoneShare } from '../../shared/shares/shares.js'
-import { closeMemberView } from '../../shared/spaces/member-registry.js'
-import { clearOwnMembership, getLocalPublicKeyHex } from '../../shared/spaces/profile.js'
+import { closeMemberView, roleStanding } from '../../shared/spaces/member-registry.js'
+import { leaveBlock } from '../../shared/spaces/membership/owner-actions.js'
+import { isLegacyOwnerLeaveForced } from '../../shared/core/runtime-config.js'
+import { CODES } from '../../shared/contract/errors.js'
+import { clearOwnMembership, getLocalPublicKeyHex, requireLocalPublicKeyHex } from '../../shared/spaces/profile.js'
 import { getSpace } from '../../shared/spaces/space.js'
 import { forgetSpaceRecord, markSpaceLeavingDurable, persistPendingLeave, purgeSpace } from '../../shared/spaces/leave-records.js'
 import { runLeaveTeardown } from '../../shared/spaces/membership/leave-state.js'
@@ -30,7 +33,7 @@ import { forgetListingMemo } from '../../shared/transfer/listing-memo.js'
 import { disconnectPeersFromSpace, leaveSpaceTopic } from '../../shared/network/space-topics.js'
 import { awaitLeaveAcks, hasPendingCancel, hasPendingLeave, isSpaceLeaving, joinPendingCancelTopic, joinPendingLeaveTopic, markSpaceLeaving, registerPendingCancel, registerPendingLeave, sendLeaveFrameToConnectedPeers, sendPendingCancelToConnected, takeLeaveAckedKeys, unmarkSpaceLeaving } from '../../shared/network/leave-protocol.js'
 import { compactStore } from '../../shared/storage/compaction.js'
-import { errorMessage } from '../../shared/core/errors.js'
+import { AppError, errorMessage } from '../../shared/core/errors.js'
 import { assertProfileWritable } from '../../shared/core/restore-guard.js'
 import { profileHeld } from '../../shared/core/restore-hold.js'
 import { rosterOf } from '../../shared/spaces/membership/read.js'
@@ -122,6 +125,109 @@ function liveLeaveSteps(spaceId, { mounts, log, onPhase, rosterKeys }) {
   }
 }
 
+// Takes a space off this device: stops what serves and fetches it, forgets its record and purges
+// what it held. `announce` is a leave: the departure is written and sent to the members, and
+// replayed to those who missed it. Without it the members already hold us as gone (an owner
+// removed us), so nothing is written for them and nothing is sent. Expects markSpaceLeaving.
+/**
+ * @param {string} spaceId
+ * @param {StoredSpace | null} held the record as read before the teardown
+ * @param {{ announce: boolean, tracker?: { phase: string } }} how
+ * @param {{ mounts: WorkerRoot['mounts'], log: Logger, overlay: NonNullable<WorkerRoot['overlayBackend']>, dropSpaceDownloadRoot: (spaceId: string) => void }} deps
+ */
+export async function tearDownSpace(spaceId, held, { announce, tracker = { phase: 'start' } }, { mounts, log, overlay, dropSpaceDownloadRoot }) {
+  const memberViewClosed = closeMemberView(spaceId)
+  let space = null
+  try {
+    // Durable leaving marker BEFORE the member del: a quit anywhere in this teardown is then
+    // completed at the next boot (resumeInterruptedLeave) instead of being reverted by the
+    // markOwnMembership backfill. Best-effort.
+    tracker.phase = 'mark-leaving'
+    try { await markSpaceLeavingDurable(spaceId) } catch (err) {
+      log.warn('durable leaving mark failed:', errorMessage(err))
+    }
+    // The durable departure (member/<S> del) is authored BEFORE the frame is broadcast, so it is
+    // written and announced when co-members apply the leave and their live-follow can re-host it
+    // for members offline at leave time. Same step order as boot's pass (spaces/membership/leave-state.js).
+    const onPhase = (/** @type {string} */ phase) => { tracker.phase = phase }
+    const rosterKeys = (held?.members || []).map((m) => m.publicKey)
+    const steps = liveLeaveSteps(spaceId, { mounts, log, onPhase, rosterKeys })
+    if (!announce) steps.clearMembership = async () => {}
+    await runLeaveTeardown(spaceId, steps, { log, onPhase })
+    log.info('leave: own state cleared, waiting flush...')
+
+    // Wait (bounded) for connected members to confirm they applied our leave — an observed signal
+    // that their durable revokeApproval ran — instead of a blind fixed sleep. Resolves early on
+    // full ack coverage; falls back to the cap for pre-upgrade peers that never ack.
+    if (announce) {
+      tracker.phase = 'flush'
+      await awaitLeaveAcks(spaceId, { capMs: 2000, floorMs: 500 })
+      log.info('leave: flush done, gathering members...')
+    }
+
+    space = await getSpace(spaceId)
+    const members = rosterOf(space)
+
+    if (announce) await armPendingLeaveIfUnwitnessed(spaceId, space, log)
+
+    // Drop the catalog record up front so the leave is durable: if any purge step
+    // below fails (or the worker dies mid-teardown), the space is already gone from
+    // the list and won't reappear — leftover cores are reclaimable, a stuck space is
+    // not.
+    const kind = announce ? 'space-left' : 'space-removed'
+    tracker.phase = 'forgetSpaceRecord'
+    try { await forgetSpaceRecord(spaceId, { kind }) } catch (err) {
+      log.warn('leave: catalog record delete failed:', errorMessage(err))
+    }
+    dropSpaceDownloadRoot(spaceId)
+
+    // Cancel + discard any in-flight downloads for this space before the purges, so the
+    // download engine stops fetching (no orphaned partial) and can't re-write the
+    // download-history rows cleanupDownloadHistory/clearPendingForSpace purge below.
+    await cancelSpaceDownloads(spaceId)
+    // ...and stop SERVING this space to everyone else. The cancel above only walks OUR OWN
+    // fetch slots — as the owner we have none, so without this a leave stops nothing on the
+    // serving side and the content plane keeps streaming the space's bytes. Runs BEFORE the
+    // purges: it needs serveIndex to still resolve hash → space.
+    overlay.revokeServesForSpace(spaceId)
+
+    tracker.phase = 'leaveSpaceTopic'
+    await leaveSpaceTopic(spaceId)
+    disconnectPeersFromSpace(spaceId)
+    log.info('leave: topic left, purging local...')
+
+    tracker.phase = 'purge-local'
+    await cleanupDownloadHistory(spaceId)
+    await discardRowPartials(await clearPendingForSpace(spaceId), { live: overlay.engine?.activeDests() ?? [] })
+    forgetListingMemo(spaceId)
+    try { await purgeOwnCatalog(spaceId, space) } catch (err) {
+      log.warn('leave: own catalog purge failed:', errorMessage(err))
+    }
+    if (space) {
+      try { await purgeOwnRetiredDrive(space) } catch (err) {
+        log.warn('leave: retired drive purge failed:', errorMessage(err))
+      }
+    }
+    await purgeSpace(spaceId, { kind })
+    tracker.phase = 'forgetUnreferencedPeerCores'
+    // The view's sessions on the members' profile cores close first: a purge keeps a core
+    // that is still open.
+    await memberViewClosed
+    try { await forgetUnreferencedPeerCores(members) } catch (err) {
+      log.warn('leave: peer-core gc failed:', errorMessage(err))
+    }
+    // One background compaction pass for everything purged above — never awaited, so the
+    // leave completes as soon as the cores are tombstoned; the bytes come back shortly after.
+    compactStore()
+      .catch((err) => log.warn('leave: background reclaim compaction failed:', errorMessage(err)))
+    tracker.phase = 'complete'
+    log.info('leave: complete (reclaim compaction running in background):', spaceId)
+  } finally {
+    unmarkSpaceLeaving(spaceId)
+    if (announce) rejoinPendingLeaveTopicAfterTeardown(spaceId, space, log)
+  }
+}
+
 /**
  * @param {WorkerIpc} ipc
  * @param {{ log: Logger, mounts: WorkerRoot['mounts'], overlayBackend: WorkerRoot['overlayBackend'], discardPendingSpace: (spaceId: string) => Promise<void>, dropSpaceDownloadRoot: (spaceId: string) => void }} deps
@@ -131,6 +237,7 @@ export function registerSpaceLeave(ipc, { log, mounts, overlayBackend, discardPe
   // rather than completing leaves that keep streaming.
   if (!overlayBackend) throw new TypeError('registerSpaceLeave: overlayBackend is required')
   const overlay = overlayBackend
+  const deps = { mounts, log, overlay, dropSpaceDownloadRoot }
   ipc.handle('space:leave', async (msg) => {
     // A teardown is already in flight (it can outlive the IPC response) — a re-click must be a no-op,
     // not a second run that clobbers the in-flight leave-ack tracking and re-purges half-torn state.
@@ -146,6 +253,12 @@ export function registerSpaceLeave(ipc, { log, mounts, overlayBackend, discardPe
     if (pending && pending.status !== 'pending' && profileHeld()) {
       unmarkSpaceLeaving(msg.spaceId)
       assertProfileWritable()
+    }
+    // The last owner hands the space on before leaving it: who owns it next is their decision.
+    const standing = pending && pending.status !== 'pending' ? roleStanding(msg.spaceId) : null
+    if (standing && !isLegacyOwnerLeaveForced() && leaveBlock(standing, requireLocalPublicKeyHex())) {
+      unmarkSpaceLeaving(msg.spaceId)
+      throw new AppError(CODES.LAST_OWNER, 'Make another member an owner before leaving this space')
     }
     // Recorded up front, while the space record still exists: the teardown deletes it, and the row
     // must carry the name snapshot or it renders as raw hex forever afterwards.
@@ -175,7 +288,6 @@ export function registerSpaceLeave(ipc, { log, mounts, overlayBackend, discardPe
       return { ok: true }
     }
 
-    const memberViewClosed = closeMemberView(msg.spaceId)
     log.info('leave starting:', msg.spaceId)
     // markSpaceLeaving already set above (before the getSpace await) so files:list reads short-circuit.
 
@@ -185,92 +297,7 @@ export function registerSpaceLeave(ipc, { log, mounts, overlayBackend, discardPe
     // finishes in the background instead of holding the UI for the full IPC timeout. `phase` names
     // where it is so a stall is diagnosable from the logs.
     const tracker = { phase: 'start' }
-    let space = null
-    const teardown = (async () => {
-      try {
-        // Durable leaving marker BEFORE the member del: a quit anywhere in this teardown is then
-        // completed at the next boot (resumeInterruptedLeave) instead of being reverted by the
-        // markOwnMembership backfill. Best-effort.
-        tracker.phase = 'mark-leaving'
-        try { await markSpaceLeavingDurable(msg.spaceId) } catch (err) {
-          log.warn('durable leaving mark failed:', errorMessage(err))
-        }
-        // The durable departure (member/<S> del) is authored BEFORE the frame is broadcast, so it is
-        // written and announced when co-members apply the leave and their live-follow can re-host it
-        // for members offline at leave time. Same step order as boot's pass (spaces/membership/leave-state.js).
-        const onPhase = (/** @type {string} */ phase) => { tracker.phase = phase }
-        const rosterKeys = (pending?.members || []).map((m) => m.publicKey)
-        await runLeaveTeardown(msg.spaceId, liveLeaveSteps(msg.spaceId, { mounts, log, onPhase, rosterKeys }), { log, onPhase })
-        log.info('leave: own state cleared, waiting flush...')
-
-        // Wait (bounded) for connected members to confirm they applied our leave — an observed signal
-        // that their durable revokeApproval ran — instead of a blind fixed sleep. Resolves early on
-        // full ack coverage; falls back to the cap for pre-upgrade peers that never ack.
-        tracker.phase = 'flush'
-        await awaitLeaveAcks(msg.spaceId, { capMs: 2000, floorMs: 500 })
-        log.info('leave: flush done, gathering members...')
-
-        space = await getSpace(msg.spaceId)
-        const members = rosterOf(space)
-
-        await armPendingLeaveIfUnwitnessed(msg.spaceId, space, log)
-
-        // Drop the catalog record up front so the leave is durable: if any purge step
-        // below fails (or the worker dies mid-teardown), the space is already gone from
-        // the list and won't reappear — leftover cores are reclaimable, a stuck space is
-        // not.
-        tracker.phase = 'forgetSpaceRecord'
-        try { await forgetSpaceRecord(msg.spaceId) } catch (err) {
-          log.warn('leave: catalog record delete failed:', errorMessage(err))
-        }
-        dropSpaceDownloadRoot(msg.spaceId)
-
-        // Cancel + discard any in-flight downloads for this space before the purges, so the
-        // download engine stops fetching (no orphaned partial) and can't re-write the
-        // download-history rows cleanupDownloadHistory/clearPendingForSpace purge below.
-        await cancelSpaceDownloads(msg.spaceId)
-        // ...and stop SERVING this space to everyone else. The cancel above only walks OUR OWN
-        // fetch slots — as the owner we have none, so without this a leave stops nothing on the
-        // serving side and the content plane keeps streaming the space's bytes. Runs BEFORE the
-        // purges: it needs serveIndex to still resolve hash → space.
-        overlay.revokeServesForSpace(msg.spaceId)
-
-        tracker.phase = 'leaveSpaceTopic'
-        await leaveSpaceTopic(msg.spaceId)
-        disconnectPeersFromSpace(msg.spaceId)
-        log.info('leave: topic left, purging local...')
-
-        tracker.phase = 'purge-local'
-        await cleanupDownloadHistory(msg.spaceId)
-        await discardRowPartials(await clearPendingForSpace(msg.spaceId), { live: overlay.engine?.activeDests() ?? [] })
-        forgetListingMemo(msg.spaceId)
-        try { await purgeOwnCatalog(msg.spaceId, space) } catch (err) {
-          log.warn('leave: own catalog purge failed:', errorMessage(err))
-        }
-        if (space) {
-          try { await purgeOwnRetiredDrive(space) } catch (err) {
-            log.warn('leave: retired drive purge failed:', errorMessage(err))
-          }
-        }
-        await purgeSpace(msg.spaceId)
-        tracker.phase = 'forgetUnreferencedPeerCores'
-        // The view's sessions on the members' profile cores close first: a purge keeps a core
-        // that is still open.
-        await memberViewClosed
-        try { await forgetUnreferencedPeerCores(members) } catch (err) {
-          log.warn('leave: peer-core gc failed:', errorMessage(err))
-        }
-        // One background compaction pass for everything purged above — never awaited, so the
-        // leave completes as soon as the cores are tombstoned; the bytes come back shortly after.
-        compactStore()
-          .catch((err) => log.warn('leave: background reclaim compaction failed:', errorMessage(err)))
-        tracker.phase = 'complete'
-        log.info('leave: complete (reclaim compaction running in background):', msg.spaceId)
-      } finally {
-        unmarkSpaceLeaving(msg.spaceId)
-        rejoinPendingLeaveTopicAfterTeardown(msg.spaceId, space, log)
-      }
-    })()
+    const teardown = tearDownSpace(msg.spaceId, pending, { announce: true, tracker }, deps)
 
     // Never hold the renderer past this deadline: the leave is already durable (catalog record
     // dropped) and propagated (leave frame sent) well before the slow steps, so answer now and let
@@ -287,4 +314,8 @@ export function registerSpaceLeave(ipc, { log, mounts, overlayBackend, discardPe
     }
     return { ok: true }
   })
+  return {
+    /** @param {string} spaceId @param {StoredSpace | null} held */
+    tearDownRemovedSpace: (spaceId, held) => tearDownSpace(spaceId, held, { announce: false }, deps),
+  }
 }

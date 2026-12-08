@@ -1,6 +1,6 @@
 import b4a from 'b4a'
 import crypto from 'hypercore-crypto'
-import { openProfileBee, readMembershipRecord, readPeerRequests, readPeerDenials, getLocalPublicKeyHex, CAP_MEMBERSHIP_MANIFEST } from './profile.js'
+import { openProfileBee, readMembershipRecord, readPeerRequests, readPeerDenials, getLocalPublicKeyHex, CAP_MEMBERSHIP_MANIFEST, CAP_ROLES } from './profile.js'
 import { foldMembership, standingApprovals } from './membership/fold.js'
 import { createDerivedView } from '../core/derived-view.js'
 import { getDeriveDebounceMs } from '../core/runtime-config.js'
@@ -70,7 +70,7 @@ export async function deriveMemberSet({ creatorKey, selfKey, readRecord }) {
   await fetch(selfKey)
 
   for (let cutRounds = 0; ;) {
-    const { members, authorized, approved, vouchedJoinings, authors, owners, removed, cuts } = foldMembership(records, creatorKey)
+    const { members, authorized, approved, vouchedJoinings, authors, owners, removed, removals, lifted, roleBy, cuts } = foldMembership(records, creatorKey)
     let grew = false
     // Authorization is reachability from the root, so `authorized` already names every peer the
     // tree reaches — including the approvees of a departed member, whose bees must still be
@@ -84,9 +84,26 @@ export async function deriveMemberSet({ creatorKey, selfKey, readRecord }) {
       grew = true
     }
     if (!grew) {
-      return { members, approved, vouchedJoinings, owners, removed, ...summarize(records, fetched, members) }
+      return {
+        members, approved, vouchedJoinings, owners, removed, removals, lifted, roleBy, seniority: [...authors],
+        ownerless: selfKey === creatorKey ? withoutCreator(records, creatorKey) : null,
+        ...summarize(records, fetched, members),
+      }
     }
   }
+}
+
+// The space as it stood while its creator was away: who owned it and whom they removed. Only the
+// creator's own device asks, on coming back: the creator outranks every stand-in, so once back,
+// nothing the stand-ins said counts unless the creator says it too.
+function withoutCreator(records, creatorKey) {
+  const own = records.get(creatorKey)
+  if (!own?.active) return null
+  const away = new Map(records).set(creatorKey, { ...own, active: false })
+  const { owners, cuts, removed } = foldMembership(away, creatorKey)
+  const removals = new Map()
+  for (const key of removed) removals.set(key, cuts.get(key).all)
+  return { owners, removals }
 }
 
 function summarize(records, fetched, members) {
@@ -117,7 +134,13 @@ function summarize(records, fetched, members) {
     const ts = records.get(m)?.memberTs
     if (ts != null) memberTs.set(m, ts)
   }
-  return { considered: fetched, memberTs, inactive, unread, departedTs }
+  // The members whose build applies removals and roles: what an owner counts before removing.
+  const enforcing = new Set()
+  for (const m of members) if (records.get(m)?.enforces) enforcing.add(m)
+  // The joining each member is in: what an owner grant names.
+  const joinings = new Map()
+  for (const m of members) joinings.set(m, records.get(m)?.joining ?? null)
+  return { considered: fetched, memberTs, inactive, unread, departedTs, enforcing, joinings }
 }
 
 // Whether the member set rooted at `creatorKey` holds `key`, from one bounded pass over the
@@ -170,7 +193,7 @@ export async function approvalPath({ creatorKey, key, maxLength, readRecord }) {
 // fires on EVERY append to a roster bee, including ones that don't change membership
 // (avatar/displayName/drive writes share the same bee); an identical signature means the
 // fold produced the same view, so the downstream reconcile + IPC emit can be skipped.
-export function viewSignature({ members, approved, requests, denied, memberTs, inactive, unread, departedTs, owners, removed, vouchedJoinings }) {
+export function viewSignature({ members, approved, requests, denied, memberTs, inactive, unread, departedTs, owners, removed, removals, lifted, enforcing, vouchedJoinings, roleBy, seniority }) {
   const keys = (set) => [...(set || [])].sort().join(',')
   const stamped = (map) => [...(map || [])].map(([k, v]) => k + ':' + (typeof v === 'number' ? v : v?.ts ?? 0)).sort().join(',')
   // memberTs is folded in so a rejoin (a strictly-later member/<S> ts, without any member-set change)
@@ -180,9 +203,15 @@ export function viewSignature({ members, approved, requests, denied, memberTs, i
   // unread is folded in so a deficit that heals without changing any other set still re-emits —
   // otherwise the registry's stored deficit goes stale and the tick escalates a healed space.
   // owners and removed are folded in because a role can change hands with the member set unmoved,
-  // and the joinings vouched for because a vouch can move to a new joining of the same peer.
+  // and the joinings vouched for because a vouch can move to a new joining of the same peer. Who
+  // removed whom is folded in because a removal can pass to another owner's with the set unmoved,
+  // and who applies removals because a member updating changes nothing else. Whose word on a role
+  // stands, and the order of seniority, decide what an owner may do next.
+  const said = [...(roleBy || [])].map(([k, by]) => k + ':' + by).sort().join(',') + '|' + (seniority || []).join(',')
+  const removers = [...(removals || [])].map(([k, r]) => k + ':' + r.standing.map((s) => s.by + '@' + s.seq).sort().join('+')).sort().join(',')
+    + '|' + [...(lifted || [])].map(([k, lifts]) => k + ':' + lifts.map((s) => s.by + '@' + s.seq).sort().join('+')).sort().join(',')
   const joinings = [...(vouchedJoinings || [])].map(([k, named]) => k + ':' + [...named].map(String).sort().join('+')).sort().join(',')
-  const canon = keys(members) + '|' + keys(approved) + '|' + stamped(requests) + '|' + stamped(denied) + '|' + stamped(memberTs) + '|' + keys(inactive) + '|' + keys(unread) + '|' + stamped(departedTs) + '|' + keys(owners) + '|' + keys(removed) + '|' + joinings
+  const canon = keys(members) + '|' + keys(approved) + '|' + stamped(requests) + '|' + stamped(denied) + '|' + stamped(memberTs) + '|' + keys(inactive) + '|' + keys(unread) + '|' + stamped(departedTs) + '|' + keys(owners) + '|' + keys(removed) + '|' + joinings + '|' + removers + '|' + keys(enforcing) + '|' + said
   return b4a.toString(crypto.hash(b4a.from(canon)), 'hex')
 }
 
@@ -234,6 +263,8 @@ export function createMemberView({ spaceId, creatorKey, selfKey, onMembers, onEr
     prefixRange('approved/' + spaceId + '/'),
     prefixRange('owner/' + spaceId + '/'),
     prefixRange('removed/' + spaceId + '/'),
+    prefixRange('readmitted/' + spaceId + '/'),
+    { gte: CAP_ROLES, lte: CAP_ROLES },
     prefixRange('request/' + spaceId + '/'),
     prefixRange('denied/' + spaceId + '/'),
   ]

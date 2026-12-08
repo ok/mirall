@@ -15,7 +15,7 @@ const read = (rel) => readFileSync(path.join(root, rel), 'utf8')
 const intake = read('shared/network/frame-intake.js')
 
 // The table routes the membership control set by spreading the contract's list, so the source
-// scan sees those four through the constant rather than as [PEER_FRAME.X] entries.
+// scan sees those five through the constant rather than as [PEER_FRAME.X] entries.
 function routedByTable(table) {
   const routed = new Set([...table.matchAll(/\[PEER_FRAME\.([A-Z_]+)\]/g)].map((m) => m[1]))
   if (table.includes('MEMBERSHIP_CONTROL_FRAMES.map(')) {
@@ -80,10 +80,10 @@ test('the identity-asserting pair is exactly the two frames that claim a profile
 
 // cancel-ack is answered by the swarm itself, so a handler table that adopted it would send a frame
 // the worker has no verb for.
-test('the membership control set is the four the worker handles, without cancel-ack', (t) => {
+test('the membership control set is the five the worker handles, without cancel-ack', (t) => {
   t.alike([...MEMBERSHIP_CONTROL_FRAMES], [
     PEER_FRAME.MEMBERSHIP_REQUEST, PEER_FRAME.MEMBERSHIP_GRANT,
-    PEER_FRAME.MEMBERSHIP_DENY, PEER_FRAME.MEMBERSHIP_CANCEL,
+    PEER_FRAME.MEMBERSHIP_DENY, PEER_FRAME.MEMBERSHIP_CANCEL, PEER_FRAME.MEMBERSHIP_REMOVED,
   ])
   t.absent(MEMBERSHIP_CONTROL_FRAMES.includes(PEER_FRAME.MEMBERSHIP_CANCEL_ACK))
 
