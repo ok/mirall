@@ -12,7 +12,7 @@
 /** @import { FolderChooser } from '../download-folder-push.js' */
 import { AppError, errorMessage } from '../../shared/core/errors.js'
 import { CODES } from '../../shared/contract/errors.js'
-import { BATCH_MAX_ITEMS } from '../../shared/contract/limits.js'
+import { SHARE_FILE_CEILING } from '../../shared/contract/limits.js'
 import { TARGET_KIND } from '../../shared/contract/audit-kinds.js'
 import { getLocalPublicKeyHex, requireLocalPublicKeyHex } from '../../shared/spaces/profile.js'
 import { getSpace, getSpaceContentKey, isLegacySpace, LEGACY_SPACE_MESSAGE } from '../../shared/spaces/space.js'
@@ -130,7 +130,8 @@ function registerShareSelection(ipc, chooseFolder) {
     const destDir = await chooseFolder.validate(msg.destDir)
     const { relPaths, bytes } = await resolveSelection(msg.spaceId, share, backend, { rule })
     if (relPaths.length === 0) return { started: 0, alreadyHere: 0, waitingOnOwner: 0, removed: 0, failed: 0 }
-    if (relPaths.length > BATCH_MAX_ITEMS) throw new AppError(CODES.INVALID_ARGUMENT, 'selection: more files than one batch takes')
+    // A rule names no file, so it is bound by what a folder may hold, not by what a request may list.
+    if (relPaths.length > SHARE_FILE_CEILING) throw new AppError(CODES.INVALID_ARGUMENT, 'selection: more files than a folder may hold')
     const res = await backend.requestDownloads(msg.spaceId, share, relPaths, { destDir })
     const done = await chooseFolder.commitDownload(msg.spaceId, destDir, res)
     return 'mirrored' in done ? done : { ...done, relPaths, bytes }

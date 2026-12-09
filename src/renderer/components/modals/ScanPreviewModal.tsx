@@ -11,6 +11,7 @@ import Button from '../primitives/Button.js'
 import ProgressBar from '../primitives/ProgressBar.js'
 import FilePath from '../path/FilePath.js'
 import { formatSize } from '../../format/utils.js'
+import { formatNumber } from '../../format/status-values.js'
 import type { ScanPreview, PreviewProgress } from '../../types/types.js'
 
 interface ScanPreviewModalProps {
@@ -174,17 +175,6 @@ function ScanPreviewBody({ preview, loading, progress, readOnlyWarning }: ScanPr
         />
       )}
 
-      {/* A warning, not a refusal: the primary action stays enabled. Mirroring an over-cap share
-          works and every file syncs — only the list is short — so the honest move is to say so and
-          let the user decide, which is the same thing the folder screen says after the mount. */}
-      {preview.listingAdvisory === true && (
-        <SummaryCard
-          tone="warning"
-          title={t('scanPreview.listingCapped', { total: preview.totalFiles ?? 0, limit: preview.fileLimit ?? 0 })}
-          detail={t('scanPreview.listingCappedDetail', { limit: preview.fileLimit ?? 0 })}
-        />
-      )}
-
       {preview.complete === false && (
         <Callout tone="note">{t('mirrorFolder.countsIncomplete')}</Callout>
       )}
@@ -235,7 +225,7 @@ function OverFileLimitCard({ totalFiles, fileLimit }: { totalFiles: number; file
       </div>
       <div className="flex-grow min-w-0">
         <p className="font-bold text-accent text-sm">
-          {t('scanPreview.overFileLimit', { total: totalFiles, limit: fileLimit })}
+          {t('scanPreview.overFileLimit', { total: formatNumber(totalFiles), limit: formatNumber(fileLimit) })}
         </p>
         <p className="text-xs text-on-surface-variant mt-0.5">{t('scanPreview.overFileLimitDetail')}</p>
       </div>

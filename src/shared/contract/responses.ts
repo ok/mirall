@@ -234,12 +234,10 @@ export interface ScanPreview {
   perFileOmitted?: boolean
   // The folder's total file count against the limit, so the confirmation step can act before the
   // user commits. Both flows carry it; only the owned one can REFUSE on overFileLimit, because
-  // mounting a peer share creates no share of your own. A mirror over the display cap sets
-  // listingAdvisory instead: a warning it can proceed past, not a wall.
+  // mounting a peer share creates no share of your own.
   totalFiles?: number
   fileLimit?: number
   overFileLimit?: boolean
-  listingAdvisory?: boolean
   // False when the mirror's read of the owner's catalog could not finish, or the owner's share record
   // could not be read: the counts cover part of the folder. Owner presence is not consulted, as for
   // FolderInfo. Always true for a local disk walk.

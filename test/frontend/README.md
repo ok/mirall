@@ -178,7 +178,7 @@ One row per file in `scenarios/`; the id is the `run.mjs` argument (`node test/f
 | s129 | `s129-mirror-modal-folder-info.mjs` | The Mirror to Disk modal reports the real file count and shows known counts on the first snapshot after a reopen. |
 | s130 | `s130-mirror-name-collision.mjs` | Mirroring onto a folder holding a file at the share's name: the owner's copy lands at a sibling and both rows count as on-device. |
 | s131 | `s131-mirror-fault-clears-on-unmount.mjs` | A mirror that cannot write its folder stops with a retry; unmounting clears the strip and its retry on the same screen. |
-| s134 | `s134-mirror-over-cap-advisory.mjs` | Mirroring a share over the display cap warns before commit with the primary action still enabled (contrast s104, which refuses). |
+| s134 | `s134-mirror-no-listing-warning.mjs` | Mirroring a folder with more files than the whole-share read returns shows the full count and no limit warning, with the primary action enabled (contrast s104, which refuses). |
 | s138 | `s138-mirror-offline-quiet.mjs` | A mirrored folder whose owner is offline stays quiet — no rotating "Preparing…" badge under the offline banner. |
 | s139 | `s139-mirror-offline-incomplete.mjs` | **REGRESSION (FIX-M4):** a mirror demonstrably short of the owner's listing must not read "Up to date" while the owner is away, and the People card must not call the mirrorer "Syncing…" when nothing is being fetched — the folder shows the `Owner offline` pill instead. |
 | s140 | `s140-modal-failure-escape-routes.mjs` | **REGRESSION (FIX-D8 / FIX-D9):** a confirm dialog whose action rejects must still be escapable — the busy flag that gates Escape and the backdrop has to clear on failure, not only on success. |

@@ -1,5 +1,5 @@
 import { PUBLISH_ORDERS } from '../contract/paths.js'
-import { BATCH_MAX_ITEMS } from '../contract/limits.js'
+import { LIST_FILES_CAP, SHARE_FILE_CEILING } from '../contract/limits.js'
 /** @import { RelayMode } from '../contract/relay-apply.js' */
 import {
   finiteAtLeast, intAtLeast, intAtLeastOrInfinity, capOrInfinity, boundedOrSentinel, failOpen,
@@ -14,11 +14,6 @@ import {
 //  (the "disable this cap" escape hatch).
 
 const DEFAULT_PUBLISH_ORDER = 'smallest-first'
-
-// The admission gate and the display ceiling are ONE number, not two that happen to match: a folder
-// the gate ADMITS must always render in full. See listFilesCap / maxFilesPerShare below. The same
-// number bounds a batch download request, which can never name more files than a share holds.
-const DEFAULT_SHARE_FILE_LIMIT = BATCH_MAX_ITEMS
 
 // A DEFAULTED row that a getter validates on read. Most rows carry no rule and are read raw —
 // including every connection, membership and sweep cap and the burst and threshold of every
@@ -113,20 +108,17 @@ const DEFAULTED = {
   admissionReadTimeoutMs: ruled(4000, finiteAtLeast, 1),
   // Upper bound on how many file rows share:list-files materialises + ships in one IPC
   // frame. A folder with 150k files would otherwise build a ~150k-row array (+ a giant
-  // JSON.stringify) per read and render every row un-virtualised → the worker hits V8's
-  // ~4GB ceiling and dies ("huge folder freezes the app"). Past the cap the renderer
-  // shows "first N of M" (the true total is streamed separately). 0 / Infinity disables.
-  //
-  // RAISING THIS REQUIRES VIRTUALISING THE FILE LIST FIRST. The number is not a policy
-  // choice — it is the bound that keeps an un-windowed list renderable. maxFilesPerShare
-  // is held equal to it so a folder we ADMIT always renders in full.
-  listFilesCap: ruled(DEFAULT_SHARE_FILE_LIMIT, capOrInfinity),
+  // JSON.stringify) per read → the worker hits V8's ~4GB ceiling and dies. The answer says when
+  // rows were withheld (`truncated`). No screen reads a folder this way: share:list-folder pages,
+  // so this cap is NOT the folder ceiling and does not move with it. 0 / Infinity disables.
+  listFilesCap: ruled(LIST_FILES_CAP, capOrInfinity),
   // Max files in a folder a user may SHARE — an admission gate enforced at add-folder time
   // (and in the worker), NOT a runtime ceiling: an already-shared folder that GROWS past this
   // keeps publishing, because silently refusing to publish would leave the folder incomplete on
-  // every peer — a far worse failure than a truncated list. Growth surfaces a warning instead,
-  // and the gate never fires on remount/relocate/reconcile. 0 / Infinity disables it.
-  maxFilesPerShare: ruled(DEFAULT_SHARE_FILE_LIMIT, capOrInfinity),
+  // every peer. The gate never fires on remount/relocate/reconcile. The default is the tested
+  // ceiling; raising it means measuring the passes that cover every file first. 0 / Infinity
+  // disables it.
+  maxFilesPerShare: ruled(SHARE_FILE_CEILING, capOrInfinity),
   // The Storage screen offers "Free up" only past this many reclaimable bytes: below it the
   // automatic passes are enough, and a button for a few megabytes is noise. 0 always offers it.
   freeUpMinBytes: ruled(20 * 1000 * 1000, finiteAtLeast, 0),

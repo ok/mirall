@@ -9,8 +9,7 @@ import { isServableShare } from '../transfer/content-mode.js'
 import { overlayBackend } from '../transfer/overlay/index.js'
 import { overlayHashFile } from '../transfer/overlay/overlay-hash.js'
 import { isVerifiedUnchanged } from '../transfer/files.js'
-import { getListFilesCap } from '../core/runtime-config.js'
-import { listingWillTruncate } from './share-limits.js'
+import { getMaxFilesPerShare } from '../core/runtime-config.js'
 import { createPreviewTally } from './preview-tally.js'
 import { createLogger } from '../core/logger.js'
 import { mapLimit } from '../core/concurrency.js'
@@ -105,9 +104,8 @@ export async function previewMaterializeScan(spaceId, ownerKey, shareId, mountPa
     return createPreviewTally().result('mount-foreign-folder', 'download', {
       existingAtDestination,
       totalFiles: 0,
-      fileLimit: getListFilesCap(),
+      fileLimit: getMaxFilesPerShare(),
       overFileLimit: false,
-      listingAdvisory: false,
       complete,
     })
   }
@@ -128,15 +126,13 @@ export async function previewMaterializeScan(spaceId, ownerKey, shareId, mountPa
     tally.add({ relPath: r.relPath, size: r.size, conflict: !!r.conflict })
   }
   // overFileLimit is the wizard's REFUSAL flag and stays false for a mirror: mounting creates no
-  // share, so the admission gate is not this flow's to enforce. listingAdvisory is the separate,
-  // non-blocking fact — the folder screen already degrades for a truncated listing after the mount,
-  // and this is the same news delivered before it.
+  // share, so the admission gate is not this flow's to enforce, and the folder screen lists every
+  // file of a folder however many it holds.
   return tally.result('mount-foreign-folder', 'download', {
     existingAtDestination,
     totalFiles: entries.length,
-    fileLimit: getListFilesCap(),
+    fileLimit: getMaxFilesPerShare(),
     overFileLimit: false,
-    listingAdvisory: listingWillTruncate(entries.length),
     complete,
   })
 }

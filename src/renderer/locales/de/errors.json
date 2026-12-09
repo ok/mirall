@@ -25,7 +25,7 @@
   "mountInsideSelf": "Dieser Ordner liegt in einem bereits geteilten Ordner. Wähle einen anderen Ordner aus.",
   "mountNotWritable": "Mirall kann in diesen Ordner nicht schreiben. Prüfe die Berechtigungen oder wähle einen anderen aus.",
   "looseFileLimit": "Du kannst pro Space bis zu 100 Dateien teilen. Entferne einige, um weitere hinzuzufügen.",
-  "shareFileLimit": "Freigegebene Ordner sind auf 5.000 Dateien begrenzt. Wähle einen kleineren Ordner oder teile ihn auf mehrere Freigaben auf.",
+  "shareFileLimit": "Freigegebene Ordner sind auf 50.000 Dateien begrenzt. Wähle einen kleineren Ordner oder teile ihn auf mehrere Freigaben auf.",
   "downloadFolderOverlapsMount": "Dieser Ordner überschneidet sich mit einem geteilten oder gespiegelten Ordner. Downloads darin würden an deine Peers veröffentlicht — wähle einen anderen Ordner.",
   "downloadFolderInvalid": "Mirall kann diesen Ordner nicht verwenden. Er wurde möglicherweise verschoben oder entfernt, oder Mirall kann nicht hineinschreiben.",
   "spaceUnsupported": "Dieser Raum wurde mit einer viel älteren Version von Mirall erstellt und kann nicht mehr verwendet werden.",

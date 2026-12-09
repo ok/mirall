@@ -1820,7 +1820,10 @@ The rules for adding to the contract:
   answer with per-file counts (`BatchDownloadResult`). The four download requests take an optional
   `destDir`; their results carry `folderChanged: true` when that folder became the space's, which is
   how a batch knows the move it reports is real. An array argument is bounded by `minItems`,
-  `maxItems` and `itemMax` the way a string is by `max`; a batch's cap is the share file limit. The renderer's own give-up
+  `maxItems` and `itemMax` the way a string is by `max`; a batch that names its files takes at most
+  `BATCH_MAX_ITEMS`, which is bounded by the frame it travels in and is not the folder ceiling. A
+  download by selection rule (`share:read-selection`) names nothing and takes up to a whole folder
+  (`SHARE_FILE_CEILING`). The renderer's own give-up
   timeout (`src/renderer/ipc/ipc.ts`) is a separate bound. A caller that gives up sends `cancel`,
   which is a control frame so it is not queued behind the request it cancels.
 - `test/unit/event-taxonomy.test.js` checks that the emit sites, the renderer subscriptions and
@@ -2065,9 +2068,15 @@ not await async listeners.
 - **Large folders are bounded by the admission gate, not by the window.** The folder screen reads
   a folder a page at a time (`share:list-folder`, `shares/share-listing.js`) and draws only the rows
   in view (`renderer/hooks/useFolderListing.ts`, `components/folder/FolderTree.tsx`); what it used
-  to work out from the whole list, the worker answers. `maxFilesPerShare` still refuses a folder
-  above the limit at admission: the passes that read a whole catalog (mirror, publish) are what
-  bound it now. `share:list-files` stays as the whole-share read, which the window no longer uses.
+  to work out from the whole list, the worker answers. `maxFilesPerShare` refuses a folder above
+  50,000 files at admission (`SHARE_FILE_CEILING`, `contract/limits.js`): the passes that cover
+  every file of a folder (the walk, the publish pass, the presence sweep) are what bound it, and
+  50,000 is the largest size at which they were measured to hold on macOS, Windows and Linux. A
+  higher number needs that measurement repeated first; `test/integration/folder-ceiling.test.js`
+  runs a folder of exactly the ceiling. `share:list-files` stays as the whole-share read, which
+  the window no longer uses; it keeps its own cap of 5,000 rows (`LIST_FILES_CAP`) and reports
+  `truncated` past it, because it builds every row it returns. The ceiling is checked when a
+  folder is added, not as it grows.
   - **A page keeps the order the window has always shown:** subfolders first, then the files
     directly in the folder, both without regard to case and with digits read as numbers ("2" before
     "10"). The catalog holds names by character code, so that order has to be made: the names of a
