@@ -5,9 +5,10 @@ import { getStore } from '../../src/shared/core/store.js'
 import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
 import { getLocalPublicKeyHex } from '../../src/shared/spaces/profile.js'
 import { advertise, tombstone, ownCatalog, setMaterializedHash } from '../../src/shared/shares/own-catalog.js'
-import { resetFolderSummaries } from '../../src/shared/shares/folder-summary-cache.js'
+import { resetFolderSummaries, noteListingPoke } from '../../src/shared/shares/folder-summary-cache.js'
 import { collectPeerShare } from '../../src/shared/shares/peer-catalog.js'
 import { listShareFolder, listShareUnderWay, listOverlayShareFiles } from '../../src/shared/shares/share-listing.js'
+import { listShareChanges, CHANGES_MAX_ROWS } from '../../src/shared/shares/share-changes.js'
 import { resolveSelection } from '../../src/shared/shares/share-selection.js'
 import { EMPTY_RULE, markFolder, markFile, markRun } from '../../src/shared/contract/selection-rule.js'
 import { compareListingOrder } from '../../src/shared/contract/listing-order.js'
@@ -222,6 +223,95 @@ test('a member\'s summary follows the owner\'s catalog and this device\'s record
     resetFolderSummaries()
     t.alike(followed, await wholeListing(spaceId, share, overlayBackend, deps), 'the same answers a read from nothing gives')
   }
+})
+
+const changed = (res) => ({ kind: res.kind, rows: res.rows.map((r) => [r.relPath, r.status]).sort(), folders: res.folders.map((f) => [f.path, f.fileCount, f.preparing]).sort(), relisted: [...res.relisted].sort() })
+
+test('a reader is handed the rows that changed since its token, and the folders to read again', async (t) => {
+  const spaceId = await ownSetup(t)
+  const ask = (since, filter = '') => listShareChanges(spaceId, ownShare(), overlayBackend, { since, filter })
+  const start = await ask('')
+  t.alike([start.kind, start.rows, start.total], ['unknown', [], PATHS.length], 'no token: nothing to follow from yet, and the share\'s numbers')
+  t.alike(changed(await ask(start.token)), { kind: 'rows', rows: [], folders: [], relisted: [] }, 'nothing changed')
+
+  await advertise(spaceId, SHARE_ID, 'Docs/one.pdf', { size: 10, mtime: 2 })
+  const edit = await ask(start.token)
+  t.alike(changed(edit), { kind: 'rows', rows: [['Docs/one.pdf', 'publishing']], folders: [['Docs', 3, 1]], relisted: [] }, 'a file changed in place: its row and the folder above it')
+
+  await advertise(spaceId, SHARE_ID, 'Docs/new/deep/x', { size: 1, mtime: 1, contentHash: 'h' })
+  await tombstone(spaceId, SHARE_ID, 'zeta')
+  await advertise(spaceId, 'another-share', 'elsewhere', { size: 1, mtime: 1, contentHash: 'h' })
+  const moved = await ask(edit.token)
+  t.alike(changed(moved), {
+    kind: 'rows',
+    rows: [['Docs/new/deep/x', 'synced']],
+    folders: [['Docs', 4, 1], ['Docs/new', 1, 0], ['Docs/new/deep', 1, 0]],
+    relisted: ['', 'Docs', 'Docs/new', 'Docs/new/deep'],
+  }, 'a file that came or went names its folder, and a new folder the one it appeared in')
+  t.alike([moved.total, moved.totalBytes], [PATHS.length, 81])
+  t.alike(changed(await ask(start.token)).rows, [['Docs/new/deep/x', 'synced'], ['Docs/one.pdf', 'publishing']], 'an older token gets everything since, each row as it is now')
+
+  await setMaterializedHash(spaceId, SHARE_ID, 'Docs/one.pdf', 'h')
+  t.alike(changed(await ask(moved.token, 'deep')), { kind: 'unknown', rows: [], folders: [], relisted: [] }, 'a token is for the filter it was given under')
+  const filtered = await ask('', 'deep')
+  await setMaterializedHash(spaceId, SHARE_ID, 'media/clip 2.mov', 'h2')
+  await advertise(spaceId, SHARE_ID, 'Docs/new/deep/y', { size: 2, mtime: 1 })
+  t.alike(changed(await ask(filtered.token, 'deep')).rows, [['Docs/new/deep/y', 'publishing']], 'under a filter, only what it keeps')
+})
+
+test('a reader is told to read again when too much changed, or something no change names', async (t) => {
+  const spaceId = await ownSetup(t)
+  const ask = (since) => listShareChanges(spaceId, ownShare(), overlayBackend, { since })
+  const start = await ask('')
+  const batch = (await ownCatalog(spaceId)).batch()
+  for (let i = 0; i <= CHANGES_MAX_ROWS; i++) await batch.put('file/' + SHARE_ID + '/bulk/f' + i, { size: 1, mtime: 1, contentHash: 'h' })
+  await batch.flush()
+  const many = await ask(start.token)
+  t.alike([many.kind, many.rows.length, many.total], ['many', 0, PATHS.length + CHANGES_MAX_ROWS + 1], 'more than one answer lists: the numbers alone')
+  t.is((await ask(many.token)).kind, 'rows', 'and followed again from there')
+
+  const poke = (shareId, payload, space = spaceId) => noteListingPoke({ kind: 'share-files', spaceId: space, shareId }, payload)
+  poke(SHARE_ID, { cause: 'catalog' })
+  poke('another-share', {})
+  poke(undefined, {}, 'another-space')
+  noteListingPoke({ kind: 'members', spaceId }, {})
+  t.is((await ask(many.token)).kind, 'rows', 'a change that says where it is recorded, or is another listing\'s, is followed')
+  for (const shareId of [SHARE_ID, undefined]) {
+    const before = await ask('')
+    poke(shareId, {})
+    const after = await ask(before.token)
+    t.is(after.kind, 'unknown', shareId ? 'a poke of the share that names no record' : 'and one of every listing in the space')
+    t.is((await ask(after.token)).kind, 'rows')
+  }
+
+  const held = await ask('')
+  resetFolderSummaries()
+  t.is((await ask(held.token)).kind, 'unknown', 'a summary read anew starts a new journal')
+})
+
+test('a member is handed the rows its own transfers and records change', async (t) => {
+  const { spaceId, share, B } = await peerShare(t)
+  let slots = []
+  const deps = { ...spyDeps([]), activeShareDownloads: () => slots, transferPhase: (id) => (slots.some((relPath) => id.endsWith(relPath)) ? 'fetching' : null) }
+  const ask = (since) => listShareChanges(spaceId, share, overlayBackend, { since }, deps)
+  // The first read arms the watch on the owner's catalog; from then on its version is known.
+  await ask('')
+  const start = await ask('')
+  t.is(start.kind, 'unknown')
+
+  slots = ['Docs/two.pdf']
+  const fetching = await ask(start.token)
+  t.alike(changed(fetching), { kind: 'rows', rows: [['Docs/two.pdf', 'downloading']], folders: [['Docs', 3, 0]], relisted: [] }, 'a download that started')
+  t.is(fetching.folders[0].downloading, 1)
+
+  slots = []
+  await markDownloaded(spaceId, '/Folder/Docs/two.pdf', '/tmp/x', { hash: 'h'.repeat(64) })
+  const landed = await ask(fetching.token)
+  t.alike([landed.kind, landed.rows.map((r) => r.relPath), landed.onDevice, landed.folders.map((f) => [f.path, f.onDevice, f.downloading])], ['rows', ['Docs/two.pdf'], 1, [['Docs', 1, 0]]], 'and landed: the record counts it as held')
+
+  await B.bee.put('file/' + SHARE_ID + '/media/clip 2.mov', { size: 10, mtime: 2, contentHash: null })
+  t.ok(await waitFor(async () => (await ask(landed.token)).rows.length === 1), 'the owner\'s change arrives')
+  t.alike(changed(await ask(landed.token)), { kind: 'rows', rows: [['media/clip 2.mov', 'preparing']], folders: [['media', 2, 1]], relisted: [] })
 })
 
 test('a peer\'s folder pages the same way', async (t) => {

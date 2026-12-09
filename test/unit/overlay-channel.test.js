@@ -123,8 +123,8 @@ test('the updated event names the listing by its share id, for both kinds', (t) 
   channel.emitUpdated('S', LOOSE_SHARE_ID)
   channel.emitUpdated('S', 'sh')
   t.alike(r.out, [
-    ['event:share-files-updated', { spaceId: 'S', shareId: '__loose__' }],
-    ['event:share-files-updated', { spaceId: 'S', shareId: 'sh' }],
+    ['event:share-files-updated', { spaceId: 'S', shareId: '__loose__', cause: 'transfer' }],
+    ['event:share-files-updated', { spaceId: 'S', shareId: 'sh', cause: 'transfer' }],
   ])
 })
 

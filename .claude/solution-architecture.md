@@ -1846,6 +1846,17 @@ they belong to.
   re-derives one listing (the loose list is `LOOSE_SHARE_ID`); `event:files-updated { spaceId }` is
   the space-wide wildcard (presence, roster, a peer's profile-bee append, download root, a listing
   deficit).
+- **A folder listing can be followed.** `share:changes { since }` answers what changed in one
+  share's listing since the token an earlier answer gave: the changed rows, the folder rows above
+  them, and the folders to read again because a file or subfolder came or went
+  (`shares/share-listing.js`, `shares/listing-journal.js`). The hint stays the trigger and the
+  answer is built from the state at the time of asking, so a lost hint still costs only latency.
+  `event:share-files-updated` says where its change is recorded with `cause`: `catalog` (the
+  owner's catalog) or `transfer` (this device's transfers and download records), both of which the
+  back end follows. An event without `cause`, and every `event:files-updated`, may have changed
+  anything a listing shows: the next answer is `unknown` and the reader reads its pages again.
+  `test/invariants/listing-change-cause.test.js` makes a new emit site choose. More than 200
+  changed files answer `many`, the numbers alone.
 - `event:decoration` is the **one** per-file progress channel, used for download and for owner-side
   publish/prepare (`phase`). Folder rows key by `shareDecoKey`
   (`src/shared/contract/decoration-key.js`) and loose rows by drive path. An entry is cleared only

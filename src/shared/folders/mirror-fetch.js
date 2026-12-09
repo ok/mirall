@@ -441,7 +441,7 @@ async function fetchOverlayEntry(mount, share, entry, { overlay, abs, verifyKey,
     inflight.issued = true
     pausedHolders.supersede(streamKey)
     // The row just flipped to 'downloading' (foreignFetchActive) — poke the list re-derive.
-    emitMirrorEvent('event:share-files-updated', { spaceId: mount.spaceId, shareId: mount.shareId })
+    emitMirrorEvent('event:share-files-updated', { spaceId: mount.spaceId, shareId: mount.shareId, cause: 'transfer' })
     // The overlay scheduler reports CUMULATIVE bytes; the ticker diffs them into speed/ETA.
     let err
     ;({ res, err, attempted, diag } = await callVendor(overlay, entry.contentHash, {
@@ -481,7 +481,7 @@ async function fetchOverlayEntry(mount, share, entry, { overlay, abs, verifyKey,
     // could have taken the key while we held it, so the decoration is ours to clear. A landing
     // re-derives only once its record is written, below: listed before, the landed file would be
     // judged against the replaced file's fingerprint.
-    if (!res) emitMirrorEvent('event:share-files-updated', { spaceId: mount.spaceId, shareId: mount.shareId })
+    if (!res) emitMirrorEvent('event:share-files-updated', { spaceId: mount.spaceId, shareId: mount.shareId, cause: 'transfer' })
     emitMirrorEvent('event:decoration', { channel: 'transfer', spaceId: mount.spaceId, key: decoKey, done: true })
   }
   // null = nothing fetched: a stall after a holder was asked is a give-up (WARN);
@@ -498,7 +498,7 @@ async function fetchOverlayEntry(mount, share, entry, { overlay, abs, verifyKey,
   try {
     return await finishLandedFetch(mount, entry, res, { abs, verifyKey, localRelPath, writer })
   } finally {
-    emitMirrorEvent('event:share-files-updated', { spaceId: mount.spaceId, shareId: mount.shareId })
+    emitMirrorEvent('event:share-files-updated', { spaceId: mount.spaceId, shareId: mount.shareId, cause: 'transfer' })
   }
 }
 

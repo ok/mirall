@@ -44,11 +44,12 @@ function createFolderMatcher(needle) {
  * A summary that follows its catalog: `add` counts an entry, `remove` takes back one that was
  * counted, each with whether this device held its content at the time. A folder left with no file
  * below it goes, with every folder above it that it leaves empty. `result` is one object for the
- * summary's life, current after every call.
- * @param {{ term?: string }} [opts]
+ * summary's life, current after every call. `onFolders` hears of each folder that gains or loses
+ * a subfolder.
+ * @param {{ term?: string, onFolders?: (dir: string) => void }} [opts]
  * @returns {{ add: (entry: SummaryEntry, held?: boolean) => boolean, remove: (entry: SummaryEntry, held?: boolean) => boolean, result: () => FolderSummary }}
  */
-export function createFolderSummary({ term = '' } = {}) {
+export function createFolderSummary({ term = '', onFolders = () => {} } = {}) {
   const needle = filterNeedle(term)
   const folderMatches = createFolderMatcher(needle)
   const keeps = (dir, name) => needle === '' || folderMatches(dir) || nameMatches(name, needle)
@@ -78,6 +79,7 @@ export function createFolderSummary({ term = '' } = {}) {
     parent.folders.push(record.name)
     unsorted.add(parent)
     countFolder(parent.path, 1)
+    onFolders(parent.path)
     return record
   }
 
@@ -89,6 +91,7 @@ export function createFolderSummary({ term = '' } = {}) {
       unsorted.delete(record)
       parent.folders.splice(parent.folders.indexOf(record.name), 1)
       countFolder(parent.path, -1)
+      onFolders(parent.path)
     }
   }
 

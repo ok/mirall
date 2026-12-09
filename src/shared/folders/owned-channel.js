@@ -57,7 +57,7 @@ registerPublishChannel('folder', {
   onProgress: (spaceId, shareId) => onProgress(spaceId, shareId),
   onDrained: (spaceId, shareId) => {
     onFlush(spaceId, shareId)
-    settleCatalog(spaceId).then(() => emit('event:share-files-updated', { spaceId, shareId }))
+    settleCatalog(spaceId).then(() => emit('event:share-files-updated', { spaceId, shareId, cause: 'catalog' }))
   },
   onSpaceIdle: (spaceId) => state?.forgetShares(spaceId),
   // Maintenance walks a share only while its root is a directory: a temporarily unavailable mount

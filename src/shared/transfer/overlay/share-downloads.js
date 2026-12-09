@@ -67,7 +67,7 @@ const catalogWatchId = (shareId) => 'download:' + shareId
 function ensureCatalogWatch(spaceId, share, { keyHex, sck }) {
   if (!keyHex) return
   const watched = watchPeerCatalog(keyHex, catalogWatchId(share.id), (bee, { known }) => {
-    ipcRef?.emit('event:share-files-updated', { spaceId, shareId: share.id })
+    ipcRef?.emit('event:share-files-updated', { spaceId, shareId: share.id, cause: 'catalog' })
     // Folder contents and same-path edits write no audit rows, so the catalog itself marks the space
     // active.
     if (known) noteSpaceActivity(spaceId)

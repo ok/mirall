@@ -63,7 +63,7 @@ test('a started download writes the same row fields per kind as before', async (
   const before = updates().length
   t.ok((await engine.start(jobFor(ctx, ctx.spaceId, LOOSE, 'a.bin', '/a.bin'))).queued, 'loose: queued while the owner is away')
   t.ok((await engine.start(jobFor(ctx, ctx.spaceId, FOLDER, 'b.bin', '/Vault/b.bin'))).queued, 'folder: queued too')
-  t.alike(updates().slice(before), [{ spaceId: ctx.spaceId, shareId: LOOSE_SHARE_ID }, { spaceId: ctx.spaceId, shareId: 'sh1' }],
+  t.alike(updates().slice(before), [{ spaceId: ctx.spaceId, shareId: LOOSE_SHARE_ID, cause: 'transfer' }, { spaceId: ctx.spaceId, shareId: 'sh1', cause: 'transfer' }],
     'each start updates its own listing, named by its share id')
   t.is(ctx.fake.emitted('event:files-updated').length, 0, 'and neither pokes every listing in the space')
 
