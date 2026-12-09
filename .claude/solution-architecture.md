@@ -203,10 +203,18 @@ An MSIX-packaged install has its AppData redirected by Windows; that path is not
   or `refused`; an exit, any other answer, or none within 5 s is a refusal. The owner must be
   exactly this user: an elevated process's pipes are owned by the Administrators group, which
   names no one, so an elevated back end is never used, by an elevated app either, and the window
-  gets the already-running screen. A verified pipe is held: the probe keeps the connection the
-  owner was read from until main has greeted the back end and handed over the key, then main ends
-  it. A pipe's name lasts as long as any handle on it, so while that connection is open the name
-  cannot become another user's pipe if the back end stops between the check and the handover. The
+  gets the already-running screen. The probe judges a name, and a name can pass to another
+  user's pipe once its server holds no handle on it. Two facts decide what guards that, both
+  measured on Windows and kept as tests (`test/unit/pipe-name-anchor.test.js`): a client's open
+  connection does **not** keep a pipe's name, and the server's end of one connection does. So
+  main opens a connection of its own before the probe runs, says nothing on it, and after
+  `owned` asks `identity:status` on it under a random id. A reply under that id means the
+  server's end was open after the check, so the name was that pipe's throughout: the pipe judged
+  is the pipe main is on. Main keeps this connection for as long as it uses the back end, and
+  asks the same question again once every later connection stands and before anything is written
+  on it: the greeting, the status, the key, `folders:reveal-roots`, each window's connection. An
+  unanswered question fails that connection. Do not replace this with a held client connection,
+  or drop the question for a connection that "was just verified": neither proves anything. The
   probe runs only when a run record exists, so a normal start pays nothing.
   An attached back end sits in `workers` as `{ attached: true, socketPath }`. Main sends it
   `identity:status` and, only when it waits for a key or is locked, `identity:unlock` with the key and

@@ -16,7 +16,7 @@ import { PIPE_OWNER_PROBE_SPEC } from '../../src/shared/contract/pipe-owner.js'
 
 const require = createRequire(import.meta.url)
 const { discoverBackend, openIdentity } = require('../../src/main/backend-discovery.js')
-const { holdOwnedPipe } = require('../../src/main/pipe-owner.js')
+const { holdOwnedPipe, openAnchor } = require('../../src/main/pipe-owner.js')
 const Sidecar = require('bare-sidecar')
 const { requestOverSocket, greetOverSocket } = require('../../src/main/worker-request.js')
 const pkg = require('../../package.json')
@@ -209,11 +209,33 @@ test('the app finds a running back end by its record, and tells another build ap
   const found = await discoverBackend(storage, { version, channel: 'dev', holdPipe })
   t.is(found.verdict, 'attach', 'found by its record, owner, folder, version and channel checked')
   t.is(found.socket, socket)
-  t.is(typeof found.release, process.platform === 'win32' ? 'function' : 'undefined', 'a pipe comes held, a socket file has nothing to hold')
+  t.is(typeof found.release, process.platform === 'win32' ? 'function' : 'undefined', 'a pipe comes with main’s own connection to it, a socket file with none')
+  t.is(typeof found.confirm, typeof found.release, 'and with the confirmation that connection gives')
+  await found.confirm?.()
   found.release?.()
   t.is((await discoverBackend(storage, { version, channel: 'prod', holdPipe })).verdict, 'other-version', 'an installed app at the same version text does not use it')
   t.alike(await discoverBackend(storage, { version: version + '-other', holdPipe }), { verdict: 'other-version', version }, 'another build is told apart by the text alone')
   t.is(await stopCleanly(run.child, socket), 0)
+})
+
+// The connection main keeps to a pipe it uses (src/main/pipe-owner.js), against a real back end: it
+// stays silent while the owner is read, then asks under a fresh id, and is answered each time.
+// Without the owner probe, so it runs wherever a back end does, an elevated Windows session included.
+test('a real back end answers main’s kept connection, silent at first, for as long as it runs', { timeout: scaled(60000) }, async (t) => {
+  const dir = dataDir(t)
+  const run = spawnHeadless(['--storage', dir, '--dev'])
+  t.teardown(() => { run.child.kill('SIGKILL') })
+  const socket = await run.listening(scaled(20000))
+  const anchor = await openAnchor(socket)
+  t.ok(anchor, 'connected')
+  await new Promise((resolve) => setTimeout(resolve, 1500))
+  await anchor.confirm()
+  t.pass('answered after a silence longer than an owner read takes')
+  await anchor.confirm()
+  t.pass('and again on the same connection')
+  t.alike((await requestOverSocket(socket, 'identity:status', {}, { confirm: anchor.confirm })).locked, true, 'a second connection is used once the first confirmed it')
+  t.is(await stopCleanly(run.child, socket), 0, 'a back end with main’s connection open still stops when told')
+  await t.exception(anchor.confirm(), 'and a stopped back end confirms nothing')
 })
 
 // A pipe is this user's only when this user is its recorded owner. An elevated back end's pipe is

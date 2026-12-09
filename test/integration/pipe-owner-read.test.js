@@ -4,7 +4,7 @@ import os from 'bare-os'
 import path from 'bare-path'
 import b4a from 'b4a'
 import crypto from 'hypercore-crypto'
-import { ownerId, readSelfId, connectIfOwned } from '../../src/worker/pipe-owner-read.js'
+import { ownerId, readSelfId, ownedBy } from '../../src/worker/pipe-owner-read.js'
 import { tmpDir } from '../helpers/bare-tmp.js'
 import { waitFor } from '../helpers/bare-poll.js'
 
@@ -67,47 +67,23 @@ test('this process can name its own user', async (t) => {
 
 // A pipe this process creates is its user's, unless the process is elevated: then Windows records
 // the Administrators group as the owner, which is never this user. Both are the real reading.
-test('a socket is held only when its owner is exactly this user', async (t) => {
+test('a socket is this user’s only when its owner is exactly this user', async (t) => {
   const socketPath = address(t)
   const served = await listen(socketPath)
   t.teardown(() => close(served))
   const self = await readSelfId()
   const owner = await ownerOf(socketPath)
 
-  const held = await connectIfOwned(socketPath, self)
   if (owner === ADMINISTRATORS) {
-    t.is(held, null, 'a pipe the Administrators group owns is refused, by an elevated process too')
+    t.absent(await ownedBy(socketPath, self), 'a pipe the Administrators group owns is refused, by an elevated process too')
   } else {
     t.is(owner, self, 'the socket is this user’s')
-    t.ok(held, 'and is held')
-    await waitFor(() => served.peers.size === 1, 2000, { label: 'the held connection' })
-    held.destroy()
+    t.ok(await ownedBy(socketPath, self), 'and is said to be')
   }
 
-  t.is(await connectIfOwned(socketPath, 'sid:S-1-5-21-0-0-0-1001'), null, 'another user’s identity does not match')
-  t.is(await connectIfOwned(socketPath, null), null, 'nor does an identity that could not be read')
-  t.is(await connectIfOwned(address(t), self), null, 'and a socket nobody serves is refused')
-  await waitFor(() => served.peers.size === 0, 2000, { label: 'refused connections are closed' })
-  t.pass('a refused connection is not kept')
-})
-
-// What the hold is for. A pipe's name lasts as long as any handle on it, so while the verified
-// connection is open nobody can make the name a new pipe, whoever they are: the name stays the pipe
-// whose owner was read.
-test('a held connection keeps the name the verified pipe after its server is gone', { skip: !WINDOWS }, async (t) => {
-  const socketPath = address(t)
-  const served = await listen(socketPath)
-  const held = await connectIfOwned(socketPath, await ownerOf(socketPath))
-  t.ok(held, 'held as its owner')
-  await close(served)
-
-  const during = await listen(socketPath)
-  t.is(during.server, null, 'the name cannot be bound as a new pipe while the connection is open')
-  if (during.server) await close(during)
-
-  held.destroy()
-  let after = null
-  await waitFor(async () => { after = await listen(socketPath); return !!after.server }, 2000, { label: 'the name is free once released' })
-  t.ok(after.server, 'and can be once it is released')
-  await close(after)
+  t.absent(await ownedBy(socketPath, 'sid:S-1-5-21-0-0-0-1001'), 'another user’s identity does not match')
+  t.absent(await ownedBy(socketPath, null), 'nor does an identity that could not be read')
+  t.absent(await ownedBy(address(t), self), 'and a socket nobody serves is refused')
+  await waitFor(() => served.peers.size === 0, 2000, { label: 'the connections the owner was read on are closed' })
+  t.pass('no connection is kept')
 })

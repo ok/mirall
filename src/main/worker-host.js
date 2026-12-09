@@ -134,7 +134,7 @@ const REVEAL_ROOTS_ANSWER_MS = 5000
 function revealRoots() {
   for (const worker of workers.values()) {
     if (!worker.attached) continue
-    return requestOverSocket(worker.socketPath, 'folders:reveal-roots', {}, { answerTimeoutMs: REVEAL_ROOTS_ANSWER_MS })
+    return requestOverSocket(worker.socketPath, 'folders:reveal-roots', {}, { answerTimeoutMs: REVEAL_ROOTS_ANSWER_MS, ...confirmed(worker) })
       .then(revealRootsOf, () => [])
   }
   return workerRevealRoots
@@ -219,6 +219,7 @@ function stopWorkers() {
     if (!worker.attached) { void stopWorker(worker); continue }
     workers.delete(specifier)
     windowConnections.disconnect(worker)
+    worker.release?.()
   }
 }
 
@@ -462,7 +463,8 @@ function ownVersion() {
 // holding no lock would tell it. Null when there is no back end to use.
 async function findRunning(specifier, found) {
   const verdict = await probeRunRecord(found, { version: ownVersion(), channel: deriveChannel({ dev: isDev, appVersion: version }), holdPipe, ...(busyAnswerMs ? { busyAnswerMs } : {}) })
-  // A pipe verdict comes held (backend-discovery.js): the hold ends here, or with the key handover.
+  // A pipe verdict comes with main's own connection to the pipe (backend-discovery.js): it is kept
+  // for as long as the back end is used, and ended here when it is not.
   const release = verdict.release ?? (() => {})
   try {
     stopIfQuitting()
@@ -476,11 +478,21 @@ async function findRunning(specifier, found) {
   }
   const known = workers.get(specifier)
   if (known) release()
-  return known ?? attach(specifier, verdict.socket, release)
+  return known ?? attach(specifier, verdict.socket, verdict)
 }
 
-// Reads a pipe's owner by starting the owner probe on the back end's runtime, which holds the pipe
-// it verified until released.
+// What every connection main makes to a back end it uses is given: on a pipe, the proof that the
+// connection reached the pipe whose owner was verified. Nothing for a worker this process started.
+function confirmed(worker) {
+  return worker.confirm ? { confirm: worker.confirm } : {}
+}
+
+function askAttached(backend) {
+  return (socketPath, type, args, options) => requestOverSocket(socketPath, type, args, { ...options, ...confirmed(backend) })
+}
+
+// Reads a pipe's owner by starting the owner probe on the back end's runtime, and proves over a
+// connection of main's own that the pipe judged is the pipe main talks to.
 function holdPipe(pipeName) {
   return holdOwnedPipe(pipeName, { run: (name) => getPear().run(pipeOwnerProbeEntrypoint(), [name], { stdio: 'ignore' }) })
 }
@@ -499,11 +511,12 @@ async function awaitHolder(specifier, intervalsMs) {
 
 // Registered in `workers` at once, so a restart asked for meanwhile is refused. Only the key and the
 // relay seed go to it, and only when it waits for them: no bootstrap, so it keeps its own settings.
-// `release` ends the hold its pipe was verified under, once the key has gone out or has not.
-function attach(specifier, socketPath, release) {
-  const backend = { attached: true, specifier, socketPath }
+// A pipe's `confirm` and `release` stay with the back end: every connection to it is confirmed, the
+// one carrying the key included, and main's own connection ends when the back end is let go of.
+function attach(specifier, socketPath, { confirm = null, release = null } = {}) {
+  const backend = { attached: true, specifier, socketPath, confirm, release }
   workers.set(specifier, backend)
-  const run = openIdentity(socketPath, currentKey(getPear().storage), { stop: isQuitting }).finally(release).then(() => socketPath, (err) => {
+  const run = openIdentity(socketPath, currentKey(getPear().storage), { stop: isQuitting, request: askAttached(backend) }).then(() => socketPath, (err) => {
     console.warn('using the running back end failed:', err.code || err.message)
     forgetAttached(backend)
     throw err
@@ -518,6 +531,7 @@ function attach(specifier, socketPath, release) {
 function forgetAttached(backend, { lost = false } = {}) {
   if (workers.get(backend.specifier) !== backend) return
   workers.delete(backend.specifier)
+  backend.release?.()
   if (lost) returning.add(backend.specifier)
 }
 
@@ -585,7 +599,7 @@ async function startWorkerFor(sender, specifier) {
   windowConnections.claim(sender, specifier, backend)
   if (exitCodes.has(backend)) windowConnections.workerExited(backend, exitCodes.get(backend))
   try {
-    await windowConnections.open(sender.id, await started.get(backend))
+    await windowConnections.open(sender.id, await started.get(backend), confirmed(backend))
   } catch (err) {
     if (backend.attached) forgetAttached(backend, { lost: true })
     throw err
@@ -601,7 +615,7 @@ function socketOf(worker) {
 async function workerStatus(specifier) {
   const worker = workers.get(specifier)
   if (!worker) throw new Error('no worker is running')
-  return requestOverSocket(await socketOf(worker), 'identity:status')
+  return requestOverSocket(await socketOf(worker), 'identity:status', {}, confirmed(worker))
 }
 
 // Hands the running worker the current key again: the locked screen's "Try again". Whether the
@@ -610,7 +624,7 @@ async function workerStatus(specifier) {
 async function retryUnlock(specifier) {
   const worker = workers.get(specifier)
   if (!worker) throw new Error('no worker is running')
-  return handKey(await socketOf(worker), currentKey(getPear().storage))
+  return handKey(await socketOf(worker), currentKey(getPear().storage), worker.attached ? { request: askAttached(worker) } : {})
 }
 
 function registerWorkerHost() {

@@ -600,18 +600,22 @@ function fakeSender(id) {
 // folders:reveal-roots with `roots`; every request it saw is kept in `requests`. With `dir` it
 // listens there, as daemon.sock.
 const LOCKED_STATUS = { locked: true, code: 'IDENTITY_UNLOCK_FAILED', restore: null }
-function socketServer(t, { unlock: answer = () => ({ data: { ok: true } }), holdUnlock = false, dir: given = null, appVersion = APP_VERSION, channel = 'dev', dataDir = null, status = LOCKED_STATUS, roots = [], silent = false } = {}) {
+function socketServer(t, { unlock: answer = () => ({ data: { ok: true } }), holdUnlock = false, dir: given = null, appVersion = APP_VERSION, channel = 'dev', dataDir = null, status = LOCKED_STATUS, roots = [], silent = false, socketPath: at = null } = {}) {
   let unlock = answer
   const dir = given ?? path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wh-')), 'run')
   if (!given) {
     fs.mkdirSync(dir, { mode: 0o700 })
     t.teardown(() => fs.rmSync(path.dirname(dir), { recursive: true, force: true }))
   }
-  const socketPath = listenAddress(dir, given ? 'daemon.sock' : 's.sock')
+  const socketPath = at ?? listenAddress(dir, given ? 'daemon.sock' : 's.sock')
   const peers = []
   const unlocks = []
   const hellos = []
   const requests = []
+  // Main's own kept connection to a pipe and the questions it confirms with (pipe-owner.js) are
+  // counted apart: `peers` and `requests` are the connections and questions the app has to make.
+  const anchors = []
+  let confirms = 0
   let release = null
   const held = new Promise((resolve) => { release = resolve })
   const server = net.createServer((sock) => {
@@ -631,7 +635,10 @@ function socketServer(t, { unlock: answer = () => ({ data: { ok: true } }), hold
           if (!silent) sock.write(JSON.stringify({ type: 'hello-ack', ok: true, appVersion, channel, dataDir }) + '\n')
           continue
         }
-        if (frame.id) requests.push(frame.type)
+        if (String(frame.id).startsWith('anchor-')) {
+          confirms++
+          if (peers.includes(sock)) { peers.splice(peers.indexOf(sock), 1); anchors.push(sock) }
+        } else if (frame.id) requests.push(frame.type)
         if (frame.type === 'identity:status') {
           sock.write(JSON.stringify({ id: frame.id, type: 'response', data: status }) + '\n')
           continue
@@ -652,9 +659,9 @@ function socketServer(t, { unlock: answer = () => ({ data: { ok: true } }), hold
     })
     peers.push(sock)
   })
-  const close = () => new Promise((resolve) => { for (const p of peers) p.destroy(); server.close(resolve) })
+  const close = () => new Promise((resolve) => { for (const p of [...peers, ...anchors]) p.destroy(); server.close(resolve) })
   t.teardown(close)
-  return new Promise((resolve) => server.listen(socketPath, () => resolve({ socketPath, peers, unlocks, hellos, requests, releaseUnlock: () => release(), setUnlock: (fn) => { unlock = fn }, close })))
+  return new Promise((resolve) => server.listen(socketPath, () => resolve({ socketPath, peers, unlocks, hellos, requests, anchors, confirms: () => confirms, releaseUnlock: () => release(), setUnlock: (fn) => { unlock = fn }, close })))
 }
 
 const announce = (socketPath) => Buffer.from(JSON.stringify({ type: 'main-request', command: 'socket:listening', args: { path: socketPath } }) + '\n')
@@ -736,6 +743,8 @@ async function runningBackend(t, { mode = 0o700, withRecord = true, record = {},
 // its folder on POSIX, by the owner probe on Windows, which the loader answers for.
 const attachTest = test
 const pipeTest = (name, fn) => test(name, { skip: process.platform !== 'win32' }, fn)
+// For what only a socket file allows: it can be removed while connections to it stay open.
+const socketFileTest = (name, fn) => test(name, { skip: process.platform === 'win32' }, fn)
 
 function spawnCounter() {
   const spawned = []
@@ -768,16 +777,17 @@ attachTest('a running back end of this user’s at this version is used: no spaw
   t.is(backend.unlocks.length, 2)
 })
 
-pipeTest('a pipe stays held as verified until the key has been handed over', async (t) => {
-  let heldAtUnlock = null
-  let probes = []
-  const backend = await runningBackend(t, { status: AWAITING, unlock: () => { heldAtUnlock = probes.map((p) => !p.destroyed_); return { data: true } } })
-  const loaded = load({ flags: { identityKEK: KEK }, storage: backend.storage, spawn: spawnCounter().spawn })
-  probes = loaded.probes
-  loaded.host.registerWorkerHost()
-  t.is(await startFor(loaded.electron, fakeSender(7)), true)
-  t.alike(heldAtUnlock, [true], 'the one probe still holds the pipe when the key arrives')
-  t.ok(probes[0].destroyed_, 'and is ended once the start has settled')
+pipeTest('every connection to a pipe is confirmed on main’s own before it is used, the one carrying the key included', async (t) => {
+  let atUnlock = null
+  const backend = await runningBackend(t, { status: AWAITING, unlock: () => { atUnlock = { confirms: backend.confirms(), anchored: backend.anchors.map((sock) => !sock.destroyed) }; return { data: true } } })
+  const { host, electron, probes } = load({ flags: { identityKEK: KEK }, storage: backend.storage, spawn: spawnCounter().spawn })
+  host.registerWorkerHost()
+  t.is(await startFor(electron, fakeSender(7)), true)
+  t.alike(atUnlock, { confirms: 4, anchored: [true] }, 'the check itself, then the greeting, the status and the key, each on a confirmed connection')
+  t.ok(probes[0].destroyed_, 'the probe ended with its answer')
+  await until(() => backend.peers.length === 4 && backend.confirms() === 5)
+  t.is(backend.confirms(), 5, 'the window’s connection is confirmed too')
+  t.absent(backend.anchors[0].destroyed, 'and main’s own connection stays while the back end is used')
 })
 
 pipeTest('a pipe whose owner is not verified is no back end: the start spawns as without one', async (t) => {
@@ -828,7 +838,8 @@ attachTest('a running back end of another version is neither used nor replaced: 
 
 attachTest('a record main cannot trust, or whose socket does not answer, is no back end: the start spawns as without one', async (t) => {
   const cases = {
-    'a run folder others can read': { mode: 0o755 },
+    // A folder's mode is the POSIX owner check; a pipe's owner is read from the pipe itself.
+    ...(process.platform === 'win32' ? {} : { 'a run folder others can read': { mode: 0o755 } }),
     'a record naming a socket that is gone': { record: { socket: '/nonexistent/run/daemon.sock' } },
     'a record that is not one': { record: { v: 2 } },
   }
@@ -849,7 +860,8 @@ attachTest('a record main cannot trust, or whose socket does not answer, is no b
 attachTest('a stale record — a socket file nobody listens on — is no back end', async (t) => {
   const backend = await runningBackend(t, { status: AWAITING })
   await backend.close()
-  fs.closeSync(fs.openSync(backend.socketPath, 'w'))
+  // A socket file outlives its server; a pipe leaves nothing behind.
+  if (process.platform !== 'win32') fs.closeSync(fs.openSync(backend.socketPath, 'w'))
   const { spawned, spawn } = spawnCounter()
   const { host, electron } = load({ flags: { identityKEK: KEK }, storage: backend.storage, spawn })
   host.registerWorkerHost()
@@ -956,7 +968,7 @@ attachTest('a reveal is authorized against the roots the back end it did not sta
   const { host, electron } = load({ flags: { identityKEK: KEK }, storage: backend.storage })
   host.registerWorkerHost()
   await startFor(electron, fakeSender(7))
-  t.alike(await host.revealRoots(), ['/Volumes/Data/dl'], 'asked at the time, and held to the same shape as a pushed set')
+  t.alike(await host.revealRoots(), [path.resolve('/Volumes/Data/dl')], 'asked at the time, and held to the same shape as a pushed set')
   t.ok(backend.requests.includes('folders:reveal-roots'))
   await backend.close()
   t.alike(await host.revealRoots(), [], 'and once it has gone, nothing beyond home')
@@ -965,7 +977,7 @@ attachTest('a reveal is authorized against the roots the back end it did not sta
 // A server that stands in for a back end the owner starts again on the same socket: a fresh
 // process, waiting for its key.
 async function restartedOn(t, backend) {
-  return socketServer(t, { dir: path.dirname(backend.socketPath), dataDir: fs.realpathSync.native(backend.dataDir), status: AWAITING })
+  return socketServer(t, { socketPath: backend.socketPath, dir: path.dirname(backend.recordFile), dataDir: fs.realpathSync.native(backend.dataDir), status: AWAITING })
 }
 
 attachTest('REGRESSION (FIX-ATTACH-1: a closed window left a dead or replaced back end cached): a start with no window connected looks for the back end afresh and opens it', async (t) => {
@@ -983,7 +995,7 @@ attachTest('REGRESSION (FIX-ATTACH-1: a closed window left a dead or replaced ba
   t.is(spawned.length, 0)
 })
 
-attachTest('REGRESSION (FIX-ATTACH-1: a failed connect to an attached back end kept it cached): it is forgotten, and the next start looks again', async (t) => {
+socketFileTest('REGRESSION (FIX-ATTACH-1: a failed connect to an attached back end kept it cached): it is forgotten, and the next start looks again', async (t) => {
   const backend = await runningBackend(t, { status: OPEN })
   const { spawned, spawn } = spawnCounter()
   const { host, electron } = load({ flags: { identityKEK: KEK }, storage: backend.storage, spawn })

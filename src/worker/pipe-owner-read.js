@@ -52,25 +52,19 @@ export function readSelfId() {
 }
 
 /**
- * Connects to `socketPath` and keeps the connection when its owner is `selfId`: the open connection,
- * or null for another owner, an owner that cannot be read, or a socket nobody serves. While the
- * connection stays open the name stays the pipe it was read from, so the caller ends the hold by
- * destroying it.
+ * Whether the socket at `socketPath` is owned by `selfId`: false for another owner, an owner that
+ * cannot be read, or a socket nobody serves. The connection the owner was read on is closed again:
+ * on Windows a client's connection does not keep a pipe's name, so there is nothing to hold.
  * @param {string} socketPath
  * @param {string | null} selfId
- * @returns {Promise<Pipe | null>}
+ * @returns {Promise<boolean>}
  */
-export function connectIfOwned(socketPath, selfId) {
+export function ownedBy(socketPath, selfId) {
   return new Promise((resolve) => {
-    if (selfId === null) { resolve(null); return }
+    if (selfId === null) { resolve(false); return }
     const pipe = Pipe.createConnection(socketPath)
-    const refuse = () => { pipe.destroy(); resolve(null) }
-    pipe.on('error', refuse)
-    pipe.once('connect', () => {
-      if (ownerId(readCredentials(pipe)) !== selfId) { refuse(); return }
-      pipe.removeListener('error', refuse)
-      pipe.on('error', () => {})
-      resolve(pipe)
-    })
+    const answer = (owned) => { pipe.destroy(); resolve(owned) }
+    pipe.on('error', () => answer(false))
+    pipe.once('connect', () => answer(ownerId(readCredentials(pipe)) === selfId))
   })
 }

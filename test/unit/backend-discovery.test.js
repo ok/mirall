@@ -17,10 +17,12 @@ const onWindows = { platform: 'win32', dataDirOf: () => WIN_DIR }
 const windowsRecord = (socket = PIPE) => ({ file: 'C:\\Users\\me\\AppData\\Roaming\\Mirall\\run\\daemon.json', record: { socket, pid: 4242, version: '1.14.0' } })
 
 // What reads a pipe's owner is injected: it answers with a hold on the pipe it verified, or null.
-// `held()` is a reader that verifies every pipe and counts the holds it gave and got back.
+// `held()` is a reader that verifies every pipe and counts the holds it gave and got back; each
+// hold carries the confirmation main asks of every later connection to the pipe.
 function held() {
   const state = { given: 0, released: 0 }
-  return { state, holdPipe: async () => { state.given++; return { release: () => { state.released++ } } } }
+  const confirm = async () => {}
+  return { state, confirm, holdPipe: async () => { state.given++; return { confirm, release: () => { state.released++ } } } }
 }
 
 test('on Windows a pipe is used only when its owner is verified as this user', async (t) => {
@@ -30,22 +32,24 @@ test('on Windows a pipe is used only when its owner is verified as this user', a
   t.is((await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', holdPipe, greet })).verdict, 'attach')
   t.alike(await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', holdPipe: async () => null, greet }), { verdict: 'none' }, 'an owner that is not this user')
   t.alike(await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', holdPipe: async () => true, greet }), { verdict: 'none' }, 'an answer that holds nothing')
+  t.alike(await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', holdPipe: async () => ({ release: () => {} }), greet }), { verdict: 'none' }, 'a hold that can confirm nothing')
   t.alike(await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', holdPipe: async () => { throw new Error('no access') }, greet }), { verdict: 'none' }, 'an owner that cannot be read')
   t.alike(await probeRunRecord(windowsRecord('C:\\temp\\daemon.sock'), { ...onWindows, version: '1.14.0', holdPipe, greet }), { verdict: 'none' }, 'a name that is not a pipe')
   t.alike(await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', greet }), { verdict: 'none' }, 'and no reader at all')
   t.alike(greeted, [PIPE], 'nothing is said to a pipe that failed the check')
 })
 
-// The pipe's name can pass to another user once its server is gone, so the key must go out while
-// the verified pipe is still held: the hold outlives the probe and is the caller's to end.
-test('a verified pipe stays held through the greeting and is handed to the caller with the verdict', async (t) => {
-  const { state, holdPipe } = held()
-  let heldAtGreeting = null
-  const greet = async () => { heldAtGreeting = state.given - state.released; return { appVersion: '1.14.0', dataDir: WIN_DIR } }
+// The pipe's name can pass to another user's pipe once its server is gone, so every connection main
+// makes to it is confirmed first: the greeting here, and whatever the caller sends after it.
+test('a verified pipe is greeted under its confirmation, and both go to the caller with the verdict', async (t) => {
+  const { state, confirm, holdPipe } = held()
+  let greetedWith = null
+  const greet = async (socket, options) => { greetedWith = options.confirm; return { appVersion: '1.14.0', dataDir: WIN_DIR } }
   const verdict = await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', holdPipe, greet })
-  t.is(heldAtGreeting, 1, 'the greeting goes out inside the hold')
+  t.is(greetedWith, confirm, 'the greeting is confirmed before it is sent')
   t.is(verdict.verdict, 'attach')
-  t.is(state.released, 0, 'and the hold is still open when the verdict comes back')
+  t.is(verdict.confirm, confirm, 'the caller confirms its own connections the same way')
+  t.is(state.released, 0, 'and main’s connection is still open when the verdict comes back')
   verdict.release()
   t.is(state.released, 1, 'the caller ends it')
 })

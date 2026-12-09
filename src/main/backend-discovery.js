@@ -42,20 +42,22 @@ function readRunRecord(storage) {
   }
 }
 
-// A file's owner holds for as long as its private folder does, so a POSIX socket has nothing to hold.
-const NOTHING_HELD = Object.freeze({ release: null })
+// A file's owner holds for as long as its private folder does, so a POSIX socket has nothing to
+// hold and no later connection to confirm.
+const NOTHING_HELD = Object.freeze({ release: null, confirm: null })
 
 // Whoever can write the record's folder or the socket's chooses what main talks to. On POSIX both
 // folders must be this user's alone and the socket this user's own. On Windows the pipe's owner must
 // be this user, as `holdPipe` reads it; an owner it cannot read is not this user. A pipe's name can
-// pass to another user's pipe once its server is gone, so a verified pipe comes back held: the name
-// is the verified pipe's until `release()`. Null when the owner is not verified.
+// pass to another user's pipe once its server is gone, so a verified pipe comes back with main's own
+// connection to it (pipe-owner.js): `confirm()` proves a later connection reached that same pipe,
+// `release()` ends main's. Null when the owner is not verified.
 async function verifyOwner(file, socketPath, { platform, holdPipe }) {
   try {
     if (platform === 'win32') {
       if (!socketPath.startsWith(WINDOWS_PIPE_PREFIX)) return null
       const hold = await holdPipe(socketPath)
-      return typeof hold?.release === 'function' ? hold : null
+      return typeof hold?.release === 'function' && typeof hold.confirm === 'function' ? hold : null
     }
     if (!path.isAbsolute(socketPath)) return null
     assertPrivateSocketDir(file, platform)
@@ -84,28 +86,29 @@ function realDataDir(file) {
  * What serves the profile a run record was read for: nothing main may use ('none'), a back end of
  * this user's for this data folder at exactly `version` on this build's `channel` ('attach'), one at
  * another version or on another channel ('other-version'), or one that accepted and has not answered within a boot's bound ('busy'). Main
- * neither uses nor replaces the last two. An 'attach' for a pipe carries `release`: the pipe is held
- * as verified (verifyOwner) until the caller, having handed over what it hands over, calls it.
+ * neither uses nor replaces the last two. An 'attach' for a pipe carries `confirm` and `release`
+ * (verifyOwner): the caller confirms every connection it makes to the pipe before using it, and
+ * releases when it lets go of the back end.
  * @param {{ file: string, record: { socket: string } }} found
- * @param {{ version: string, channel?: string, platform?: string, holdPipe?: (pipeName: string) => Promise<{ release: () => void } | null>, greet?: typeof greetOverSocket, busyAnswerMs?: number, dataDirOf?: (file: string) => string | null }} opts
- * @returns {Promise<{ verdict: 'none' } | { verdict: 'attach', socket: string, release?: () => void } | { verdict: 'other-version', version: string | null } | { verdict: 'busy' }>}
+ * @param {{ version: string, channel?: string, platform?: string, holdPipe?: (pipeName: string) => Promise<{ release: () => void, confirm: () => Promise<void> } | null>, greet?: typeof greetOverSocket, busyAnswerMs?: number, dataDirOf?: (file: string) => string | null }} opts
+ * @returns {Promise<{ verdict: 'none' } | { verdict: 'attach', socket: string, release?: () => void, confirm?: () => Promise<void> } | { verdict: 'other-version', version: string | null } | { verdict: 'busy' }>}
  */
 async function probeRunRecord(found, { platform = process.platform, holdPipe = noPipeReader, ...opts }) {
   const hold = await verifyOwner(found.file, found.record.socket, { platform, holdPipe })
   if (!hold) return NONE
   let verdict = NONE
   try {
-    verdict = await greetVerdict(found, opts)
+    verdict = await greetVerdict(found, { ...opts, confirm: hold.confirm })
   } finally {
     if (verdict.verdict !== 'attach') hold.release?.()
   }
-  return verdict.verdict === 'attach' && hold.release ? { ...verdict, release: hold.release } : verdict
+  return verdict.verdict === 'attach' && hold.release ? { ...verdict, release: hold.release, confirm: hold.confirm } : verdict
 }
 
-async function greetVerdict({ file, record }, { version, channel, greet = greetOverSocket, busyAnswerMs = BUSY_ANSWER_MS, dataDirOf = realDataDir }) {
+async function greetVerdict({ file, record }, { version, channel, greet = greetOverSocket, busyAnswerMs = BUSY_ANSWER_MS, dataDirOf = realDataDir, confirm = null }) {
   let ack
   try {
-    ack = await greet(record.socket, { connectTimeoutMs: PROBE_CONNECT_MS, answerTimeoutMs: busyAnswerMs })
+    ack = await greet(record.socket, { connectTimeoutMs: PROBE_CONNECT_MS, answerTimeoutMs: busyAnswerMs, ...(confirm ? { confirm } : {}) })
   } catch (err) {
     return err?.unanswered ? { verdict: 'busy' } : NONE
   }
