@@ -15,6 +15,7 @@ import { compareListingOrder } from '../contract/listing-order.js'
 
 /** @typedef {{ name: string, path: string, folders: string[], fileCount: number, totalBytes: number, folderCount: number, preparing: number, onDevice: number, onDeviceBytes: number }} FolderRecord */
 /** @typedef {{ dirs: Map<string, FolderRecord>, needle: string, keeps: (dir: string, name: string) => boolean }} FolderSummary */
+/** @typedef {{ relPath: string, size?: number, contentHash?: string | null }} SummaryEntry */
 
 /** @param {string} term @returns {string} */
 export const filterNeedle = (term) => foldSearchText(String(term || '').trim())
@@ -40,16 +41,31 @@ function createFolderMatcher(needle) {
 }
 
 /**
- * `holds` says whether this device holds an entry's content; absent, nothing is counted as held.
- * @param {{ term?: string, holds?: (entry: { relPath: string, contentHash?: string | null }) => boolean }} [opts]
- * @returns {{ add: (entry: { relPath: string, size?: number, contentHash?: string | null }) => boolean, result: () => FolderSummary }}
+ * A summary that follows its catalog: `add` counts an entry, `remove` takes back one that was
+ * counted, each with whether this device held its content at the time. A folder left with no file
+ * below it goes, with every folder above it that it leaves empty. `result` is one object for the
+ * summary's life, current after every call.
+ * @param {{ term?: string }} [opts]
+ * @returns {{ add: (entry: SummaryEntry, held?: boolean) => boolean, remove: (entry: SummaryEntry, held?: boolean) => boolean, result: () => FolderSummary }}
  */
-export function createFolderSummary({ term = '', holds = () => false } = {}) {
+export function createFolderSummary({ term = '' } = {}) {
   const needle = filterNeedle(term)
   const folderMatches = createFolderMatcher(needle)
   const keeps = (dir, name) => needle === '' || folderMatches(dir) || nameMatches(name, needle)
   /** @type {Map<string, FolderRecord>} */
   const dirs = new Map([['', emptyRecord('', '')]])
+  const summary = { dirs, needle, keeps }
+  // Records whose subfolder names were added to since they were last put in listing order.
+  /** @type {Set<FolderRecord>} */
+  const unsorted = new Set()
+  const recordOf = (dir) => /** @type {FolderRecord} */ (dirs.get(dir))
+
+  function countFolder(from, by) {
+    for (let up = from; ; up = parentDir(up)) {
+      recordOf(up).folderCount += by
+      if (up === '') break
+    }
+  }
 
   // The record for a folder, created with every folder above it; a new folder counts once in each
   // of those.
@@ -60,39 +76,64 @@ export function createFolderSummary({ term = '', holds = () => false } = {}) {
     const record = emptyRecord(dir.slice(dir.lastIndexOf('/') + 1), dir)
     dirs.set(dir, record)
     parent.folders.push(record.name)
-    for (let up = parent.path; ; up = parentDir(up)) {
-      /** @type {FolderRecord} */ (dirs.get(up)).folderCount += 1
-      if (up === '') break
-    }
+    unsorted.add(parent)
+    countFolder(parent.path, 1)
     return record
   }
 
-  return {
-    add(entry) {
-      const relPath = entry.relPath
-      if (relKeyEscapes(relPath)) return false
-      const cut = relPath.lastIndexOf('/')
-      const dir = cut < 0 ? '' : relPath.slice(0, cut)
-      if (!keeps(dir, relPath.slice(cut + 1))) return false
-      recordFor(dir)
-      const size = Number.isFinite(entry.size) ? /** @type {number} */ (entry.size) : 0
-      const held = holds(entry)
-      for (let up = dir; ; up = parentDir(up)) {
-        const record = /** @type {FolderRecord} */ (dirs.get(up))
-        record.fileCount += 1
-        record.totalBytes += size
-        if (!entry.contentHash) record.preparing += 1
-        if (held) {
-          record.onDevice += 1
-          record.onDeviceBytes += size
-        }
-        if (up === '') break
+  function dropIfEmpty(dir) {
+    for (let at = dir; at !== '' && recordOf(at).fileCount === 0; at = parentDir(at)) {
+      const record = recordOf(at)
+      const parent = recordOf(parentDir(at))
+      dirs.delete(at)
+      unsorted.delete(record)
+      parent.folders.splice(parent.folders.indexOf(record.name), 1)
+      countFolder(parent.path, -1)
+    }
+  }
+
+  function count(dir, entry, held, by) {
+    const size = Number.isFinite(entry.size) ? /** @type {number} */ (entry.size) : 0
+    for (let up = dir; ; up = parentDir(up)) {
+      const record = recordOf(up)
+      record.fileCount += by
+      record.totalBytes += by * size
+      if (!entry.contentHash) record.preparing += by
+      if (held) {
+        record.onDevice += by
+        record.onDeviceBytes += by * size
       }
+      if (up === '') break
+    }
+  }
+
+  // Where a counted entry sits, or null for one the summary does not count.
+  function placeOf(relPath) {
+    if (relKeyEscapes(relPath)) return null
+    const cut = relPath.lastIndexOf('/')
+    const dir = cut < 0 ? '' : relPath.slice(0, cut)
+    return keeps(dir, relPath.slice(cut + 1)) ? dir : null
+  }
+
+  return {
+    add(entry, held = false) {
+      const dir = placeOf(entry.relPath)
+      if (dir === null) return false
+      recordFor(dir)
+      count(dir, entry, held, 1)
+      return true
+    },
+    remove(entry, held = false) {
+      const dir = placeOf(entry.relPath)
+      if (dir === null || !dirs.has(dir)) return false
+      count(dir, entry, held, -1)
+      dropIfEmpty(dir)
       return true
     },
     result() {
-      for (const record of dirs.values()) record.folders.sort(compareListingOrder)
-      return { dirs, needle, keeps }
+      for (const record of unsorted) record.folders.sort(compareListingOrder)
+      unsorted.clear()
+      return summary
     },
   }
 }

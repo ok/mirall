@@ -110,6 +110,54 @@ test('folder summary: memory is one record per folder, whatever the number of fi
   t.is(summary.result().dirs.size, 3, 'the root and two folders')
 })
 
+test('folder summary: taking entries away and changing them leaves what a fresh pass over the result builds', (t) => {
+  for (const seed of [1, 2, 3, 4]) {
+    for (const term of ['', 'ninja', 'alpha']) {
+      let x = seed * 7919
+      const next = (n) => { x = (x * 1103515245 + 12345) & 0x7fffffff; return x % n }
+      const held = (e) => e.size % 3 === 0
+      const live = new Map(generated(seed, 200).map((e) => [e.relPath, e]))
+      const following = createFolderSummary({ term })
+      for (const e of live.values()) following.add(e, held(e))
+      const fresh = generated(seed + 100, 200)
+      for (let step = 0; step < 400; step++) {
+        const paths = [...live.keys()]
+        const pick = paths[next(paths.length)]
+        const kind = next(3)
+        if (kind === 0 && paths.length > 1) {
+          following.remove(live.get(pick), held(live.get(pick)))
+          live.delete(pick)
+        } else if (kind === 1) {
+          const changed = entry(pick, next(1000), next(4) === 0 ? null : 'h2')
+          following.remove(live.get(pick), held(live.get(pick)))
+          following.add(changed, held(changed))
+          live.set(pick, changed)
+        } else {
+          const added = fresh[next(fresh.length)]
+          if (live.has(added.relPath)) continue
+          following.add(added, held(added))
+          live.set(added.relPath, added)
+        }
+      }
+      const rebuilt = createFolderSummary({ term })
+      for (const e of live.values()) rebuilt.add(e, held(e))
+      t.alike([...following.result().dirs].sort(), [...rebuilt.result().dirs].sort(), `seed ${seed}, "${term}"`)
+    }
+  }
+})
+
+test('folder summary: a folder whose last file goes is gone, with the folders it leaves empty', (t) => {
+  const summary = createFolderSummary()
+  const deep = entry('a/b/c/x', 4)
+  summary.add(deep)
+  summary.add(entry('a/y', 2))
+  summary.remove(deep)
+  const { dirs } = summary.result()
+  t.alike([...dirs.keys()].sort(), ['', 'a'])
+  t.alike([dirs.get('a').folders, dirs.get('a').folderCount, dirs.get('').folderCount, dirs.get('').totalBytes], [[], 0, 1, 2])
+  t.is(summary.remove(entry('gone/z')), false, 'an entry of a folder the summary does not hold changes nothing')
+})
+
 test('compareCatalogOrder: code-point order, where a plain comparison is UTF-16 order', (t) => {
   t.ok(compareCatalogOrder('￮', '\u{1F600}') < 0)
   t.ok('￮' > '\u{1F600}', 'precondition: the plain comparison disagrees')

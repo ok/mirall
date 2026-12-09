@@ -25,8 +25,10 @@ import {
   statOrNull,
   listVerifiedRecordsForShare,
   listDownloadClaimsForShare,
-  listVerifiedForShare,
   downloadRecordsVersion,
+  listHoldMarks,
+  diffHoldMarks,
+  holdMarksAt,
   pruneDownloadClaims,
 } from '../transfer/files.js'
 import { COPY_VERDICT, verifiedCopyVerdict } from '../transfer/verified-copy.js'
@@ -34,7 +36,7 @@ import { isDetachedCopy } from '../transfer/download-claim.js'
 import { FILE_STATUS } from '../contract/statuses.js'
 import { createFolderSummary, filterNeedle } from './folder-summary.js'
 import { compareCatalogOrder, compareListingOrder } from '../contract/listing-order.js'
-import { takeFolderSummary, keepFolderSummary, takeFolderNames, keepFolderNames } from './folder-summary-cache.js'
+import { keptFolderSummary, keepFolderSummary, dropFolderSummary, inSummaryTurn, takeFolderNames, keepFolderNames, moveFolderNames } from './folder-summary-cache.js'
 /** @import { CancellationSignal } from '../core/cancellation.js' */
 /** @import { StoredShare } from './shares.js' */
 /** @import { ShareFileListing, ShareFolderListing, ShareFolderRow } from '../contract/responses.js' */
@@ -56,8 +58,10 @@ export const listingDeps = {
   verdictForClaim,
   listVerifiedRecordsForShare,
   listDownloadClaimsForShare,
-  listVerifiedForShare,
   downloadRecordsVersion,
+  listHoldMarks,
+  diffHoldMarks,
+  holdMarksAt,
   foreignFetchPath,
   activeShareDownloads,
   pruneDownloadClaims,
@@ -263,44 +267,102 @@ export async function listOverlayShareFiles(spaceId, share, backend, deps = list
   return { entries: out, complete, total, totalBytes, truncated, fileLimit: truncated ? cap : null }
 }
 
-// Whether this device holds an entry's content, answered from one read of its records: an owner
-// holds what it has finished preparing; a mirror, what it verified; a browser, what it downloaded.
-// By record, not by looking at the disk. The map lives for one pass over the catalog.
+// Whose records say this device holds a file: an owner holds what it has finished preparing; a
+// mirror, what it verified; a browser, what it downloaded. By record, not by looking at the disk.
+const holdModeOf = (isOwn, mirrored) => (isOwn ? 'own' : mirrored ? 'mirror' : 'browse')
+
+// `mark` is the entry's record read down to the hash it names (files.js): a mirror's must name the
+// entry's current content; a download's may name none.
+function holdsEntry(mode, entry, mark) {
+  if (!entry.contentHash) return false
+  if (mode === 'own') return true
+  if (mark === undefined) return false
+  return mark === entry.contentHash || (mode === 'browse' && mark === '')
+}
+
+// Whether this device holds an entry's content, answered from one read of its records. The map
+// lives for one pass over the catalog.
 export async function heldBy(spaceId, share, { isOwn, mirrored, deps }) {
-  if (isOwn) return (entry) => Boolean(entry.contentHash)
-  if (mirrored) {
-    const verified = await deps.listVerifiedForShare(spaceId, share.id)
-    return (entry) => Boolean(entry.contentHash) && verified.get(entry.relPath) === entry.contentHash
+  const mode = holdModeOf(isOwn, mirrored)
+  const marks = isOwn ? new Map() : (await deps.listHoldMarks(spaceId, share, { mirrored })).marks
+  return (entry) => holdsEntry(mode, entry, marks.get(entry.relPath))
+}
+
+// Past this many changed paths a kept summary is read whole again: the comparison would hold them
+// all at once, and a whole read holds none.
+const FOLLOW_MAX = 5000
+
+// Brings a kept summary from the versions it counts to the live ones, by what changed in the
+// catalog and in this device's records in between. A path either one changed is counted out as it
+// was and in as it is, each side read at one version, so the result is what a whole read at those
+// versions builds. False when it could not: the caller reads the share whole.
+async function followChanges(kept, { spaceId, share, needle, backend, deps }) {
+  const own = kept.mode === 'own'
+  const mirrored = kept.mode === 'mirror'
+  const marks = own ? null : await deps.diffHoldMarks(spaceId, share, { mirrored, since: kept.records, limit: FOLLOW_MAX })
+  if (!own && !marks) return false
+  const opts = { since: kept.catalog, also: marks ? [...marks.changes.keys()] : [], limit: FOLLOW_MAX }
+  const entries = own ? await backend.ownChanges(spaceId, share.id, opts) : await backend.peerChanges(spaceId, share, opts)
+  if (!entries) return false
+  const unmarked = marks ? [...entries.changes.keys()].filter((relPath) => !marks.changes.has(relPath)) : []
+  const steady = unmarked.length ? await deps.holdMarksAt(spaceId, share, { mirrored, version: marks.version, relPaths: unmarked }) : new Map()
+
+  // Nothing below yields: the summary moves from one version to the next in one step.
+  const added = []
+  const removed = []
+  for (const [relPath, { before, after }] of entries.changes) {
+    const mark = marks?.changes.get(relPath) ?? { before: steady.get(relPath), after: steady.get(relPath) }
+    const was = before !== null && kept.build.remove(before, holdsEntry(kept.mode, before, mark.before))
+    const is = after !== null && kept.build.add(after, holdsEntry(kept.mode, after, mark.after))
+    if (was && !is) removed.push(relPath)
+    if (is && !was) added.push(relPath)
   }
-  const claims = await deps.listDownloadClaimsForShare(spaceId, share.name)
-  return (entry) => {
-    const claim = claims.get('/' + share.name + '/' + entry.relPath)
-    return Boolean(claim) && Boolean(entry.contentHash) && (!claim.hash || claim.hash === entry.contentHash)
-  }
+  moveFolderNames(spaceId, share, needle, { from: kept.catalog, to: entries.version, added, removed })
+  kept.catalog = entries.version
+  kept.records = marks ? marks.version : 0
+  return true
+}
+
+// One pass over the catalog that keeps no rows. Only a whole read at a known version is kept: a
+// partial summary describes a moment that the next read must not inherit.
+async function readSummary({ spaceId, share, isOwn, mode, backend, filter, needle, signal, deps }) {
+  const held = isOwn ? { version: 0, marks: new Map() } : await deps.listHoldMarks(spaceId, share, { mirrored: mode === 'mirror' })
+  const build = createFolderSummary({ term: filter })
+  const onEach = (entry) => { build.add(entry, holdsEntry(mode, entry, held.marks.get(entry.relPath))) }
+  const read = await readShareCatalog({ spaceId, share, isOwn, backend, limit: 0, onEach, signal })
+  const complete = read.complete !== false
+  const keep = complete && typeof read.version === 'number'
+  if (keep) keepFolderSummary(spaceId, share, needle, { mode, catalog: read.version, records: held.version, build })
+  return { summary: build.result(), complete, version: keep ? read.version : null }
 }
 
 // The summary of a share's folders at its catalog's live version and under one filter term. A
-// version this device already summarised is answered from memory; anything else is one pass over the
-// catalog that keeps no rows. A member's summary counts what the device holds, so it is valid for
-// one version of the download history too. Only a whole read is kept: a partial summary describes a
-// moment that the next read must not inherit. `version` is the catalog's alone, for what depends on
-// nothing else.
+// member's summary counts what the device holds, so it follows the download history too. One kept
+// at these versions is the answer; one kept at earlier versions is brought up to date from what
+// changed; anything else is read whole. `version` is the catalog's alone, for what depends on
+// nothing else, and null for a summary that was not kept.
+//
+// The summary is one object that later reads move on: a caller takes what it needs from it before
+// it yields.
 async function folderSummaryFor({ spaceId, share, isOwn, mirrored, backend, filter, signal, deps }) {
   const needle = filterNeedle(filter)
-  const version = isOwn ? await backend.ownVersion(spaceId) : await backend.watchedPeerVersion(spaceId, share)
-  const stamp = (at) => (isOwn ? String(at) : [at, deps.downloadRecordsVersion(), mirrored ? 'mirror' : 'browse'].join(':'))
-  const known = version === null ? null : takeFolderSummary(spaceId, share, stamp(version), needle)
-  if (known) return { summary: known, complete: true, version }
-  const heldAt = stamp('')
-  const build = createFolderSummary({ term: filter, holds: await heldBy(spaceId, share, { isOwn, mirrored, deps }) })
-  const read = await readShareCatalog({ spaceId, share, isOwn, backend, limit: 0, onEach: build.add, signal })
-  const summary = build.result()
-  const complete = read.complete !== false
-  const readAt = isOwn ? version : read.version
-  // A record written during the pass may or may not be counted: such a summary is not kept.
-  const kept = complete && typeof readAt === 'number' && stamp('') === heldAt
-  if (kept) keepFolderSummary(spaceId, share, stamp(readAt), summary)
-  return { summary, complete, version: kept ? readAt : null }
+  const mode = holdModeOf(isOwn, mirrored)
+  return await inSummaryTurn(spaceId, share, needle, async () => {
+    throwIfAborted(signal)
+    const version = isOwn ? await backend.ownVersion(spaceId) : await backend.watchedPeerVersion(spaceId, share)
+    const kept = version === null ? null : keptFolderSummary(spaceId, share, needle)
+    if (kept && kept.mode === mode) {
+      const current = kept.catalog === version && kept.records === (isOwn ? 0 : deps.downloadRecordsVersion())
+      const followed = current || await followChanges(kept, { spaceId, share, needle, backend, deps }).catch((err) => {
+        log.debug('folder summary could not follow its catalog, reading it whole:', err.message)
+        return false
+      })
+      if (followed) return { summary: kept.build.result(), complete: true, version: kept.catalog }
+    }
+    // A summary that stopped partway through a change counts neither version.
+    dropFolderSummary(spaceId, share, needle)
+    return await readSummary({ spaceId, share, isOwn, mode, backend, filter, needle, signal, deps })
+  })
 }
 
 // The sorted names of the files directly in a folder, at the version its summary was read at. Kept
@@ -376,10 +438,13 @@ export async function listShareFolder(spaceId, share, backend, { dir = '', offse
   const totals = { total: root.fileCount, totalBytes: root.totalBytes, onDevice: root.onDevice, onDeviceBytes: root.onDeviceBytes }
   // A folder the summary does not hold has nothing the filter keeps, or is gone.
   if (!summary.dirs.has(dir)) return { dir, folders: [], entries: [], offset: 0, count: 0, complete: summarised, ...totals }
+  // Taken now: the summary moves on with the next read (folderSummaryFor).
+  const folders = folderRows(summary, dir, fetchingBelow(spaceId, share, summary, dir, { isOwn, ownerOnline, mirrored, deps }))
 
   const folder = await folderNamesFor({ spaceId, share, isOwn, backend, summary, version, dir, signal })
   throwIfAborted(signal)
-  const start = Math.min(Math.max(0, Math.floor(offset)), folder.names.length)
+  const count = folder.names.length
+  const start = Math.min(Math.max(0, Math.floor(offset)), count)
   const names = folder.names.slice(start, start + Math.min(Math.max(0, Math.floor(limit)), FOLDER_PAGE_MAX))
   const relPaths = names.map((name) => (dir ? dir + '/' + name : name))
   const read = { entries: isOwn ? await backend.ownEntries(spaceId, share.id, relPaths) : await backend.peerEntries(spaceId, share, relPaths) }
@@ -395,10 +460,10 @@ export async function listShareFolder(spaceId, share, backend, { dir = '', offse
   const entries = await buildRows(spaceId, share, read.entries, { isOwn, ownerOnline, ownedMount, foreignMount, pending, verified, claims, deps })
   return {
     dir,
-    folders: start === 0 ? folderRows(summary, dir, fetchingBelow(spaceId, share, summary, dir, { isOwn, ownerOnline, mirrored, deps })) : [],
+    folders: start === 0 ? folders : [],
     entries,
     offset: start,
-    count: folder.names.length,
+    count,
     complete: summarised && folder.complete && paged,
     ...totals,
   }

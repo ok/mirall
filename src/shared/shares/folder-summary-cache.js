@@ -1,14 +1,21 @@
 // What a listing built from a catalog, kept so paging through a folder and re-reading it build it
-// once, not once per page: the summary of a share's folders, and the sorted names of the files in
-// the folders being read. Each is valid for exactly the catalog version it was built from and the
-// filter term it was built with; a read at any other version builds again. Both are bounded, so
-// neither typing a filter nor opening folders can grow them: the oldest goes first. The names are
-// the one thing here that grows with a folder's files, which is why few folders are kept.
-/** @import { FolderSummary } from './folder-summary.js' */
+// once: the summary of a share's folders, and the sorted names of the files in the folders being
+// read. Each is held at the version it describes, per filter term; the listing brings a kept one
+// up to the live version from what changed, and reads whole only what it cannot. Both are bounded,
+// so neither typing a filter nor opening folders can grow them: the oldest goes first. The names
+// are the one thing here that grows with a folder's files, which is why few folders are kept.
+import { compareListingOrder } from '../contract/listing-order.js'
+/** @import { createFolderSummary } from './folder-summary.js' */
+
+/**
+ * `mode` is whose records say a file is held (the owner's, a mirror's, a browser's), `catalog` and
+ * `records` the versions of the catalog and of the download history the summary counts.
+ * @typedef {{ mode: string, catalog: number, records: number, build: ReturnType<typeof createFolderSummary> }} KeptSummary
+ */
 
 const LIMIT = 8
 
-/** @type {Map<string, { version: string, summary: FolderSummary }>} */
+/** @type {Map<string, KeptSummary>} */
 const kept = new Map()
 
 const keyOf = (spaceId, share, needle) => [spaceId, share.owner, share.id, needle].join('|')
@@ -16,31 +23,56 @@ const keyOf = (spaceId, share, needle) => [spaceId, share.owner, share.id, needl
 /**
  * @param {string} spaceId
  * @param {{ owner: string, id: string }} share
- * @param {string} version the catalog's version and, for a member, its download history's
  * @param {string} needle
- * @returns {FolderSummary | null}
+ * @returns {KeptSummary | null}
  */
-export function takeFolderSummary(spaceId, share, version, needle) {
-  const hit = kept.get(keyOf(spaceId, share, needle))
-  return hit && hit.version === version ? hit.summary : null
+export function keptFolderSummary(spaceId, share, needle) {
+  return kept.get(keyOf(spaceId, share, needle)) ?? null
 }
 
 /**
  * @param {string} spaceId
  * @param {{ owner: string, id: string }} share
- * @param {string} version
- * @param {FolderSummary} summary
+ * @param {string} needle
+ * @param {KeptSummary} summary
  */
-export function keepFolderSummary(spaceId, share, version, summary) {
-  const key = keyOf(spaceId, share, summary.needle)
+export function keepFolderSummary(spaceId, share, needle, summary) {
+  const key = keyOf(spaceId, share, needle)
   kept.delete(key)
-  kept.set(key, { version, summary })
+  kept.set(key, summary)
   while (kept.size > LIMIT) kept.delete(/** @type {string} */ (kept.keys().next().value))
+}
+
+/** @param {string} spaceId @param {{ owner: string, id: string }} share @param {string} needle */
+export function dropFolderSummary(spaceId, share, needle) {
+  kept.delete(keyOf(spaceId, share, needle))
+}
+
+// One reader at a time brings a share's summary up to date, so a change is counted once and the
+// readers behind it find the work done.
+/** @type {Map<string, Promise<void>>} */
+const turns = new Map()
+
+/**
+ * @template T
+ * @param {string} spaceId
+ * @param {{ owner: string, id: string }} share
+ * @param {string} needle
+ * @param {() => Promise<T>} work
+ * @returns {Promise<T>}
+ */
+export function inSummaryTurn(spaceId, share, needle, work) {
+  const key = keyOf(spaceId, share, needle)
+  const run = (turns.get(key) ?? Promise.resolve()).then(work)
+  const tail = run.then(() => {}, () => {})
+  turns.set(key, tail)
+  tail.then(() => { if (turns.get(key) === tail) turns.delete(key) })
+  return run
 }
 
 const NAMES_LIMIT = 4
 
-/** @type {Map<string, { version: number, names: string[] }>} */
+/** @type {Map<string, { of: string, dir: string, version: number, names: string[] }>} */
 const keptNames = new Map()
 
 const namesKey = (spaceId, share, needle, dir) => keyOf(spaceId, share, needle) + '|' + dir
@@ -65,11 +97,57 @@ export function takeFolderNames(spaceId, share, { version, needle, dir }) {
 export function keepFolderNames(spaceId, share, { version, needle, dir }, names) {
   const key = namesKey(spaceId, share, needle, dir)
   keptNames.delete(key)
-  keptNames.set(key, { version, names })
+  keptNames.set(key, { of: keyOf(spaceId, share, needle), dir, version, names })
   while (keptNames.size > NAMES_LIMIT) keptNames.delete(/** @type {string} */ (keptNames.keys().next().value))
+}
+
+// Where a name sits in a list in listing order, or where it would go.
+function placeIn(names, name) {
+  let low = 0
+  let high = names.length
+  while (low < high) {
+    const mid = (low + high) >> 1
+    if (compareListingOrder(names[mid], name) < 0) low = mid + 1
+    else high = mid
+  }
+  return low
+}
+
+const splitPath = (relPath) => {
+  const cut = relPath.lastIndexOf('/')
+  return { dir: cut < 0 ? '' : relPath.slice(0, cut), name: relPath.slice(cut + 1) }
+}
+
+/**
+ * Brings the names kept for a share at one catalog version to a later one: the files `added` and
+ * `removed` in between go into and out of their folder's list. A list kept at any other version
+ * is left to miss.
+ * @param {string} spaceId
+ * @param {{ owner: string, id: string }} share
+ * @param {string} needle
+ * @param {{ from: number, to: number, added: string[], removed: string[] }} change
+ */
+export function moveFolderNames(spaceId, share, needle, { from, to, added, removed }) {
+  const of = keyOf(spaceId, share, needle)
+  for (const list of keptNames.values()) {
+    if (list.of !== of || list.version !== from) continue
+    for (const relPath of removed) {
+      const { dir, name } = splitPath(relPath)
+      const at = dir === list.dir ? placeIn(list.names, name) : -1
+      if (at >= 0 && list.names[at] === name) list.names.splice(at, 1)
+    }
+    for (const relPath of added) {
+      const { dir, name } = splitPath(relPath)
+      if (dir !== list.dir) continue
+      const at = placeIn(list.names, name)
+      if (list.names[at] !== name) list.names.splice(at, 0, name)
+    }
+    list.version = to
+  }
 }
 
 export function resetFolderSummaries() {
   kept.clear()
   keptNames.clear()
+  turns.clear()
 }

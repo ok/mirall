@@ -153,6 +153,65 @@ export async function listDownloadClaimsForShare(spaceId, shareName, { keep = nu
 // exactly this version.
 export const downloadRecordsVersion = () => downloadsBee.version
 
+// The records that say whether this device holds a share's files: what a mirror verified, or what
+// a browser downloaded. Each is read down to a mark: the content hash it names, '' for a download
+// that names none, undefined where there is no record.
+const holdPrefix = (spaceId, share, mirrored) => (mirrored ? verifiedPrefix(spaceId, share.id) : spaceId + ':/' + share.name + '/')
+const holdMark = (value, mirrored) => (!value ? undefined : mirrored ? value.hash || undefined : value.hash || '')
+
+// Every such mark of a share by path, with the version of the history they were read at.
+/** @returns {Promise<{ version: number, marks: Map<string, string> }>} */
+export async function listHoldMarks(spaceId, share, { mirrored }) {
+  const prefix = holdPrefix(spaceId, share, mirrored)
+  const marks = new Map()
+  // The stream reads the history as it stands when it is created, which is this version.
+  const version = downloadsBee.version
+  for await (const node of downloadsBee.createReadStream(prefixRange(prefix))) {
+    const mark = holdMark(node.value, mirrored)
+    if (mark !== undefined) marks.set(node.key.slice(prefix.length), mark)
+  }
+  return { version, marks }
+}
+
+// The marks that changed since an earlier version of the history: each path with its mark before
+// and after. Null when `since` is not an earlier version, or more than `limit` changed.
+/** @returns {Promise<{ version: number, changes: Map<string, { before: string | undefined, after: string | undefined }> } | null>} */
+export async function diffHoldMarks(spaceId, share, { mirrored, since, limit = Infinity }) {
+  const prefix = holdPrefix(spaceId, share, mirrored)
+  const now = downloadsBee.checkout(downloadsBee.version)
+  try {
+    if (since > now.version) return null
+    const changes = new Map()
+    if (since < now.version) {
+      for await (const { left, right } of now.createDiffStream(since, prefixRange(prefix))) {
+        if (changes.size >= limit) return null
+        changes.set((left || right).key.slice(prefix.length), { before: holdMark(right?.value, mirrored), after: holdMark(left?.value, mirrored) })
+      }
+    }
+    return { version: now.version, changes }
+  } finally {
+    await now.close().catch(() => {})
+  }
+}
+
+// The marks of these paths as one version of the history held them.
+/** @returns {Promise<Map<string, string>>} */
+export async function holdMarksAt(spaceId, share, { mirrored, version, relPaths }) {
+  const prefix = holdPrefix(spaceId, share, mirrored)
+  const at = downloadsBee.checkout(version)
+  try {
+    const nodes = await Promise.all(relPaths.map((relPath) => at.get(prefix + relPath)))
+    const marks = new Map()
+    relPaths.forEach((relPath, i) => {
+      const mark = holdMark(nodes[i]?.value, mirrored)
+      if (mark !== undefined) marks.set(relPath, mark)
+    })
+    return marks
+  } finally {
+    await at.close().catch(() => {})
+  }
+}
+
 // The loose claims of one space: drivePath -> claim record. A loose file's drivePath is '/' + its
 // flat name, so its claim key has no separator after the space prefix, while a folder share's
 // claims sit in a <space>:/<shareName>/ subtree. The scan steps over each such subtree the moment it

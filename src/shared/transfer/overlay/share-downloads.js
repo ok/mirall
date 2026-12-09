@@ -5,7 +5,7 @@
 // for a folder.
 import os from 'bare-os'
 import path from 'bare-path'
-import { collectPeerShare, getPeerEntryState, isPeerCatalogWatched, peerCatalogVersion, readPeerEntries, readPeerFolderNames, resolvePeerCatalog, watchPeerCatalog } from '../../shares/peer-catalog.js'
+import { collectPeerShare, getPeerEntryState, isPeerCatalogWatched, peerCatalogVersion, readPeerEntries, readPeerShareChanges, readPeerFolderNames, resolvePeerCatalog, watchPeerCatalog } from '../../shares/peer-catalog.js'
 import { readCatalogKey } from '../../shares/catalog-keys.js'
 import { readPeerShareEntry } from '../../shares/shares.js'
 import { observePeerCatalog } from '../../audit/peer-records-watch.js'
@@ -117,6 +117,11 @@ export async function listPeerFolderNames(spaceId, share, { space, ...at }) {
 export async function listPeerEntries(spaceId, share, relPaths, { space } = {}) {
   const cat = await resolvePeerCatalog(spaceId, share, { space })
   return cat.readable ? await readPeerEntries(cat.keyHex, share.id, relPaths, { sck: cat.sck }) : []
+}
+
+export async function listPeerChanges(spaceId, share, opts) {
+  const cat = await resolvePeerCatalog(spaceId, share)
+  return cat.readable ? await readPeerShareChanges(cat.keyHex, share.id, { sck: cat.sck, ...opts }) : null
 }
 
 // The live catalog version, for a listing deciding whether it may skip the read. Null — read it —
