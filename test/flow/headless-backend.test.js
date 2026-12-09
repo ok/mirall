@@ -186,19 +186,23 @@ test('headless back ends share a space, and one outlives its last client', { tim
 // The owner probe as the app starts it: the shipped runtime, the probe's own entry.
 const holdPipe = (pipeName) => holdOwnedPipe(pipeName, { run: (name) => new Sidecar(path.resolve('.' + PIPE_OWNER_PROBE_SPEC), [name], { stdio: 'ignore' }), answerMs: scaled(10000) })
 
-// A process started elevated on Windows creates pipes the Administrators group owns, and so does the
-// back end it starts. `net session` succeeds only for such a process.
-function elevatedOnWindows() {
+// What this process creates on Windows is owned by its token's default owner, and so are the pipes
+// of the back end it starts. For a process started elevated that is usually the Administrators
+// group, but not everywhere: an elevated session whose default owner is the user still makes pipes
+// that are this user's. So the token is asked, not whether the session is elevated.
+const ADMINISTRATORS_SID = 'S-1-5-32-544'
+function administratorsOwnOurPipes() {
   if (process.platform !== 'win32') return false
-  try { execFileSync('net', ['session'], { stdio: 'ignore' }); return true } catch { return false }
+  const owner = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', '[Security.Principal.WindowsIdentity]::GetCurrent().Owner.Value'], { encoding: 'utf8' })
+  return owner.trim() === ADMINISTRATORS_SID
 }
-const ELEVATED = elevatedOnWindows()
+const ADMIN_OWNED = administratorsOwnOurPipes()
 
 // What the desktop app does on a profile a back end already serves, driven from main's own modules
 // against a real one: the record leads to the socket, its owner is read (on Windows by the real
 // probe), and the hello-ack states the data folder, the version and the channel the app compares
 // with its own.
-test('the app finds a running back end by its record, and tells another build apart', { skip: ELEVATED, timeout: scaled(60000) }, async (t) => {
+test('the app finds a running back end by its record, and tells another build apart', { skip: ADMIN_OWNED, timeout: scaled(60000) }, async (t) => {
   const dir = dataDir(t)
   const run = spawnHeadless(['--storage', dir, '--dev'])
   t.teardown(() => { run.child.kill('SIGKILL') })
@@ -238,9 +242,9 @@ test('a real back end answers main’s kept connection, silent at first, for as 
   await t.exception(anchor.confirm(), 'and a stopped back end confirms nothing')
 })
 
-// A pipe is this user's only when this user is its recorded owner. An elevated back end's pipe is
-// the Administrators group's, which names no one: the app does not use it, elevated or not.
-test('a back end started elevated is never used: its pipe is not this user’s', { skip: !ELEVATED, timeout: scaled(60000) }, async (t) => {
+// A pipe is this user's only when this user is its recorded owner. A pipe the Administrators group
+// owns names no one: the app does not use it, elevated or not.
+test('a back end whose pipe the Administrators group owns is never used: it is not this user’s', { skip: !ADMIN_OWNED, timeout: scaled(60000) }, async (t) => {
   const dir = dataDir(t)
   const run = spawnHeadless(['--storage', dir, '--dev'])
   t.teardown(() => { run.child.kill('SIGKILL') })

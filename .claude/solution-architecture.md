@@ -201,9 +201,11 @@ An MSIX-packaged install has its AppData redirected by Windows; that path is not
   pipe's owner as its client end reports it, and this process's own user, read on the server end
   of a pipe it connects to itself (`src/worker/pipe-owner-read.js`). It answers one line, `owned`
   or `refused`; an exit, any other answer, or none within 5 s is a refusal. The owner must be
-  exactly this user: an elevated process's pipes are owned by the Administrators group, which
-  names no one, so an elevated back end is never used, by an elevated app either, and the window
-  gets the already-running screen. The probe judges a name, and a name can pass to another
+  exactly this user. A pipe is owned by its creator's default owner, which for an elevated
+  process is normally the Administrators group: that names no one, so such a back end is never
+  used, by an elevated app either, and the window gets the already-running screen. Where an
+  elevated process's default owner is the user (some managed machines, CI runners), its pipes are
+  this user's and are used. The probe judges a name, and a name can pass to another
   user's pipe once its server holds no handle on it. Two facts decide what guards that, both
   measured on Windows and kept as tests (`test/unit/pipe-name-anchor.test.js`): a client's open
   connection does **not** keep a pipe's name, and the server's end of one connection does. So
