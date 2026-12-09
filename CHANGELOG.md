@@ -36,6 +36,10 @@ changes do not appear here.
 
 ### Changed
 
+- **A shared folder can hold up to 50,000 files, ten times as many as
+  before.** Image sequences, plates and code repositories now fit in one
+  folder. A larger one is still refused when you add it, and Mirall says
+  how many files it has and what the limit is.
 - **A folder opens at once, however many files it holds.** The folder
   screen reads and shows only the files in view. Filtering, Expand all and
   selecting work as before, and ticking a folder takes everything in it.
@@ -57,6 +61,9 @@ changes do not appear here.
 
 ### Fixed
 
+- **Downloading many small files at once is no longer slow.** After the
+  first 32 files, a download of a selection or a whole folder took about
+  a second per file, however small the files were.
 - **Mirall finds a new version when it checks for updates.** A check made
   just as Mirall connected could miss the new version and say Mirall was up
   to date, so the update could arrive much later or only after a restart.

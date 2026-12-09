@@ -40,9 +40,21 @@ export const DHT_FAILURE_MS = 45000
 export const MIN_WINDOW_WIDTH = 1024
 export const MIN_WINDOW_HEIGHT = 870
 
-// A batch never asks for more files than a share may hold: the admission gate and the display
-// ceiling read this same number as the share file limit, so there is one source.
+// The most files a folder may hold when it is shared: the largest size at which the folder walk,
+// the publish pass and the presence sweep were measured to hold on macOS, Windows and Linux. The
+// admission gate's default reads it, and so does a download by selection rule, which can cover a
+// whole folder. test/integration/folder-ceiling.test.js runs a folder of exactly this size.
+export const SHARE_FILE_CEILING = 50000
+
+// The most files a request may NAME. Not the folder ceiling: these batches carry every path, and
+// the frame they travel in is bounded by IPC_MAX_FRAME_BYTES. A selection past this size goes by
+// rule (share:read-selection), which names nothing.
 export const BATCH_MAX_ITEMS = 5000
+
+// The most rows the whole-share read (share:list-files) builds and sends in one answer. Screens
+// read a folder a page at a time and are not bound by it; it stays so that a read which
+// materialises every row cannot grow with the folder.
+export const LIST_FILES_CAP = 5000
 
 // Boundary caps on request strings. NOT the domain limits: NAME_MAX truncates a display name to 80
 // deep in the data layer, and that stays there, because truncating and refusing are different

@@ -23,7 +23,7 @@ import { getLocalPublicKeyHex } from '../../spaces/profile.js'
 import { isApprovedMember } from '../../network/handshake-apply.js'
 import { connectedPeers } from '../../network/swarm-registries.js'
 import { contentSenderAuthorizedOnSocket, contentSocketAuthenticated } from '../../network/content-swarm.js'
-import { createRateLimiter } from '../../network/handshake-guard.js'
+import { createServePacer } from './serve-pacer.js'
 import { getOverlayServeLimit, getBandwidthLimits, getServeChunkMapCacheBytes, getTransferLevers } from '../../core/runtime-config.js'
 import { createBandwidthLimiter } from '../bandwidth-limiter.js'
 import { createChunkMapCache } from '../chunk-map-cache.js'
@@ -89,7 +89,7 @@ export function socketOfOverlayPeer(peer) {
 
 export async function initOverlay() {
   if (overlay) return overlay
-  serveLimiter = createRateLimiter(getOverlayServeLimit())
+  serveLimiter = createServePacer(getOverlayServeLimit())
   // Rates are read per call, so a settings change reaches in-flight transfers without
   // rebuilding anything.
   // A sub-floor cap is raised to the floor. The Network settings screen clamps to the same
@@ -233,6 +233,7 @@ export async function teardownOverlay() {
     await overlay?.close()
   } finally {
     overlay = null
+    serveLimiter?.destroy()
     serveLimiter = null
     // The bandwidth limiters own a live (deliberately non-unref'd) timer whenever a
     // transfer is parked on them, and resolve anything still awaiting take() on destroy.

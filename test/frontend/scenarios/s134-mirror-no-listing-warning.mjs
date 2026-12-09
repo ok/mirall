@@ -5,13 +5,11 @@ import { connectInSpace } from '../helpers.mjs'
 import { makeReport, assert } from '../assert.mjs'
 import { workDir } from '../paths.mjs'
 
-// FIX-PI6-2 (UI) — mirroring a share with more files than the display cap WARNS, where adding an
-// over-limit folder of your own REFUSES (s104). The difference is the whole point: a mount creates
-// no share, so the admission gate is not this flow's to enforce — but the listing ceiling is real,
-// and the folder screen already says so afterwards (s78). This is the same news delivered before
-// the user commits, with the primary action still enabled.
+// Mirroring a folder with more files than the whole-share read returns warns of nothing: the folder
+// screen reads a page at a time and lists every file (s78), so the preview has no short list to
+// announce. Adding an over-limit folder of your own is the case that refuses (s104).
 //
-// The cap is shrunk via MIRALL_LIST_FILES_CAP so a handful of files trips it.
+// MIRALL_LIST_FILES_CAP shrinks that read's cap so a handful of files is above it.
 export default async function s134({ runDir, bootstrap }) {
   mkdirSync(runDir, { recursive: true })
   const r = makeReport()
@@ -34,16 +32,16 @@ export default async function s134({ runDir, bootstrap }) {
       await B.waitText('Big', 60000)
     })
 
-    await r.ok('B\'s mirror preview warns about the short list, and lets him proceed anyway', async () => {
+    await r.ok('B\'s mirror preview counts every file and says nothing of a limit', async () => {
       await B.openMirrorPreview(mirrorDir)
-      await B.waitText('above the 3-file limit', 30000)
-      assert(await B.hasText('has 8 files'), 'the advisory names the TRUE remote count (8), not the capped 3')
-      assert(await B.hasText('only show the first'), 'and says what is actually capped — the list, not the sync')
+      await B.waitText('Download 8 files', 30000)
+      assert(!(await B.hasText('above the 3-file limit')), 'no limit is named: a mirror shares nothing')
+      assert(!(await B.hasText('only show the first')), 'and no list is cut short')
       assert(
         !(await B.isDisabled({ role: 'button', name: 'Start Mirroring', last: true })),
-        'the confirm stays ENABLED — this is a warning, not a refusal (contrast s104)',
+        'the confirm is enabled',
       )
-      await B.shot('s134-B-mirror-over-cap-advisory', runDir)
+      await B.shot('s134-B-mirror-no-listing-warning', runDir)
     })
   } catch {} finally {
     delete process.env.MIRALL_LIST_FILES_CAP

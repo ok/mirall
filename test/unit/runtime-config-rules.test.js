@@ -79,7 +79,7 @@ const RULED_KEYS = [
   // Protective caps whose escape hatch is "uncapped", returned as Infinity so callers compare freely.
   ['listFilesCap', getListFilesCap, 5000,
     [[0, Infinity], [Infinity, Infinity], [10, 10], [0.5, 0.5]]],
-  ['maxFilesPerShare', getMaxFilesPerShare, 5000,
+  ['maxFilesPerShare', getMaxFilesPerShare, 50000,
     [[0, Infinity], [Infinity, Infinity], [10, 10]]],
 
   // A memory bound, so its two sentinels stay distinct: 0 is "no cache", never "no bound".

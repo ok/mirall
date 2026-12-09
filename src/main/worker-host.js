@@ -274,8 +274,8 @@ function getWorker(specifier) {
   //     MIRALL_FEATURE_FLAGS              feature flags without a build
   //     MIRALL_FORCE_A11Y                 the AX tree the frontend suite drives
   //     MIRALL_NO_DEVTOOLS                no devtools window
-  //     MIRALL_LIST_FILES_CAP             most files a folder listing shows, lowered to reach
-  //                                       the truncation banner with a handful of files
+  //     MIRALL_LIST_FILES_CAP             most rows the whole-share read returns, lowered to
+  //                                       pass it with a handful of files
   //     MIRALL_MAX_FILES_PER_SHARE        largest folder a user may share, lowered to reach
   //                                       the refusal with a handful of files
   //     MIRALL_DERIVE_DEBOUNCE_MS         how long the membership fold trails a write, raised to
@@ -324,8 +324,8 @@ function getWorker(specifier) {
     featureFlags: envJson('MIRALL_FEATURE_FLAGS', envOverride('MIRALL_FEATURE_FLAGS')) || undefined,
     dhtBootstrap: envJson('MIRALL_DHT_BOOTSTRAP', envOverride('MIRALL_DHT_BOOTSTRAP')),
     // Test/debug override for the share:list-files row cap (undefined → omitted by JSON →
-    // the runtime-config default). Lets the frontend suite exercise the truncation banner
-    // with a handful of files; a bad value is caught by getListFilesCap's fail-safe.
+    // the runtime-config default). Lets the frontend suite put a folder above it with a
+    // handful of files; a bad value is caught by getListFilesCap's fail-safe.
     listFilesCap: envNumber(envOverride('MIRALL_LIST_FILES_CAP')),
     // Stops every peer catalog drain after this many entries and reports it unfinished, so the
     // frontend suite can hold a reachable member's file list incomplete. Read raw by the drain,

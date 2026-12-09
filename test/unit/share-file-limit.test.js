@@ -1,6 +1,7 @@
 import test from 'brittle'
-import { exceedsShareFileLimit, listingWillTruncate } from '../../src/shared/folders/share-limits.js'
+import { exceedsShareFileLimit } from '../../src/shared/folders/share-limits.js'
 import { getMaxFilesPerShare, getListFilesCap, getRuntimeConfig, setRuntimeConfig } from '../../src/shared/core/runtime-config.js'
+import { SHARE_FILE_CEILING, LIST_FILES_CAP, BATCH_MAX_ITEMS } from '../../src/shared/contract/limits.js'
 
 // The admission gate behind the add-folder wizard: a folder with more files than a share may hold
 // is refused up front, instead of being accepted and then silently listed short.
@@ -34,52 +35,31 @@ test('getMaxFilesPerShare fails safe to the default on a malformed value', (t) =
 
   for (const bad of [-1, NaN, 'lots', null, undefined, {}]) {
     setRuntimeConfig({ ...saved, maxFilesPerShare: bad })
-    t.is(getMaxFilesPerShare(), 5000, `${String(bad)} → default (the gate stays ON, not disabled)`)
+    t.is(getMaxFilesPerShare(), 50000, `${String(bad)} → default (the gate stays ON, not disabled)`)
   }
 })
 
-// The consistency contract the whole feature rests on: a folder the gate ADMITS must always render
-// in full. If these two numbers ever drift apart, an admitted folder could be silently truncated —
-// which is the exact bug this work exists to remove.
-test('the admission limit and the display ceiling are the same number', (t) => {
+// The ceiling is a promise made to users (the refusal names it, the website states it), so the
+// shipped default is pinned through the read the gate itself makes.
+test('a folder of 50,000 files is admitted by default, and 50,001 is refused', (t) => {
   const saved = getRuntimeConfig()
   t.teardown(() => setRuntimeConfig(saved))
 
   setRuntimeConfig({})
-  t.is(getMaxFilesPerShare(), getListFilesCap(), 'maxFilesPerShare === listFilesCap by default')
+  t.is(SHARE_FILE_CEILING, 50000)
+  t.is(getMaxFilesPerShare(), SHARE_FILE_CEILING)
+  t.absent(exceedsShareFileLimit(50000), 'the ceiling itself is admitted')
+  t.ok(exceedsShareFileLimit(50001))
 })
 
-// The mirror's half of the same question. A mount creates no share, so the admission gate does not
-// apply to it — but the display ceiling does, and the mirror wizard has to be able to say so.
-test('listingWillTruncate is exclusive at the boundary, like the admission gate', (t) => {
+// The whole-share read and a batch that names its files are bound by what one answer or one request
+// can carry. Neither is the folder ceiling, and neither may follow it up unmeasured.
+test('the whole-share read and a named batch do not grow with the folder ceiling', (t) => {
   const saved = getRuntimeConfig()
   t.teardown(() => setRuntimeConfig(saved))
 
-  setRuntimeConfig({ ...saved, listFilesCap: 5000 })
-  t.absent(listingWillTruncate(4999))
-  t.absent(listingWillTruncate(5000), 'exactly at the cap is listed in full')
-  t.ok(listingWillTruncate(5001), 'one over lists short')
-})
-
-// The two are equal by default, which is what makes the owned gate safe. They are still different
-// questions, and a mirror asks the display one — so this pins WHICH knob is read, not just the
-// number it happens to hold.
-test('listingWillTruncate reads the display ceiling, not the admission limit', (t) => {
-  const saved = getRuntimeConfig()
-  t.teardown(() => setRuntimeConfig(saved))
-
-  setRuntimeConfig({ ...saved, listFilesCap: 10, maxFilesPerShare: 1000 })
-  t.ok(listingWillTruncate(11), 'over the display cap, well under the admission limit')
-  t.absent(exceedsShareFileLimit(11), 'and the admission gate is untouched by it')
-})
-
-test('an explicit 0 / Infinity disables the listing advisory too', (t) => {
-  const saved = getRuntimeConfig()
-  t.teardown(() => setRuntimeConfig(saved))
-
-  setRuntimeConfig({ ...saved, listFilesCap: 0 })
-  t.absent(listingWillTruncate(150000), 'nothing truncates an uncapped listing')
-
-  setRuntimeConfig({ ...saved, listFilesCap: Infinity })
-  t.absent(listingWillTruncate(150000))
+  setRuntimeConfig({})
+  t.is(getListFilesCap(), LIST_FILES_CAP)
+  t.is(LIST_FILES_CAP, 5000)
+  t.is(BATCH_MAX_ITEMS, 5000)
 })

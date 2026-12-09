@@ -6,6 +6,7 @@ import { launchPeer, connectInSpace } from '../helpers/peer.js'
 import { mkTmpDir, patternedBytes, mkStoreDir } from '../helpers/fixtures.js'
 import { scaled } from '../helpers/timing.js'
 import { EMPTY_RULE, markFolder, markFile } from '../../src/shared/contract/selection-rule.js'
+import { BATCH_MAX_ITEMS } from '../../src/shared/contract/limits.js'
 
 // A selection is a rule the worker resolves against the catalog: a member ticks a folder it never
 // opened, and its files download with their folders kept. The window holds only the rows in view,
@@ -66,6 +67,46 @@ test('a ticked folder downloads everything below it, by rule',
     t.is((await B.request('share:read-selection', { ...listing, rule: JSON.stringify(EMPTY_RULE) })).started, 0, 'an empty rule asks for nothing')
     await t.exception(B.request('share:read-selection', { ...listing, rule: '{"dirs":1}' }), /not a rule/, 'a malformed rule is refused')
     await t.exception(A.request('share:selection-summary', { ...listing, rule: all, filter: '' }), /own folder/, 'an owner has nothing to select for download')
+
+    A.kill()
+  })
+
+// A rule names no file, so the cap on a request that lists its files does not bind it: the top box
+// of a folder larger than that cap is taken as one batch, and every file of it arrives.
+test('ticking a folder larger than a named batch starts all of it',
+  { timeout: scaled(240000) }, async (t) => {
+    const bootstrap = await localTestnet(t)
+    const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage: mkStoreDir(t) })
+    const B = await launchPeer(t, { bootstrap, displayName: 'Bob', downloads: mkTmpDir(t) })
+    const spaceId = await connectInSpace(t, A, B)
+    const aKey = (await A.request('profile:get')).personKey
+
+    const N = BATCH_MAX_ITEMS + 1
+    const share = await A.request('share:create', { spaceId, name: 'Plates', contentMode: 'overlay' })
+    const folder = mkTmpDir(t)
+    for (let i = 0; i < N; i++) fs.writeFileSync(path.join(folder, 'f' + String(i).padStart(5, '0') + '.txt'), 'plate-' + i)
+    let statusFrames = 0
+    B.on('event:decoration', (m) => { if (m.phase === 'preparing') statusFrames++ })
+    const scanDone = A.waitFor('event:owned-folder-scan-completed', (m) => m.shareId === share.id, 120000)
+    await A.request('owned-folder:mount', { spaceId, shareId: share.id, mountPath: folder })
+    await scanDone
+
+    const listing = { spaceId, ownerKey: aKey, shareId: share.id }
+    const top = { ...listing, dir: '', filter: '', offset: 0, limit: 1 }
+    await B.until('share:list-folder', top, (res) => res?.complete && res.total === N, { ms: 120000 })
+    // REGRESSION (FIX-792: an owner sent a member two status frames for every file it indexed,
+    // however small. A large folder outran the member's frame budget, and the member could cut
+    // the owner off as a flood and never see the folder.)
+    t.ok(statusFrames < 64, 'the member got a handful of status frames, not two per file: ' + statusFrames)
+
+    const all = JSON.stringify(markFolder(EMPTY_RULE, '', true, ''))
+    const summary = await B.request('share:selection-summary', { ...listing, rule: all, filter: '' })
+    t.alike([summary.count, summary.download], [N, N], 'the rule covers every file')
+    const res = await B.request('share:read-selection', { ...listing, rule: all })
+    t.alike([res.started, res.failed, res.relPaths.length], [N, 0, N], 'one batch takes every file')
+    // REGRESSION (FIX-793: the owner admitted 32 file requests and dropped the rest unanswered, so
+    // each one waited out the member's 30 s stall timeout and a batch landed 32 files per 30 s.)
+    await B.until('share:list-folder', top, (r) => r?.onDevice === N, { ms: 150000, every: 1000 })
 
     A.kill()
   })
