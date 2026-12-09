@@ -43,12 +43,15 @@ function unanswered() {
 }
 
 // `request` is the frame to send after the hello, or null to settle on the hello-ack. `answerTimeoutMs`
-// bounds the wait for the answer once connected; without it the wait has no deadline.
+// bounds the wait for the answer once connected; without it the wait has no deadline. `confirm`,
+// when given, is awaited once the connection stands and before anything is written on it: a pipe's
+// name proves nothing about the pipe a new connection reached until it resolves (pipe-owner.js).
 function exchange(socketPath, request, {
   connect = (target) => net.connect(target),
   checkDir = assertPrivateSocketDir,
   connectTimeoutMs = CONNECT_TIMEOUT_MS,
   answerTimeoutMs = 0,
+  confirm = null,
 } = {}) {
   return new Promise((resolve, reject) => {
     let socket = null
@@ -74,7 +77,9 @@ function exchange(socketPath, request, {
     socket.once('connect', () => {
       clearTimeout(timer)
       if (answerTimeoutMs > 0) timer = setTimeout(() => finish(reject, unanswered()), answerTimeoutMs)
-      socket.write(JSON.stringify(helloFrame()) + '\n' + (request ? JSON.stringify(request) + '\n' : ''))
+      const say = () => { if (!settled) socket.write(JSON.stringify(helloFrame()) + '\n' + (request ? JSON.stringify(request) + '\n' : '')) }
+      if (!confirm) say()
+      else confirm().then(say, () => finish(reject, failure('worker socket is not the one that was verified')))
     })
     socket.on('error', () => finish(reject, failure('worker socket failed')))
     socket.on('close', () => finish(reject, failure('worker closed the connection before it answered')))

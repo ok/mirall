@@ -6,8 +6,7 @@ import { createRequire } from 'module'
 import { tmpDir } from '../helpers/tmp.js'
 
 const require = createRequire(import.meta.url)
-const { readRunRecord, probeRunRecord, discoverBackend, openIdentity, canAttach } = require('../../src/main/backend-discovery.js')
-const { pipeOwnedBySelf } = require('../../src/main/pipe-owner.js')
+const { readRunRecord, probeRunRecord, discoverBackend, openIdentity } = require('../../src/main/backend-discovery.js')
 const { greetOverSocket } = require('../../src/main/worker-request.js')
 
 const PIPE = '\\\\.\\pipe\\mirall-0123456789abcdef0123456789abcdef'
@@ -17,27 +16,62 @@ const ack = (appVersion, dataDir = WIN_DIR) => async () => ({ type: 'hello-ack',
 const onWindows = { platform: 'win32', dataDirOf: () => WIN_DIR }
 const windowsRecord = (socket = PIPE) => ({ file: 'C:\\Users\\me\\AppData\\Roaming\\Mirall\\run\\daemon.json', record: { socket, pid: 4242, version: '1.14.0' } })
 
-// The seam the Windows owner check fills: whatever reads a pipe's owner is injected, and only a
-// verified owner lets main use the pipe.
+// What reads a pipe's owner is injected: it answers with a hold on the pipe it verified, or null.
+// `held()` is a reader that verifies every pipe and counts the holds it gave and got back; each
+// hold carries the confirmation main asks of every later connection to the pipe.
+function held() {
+  const state = { given: 0, released: 0 }
+  const confirm = async () => {}
+  return { state, confirm, holdPipe: async () => { state.given++; return { confirm, release: () => { state.released++ } } } }
+}
+
 test('on Windows a pipe is used only when its owner is verified as this user', async (t) => {
   const greeted = []
   const greet = async (socket) => { greeted.push(socket); return { appVersion: '1.14.0', dataDir: WIN_DIR } }
-  t.alike(await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', pipeOwned: async () => true, greet }), { verdict: 'attach', socket: PIPE })
-  t.alike(await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', pipeOwned: async () => false, greet }), { verdict: 'none' }, 'an owner that is not this user')
-  t.alike(await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', pipeOwned: async () => { throw new Error('no access') }, greet }), { verdict: 'none' }, 'an owner that cannot be read')
-  t.alike(await probeRunRecord(windowsRecord('C:\\temp\\daemon.sock'), { ...onWindows, version: '1.14.0', pipeOwned: async () => true, greet }), { verdict: 'none' }, 'a name that is not a pipe')
+  const { holdPipe } = held()
+  t.is((await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', holdPipe, greet })).verdict, 'attach')
+  t.alike(await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', holdPipe: async () => null, greet }), { verdict: 'none' }, 'an owner that is not this user')
+  t.alike(await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', holdPipe: async () => true, greet }), { verdict: 'none' }, 'an answer that holds nothing')
+  t.alike(await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', holdPipe: async () => ({ release: () => {} }), greet }), { verdict: 'none' }, 'a hold that can confirm nothing')
+  t.alike(await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', holdPipe: async () => { throw new Error('no access') }, greet }), { verdict: 'none' }, 'an owner that cannot be read')
+  t.alike(await probeRunRecord(windowsRecord('C:\\temp\\daemon.sock'), { ...onWindows, version: '1.14.0', holdPipe, greet }), { verdict: 'none' }, 'a name that is not a pipe')
+  t.alike(await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', greet }), { verdict: 'none' }, 'and no reader at all')
   t.alike(greeted, [PIPE], 'nothing is said to a pipe that failed the check')
 })
 
-test('as built, no pipe’s owner can be verified, so Windows never uses a back end it did not start', async (t) => {
-  t.is(await pipeOwnedBySelf(PIPE), false)
-  t.alike(await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', greet: ack('1.14.0') }), { verdict: 'none' })
-  t.absent(canAttach('win32'), 'and does not look for one')
-  t.ok(canAttach('darwin'))
+// The pipe's name can pass to another user's pipe once its server is gone, so every connection main
+// makes to it is confirmed first: the greeting here, and whatever the caller sends after it.
+test('a verified pipe is greeted under its confirmation, and both go to the caller with the verdict', async (t) => {
+  const { state, confirm, holdPipe } = held()
+  let greetedWith = null
+  const greet = async (socket, options) => { greetedWith = options.confirm; return { appVersion: '1.14.0', dataDir: WIN_DIR } }
+  const verdict = await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', holdPipe, greet })
+  t.is(greetedWith, confirm, 'the greeting is confirmed before it is sent')
+  t.is(verdict.verdict, 'attach')
+  t.is(verdict.confirm, confirm, 'the caller confirms its own connections the same way')
+  t.is(state.released, 0, 'and main’s connection is still open when the verdict comes back')
+  verdict.release()
+  t.is(state.released, 1, 'the caller ends it')
+})
+
+test('a hold on a pipe main will not use is ended at once', async (t) => {
+  const outcomes = {
+    'another version': { greet: ack('1.13.0'), verdict: 'other-version' },
+    'another profile': { greet: ack('1.14.0', 'C:\\Users\\other\\AppData\\Roaming\\Mirall'), verdict: 'none' },
+    'no answer in time': { greet: async () => { throw Object.assign(new Error('late'), { unanswered: true }) }, verdict: 'busy' },
+    'a closed connection': { greet: async () => { throw new Error('closed') }, verdict: 'none' },
+  }
+  for (const [name, { greet, verdict }] of Object.entries(outcomes)) {
+    const { state, holdPipe } = held()
+    const got = await probeRunRecord(windowsRecord(), { ...onWindows, version: '1.14.0', holdPipe, greet })
+    t.is(got.verdict, verdict, name)
+    t.absent('release' in got, name + ': nothing is handed on')
+    t.alike(state, { given: 1, released: 1 }, name + ': the hold is ended')
+  }
 })
 
 test('the version must be the same text, beta number included', async (t) => {
-  const opts = { ...onWindows, pipeOwned: async () => true }
+  const opts = { ...onWindows, holdPipe: held().holdPipe }
   t.is((await probeRunRecord(windowsRecord(), { ...opts, version: '1.14.0-beta.3', greet: ack('1.14.0-beta.3') })).verdict, 'attach')
   t.alike(await probeRunRecord(windowsRecord(), { ...opts, version: '1.14.0-beta.3', greet: ack('1.14.0-beta.2') }), { verdict: 'other-version', version: '1.14.0-beta.2' })
   t.alike(await probeRunRecord(windowsRecord(), { ...opts, version: '1.14.0', greet: async () => ({ type: 'hello-ack', ok: true, dataDir: WIN_DIR }) }), { verdict: 'other-version', version: null }, 'an ack that states none')
@@ -45,7 +79,7 @@ test('the version must be the same text, beta number included', async (t) => {
 })
 
 test('REGRESSION (FIX-ATTACH-4: an installed app used a development back end at the same version text)', async (t) => {
-  const opts = { ...onWindows, pipeOwned: async () => true, version: '1.14.0' }
+  const opts = { ...onWindows, holdPipe: held().holdPipe, version: '1.14.0' }
   const greet = (channel) => async () => ({ type: 'hello-ack', ok: true, appVersion: '1.14.0', channel, dataDir: WIN_DIR })
   t.alike(await probeRunRecord(windowsRecord(), { ...opts, channel: 'prod', greet: greet('dev') }), { verdict: 'other-version', version: '1.14.0' })
   t.alike(await probeRunRecord(windowsRecord(), { ...opts, channel: 'prod', greet: ack('1.14.0') }), { verdict: 'other-version', version: '1.14.0' }, 'an ack that states no channel')

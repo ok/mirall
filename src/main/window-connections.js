@@ -81,7 +81,9 @@ function createWindowConnections({
     sender.on('render-process-gone', () => forget(sender.id))
   }
 
-  async function open(senderId, socketPath) {
+  // `confirm`, when given, is awaited once the connection stands and before the window may use it
+  // (pipe-owner.js): a connection it rejects is closed and never handed to the window.
+  async function open(senderId, socketPath, { confirm = null } = {}) {
     const entry = windows.get(senderId)
     if (!entry) throw new Error('no worker claimed for this window')
     checkDir(socketPath)
@@ -90,6 +92,15 @@ function createWindowConnections({
       socket.once('connect', resolve)
       socket.once('error', reject)
     })
+    if (confirm) {
+      socket.on('error', () => {})
+      try {
+        await confirm()
+      } catch (err) {
+        socket.destroy()
+        throw err
+      }
+    }
     if (windows.get(senderId) !== entry || entry.exited) {
       socket.destroy()
       throw new Error('the worker went away while this window connected')

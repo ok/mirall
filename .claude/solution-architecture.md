@@ -180,7 +180,7 @@ An MSIX-packaged install has its AppData redirected by Windows; that path is not
   record (every normal start) it spawns in the same turn. A record is advisory and is trusted only
   when the back end it names passes four checks, in order: owner (POSIX: the run folder and the
   socket's folder private to this user, the socket a socket this user owns; Windows: the pipe's
-  owner, read by `src/main/pipe-owner.js`, is this user); a hello-ack; a `dataDir` in that ack equal
+  owner is this user, below); a hello-ack; a `dataDir` in that ack equal
   to main's own resolved data folder (the back end states the folder whose lock it holds, resolved
   with `realpath` after taking the lock, to host clients only; a record copied or moved with its
   folder names another profile's back end, which is never handed this profile's key); and an
@@ -193,8 +193,31 @@ An MSIX-packaged install has its AppData redirected by Windows; that path is not
   holder (a boot can hold its loop that long, `ipc-liveness.js`): like another version, it is
   neither used nor stopped, and the window gets exit 73, the already-running screen. A spawn that
   exits 73 is followed by three more looks for the holder over 1.75 s (it took the lock between
-  the look and the spawn) before the 73 stands; where this build can never attach (Windows today)
-  the 73 stands at once.
+  the look and the spawn) before the 73 stands.
+  **The Windows owner check.** Main runs on Node and cannot read a pipe's owner, so
+  `src/main/pipe-owner.js` starts a short-lived process on the back end's runtime
+  (`src/worker/pipe-owner-probe.js`, resolved at boot beside the workers and on no list a window
+  can name). It connects with bare-pipe and compares two readings of `remoteCredentials()`: the
+  pipe's owner as its client end reports it, and this process's own user, read on the server end
+  of a pipe it connects to itself (`src/worker/pipe-owner-read.js`). It answers one line, `owned`
+  or `refused`; an exit, any other answer, or none within 5 s is a refusal. The owner must be
+  exactly this user. A pipe is owned by its creator's default owner, which for an elevated
+  process is normally the Administrators group: that names no one, so such a back end is never
+  used, by an elevated app either, and the window gets the already-running screen. Where an
+  elevated process's default owner is the user (some managed machines, CI runners), its pipes are
+  this user's and are used. The probe judges a name, and a name can pass to another
+  user's pipe once its server holds no handle on it. Two facts decide what guards that, both
+  measured on Windows and kept as tests (`test/unit/pipe-name-anchor.test.js`): a client's open
+  connection does **not** keep a pipe's name, and the server's end of one connection does. So
+  main opens a connection of its own before the probe runs, says nothing on it, and after
+  `owned` asks `identity:status` on it under a random id. A reply under that id means the
+  server's end was open after the check, so the name was that pipe's throughout: the pipe judged
+  is the pipe main is on. Main keeps this connection for as long as it uses the back end, and
+  asks the same question again once every later connection stands and before anything is written
+  on it: the greeting, the status, the key, `folders:reveal-roots`, each window's connection. An
+  unanswered question fails that connection. Do not replace this with a held client connection,
+  or drop the question for a connection that "was just verified": neither proves anything. The
+  probe runs only when a run record exists, so a normal start pays nothing.
   An attached back end sits in `workers` as `{ attached: true, socketPath }`. Main sends it
   `identity:status` and, only when it waits for a key or is locked, `identity:unlock` with the key and
   relay seed, never during a quit; an unlock refused because another client's key opened it
@@ -214,9 +237,7 @@ An MSIX-packaged install has its AppData redirected by Windows; that path is not
   and a failed window connect forgets it. A window connection to it that closes makes main forget
   it; the window hears exit 0, and its respawn first looks for the back end's return for 8 s
   (stopping takes up to 4 s before the lock is free, then the owner starts it again) before main
-  spawns its own and takes the lock. **Windows does not attach yet:** `pipeOwnedBySelf` refuses
-  every pipe until it can read a pipe's owner, so there the app behaves as before and shows the
-  already-running screen.
+  spawns its own and takes the lock.
 - **Environment levers.** Main reads `PEAR_DEV_SERVER_URL` and the `MIRALL_*` test and debug
   hooks only through `src/main/env-overrides.js`, which returns nothing on a packaged build. The
   two release rollback levers and the AppImage runtime's variables are the listed exceptions
@@ -2155,7 +2176,8 @@ not await async listeners.
   identity change waits for the owner's restart, and its settings are whatever it was started
   with. It does not check the back end's release channel: a packaged app uses a `--dev` back end of
   the same version text. On Windows it
-  does not attach yet: it shows that Mirall is already running, as it does for any other version.
+  does not use a back end that was started elevated: that pipe's owner is the Administrators group,
+  not the user, and the app shows that Mirall is already running, as it does for any other version.
 - **Preload has no structural contract.** `src/preload/preload.js` is sandboxed and unbundled, so it
   can't import `src/shared/contract/`. `test/invariants/preload-parity.test.js` checks its key set
   against `src/renderer/platform/global.d.ts`, but nothing checks signatures.
