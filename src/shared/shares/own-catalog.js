@@ -15,6 +15,7 @@ import { prefixRange } from '../core/bee-keys.js'
 import { fileKey, sharePrefixKey, catalogEntry, classifyEntryNode, mtimeRefreshedValue } from './catalog-keys.js'
 import { entryTally } from './catalog-tally.js'
 import { readFolderNames } from './catalog-page.js'
+import { diffShareEntries } from './catalog-diff.js'
 import { resetFolderSummaries } from './folder-summary-cache.js'
 import { noteCatalogCore } from './catalog-spaces.js'
 
@@ -140,7 +141,11 @@ export async function getOwnEntry(spaceId, shareId, relPath) {
 export const ownCatalogWriter = { advertise, setMaterializedHash, refreshMtime, tombstone, get: getOwnEntry }
 
 export async function* listOwnShare(spaceId, shareId) {
-  const bee = await ownCatalog(spaceId)
+  yield* liveEntries(await ownCatalog(spaceId), shareId)
+}
+
+// The stream opens on the first pull and reads the catalog as it stands then.
+async function* liveEntries(bee, shareId) {
   const prefix = sharePrefixKey(shareId)
   for await (const node of bee.createReadStream(prefixRange(prefix))) {
     if (node.value?.deletedAt) continue
@@ -151,17 +156,27 @@ export async function* listOwnShare(spaceId, shareId) {
 // Single-pass tolerant fold over an own share: the display list AND folder-info both read from
 // this one traversal, so the count can never disagree with the rows it shows. A storage
 // inconsistency degrades to a partial result (the display contract); any other error propagates.
+// `version` is the catalog version a whole read saw, null for a partial one.
 export async function collectOwnShare(spaceId, shareId, limit = Infinity, onEach = null) {
   const tally = entryTally(limit, onEach)
+  let version = null
   try {
-    for await (const entry of listOwnShare(spaceId, shareId)) tally.add(entry)
+    const bee = await ownCatalog(spaceId)
+    const at = bee.version
+    for await (const entry of liveEntries(bee, shareId)) tally.add(entry)
+    version = at
   } catch (err) {
     if (!isStorageInconsistency(err)) throw err
     let dk = '?'
     try { const bee = await ownCatalog(spaceId); dk = b4a.toString(bee.core.discoveryKey, 'hex').slice(0, 16) } catch {}
     log.warn(`own catalog read aborted (core ${dk}…): ${err.message} — returning partial listing for display`)
   }
-  return tally.result()
+  return { ...tally.result(), version }
+}
+
+// What changed in an own share since an earlier version of the catalog (catalog-diff.js).
+export async function ownShareChanges(spaceId, shareId, opts) {
+  return await diffShareEntries(await ownCatalog(spaceId), shareId, opts)
 }
 
 // What a summary built from this catalog is valid for: any write moves it.

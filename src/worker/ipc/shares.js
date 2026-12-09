@@ -20,6 +20,7 @@ import { publishShare, tombstoneShare, readOwnShares, isValidShareName, generate
 import { shareLabel } from '../../shared/shares/share-label.js'
 import { listSharesForSpace } from '../../shared/shares/share-registry.js'
 import { consumerFilePath, listOverlayShareFiles, listShareFolder, listShareUnderWay, readShareCatalog } from '../../shared/shares/share-listing.js'
+import { listShareChanges } from '../../shared/shares/share-changes.js'
 import { resolveSelection } from '../../shared/shares/share-selection.js'
 import { readRule } from '../../shared/contract/selection-rule.js'
 import { catalogKeyField } from '../../shared/shares/catalog-keys.js'
@@ -114,7 +115,8 @@ async function selectionOf(spaceId, ownerKey, shareId, text) {
 }
 
 /**
- * Selection by rule, and the rows under way that a windowed list cannot count.
+ * What a windowed list asks beyond its pages: what changed since it last read, what a selection
+ * rule covers, and the rows under way.
  * @param {WorkerIpc} ipc
  * @param {FolderChooser} chooseFolder
  */
@@ -135,6 +137,15 @@ function registerShareSelection(ipc, chooseFolder) {
     const res = await backend.requestDownloads(msg.spaceId, share, relPaths, { destDir })
     const done = await chooseFolder.commitDownload(msg.spaceId, destDir, res)
     return 'mirrored' in done ? done : { ...done, relPaths, bytes }
+  })
+
+  ipc.handle('share:changes', async (msg, ctx) => {
+    const share = await loadShareDescriptor(msg.spaceId, msg.ownerKey, msg.shareId)
+    // An unservable or pre-encryption share lists empty and has nothing to follow.
+    if (!isServableShare(share) || isLegacySpace(await getSpace(msg.spaceId))) {
+      return { token: '', kind: 'unknown', rows: [], folders: [], relisted: [], total: 0, totalBytes: 0, onDevice: 0, onDeviceBytes: 0 }
+    }
+    return await listShareChanges(msg.spaceId, share, backend, { filter: msg.filter, since: msg.since, signal: ctx?.signal ?? null })
   })
 
   ipc.handle('share:list-under-way', async (msg, ctx) => {

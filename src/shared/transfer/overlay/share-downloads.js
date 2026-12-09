@@ -5,7 +5,7 @@
 // for a folder.
 import os from 'bare-os'
 import path from 'bare-path'
-import { collectPeerShare, getPeerEntryState, isPeerCatalogWatched, peerCatalogVersion, readPeerEntries, readPeerFolderNames, resolvePeerCatalog, watchPeerCatalog } from '../../shares/peer-catalog.js'
+import { collectPeerShare, getPeerEntryState, isPeerCatalogWatched, peerCatalogVersion, readPeerEntries, readPeerShareChanges, readPeerFolderNames, resolvePeerCatalog, watchPeerCatalog } from '../../shares/peer-catalog.js'
 import { readCatalogKey } from '../../shares/catalog-keys.js'
 import { readPeerShareEntry } from '../../shares/shares.js'
 import { observePeerCatalog } from '../../audit/peer-records-watch.js'
@@ -67,7 +67,7 @@ const catalogWatchId = (shareId) => 'download:' + shareId
 function ensureCatalogWatch(spaceId, share, { keyHex, sck }) {
   if (!keyHex) return
   const watched = watchPeerCatalog(keyHex, catalogWatchId(share.id), (bee, { known }) => {
-    ipcRef?.emit('event:share-files-updated', { spaceId, shareId: share.id })
+    ipcRef?.emit('event:share-files-updated', { spaceId, shareId: share.id, cause: 'catalog' })
     // Folder contents and same-path edits write no audit rows, so the catalog itself marks the space
     // active.
     if (known) noteSpaceActivity(spaceId)
@@ -117,6 +117,11 @@ export async function listPeerFolderNames(spaceId, share, { space, ...at }) {
 export async function listPeerEntries(spaceId, share, relPaths, { space } = {}) {
   const cat = await resolvePeerCatalog(spaceId, share, { space })
   return cat.readable ? await readPeerEntries(cat.keyHex, share.id, relPaths, { sck: cat.sck }) : []
+}
+
+export async function listPeerChanges(spaceId, share, opts) {
+  const cat = await resolvePeerCatalog(spaceId, share)
+  return cat.readable ? await readPeerShareChanges(cat.keyHex, share.id, { sck: cat.sck, ...opts }) : null
 }
 
 // The live catalog version, for a listing deciding whether it may skip the read. Null — read it —

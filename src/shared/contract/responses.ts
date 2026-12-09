@@ -450,6 +450,24 @@ export interface ShareFolderListing {
   onDeviceBytes: number
 }
 
+// What changed in a share's listing since the token a reader holds. 'rows': `rows` are the files
+// that changed, as they are now; `folders` the folder rows above them; `relisted` the folders whose
+// files or subfolders came or went, whose pages the reader reads again. 'many': more files changed
+// than one answer lists. 'unknown': the listing cannot be followed from that token. For 'many' and
+// 'unknown' the three lists are empty and the reader reads its pages again. The numbers describe
+// what the filter keeps in the whole share, and `token` is what to ask from next.
+export interface ShareFolderChanges {
+  token: string
+  kind: 'rows' | 'many' | 'unknown'
+  rows: ShareFileRow[]
+  folders: ShareFolderRow[]
+  relisted: string[]
+  total: number
+  totalBytes: number
+  onDevice: number
+  onDeviceBytes: number
+}
+
 // `complete` is false when the owner's catalog read could not finish: the counts are a floor. Owner
 // presence is deliberately not consulted: the reader is about to mirror, and a floor matters even
 // while the owner is away.
@@ -903,6 +921,7 @@ interface Responses {
   'share:folder-info': FolderInfo
   'share:list': Share[]
   'share:list-files': ShareFileListing
+  'share:changes': ShareFolderChanges
   'share:list-folder': ShareFolderListing
   'share:list-under-way': { entries: ShareFileRow[] }
   'share:read-file': ShareDownloadResult

@@ -1849,6 +1849,17 @@ they belong to.
   re-derives one listing (the loose list is `LOOSE_SHARE_ID`); `event:files-updated { spaceId }` is
   the space-wide wildcard (presence, roster, a peer's profile-bee append, download root, a listing
   deficit).
+- **A folder listing can be followed.** `share:changes { since }` answers what changed in one
+  share's listing since the token an earlier answer gave: the changed rows, the folder rows above
+  them, and the folders to read again because a file or subfolder came or went
+  (`shares/share-listing.js`, `shares/listing-journal.js`). The hint stays the trigger and the
+  answer is built from the state at the time of asking, so a lost hint still costs only latency.
+  `event:share-files-updated` says where its change is recorded with `cause`: `catalog` (the
+  owner's catalog) or `transfer` (this device's transfers and download records), both of which the
+  back end follows. An event without `cause`, and every `event:files-updated`, may have changed
+  anything a listing shows: the next answer is `unknown` and the reader reads its pages again.
+  `test/invariants/listing-change-cause.test.js` makes a new emit site choose. More than 200
+  changed files answer `many`, the numbers alone.
 - `event:decoration` is the **one** per-file progress channel, used for download and for owner-side
   publish/prepare (`phase`). Folder rows key by `shareDecoKey`
   (`src/shared/contract/decoration-key.js`) and loose rows by drive path. An entry is cleared only
@@ -2080,15 +2091,22 @@ not await async listeners.
   - **A page keeps the order the window has always shown:** subfolders first, then the files
     directly in the folder, both without regard to case and with digits read as numbers ("2" before
     "10"). The catalog holds names by character code, so that order has to be made: the names of a
-    folder's files are read once, sorted and kept for the catalog version they were read at
-    (`shares/folder-summary-cache.js`), and a page is a slice of them, asked for by offset, so the
+    folder's files are read once, sorted and kept (`shares/folder-summary-cache.js`), and a page is
+    a slice of them, asked for by offset, so the
     window can show any part of a folder without reading what comes before it. This is the one place where
     the back end's memory grows with a folder's files (its names, for the few folders being read),
     accepted so that paging changes no folder's order.
   - **A folder row's numbers come from a summary, one record per subfolder**
-    (`shares/folder-summary.js`), built in one pass that keeps no rows and kept for the catalog
-    version it was read at. Memory grows with the number of subfolders, never of files. The filter
-    is applied in that same pass, so a filtered folder's numbers describe its matches.
+    (`shares/folder-summary.js`), built in one pass that keeps no rows. Memory grows with the
+    number of subfolders, never of files. The filter is applied in that same pass, so a filtered
+    folder's numbers describe its matches.
+  - **A change costs what changed, not the folder.** The kept summary and names are brought from
+    the version they describe to the live one by the difference between the two
+    (`shares/catalog-diff.js`; for a member also the difference in its download records,
+    `transfer/files.js`), each side read at one exact version, so the result is what a whole read
+    builds. A whole read happens for a share not read before, when more than a few thousand paths
+    changed at once, and when the difference cannot be read. Readers that arrive together take
+    turns, so they share one read (`scripts/bench-folder-listing.mjs` measures it).
   - **A page's row state is read for the span of paths it covers,** from its lowest to its highest
     path in catalog order, not for the share: the download records are keyed by path like the
     catalog.

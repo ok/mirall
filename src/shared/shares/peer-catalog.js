@@ -17,6 +17,7 @@ import { prefixRange } from '../core/bee-keys.js'
 import { fileKey, sharePrefixKey, catalogEntry, isValidCatalogKey, readCatalogKey, classifyEntryNode } from './catalog-keys.js'
 import { entryTally } from './catalog-tally.js'
 import { readFolderNames } from './catalog-page.js'
+import { diffShareEntries } from './catalog-diff.js'
 import { noteCatalogKey } from './catalog-spaces.js'
 import { resetListingMemo } from '../transfer/listing-memo.js'
 import { resetFolderSummaries } from './folder-summary-cache.js'
@@ -182,6 +183,12 @@ export async function readPeerEntries(catalogKeyHex, shareId, relPaths, { sck = 
     const nodes = await Promise.all(relPaths.map((relPath) => bee.get(fileKey(shareId, relPath))))
     return nodes.flatMap((node, i) => (node?.value && !node.value.deletedAt ? [catalogEntry(relPaths[i], node.value)] : []))
   })
+}
+
+// What changed in a peer's share since an earlier version of its catalog (catalog-diff.js), read
+// from what this device holds. Null when the read could not finish.
+export async function readPeerShareChanges(catalogKeyHex, shareId, { sck = null, timeoutMs = peerReadTimeoutMs(), ...opts }) {
+  return await readPeerLocal(catalogKeyHex, sck, timeoutMs, (bee) => diffShareEntries(bee, shareId, opts))
 }
 
 // The bounded drain: `complete` is false on timeout or read fault, and the rows read so far are

@@ -91,7 +91,7 @@ function parseFrame(line) {
 export function createIPC(pipe, {
   requests, maxFrameBytes = IPC_MAX_FRAME_BYTES, maxQueuedFrames = MAX_QUEUED_FRAMES, now = Date.now,
   epoch = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10),
-  replay,
+  replay, onPoke = null,
 } = {}) {
   // The table owns the request metadata; `handle` is a thin shim onto it so registrations keep
   // working while domains move onto register(ipc, deps).
@@ -248,7 +248,7 @@ export function createIPC(pipe, {
     client.write(JSON.stringify(msg) + '\n')
   }
 
-  const events = createEventPlane({ clients, log, epoch, replay, host: () => primary })
+  const events = createEventPlane({ clients, log, epoch, replay, host: () => primary, onPoke })
   const { emit, resume } = events
   const handshake = createHandshake({ log, events, clients, isPrimary: (client) => client === primary })
 

@@ -74,7 +74,7 @@ export function createOverlayChannel({ emit, resolvePendingRow }) {
     // every other member, rather than widened to every listing in the space.
     emitUpdated: (spaceId, shareId) => {
       if (!shareId) throw new Error('download channel: no share id')
-      emit('event:share-files-updated', { spaceId, shareId })
+      emit('event:share-files-updated', { spaceId, shareId, cause: 'transfer' })
     },
 
     emitError: (job, errorCode) => {

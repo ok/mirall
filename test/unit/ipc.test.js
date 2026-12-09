@@ -349,6 +349,19 @@ test('REGRESSION (FIX-EDA-18): scopeForEvent maps every reconcile-driven poke so
     { kind: 'shares', spaceId: 'S1' })
 })
 
+test('onPoke hears each state poke as its scope, with the event\'s payload, and nothing else', (t) => {
+  const heard = []
+  const ipc = createIPC(null, { requests: TEST_REQUESTS, onPoke: (scope, payload) => heard.push([scope, payload]) })
+  ipc.emit('event:share-files-updated', { spaceId: 'S1', shareId: 'A', cause: 'catalog' })
+  ipc.emit('event:files-updated', { spaceId: 'S1' })
+  ipc.emit('event:decoration', { channel: 'transfer', spaceId: 'S1', key: 'k' })
+  ipc.emit('event:transfer-complete', { spaceId: 'S1' })
+  t.alike(heard, [
+    [{ kind: 'share-files', spaceId: 'S1', shareId: 'A' }, { spaceId: 'S1', shareId: 'A', cause: 'catalog' }],
+    [{ kind: 'share-files', spaceId: 'S1', shareId: undefined }, { spaceId: 'S1' }],
+  ])
+})
+
 test('scopeForEvent: a space-wide share-files poke is a wildcard on the share axis', (t) => {
   const scope = scopeForEvent('event:share-files-updated', { spaceId: 'S1' })
   t.is(scope.kind, 'share-files')
