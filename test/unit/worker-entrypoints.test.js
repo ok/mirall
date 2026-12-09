@@ -4,8 +4,9 @@ import { tmpdir } from 'os'
 import { createRequire } from 'module'
 import { fileURLToPath } from 'url'
 import path from 'path'
-import { preloadEntrypoints, entrypointFor } from '../../src/main/worker-entrypoints.js'
+import { preloadEntrypoints, entrypointFor, pipeOwnerProbeEntrypoint } from '../../src/main/worker-entrypoints.js'
 import { MAIN_WORKER_SPEC, WORKER_SPECS } from '../../src/shared/contract/workers.js'
+import { PIPE_OWNER_PROBE_SPEC } from '../../src/shared/contract/pipe-owner.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const REPO = path.join(here, '..', '..')
@@ -44,7 +45,15 @@ test('the allowlist is the contract WORKER_SPECS', (t) => {
   const resolved = []
   t.teardown(() => preloadEntrypoints(REPO))
   preloadEntrypoints(REPO, (p) => { resolved.push(p); return p })
-  t.alike(resolved, WORKER_SPECS.map((spec) => path.join(REPO, spec)))
+  t.alike(resolved, [...WORKER_SPECS, PIPE_OWNER_PROBE_SPEC].map((spec) => path.join(REPO, spec)), 'the workers, and main’s own owner probe')
+})
+
+// The owner probe is main's helper, started by main alone: it is resolved with the workers so it
+// survives the updater's noAsar window, and no specifier a window can send reaches it.
+test('the owner probe is resolved at boot and is not a worker a window can start', (t) => {
+  t.is(pipeOwnerProbeEntrypoint(), require.resolve(path.join(REPO, PIPE_OWNER_PROBE_SPEC)))
+  t.absent(WORKER_SPECS.includes(PIPE_OWNER_PROBE_SPEC))
+  t.exception(() => entrypointFor(PIPE_OWNER_PROBE_SPEC), 'asked for as a worker, it is refused')
 })
 
 // The sandboxed preload cannot import the contract (its `require` resolves only Electron builtins),

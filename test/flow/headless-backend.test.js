@@ -2,6 +2,7 @@ import test from 'brittle'
 import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
+import { execFileSync } from 'child_process'
 import { spawnHeadless, connectClient, stopCleanly } from '../helpers/headless.js'
 import { localTestnet } from '../helpers/testnet.js'
 import { launchPeer, connectInSpace, waitForCatalogEntry } from '../helpers/peer.js'
@@ -11,9 +12,12 @@ import { scaled } from '../helpers/timing.js'
 import { waitFor } from '../helpers/poll.js'
 import { createRequire } from 'module'
 import { versionLabel } from '../../src/shared/contract/release-channel.js'
+import { PIPE_OWNER_PROBE_SPEC } from '../../src/shared/contract/pipe-owner.js'
 
 const require = createRequire(import.meta.url)
-const { discoverBackend, openIdentity, canAttach } = require('../../src/main/backend-discovery.js')
+const { discoverBackend, openIdentity } = require('../../src/main/backend-discovery.js')
+const { holdOwnedPipe } = require('../../src/main/pipe-owner.js')
+const Sidecar = require('bare-sidecar')
 const { requestOverSocket, greetOverSocket } = require('../../src/main/worker-request.js')
 const pkg = require('../../package.json')
 
@@ -179,11 +183,22 @@ test('headless back ends share a space, and one outlives its last client', { tim
   t.absent(fs.existsSync(path.join(path.dirname(A.storage), 'run', 'daemon.json')), 'taking its run record with it')
 })
 
+// The owner probe as the app starts it: the shipped runtime, the probe's own entry.
+const holdPipe = (pipeName) => holdOwnedPipe(pipeName, { run: (name) => new Sidecar(path.resolve('.' + PIPE_OWNER_PROBE_SPEC), [name], { stdio: 'ignore' }), answerMs: scaled(10000) })
+
+// A process started elevated on Windows creates pipes the Administrators group owns, and so does the
+// back end it starts. `net session` succeeds only for such a process.
+function elevatedOnWindows() {
+  if (process.platform !== 'win32') return false
+  try { execFileSync('net', ['session'], { stdio: 'ignore' }); return true } catch { return false }
+}
+const ELEVATED = elevatedOnWindows()
+
 // What the desktop app does on a profile a back end already serves, driven from main's own modules
-// against a real one: the record leads to the socket, and the hello-ack states the data folder, the
-// version and the channel the app compares with its own. Only where main can show the socket is this
-// user's (canAttach): on Windows it cannot read a pipe's owner, and the test below holds instead.
-test('the app finds a running back end by its record, and tells another build apart', { skip: !canAttach(), timeout: scaled(60000) }, async (t) => {
+// against a real one: the record leads to the socket, its owner is read (on Windows by the real
+// probe), and the hello-ack states the data folder, the version and the channel the app compares
+// with its own.
+test('the app finds a running back end by its record, and tells another build apart', { skip: ELEVATED, timeout: scaled(60000) }, async (t) => {
   const dir = dataDir(t)
   const run = spawnHeadless(['--storage', dir, '--dev'])
   t.teardown(() => { run.child.kill('SIGKILL') })
@@ -191,15 +206,19 @@ test('the app finds a running back end by its record, and tells another build ap
   const storage = path.join(dir, 'app-storage')
   const version = versionLabel({ dev: true, appVersion: pkg.version })
 
-  t.alike(await discoverBackend(storage, { version, channel: 'dev' }), { verdict: 'attach', socket }, 'found by its record, owner, folder, version and channel checked')
-  t.is((await discoverBackend(storage, { version, channel: 'prod' })).verdict, 'other-version', 'an installed app at the same version text does not use it')
-  t.alike(await discoverBackend(storage, { version: version + '-other' }), { verdict: 'other-version', version }, 'another build is told apart by the text alone')
+  const found = await discoverBackend(storage, { version, channel: 'dev', holdPipe })
+  t.is(found.verdict, 'attach', 'found by its record, owner, folder, version and channel checked')
+  t.is(found.socket, socket)
+  t.is(typeof found.release, process.platform === 'win32' ? 'function' : 'undefined', 'a pipe comes held, a socket file has nothing to hold')
+  found.release?.()
+  t.is((await discoverBackend(storage, { version, channel: 'prod', holdPipe })).verdict, 'other-version', 'an installed app at the same version text does not use it')
+  t.alike(await discoverBackend(storage, { version: version + '-other', holdPipe }), { verdict: 'other-version', version }, 'another build is told apart by the text alone')
   t.is(await stopCleanly(run.child, socket), 0)
 })
 
-// An owner main cannot read is not this user's: the record of a back end that runs and answers is
-// still no back end main may use.
-test('where the owner of a pipe cannot be read, a running back end is never used', { skip: canAttach(), timeout: scaled(60000) }, async (t) => {
+// A pipe is this user's only when this user is its recorded owner. An elevated back end's pipe is
+// the Administrators group's, which names no one: the app does not use it, elevated or not.
+test('a back end started elevated is never used: its pipe is not this user’s', { skip: !ELEVATED, timeout: scaled(60000) }, async (t) => {
   const dir = dataDir(t)
   const run = spawnHeadless(['--storage', dir, '--dev'])
   t.teardown(() => { run.child.kill('SIGKILL') })
@@ -207,7 +226,7 @@ test('where the owner of a pipe cannot be read, a running back end is never used
   const version = versionLabel({ dev: true, appVersion: pkg.version })
 
   t.is((await greetOverSocket(socket)).appVersion, version, 'it runs, and answers at this build\'s version')
-  t.alike(await discoverBackend(path.join(dir, 'app-storage'), { version, channel: 'dev' }), { verdict: 'none' }, 'and its record leads main nowhere')
+  t.alike(await discoverBackend(path.join(dir, 'app-storage'), { version, channel: 'dev', holdPipe }), { verdict: 'none' }, 'and its record leads main nowhere')
   t.is(await stopCleanly(run.child, socket), 0)
 })
 

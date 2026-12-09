@@ -24,11 +24,12 @@ const { sendToAll } = require('./logging.js')
 const { createMainRequestRouter, revealRootsOf } = require('./main-requests.js')
 const { createFailureGate } = require('./worker-bus-failure.js')
 const { createWorkerRestart } = require('./lifecycle.js')
-const { entrypointFor } = require('./worker-entrypoints.js')
+const { entrypointFor, pipeOwnerProbeEntrypoint } = require('./worker-entrypoints.js')
+const { holdOwnedPipe } = require('./pipe-owner.js')
 const { createWorkerFrameReader } = require('./ipc-frame.js')
 const { createWindowConnections } = require('./window-connections.js')
 const { requestOverSocket, helloFrame } = require('./worker-request.js')
-const { readRunRecord, probeRunRecord, openIdentity, handKey, canAttach } = require('./backend-discovery.js')
+const { readRunRecord, probeRunRecord, openIdentity, handKey } = require('./backend-discovery.js')
 const { envJson } = require('./env-json.js')
 const { envOverride } = require('./env-overrides.js')
 const { isVerbose } = require('./debug-gate.js')
@@ -460,13 +461,28 @@ function ownVersion() {
 // bound) is neither used nor replaced: the window is told the profile is already served, as a spawn
 // holding no lock would tell it. Null when there is no back end to use.
 async function findRunning(specifier, found) {
-  const verdict = await probeRunRecord(found, { version: ownVersion(), channel: deriveChannel({ dev: isDev, appVersion: version }), ...(busyAnswerMs ? { busyAnswerMs } : {}) })
-  stopIfQuitting()
-  if (verdict.verdict === 'other-version') console.warn('a back end of another version serves this profile:', verdict.version)
-  if (verdict.verdict === 'busy') console.warn('the back end serving this profile does not answer')
-  if (verdict.verdict === 'other-version' || verdict.verdict === 'busy') throw exitFailure(WORKER_EXIT_ALREADY_RUNNING)
-  if (verdict.verdict !== 'attach') return null
-  return workers.get(specifier) ?? attach(specifier, verdict.socket)
+  const verdict = await probeRunRecord(found, { version: ownVersion(), channel: deriveChannel({ dev: isDev, appVersion: version }), holdPipe, ...(busyAnswerMs ? { busyAnswerMs } : {}) })
+  // A pipe verdict comes held (backend-discovery.js): the hold ends here, or with the key handover.
+  const release = verdict.release ?? (() => {})
+  try {
+    stopIfQuitting()
+    if (verdict.verdict === 'other-version') console.warn('a back end of another version serves this profile:', verdict.version)
+    if (verdict.verdict === 'busy') console.warn('the back end serving this profile does not answer')
+    if (verdict.verdict === 'other-version' || verdict.verdict === 'busy') throw exitFailure(WORKER_EXIT_ALREADY_RUNNING)
+    if (verdict.verdict !== 'attach') return null
+  } catch (err) {
+    release()
+    throw err
+  }
+  const known = workers.get(specifier)
+  if (known) release()
+  return known ?? attach(specifier, verdict.socket, release)
+}
+
+// Reads a pipe's owner by starting the owner probe on the back end's runtime, which holds the pipe
+// it verified until released.
+function holdPipe(pipeName) {
+  return holdOwnedPipe(pipeName, { run: (name) => getPear().run(pipeOwnerProbeEntrypoint(), [name], { stdio: 'ignore' }) })
 }
 
 // Looks again at each interval for a back end that holds, or has retaken, the profile.
@@ -483,10 +499,11 @@ async function awaitHolder(specifier, intervalsMs) {
 
 // Registered in `workers` at once, so a restart asked for meanwhile is refused. Only the key and the
 // relay seed go to it, and only when it waits for them: no bootstrap, so it keeps its own settings.
-function attach(specifier, socketPath) {
+// `release` ends the hold its pipe was verified under, once the key has gone out or has not.
+function attach(specifier, socketPath, release) {
   const backend = { attached: true, specifier, socketPath }
   workers.set(specifier, backend)
-  const run = openIdentity(socketPath, currentKey(getPear().storage), { stop: isQuitting }).then(() => socketPath, (err) => {
+  const run = openIdentity(socketPath, currentKey(getPear().storage), { stop: isQuitting }).finally(release).then(() => socketPath, (err) => {
     console.warn('using the running back end failed:', err.code || err.message)
     forgetAttached(backend)
     throw err
@@ -508,7 +525,7 @@ function forgetAttached(backend, { lost = false } = {}) {
 // to bring it back before this process takes the lock with a spawn of its own. Otherwise: the one
 // the run record names, or a spawn, which happens in the caller's turn when there is no record.
 async function acquire(specifier) {
-  if (returning.delete(specifier) && canAttach()) {
+  if (returning.delete(specifier)) {
     const back = await awaitHolder(specifier, returnLooksMs)
     if (back) return back
   }
@@ -520,7 +537,7 @@ async function acquire(specifier) {
 // The back end a window connects to, once started. An attached back end no window is connected to
 // may have ended or been replaced since it was found, so it is looked for and opened afresh. A
 // spawn that exits as already running lost the lock to a back end that started meanwhile, which is
-// looked for a few more times, where this build could use it, before that exit stands.
+// looked for a few more times before that exit stands.
 async function resolveBackend(specifier) {
   stopIfQuitting()
   let backend = workers.get(specifier)
@@ -537,7 +554,7 @@ async function resolveBackend(specifier) {
       throw exitCodes.has(backend) ? Object.assign(err, { exitCode: exitCodes.get(backend) }) : err
     }
   }
-  const holder = canAttach() ? await awaitHolder(specifier, holderLooksMs) : null
+  const holder = await awaitHolder(specifier, holderLooksMs)
   if (!holder) throw exitFailure(WORKER_EXIT_ALREADY_RUNNING)
   await started.get(holder)
   return holder

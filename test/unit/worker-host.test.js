@@ -2,7 +2,7 @@ import test from 'brittle'
 import { IPC_PROTOCOL_VERSION, IPC_PROTOCOL_MIN_SUPPORTED } from '../../src/shared/contract/ipc-frames.js'
 import { Duplex } from 'streamx'
 import { loadWithFakeElectron } from '../helpers/fake-electron.js'
-import { preloadEntrypoints } from '../../src/main/worker-entrypoints.js'
+import { preloadEntrypoints, pipeOwnerProbeEntrypoint } from '../../src/main/worker-entrypoints.js'
 import { MAIN_WORKER_SPEC } from '../../src/shared/contract/workers.js'
 import { seedFile, _sealForTests } from '../../src/main/relay-secret.js'
 import path from 'path'
@@ -22,7 +22,6 @@ const KEK = 'ab'.repeat(32)
 const requireCjs = createRequire(import.meta.url)
 const APP_VERSION = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version
 const SEED = 'ef'.repeat(32)
-const { canAttach } = requireCjs('../../src/main/backend-discovery.js')
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 preloadEntrypoints(REPO)
@@ -55,17 +54,34 @@ function stubWorker({ exitsOnShutdown = false } = {}) {
 // The default storage is a path nothing has written, so no run record is ever found beside it.
 const unusedStorage = () => path.join(tmpPath('wh-none'), 'app-storage')
 
-function load({ worker = stubWorker(), spawn = () => worker, config = {}, flags = {}, isPackaged = false, storage = unusedStorage(), keyOnSpawnFrame, holderLooksMs = [5, 5], returnLooksMs = [1, 1], busyAnswerMs = 500 } = {}) {
+// The owner probe main starts for a pipe (Windows): it answers, and lives until main destroys it.
+function stubProbe(answer) {
+  const probe = new EventEmitter()
+  probe.destroyed_ = false
+  probe.destroy = () => { probe.destroyed_ = true }
+  setImmediate(() => probe.emit('data', Buffer.from(answer + '\n')))
+  return probe
+}
+
+function load({ worker = stubWorker(), spawn = () => worker, probeAnswer = 'owned', config = {}, flags = {}, isPackaged = false, storage = unusedStorage(), keyOnSpawnFrame, holderLooksMs = [5, 5], returnLooksMs = [1, 1], busyAnswerMs = 500 } = {}) {
   const { electron, modules } = loadWithFakeElectron(
     ['src/main/env-overrides.js', 'src/main/settings-ipc.js', 'src/main/worker-host.js'],
     { app: { isPackaged, getPath: () => '/tmp/mirall-test-downloads' } },
   )
   const [, settings, host] = modules
+  const probes = []
   const store = { get: (k) => config[k], set: () => {} }
   settings.initSettings({ config: () => store })
   host.initWorkerHost({
     config: () => store,
-    getPear: () => ({ run: () => spawn(), storage }),
+    getPear: () => ({
+      run: (entrypoint) => {
+        if (entrypoint !== pipeOwnerProbeEntrypoint()) return spawn()
+        probes.push(stubProbe(probeAnswer))
+        return probes.at(-1)
+      },
+      storage,
+    }),
     isDev: true,
     identityKEK: () => flags.identityKEK ?? null,
     keyOnSpawnFrame,
@@ -73,7 +89,7 @@ function load({ worker = stubWorker(), spawn = () => worker, config = {}, flags 
     returnLooksMs,
     busyAnswerMs,
   })
-  return { host, worker, electron }
+  return { host, worker, electron, probes }
 }
 
 function frames(worker) {
@@ -716,9 +732,10 @@ async function runningBackend(t, { mode = 0o700, withRecord = true, record = {},
   return { ...backend, storage: path.join(dataDir, 'app-storage'), recordFile, writeRecord, dataDir }
 }
 
-// Using a back end main did not start rests on verifying who owns its socket. Where this build
-// cannot (canAttach), every start spawns, and none of these cases has anything to observe.
-const attachTest = (name, fn) => test(name, { skip: !canAttach() }, fn)
+// Using a back end main did not start rests on verifying who owns its socket: by the socket file and
+// its folder on POSIX, by the owner probe on Windows, which the loader answers for.
+const attachTest = test
+const pipeTest = (name, fn) => test(name, { skip: process.platform !== 'win32' }, fn)
 
 function spawnCounter() {
   const spawned = []
@@ -749,6 +766,30 @@ attachTest('a running back end of this user’s at this version is used: no spaw
   t.alike(await host.workerStatus(MAIN_WORKER_SPEC), AWAITING, 'status is asked of the same socket')
   t.is(await host.retryUnlock(MAIN_WORKER_SPEC), true, '"try again" hands the key to it as well')
   t.is(backend.unlocks.length, 2)
+})
+
+pipeTest('a pipe stays held as verified until the key has been handed over', async (t) => {
+  let heldAtUnlock = null
+  let probes = []
+  const backend = await runningBackend(t, { status: AWAITING, unlock: () => { heldAtUnlock = probes.map((p) => !p.destroyed_); return { data: true } } })
+  const loaded = load({ flags: { identityKEK: KEK }, storage: backend.storage, spawn: spawnCounter().spawn })
+  probes = loaded.probes
+  loaded.host.registerWorkerHost()
+  t.is(await startFor(loaded.electron, fakeSender(7)), true)
+  t.alike(heldAtUnlock, [true], 'the one probe still holds the pipe when the key arrives')
+  t.ok(probes[0].destroyed_, 'and is ended once the start has settled')
+})
+
+pipeTest('a pipe whose owner is not verified is no back end: the start spawns as without one', async (t) => {
+  const backend = await runningBackend(t, { status: AWAITING })
+  const { spawned, spawn } = spawnCounter()
+  const { host, electron, probes } = load({ flags: { identityKEK: KEK }, storage: backend.storage, spawn, probeAnswer: 'refused' })
+  host.registerWorkerHost()
+  const starting = startFor(electron, fakeSender(7))
+  starting.catch(() => {})
+  await until(() => spawned.length === 1)
+  t.alike(backend.hellos, [], 'nothing is said to it')
+  t.ok(probes[0].destroyed_, 'and the probe is ended')
 })
 
 attachTest('a running back end whose identity is already open is sent nothing', async (t) => {

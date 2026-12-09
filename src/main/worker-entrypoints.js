@@ -2,10 +2,13 @@
 
 const path = require('node:path')
 const { WORKER_SPECS } = require('../shared/contract/workers.js')
+const { PIPE_OWNER_PROBE_SPEC } = require('../shared/contract/pipe-owner.js')
 
 // Resolved at boot (preloadAsarCache) so require.resolve runs while process.noAsar is still false.
 // Resolving lazily would race the OTA updater's noAsar window and surface as MODULE_NOT_FOUND.
 const entrypoints = new Map()
+// Main's own helper, resolved with the workers and kept off their list: no specifier names it.
+let pipeOwnerProbe = null
 
 // `resolve` is injectable so the unit test can prove a refused specifier is never resolved at all.
 function preloadEntrypoints(repoRoot, resolve = require.resolve) {
@@ -13,6 +16,7 @@ function preloadEntrypoints(repoRoot, resolve = require.resolve) {
   // Worker specifiers are repo-rooted ('/src/worker/main.js'); resolve against the package root so
   // the spec stays stable regardless of where in src/ the caller lives.
   for (const spec of WORKER_SPECS) entrypoints.set(spec, resolve(path.join(repoRoot, spec)))
+  pipeOwnerProbe = resolve(path.join(repoRoot, PIPE_OWNER_PROBE_SPEC))
 }
 
 // The allowlist IS the check: an unknown specifier throws and is never resolved. Anything else
@@ -25,4 +29,9 @@ function entrypointFor(specifier) {
   return entrypoint
 }
 
-module.exports = { preloadEntrypoints, entrypointFor }
+function pipeOwnerProbeEntrypoint() {
+  if (!pipeOwnerProbe) throw new Error('the owner probe was not resolved at boot')
+  return pipeOwnerProbe
+}
+
+module.exports = { preloadEntrypoints, entrypointFor, pipeOwnerProbeEntrypoint }

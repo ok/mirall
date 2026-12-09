@@ -10,7 +10,6 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { assertPrivateSocketDir } = require('./window-connections.js')
 const { requestOverSocket, greetOverSocket } = require('./worker-request.js')
-const { pipeOwnedBySelf, PIPE_OWNER_READABLE } = require('./pipe-owner.js')
 const { RUN_RECORD_FILE, parseRunRecord } = require('../shared/contract/run-record.js')
 const { CODES, isIdentityLock } = require('../shared/contract/errors.js')
 
@@ -43,27 +42,33 @@ function readRunRecord(storage) {
   }
 }
 
+// A file's owner holds for as long as its private folder does, so a POSIX socket has nothing to hold.
+const NOTHING_HELD = Object.freeze({ release: null })
+
 // Whoever can write the record's folder or the socket's chooses what main talks to. On POSIX both
 // folders must be this user's alone and the socket this user's own. On Windows the pipe's owner must
-// be this user, as `pipeOwned` reads it; an owner it cannot read is not this user.
-async function ownerVerified(file, socketPath, { platform, pipeOwned }) {
+// be this user, as `holdPipe` reads it; an owner it cannot read is not this user. A pipe's name can
+// pass to another user's pipe once its server is gone, so a verified pipe comes back held: the name
+// is the verified pipe's until `release()`. Null when the owner is not verified.
+async function verifyOwner(file, socketPath, { platform, holdPipe }) {
   try {
-    if (platform === 'win32') return socketPath.startsWith(WINDOWS_PIPE_PREFIX) && (await pipeOwned(socketPath)) === true
-    if (!path.isAbsolute(socketPath)) return false
+    if (platform === 'win32') {
+      if (!socketPath.startsWith(WINDOWS_PIPE_PREFIX)) return null
+      const hold = await holdPipe(socketPath)
+      return typeof hold?.release === 'function' ? hold : null
+    }
+    if (!path.isAbsolute(socketPath)) return null
     assertPrivateSocketDir(file, platform)
     assertPrivateSocketDir(socketPath, platform)
     const st = fs.lstatSync(socketPath)
-    return st.isSocket() && st.uid === process.getuid()
+    return st.isSocket() && st.uid === process.getuid() ? NOTHING_HELD : null
   } catch {
-    return false
+    return null
   }
 }
 
-// Whether this build can ever use a back end it did not start on `platform`: not where it cannot
-// verify who owns the socket.
-function canAttach(platform = process.platform) {
-  return platform !== 'win32' || PIPE_OWNER_READABLE
-}
+// Nothing reads a pipe's owner unless the caller brings what does.
+const noPipeReader = async () => null
 
 // The data folder the record sits in, as the back end states its own: both resolved, so a symlinked
 // or relative spelling of one folder is the same folder. A folder that cannot be resolved is none.
@@ -79,13 +84,25 @@ function realDataDir(file) {
  * What serves the profile a run record was read for: nothing main may use ('none'), a back end of
  * this user's for this data folder at exactly `version` on this build's `channel` ('attach'), one at
  * another version or on another channel ('other-version'), or one that accepted and has not answered within a boot's bound ('busy'). Main
- * neither uses nor replaces the last two.
+ * neither uses nor replaces the last two. An 'attach' for a pipe carries `release`: the pipe is held
+ * as verified (verifyOwner) until the caller, having handed over what it hands over, calls it.
  * @param {{ file: string, record: { socket: string } }} found
- * @param {{ version: string, channel?: string, platform?: string, pipeOwned?: (pipeName: string) => Promise<boolean>, greet?: typeof greetOverSocket, busyAnswerMs?: number, dataDirOf?: (file: string) => string | null }} opts
- * @returns {Promise<{ verdict: 'none' } | { verdict: 'attach', socket: string } | { verdict: 'other-version', version: string | null } | { verdict: 'busy' }>}
+ * @param {{ version: string, channel?: string, platform?: string, holdPipe?: (pipeName: string) => Promise<{ release: () => void } | null>, greet?: typeof greetOverSocket, busyAnswerMs?: number, dataDirOf?: (file: string) => string | null }} opts
+ * @returns {Promise<{ verdict: 'none' } | { verdict: 'attach', socket: string, release?: () => void } | { verdict: 'other-version', version: string | null } | { verdict: 'busy' }>}
  */
-async function probeRunRecord({ file, record }, { version, channel, platform = process.platform, pipeOwned = pipeOwnedBySelf, greet = greetOverSocket, busyAnswerMs = BUSY_ANSWER_MS, dataDirOf = realDataDir }) {
-  if (!(await ownerVerified(file, record.socket, { platform, pipeOwned }))) return NONE
+async function probeRunRecord(found, { platform = process.platform, holdPipe = noPipeReader, ...opts }) {
+  const hold = await verifyOwner(found.file, found.record.socket, { platform, holdPipe })
+  if (!hold) return NONE
+  let verdict = NONE
+  try {
+    verdict = await greetVerdict(found, opts)
+  } finally {
+    if (verdict.verdict !== 'attach') hold.release?.()
+  }
+  return verdict.verdict === 'attach' && hold.release ? { ...verdict, release: hold.release } : verdict
+}
+
+async function greetVerdict({ file, record }, { version, channel, greet = greetOverSocket, busyAnswerMs = BUSY_ANSWER_MS, dataDirOf = realDataDir }) {
   let ack
   try {
     ack = await greet(record.socket, { connectTimeoutMs: PROBE_CONNECT_MS, answerTimeoutMs: busyAnswerMs })
@@ -143,4 +160,4 @@ async function openIdentity(socketPath, key, { request = requestOverSocket, stop
   }
 }
 
-module.exports = { readRunRecord, probeRunRecord, discoverBackend, openIdentity, handKey, canAttach }
+module.exports = { readRunRecord, probeRunRecord, discoverBackend, openIdentity, handKey }
