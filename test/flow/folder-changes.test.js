@@ -5,23 +5,22 @@ import { localTestnet } from '../helpers/testnet.js'
 import { launchPeer, connectInSpace } from '../helpers/peer.js'
 import { mkTmpDir, patternedBytes, mkStoreDir } from '../helpers/fixtures.js'
 import { scaled } from '../helpers/timing.js'
+import { waitFor } from '../helpers/poll.js'
 
 // A reader follows a folder by asking what changed since its token. Asks until `done` holds for
 // everything answered so far, and returns it with the kinds of answer it took to get there.
-async function follow(peer, listing, since, done, ms = 60000) {
+async function follow(peer, listing, since, done) {
   const seen = { rows: new Map(), relisted: new Set(), kinds: [], token: since, last: null }
-  const deadline = Date.now() + scaled(ms)
-  while (Date.now() < deadline) {
+  await waitFor(async () => {
     const res = await peer.request('share:changes', { ...listing, filter: '', since: seen.token })
     seen.kinds.push(res.kind)
     seen.token = res.token
     seen.last = res
     for (const row of res.rows) seen.rows.set(row.relPath, row)
     for (const dir of res.relisted) seen.relisted.add(dir)
-    if (done(seen)) return seen
-    await new Promise((resolve) => setTimeout(resolve, 200))
-  }
-  throw new Error('changes never arrived: ' + JSON.stringify({ kinds: seen.kinds, rows: [...seen.rows.keys()] }))
+    return done(seen)
+  }, 60000, { interval: 200, label: 'the changes to arrive' })
+  return seen
 }
 
 test('a change in a shared folder reaches the owner and a member as the rows it touched',
