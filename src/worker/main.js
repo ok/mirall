@@ -75,6 +75,7 @@ import {
 } from './headless-entry.js'
 import { boot } from './boot.js'
 import { refreshAuditSelfName } from './audit-refs.js'
+import { noteListingPoke } from '../shared/shares/folder-summary-cache.js'
 
 // Wrap bare-fs before the composition root can capture a reference to it. The rule
 // stays inert until armDataDirTripwire runs with the bootstrap's storage path, below.
@@ -85,7 +86,8 @@ installDataDirTripwire()
 // stop (headless-entry.js).
 const headless = Bare.IPC === null || Bare.argv.length > 2
 if (headless) releaseUnusedPipe(Bare.IPC)
-const ipc = createIPC(headless ? null : Bare.IPC)
+// A listing a reader follows hears of every poke, to know which it cannot follow across.
+const ipc = createIPC(headless ? null : Bare.IPC, { onPoke: noteListingPoke })
 const log = createLogger('worklet')
 const packageRoot = path.resolve(path.dirname(Bare.argv[1]), '..', '..')
 

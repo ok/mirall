@@ -34,7 +34,8 @@ import {
 import { COPY_VERDICT, verifiedCopyVerdict } from '../transfer/verified-copy.js'
 import { isDetachedCopy } from '../transfer/download-claim.js'
 import { FILE_STATUS } from '../contract/statuses.js'
-import { createFolderSummary, filterNeedle } from './folder-summary.js'
+import { createFolderSummary, filterNeedle, parentDir } from './folder-summary.js'
+import { createListingJournal } from './listing-journal.js'
 import { compareCatalogOrder, compareListingOrder } from '../contract/listing-order.js'
 import { keptFolderSummary, keepFolderSummary, dropFolderSummary, inSummaryTurn, takeFolderNames, keepFolderNames, moveFolderNames } from './folder-summary-cache.js'
 /** @import { CancellationSignal } from '../core/cancellation.js' */
@@ -146,7 +147,7 @@ function overlayConsumerRow(spaceId, share, entry, { ownerOnline, foreignMount, 
 //
 // `paged` entries are one page of a folder: their records sit between the page's lowest and highest
 // path in catalog order, so the scans cover that span instead of the share.
-async function prefetchRowState(spaceId, share, entries, { isOwn, foreignMount, deps, paged = false }) {
+export async function prefetchRowState(spaceId, share, entries, { isOwn, foreignMount, deps, paged = false }) {
   if (isOwn || entries.length === 0) return { verified: new Map(), claims: new Map() }
   const relPaths = new Set(entries.map((entry) => entry.relPath))
   const byCatalog = paged ? entries.map((entry) => entry.relPath).sort(compareCatalogOrder) : []
@@ -166,7 +167,7 @@ function ownerRow(entry, ownedMount) {
 
 // An owner listing needs only its mount; a consumer listing needs the owner's presence, its own
 // mount and the pending claims, none of which the owner side reads.
-async function loadListingContext(spaceId, share, isOwn, deps) {
+export async function loadListingContext(spaceId, share, isOwn, deps) {
   if (isOwn) return { ownerOnline: true, ownedMount: await deps.getOwnedMount(spaceId, share.id), foreignMount: null, pending: null }
   return {
     ownerOnline: deps.isOwnerOnline(share.owner),
@@ -198,7 +199,7 @@ export async function readShareCatalog({ spaceId, share, isOwn, backend, limit =
 
 // The display rows for a set of catalog entries, against one snapshot of the row state. Synchronous
 // until the prune: the row loop never yields, so an abort cannot land inside it.
-async function buildRows(spaceId, share, entries, { isOwn, ownerOnline, ownedMount, foreignMount, pending, verified, claims, deps }) {
+export async function buildRows(spaceId, share, entries, { isOwn, ownerOnline, ownedMount, foreignMount, pending, verified, claims, deps }) {
   const prune = []
   // One probe for the whole pass: a detached download folder is one question, not one per row. A
   // memo this pass makes for itself, so it stays out of `deps` and every test double.
@@ -292,6 +293,23 @@ export async function heldBy(spaceId, share, { isOwn, mirrored, deps }) {
 // all at once, and a whole read holds none.
 const FOLLOW_MAX = 5000
 
+// Counts each changed path out of a kept summary as it was and in as it is, and names it in the
+// summary's journal. Returns the files that came and went, for the kept names.
+function countChanges(kept, changes, markOf) {
+  const added = []
+  const removed = []
+  for (const [relPath, { before, after }] of changes) {
+    const mark = markOf(relPath)
+    const was = before !== null && kept.build.remove(before, holdsEntry(kept.mode, before, mark.before))
+    const is = after !== null && kept.build.add(after, holdsEntry(kept.mode, after, mark.after))
+    if (was && !is) removed.push(relPath)
+    if (is && !was) added.push(relPath)
+    if (was !== is) kept.journal.relist(parentDir(relPath))
+    if (was || is) kept.journal.touch(relPath)
+  }
+  return { added, removed }
+}
+
 // Brings a kept summary from the versions it counts to the live ones, by what changed in the
 // catalog and in this device's records in between. A path either one changed is counted out as it
 // was and in as it is, each side read at one version, so the result is what a whole read at those
@@ -308,15 +326,8 @@ async function followChanges(kept, { spaceId, share, needle, backend, deps }) {
   const steady = unmarked.length ? await deps.holdMarksAt(spaceId, share, { mirrored, version: marks.version, relPaths: unmarked }) : new Map()
 
   // Nothing below yields: the summary moves from one version to the next in one step.
-  const added = []
-  const removed = []
-  for (const [relPath, { before, after }] of entries.changes) {
-    const mark = marks?.changes.get(relPath) ?? { before: steady.get(relPath), after: steady.get(relPath) }
-    const was = before !== null && kept.build.remove(before, holdsEntry(kept.mode, before, mark.before))
-    const is = after !== null && kept.build.add(after, holdsEntry(kept.mode, after, mark.after))
-    if (was && !is) removed.push(relPath)
-    if (is && !was) added.push(relPath)
-  }
+  const markOf = (relPath) => marks?.changes.get(relPath) ?? { before: steady.get(relPath), after: steady.get(relPath) }
+  const { added, removed } = countChanges(kept, entries.changes, markOf)
   moveFolderNames(spaceId, share, needle, { from: kept.catalog, to: entries.version, added, removed })
   kept.catalog = entries.version
   kept.records = marks ? marks.version : 0
@@ -327,12 +338,14 @@ async function followChanges(kept, { spaceId, share, needle, backend, deps }) {
 // partial summary describes a moment that the next read must not inherit.
 async function readSummary({ spaceId, share, isOwn, mode, backend, filter, needle, signal, deps }) {
   const held = isOwn ? { version: 0, marks: new Map() } : await deps.listHoldMarks(spaceId, share, { mirrored: mode === 'mirror' })
-  const build = createFolderSummary({ term: filter })
+  // Its id tells this summary's journal from the one a later whole read starts.
+  const journal = createListingJournal({ id: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8) })
+  const build = createFolderSummary({ term: filter, onFolders: journal.relist })
   const onEach = (entry) => { build.add(entry, holdsEntry(mode, entry, held.marks.get(entry.relPath))) }
   const read = await readShareCatalog({ spaceId, share, isOwn, backend, limit: 0, onEach, signal })
   const complete = read.complete !== false
   const keep = complete && typeof read.version === 'number'
-  if (keep) keepFolderSummary(spaceId, share, needle, { mode, catalog: read.version, records: held.version, build })
+  if (keep) keepFolderSummary(spaceId, share, needle, { spaceId, shareId: share.id, mode, catalog: read.version, records: held.version, build, journal, transfers: null })
   return { summary: build.result(), complete, version: keep ? read.version : null }
 }
 
@@ -344,7 +357,7 @@ async function readSummary({ spaceId, share, isOwn, mode, backend, filter, needl
 //
 // The summary is one object that later reads move on: a caller takes what it needs from it before
 // it yields.
-async function folderSummaryFor({ spaceId, share, isOwn, mirrored, backend, filter, signal, deps }) {
+export async function folderSummaryFor({ spaceId, share, isOwn, mirrored, backend, filter, signal, deps }) {
   const needle = filterNeedle(filter)
   const mode = holdModeOf(isOwn, mirrored)
   return await inSummaryTurn(spaceId, share, needle, async () => {
@@ -386,7 +399,7 @@ async function folderNamesFor({ spaceId, share, isOwn, backend, summary, version
 
 // How many files below each subfolder of `dir` are being fetched: by the mirror loop, which an
 // offline owner stops, or by the download engine.
-function fetchingBelow(spaceId, share, summary, dir, { isOwn, ownerOnline, mirrored, deps }) {
+export function fetchingBelow(spaceId, share, summary, dir, { isOwn, ownerOnline, mirrored, deps }) {
   const counts = new Map()
   if (isOwn) return counts
   const fetching = mirrored ? (ownerOnline ? [deps.foreignFetchPath(spaceId, share.id)] : []) : deps.activeShareDownloads(share)

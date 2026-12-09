@@ -48,7 +48,8 @@ export function scopeForEvent(type, payload = {}) {
 
 const TARGETED = new Set(TARGETED_EVENTS)
 
-export function createEventPlane({ clients, log, epoch, replay, host = () => null }) {
+// `onPoke` hears every state poke as the scope it re-derives, with the event's payload.
+export function createEventPlane({ clients, log, epoch, replay, host = () => null, onPoke = null }) {
   // Every pushed frame is numbered, so a client that was away can say where it got to. One counter
   // for the whole router: a per-client one would make "seq 40" name two different frames, which is
   // the same ambiguity caller-minted request ids carry.
@@ -105,7 +106,10 @@ export function createEventPlane({ clients, log, epoch, replay, host = () => nul
     // Hints fan out of broadcasts only: a targeted event says nothing about state anyone
     // else re-derives.
     const scope = scopeForEvent(type, payload)
-    if (scope) hintBus.hint(scope)
+    if (scope) {
+      hintBus.hint(scope)
+      onPoke?.(scope, payload)
+    }
   }
 
   // Catch a client up from its cursor. The replayed lines are written BEFORE this returns and the

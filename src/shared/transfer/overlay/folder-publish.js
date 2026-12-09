@@ -11,7 +11,7 @@ import { makePublishProgress } from './publish-progress.js'
 
 let ipcRef = null
 const sharesRefresh = makeSharesRefresh(
-  (spaceId, shareId) => ipcRef?.emit('event:share-files-updated', { spaceId, shareId }),
+  (spaceId, shareId) => ipcRef?.emit('event:share-files-updated', { spaceId, shareId, cause: 'catalog' }),
 )
 
 export function initFolderPublish({ ipc }) {

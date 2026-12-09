@@ -338,6 +338,15 @@ export const REQUESTS = Object.freeze({
   } },
   'share:list': { kind: 'query', args: { spaceId: { type: ARG.spaceId } } },
   // One page of one folder of a share. `dir` is the folder's path inside the share, '' for its top;
+  // What changed in a folder share's listing since `since`, the token an earlier answer gave; ''
+  // asks for a token to start from. `filter` is the term the listing is read under.
+  'share:changes': { kind: 'query', deadlineMs: 60000, args: {
+    filter: { type: ARG.string, max: ARG_MAX.text },
+    ownerKey: { type: ARG.string, max: ARG_MAX.key },
+    shareId: { type: ARG.shareId },
+    since: { type: ARG.string, max: ARG_MAX.key },
+    spaceId: { type: ARG.spaceId },
+  } },
   // `filter` keeps what matches the term, '' for everything; `offset` and `limit` name the file rows
   // wanted, counted in the folder's listing order.
   'share:list-folder': { kind: 'query', deadlineMs: 60000, args: {

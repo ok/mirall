@@ -6,11 +6,14 @@
 // are the one thing here that grows with a folder's files, which is why few folders are kept.
 import { compareListingOrder } from '../contract/listing-order.js'
 /** @import { createFolderSummary } from './folder-summary.js' */
+/** @import { createListingJournal } from './listing-journal.js' */
 
 /**
  * `mode` is whose records say a file is held (the owner's, a mirror's, a browser's), `catalog` and
- * `records` the versions of the catalog and of the download history the summary counts.
- * @typedef {{ mode: string, catalog: number, records: number, build: ReturnType<typeof createFolderSummary> }} KeptSummary
+ * `records` the versions of the catalog and of the download history the summary counts. `journal`
+ * names what changed in the listing while it was kept, and `transfers` is the state of the share's
+ * transfers when a reader last asked for changes, null before the first asks.
+ * @typedef {{ spaceId: string, shareId: string, mode: string, catalog: number, records: number, build: ReturnType<typeof createFolderSummary>, journal: ReturnType<typeof createListingJournal>, transfers: Map<string, string> | null }} KeptSummary
  */
 
 const LIMIT = 8
@@ -143,6 +146,18 @@ export function moveFolderNames(spaceId, share, needle, { from, to, added, remov
       if (list.names[at] !== name) list.names.splice(at, 0, name)
     }
     list.version = to
+  }
+}
+
+// A poke of a listing that does not say where its change is recorded (`cause`) may have changed
+// anything the listing shows: no reader follows its listing across it. A poke with no share id is
+// every listing's in the space.
+/** @param {{ kind: string, spaceId?: string, shareId?: string }} scope @param {{ cause?: string }} [payload] */
+export function noteListingPoke(scope, payload = {}) {
+  if (scope.kind !== 'share-files' || payload.cause) return
+  for (const summary of kept.values()) {
+    if (summary.spaceId !== scope.spaceId) continue
+    if (!scope.shareId || summary.shareId === scope.shareId) summary.journal.forget()
   }
 }
 
