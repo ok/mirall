@@ -8,8 +8,8 @@
 // identical to "I don't hold it", so a non-member learns nothing (no oracle).
 
 // Denial reasons. Only UNAUTHENTICATED and NOT_A_MEMBER mean "access refused"; the other three are
-// ordinary operation — NO_SOCKET is a teardown race, RATE_LIMITED is flow control that fires
-// routinely mid-transfer when a peer asks for chunks faster than the budget allows, and NOT_HELD
+// ordinary operation — NO_SOCKET is a teardown race, RATE_LIMITED is flow control for a peer that
+// asks for files faster than the budget allows and has filled its waiting room, and NOT_HELD
 // is simply a request for content this device does not advertise. Conflating them makes a busy
 // mirror look like a stream of security incidents.
 /** @internal */
@@ -28,7 +28,7 @@ export const SECURITY_DENIALS = new Set([DENY.UNAUTHENTICATED, DENY.NOT_A_MEMBER
  * @param {{ get(peer): any }} deps.peerSocket overlay peer → swarm socket
  * @param {(socket, fromHex) => boolean} deps.socketAuthorized is this profile key Noise-authenticated on this socket?
  * @param {(spaceId, fromHex) => Promise<boolean>} deps.isApprovedMember approved-membership check for a space
- * @param {{ take(key): { ok: boolean } }} deps.serveLimiter per-requester serve rate limit
+ * @param {{ take(key): { ok: boolean } | Promise<{ ok: boolean }> }} deps.serveLimiter per-requester serve budget
  * @param {{ spacesFor(hash): Iterable<string> }} deps.serveIndex
  * @returns {(peer, from, contentHash, opts?: { rateLimit?: boolean }) => Promise<boolean>}
  */
@@ -42,10 +42,11 @@ export function makeServeAuthorizer({ peerSocket, socketAuthorized, isApprovedMe
     if (!socket) return deny(DENY.NO_SOCKET)                           // peer not attached on a live socket
     // 1) socket auth: the claimed profileKey must be Noise-authenticated on THIS socket.
     if (!from || !socketAuthorized(socket, from)) return deny(DENY.UNAUTHENTICATED)
-    // 2) rate limit: per-requester serve budget, keyed on the asker identity. Skipped when we
+    // 2) rate limit: per-requester serve budget, keyed on the asker identity. A request past the
+    //    burst waits its turn here; only one past the waiting room is refused. Skipped when we
     //    re-validate a grant WE already issued (an epoch bump, not an inbound request) — charging
     //    that to the asker's budget would revoke healthy transfers for being numerous.
-    if (rateLimit && !serveLimiter.take(from).ok) return deny(DENY.RATE_LIMITED)
+    if (rateLimit && !(await serveLimiter.take(from)).ok) return deny(DENY.RATE_LIMITED)
     // 3) membership: the asker must be an approved member of a space advertising this hash.
     //    A hash NO space advertises is not a refusal of anyone — we hold nothing to refuse. A
     //    requester may ask any peer it is connected to, so being asked for content we do not hold

@@ -61,6 +61,9 @@ changes do not appear here.
 
 ### Fixed
 
+- **Downloading many small files at once is no longer slow.** After the
+  first 32 files, a download of a selection or a whole folder took about
+  a second per file, however small the files were.
 - **Mirall finds a new version when it checks for updates.** A check made
   just as Mirall connected could miss the new version and say Mirall was up
   to date, so the update could arrive much later or only after a restart.

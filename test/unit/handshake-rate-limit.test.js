@@ -259,7 +259,7 @@ test('REGRESSION (FIX-REFILL-NAN): every lane whose refill divides falls back on
   })
   t.is(getHandshakeRateLimit().matched.refillMs, 1000, 'matched handshake lane')
   t.is(getHandshakeRateLimit().unmatched.refillMs, 250, 'unmatched handshake lane')
-  t.is(getOverlayServeLimit().refillMs, 250, 'overlay serve lane')
+  t.is(getOverlayServeLimit().refillMs, 10, 'overlay serve lane')
 
   setRuntimeConfig({ ...saved, handshakeRefillMs: 50 })
   t.is(getHandshakeRateLimit().matched.refillMs, 50, 'a real override is still honoured')

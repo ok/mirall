@@ -271,12 +271,14 @@ const DEFAULTED = {
   // skip: the rollback, settable in a shipped build via MIRALL_LIST_FULL_READ_EVERY, which the host
   // forwards on the bootstrap frame.
   listFullReadEvery: 10,
-  // Per-requester rate limit on the overlay serve gate (inbound content-requests),
-  // keyed on the asker's authenticated profile key. More
-  // generous than the handshake limiter — a legit consumer issues one request
-  // per file when syncing a folder. 0 burst disables it. Tests shrink them.
+  // Per-requester budget on the overlay serve gate (inbound content-requests), keyed on the
+  // asker's authenticated profile key. A member asks once per file, several files at a time, so a
+  // folder of small files asks hundreds of times a second: the budget paces that (serve-pacer.js)
+  // and refuses only what overflows a waiting room the size of the burst. The refill is the most
+  // files a second one member is served for long; at 10 ms a folder at the ceiling is a matter of
+  // minutes. 0 burst disables it. Tests shrink them.
   overlayServeBurst: 32,
-  overlayServeRefillMs: ruled(250, finiteAtLeast, 1),
+  overlayServeRefillMs: ruled(10, finiteAtLeast, 1),
   overlayServeAbuseThreshold: 256,
   // Owner-side catalog write batching during a folder scan: flush the buffered
   // advertise/setHash/tombstone ops on whichever comes first. Coarser, atomic heads
