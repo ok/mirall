@@ -233,6 +233,12 @@ export async function holdPeerCore(socket, profileKeyHex) {
   return true
 }
 
+// Whether the socket replicates nothing yet: its peer reads from us only what is lent to it.
+/** @param {object} socket */
+export function isGated(socket) {
+  return earlyAsks.has(socket)
+}
+
 // Peers' own cores on a socket that replicates nothing yet, for `holdMs`: long enough for its peer to
 // read them once, not to follow them. A core another session keeps open stays served after its lent
 // session closes, so the window ends by closing the socket unless it was admitted meanwhile. An

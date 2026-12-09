@@ -17,7 +17,7 @@ import { recordResolved } from '../audit/audit-log.js'
 import { TARGET_KIND } from '../contract/audit-kinds.js'
 import { systemActor, spaceRef, targetRef } from '../audit/audit-record.js'
 import { verifiedMembersOf, rosterEntryOf } from './membership/read.js'
-import { allLifted, asksToComeBack, keptThroughUnread } from './membership/removal-notice.js'
+import { allLifted, asksToComeBack, keptThroughUnread, recordsToLend } from './membership/removal-notice.js'
 
 // Set by the worker. A hook, not an import: the overlay reaches back into spaces/ for the
 // membership gate, so importing it here would close the cycle.
@@ -479,10 +479,12 @@ function namedStanding(held) {
 }
 
 // Who removed `key`, and every removal of theirs that stands: what a refused peer is told, and what
-// a readmission has to lift. Null and none when the fold has not said.
+// a readmission has to lift. `records` names the profiles in which the peer finds it. Null and none
+// when the fold has not said.
 export function removalOf(spaceId, key) {
-  const held = views.get(spaceId)?.roles?.removals?.get(key)
-  return { by: held?.by ?? null, removals: namedStanding(held) }
+  const roles = views.get(spaceId)?.roles
+  const held = roles?.removals?.get(key)
+  return { by: held?.by ?? null, removals: namedStanding(held), records: recordsToLend(held?.standing ?? [], roles?.seniority) }
 }
 
 // When this device first applied the removal of `key`, or null.

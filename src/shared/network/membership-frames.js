@@ -11,7 +11,8 @@ import { socketMsgHandlers, channelForPeer } from './swarm-registries.js'
 import { sendFrame, getLocalBinding, controlSenderFields } from './identity-frames.js'
 import { topicField, hasProvenSpace } from './topic-refs.js'
 import { isTopicRefsEnforced } from '../core/runtime-config.js'
-import { replicateOn } from './replication-gate.js'
+import { isGated, lendPeerCores, replicateOn } from './replication-gate.js'
+import { peerReadTimeoutMs } from '../core/with-timeout.js'
 
 // Hand the joiner the SCK AND assert this space's OR-Set root, bound to our identity. The
 // joiner pins creatorKey only from this authenticated assertion — never from the bearer
@@ -73,17 +74,36 @@ export function sendMembershipDeny(profileKeyHex, spaceId, rosterPath = null) {
   }
 }
 
-// Tells a removed peer that it was removed and by whom. It can no longer read the remover's record
-// from us, so this frame is the only way it learns. A peer we refuse announces itself again and
-// again, so the notice is repeated, since one may arrive before its app can act on it, but no more
-// often than this.
+// Tells a removed peer that it was removed and by whom. Its app acts only on a removal it finds in
+// the owners' own records, and it can no longer read those from us: so the profiles that hold them
+// are lent on its socket first, and the frame names them. A peer we refuse announces itself again
+// and again, so the notice is repeated, since one may arrive before its app can act on it, but no
+// more often than this.
 const REMOVED_NOTICE_FLOOR_MS = 15000
 const removedNoticesSent = new WeakMap()   // socket → Map<spaceId, when>
 
+// A profile cannot be lent up to a point: while lent, the peer reads whatever its owner writes. So
+// one removal is shown to its peer a few times, each for a short while, and after that the notice
+// lends nothing. An app that checks needs one loan; a peer that keeps asking gets no more than these.
+const REMOVAL_LOANS = 3
+const REMOVAL_LOAN_MAX_MS = 30000
+const removalLoans = new Map()   // spaceId/peer/remover/position → loans made in this run
+
+function takeRemovalLoan(spaceId, profileKeyHex, removal) {
+  const first = removal.removals[0]
+  const id = [spaceId, profileKeyHex, first?.by ?? removal.by, first?.seq ?? ''].join('/')
+  const made = removalLoans.get(id) ?? 0
+  if (made >= REMOVAL_LOANS) return false
+  removalLoans.set(id, made + 1)
+  return true
+}
+
 /**
  * @param {string} profileKeyHex @param {string} spaceId
- * @param {{ by: string | null, removals: { by: string, seq: number | null }[] }} removal who removed the peer, and each removal that stands
+ * @param {{ by: string | null, removals: { by: string, seq: number | null }[], records?: string[] }} removal who removed the peer,
+ *   each removal that stands, and the profiles that show it
  * @param {object | null} [onSocket] the socket the peer just spoke on, when it holds no channel yet
+ * @returns {boolean} whether the notice is on its way
  */
 export function sendMembershipRemoved(profileKeyHex, spaceId, removal, onSocket = null) {
   const channel = onSocket && socketMsgHandlers.get(onSocket)
@@ -94,11 +114,23 @@ export function sendMembershipRemoved(profileKeyHex, spaceId, removal, onSocket 
   let sent = removedNoticesSent.get(channel.socket)
   if (!sent) removedNoticesSent.set(channel.socket, sent = new Map())
   if (Date.now() - (sent.get(spaceId) ?? 0) < REMOVED_NOTICE_FLOOR_MS) return false
-  try {
-    channel.handler.send(JSON.stringify({ type: PEER_FRAME.MEMBERSHIP_REMOVED, ...topic, ...controlSenderFields(), by: removal.by, removals: removal.removals.map(({ by, seq }) => ({ by, seq })) }))
-    sent.set(spaceId, Date.now())
-    return true
-  } catch {
-    return false
+  const gated = isGated(channel.socket)
+  // A socket that already replicates serves these profiles as it is, and costs no loan.
+  const records = !gated || takeRemovalLoan(spaceId, profileKeyHex, removal) ? removal.records ?? [] : []
+  const frame = JSON.stringify({ type: PEER_FRAME.MEMBERSHIP_REMOVED, ...topic, ...controlSenderFields(), by: removal.by, removals: removal.removals.map(({ by, seq }) => ({ by, seq })), records })
+  const send = () => {
+    try {
+      channel.handler.send(frame)
+      return true
+    } catch {
+      sent.delete(spaceId)
+      return false
+    }
   }
+  // Claimed before the loan is made: the peer's next announcement must not start a second one.
+  sent.set(spaceId, Date.now())
+  if (!records.length || !gated) return send()
+  const holdMs = Math.min(2 * (records.length + 1) * peerReadTimeoutMs(), REMOVAL_LOAN_MAX_MS)
+  lendPeerCores(channel.socket, records, holdMs).then(send, () => sent.delete(spaceId))
+  return true
 }

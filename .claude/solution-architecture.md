@@ -1444,18 +1444,19 @@ in between a restart and the view's first fold; the applied stamp is durable for
   senior owner's statement later overrides would leave the member out for good, and the member's
   own vouchees stranded. The cost is that a member on an older release, who reads our vouch and no
   removal, keeps the peer; the removal dialog says so.
-- **The removed peer is told** (`membership:removed`, naming the remover and each removal that
-  stands), by whoever refuses it. Refused everywhere, it can read the owner's record nowhere. Its
-  app believes this from a peer it holds as a member, as it believes a denial, unless its own
-  records speak against it (`membership/removal-notice.js`): the remover is someone it knows to be
-  removed, or an owner it outranks. A member that lies can therefore put one person's app out of a
-  space; it cannot touch anyone else's view. The creator's app believes no such word until the
-  creator has stepped down: nobody can remove them before that, and stepping down is their own
-  statement, so their app always knows of it. The notice already names the remover and the
-  position of each removal in the remover's records, so the app could check instead of believe:
-  the refuser would lend the remover's profile core, and the cores that make the remover an owner,
-  on the refused socket, as a denial lends its roster path (§4.2), and the removed app would read
-  the record before it takes the space off. That check is not built.
+- **The removed peer is told, and checks it** (`membership:removed`, naming the remover and each
+  removal that stands), by whoever refuses it. Refused everywhere, it can read the owner's record
+  nowhere, so the refuser lends it on the refused socket, as a denial lends its roster path
+  (§4.2): the profiles of the owners who removed the peer and of everyone whose owner statements
+  its fold read, at most 64. The frame names them. A profile cannot be lent up to a point, so
+  while it is lent the peer reads whatever its owner writes: one removal is therefore lent three
+  times per run of the refuser's app, each for at most 30 s, and later notices lend nothing. A
+  socket that already replicates for another shared space needs no loan. The removed app attaches
+  those profiles on that socket and folds again; only a removal its own fold finds takes the
+  space off (`membership/removal-notice.js`, `onRemovedNotice`). What a member says is never
+  acted on, so a member that lies puts nobody out of a space. A frame that lends nothing changes
+  nothing: a removed app told only by builds that do not lend keeps the space, refused, until it
+  meets one that does.
 - **A removal is not undone by a record that failed to load.** A fold that could not read every
   record says nothing about what the unread ones hold. A removal this device applied stays applied
   through such a fold while the record of an owner who made it is among the unread; one failed
@@ -2047,8 +2048,14 @@ not await async listeners.
   (§4.2), but a profile bee goes to every admitted socket, and it holds every space's `member/`,
   `share/` and catalog-key records. Separating those needs a per-space layout or encrypted fields,
   not a finer gate. A member on a release before per-space serving hands on every core it holds.
-- **A removal notice is believed, not checked.** A member that lies can put one person's app out of
-  a space (§6); the check that would stop it is described there and not built.
+- **A removed member can be kept from learning it.** Its app acts only on a removal it finds in
+  the owners' records (§6). A member that withholds those records, or a space without an owner
+  that has more than 64 members, each of them an owner, leaves the removed app in the space with
+  everyone refusing it. The same holds once every member it meets has used up its three loans
+  without the check completing, until one of them restarts.
+- **A removed member reads the owners' profiles a little longer.** Each loan that shows it its
+  removal (§6) also shows what those owners wrote to their profiles since: names, pictures and
+  membership records, never file lists or files. Three loans of 30 s per member bound it.
 - **DHT nodes see topics.** Hyperswarm announces and looks up the raw topic as the DHT target, so
   the nodes storing that key observe it. The wire between peers never carries it (§4.2).
 - **Some transfer faults wait for the user.** A checksum fault clears only when the owner

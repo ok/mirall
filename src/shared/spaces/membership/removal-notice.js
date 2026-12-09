@@ -1,7 +1,7 @@
-// What a removed member's own app believes about its removal. It learns of one from its own fold or
-// from a member that refuses it, and either can be behind: a member that has not yet read the
-// owner's readmission still says "removed", and so does a fold that has the removal but not yet the
-// readmission. Pure: the caller supplies what its fold and its space record hold.
+// What a removed member's own app believes about its removal. It learns of one from its own fold
+// alone. A member that refuses it lends the records that show the removal and says which they are;
+// what that member says is never acted on. The fold can be behind: it may hold the removal and not
+// yet the readmission. Pure: the caller supplies what its fold and its space record hold.
 
 import { isPersonKey } from '../../contract/principals.js'
 
@@ -25,17 +25,35 @@ export function namedRemovals(list) {
   return out
 }
 
+// The most profiles one notice lends. A space without an owner has every member as one, so the
+// bound is above the largest space removal is tested with.
+export const MAX_LENT_RECORDS = 64
+
+// The profiles a removed peer has to read to find its removal in the owners' own records: the
+// owners who removed it, then everyone whose owner statements the fold read, most senior first.
+/** @param {readonly { by: string }[]} standing @param {readonly string[] | null | undefined} seniority @returns {string[]} */
+export function recordsToLend(standing, seniority) {
+  if (!standing.length) return []
+  return [...new Set([...standing.map((s) => s.by), ...(seniority ?? [])])].slice(0, MAX_LENT_RECORDS)
+}
+
+// The profiles a notice says it lends: untrusted, so anything but a short list of person keys
+// reads as none.
+/** @param {unknown} list @returns {string[]} */
+export function lentRecords(list) {
+  if (!Array.isArray(list) || list.length > MAX_LENT_RECORDS) return []
+  return list.every((key) => typeof key === 'string' && isPersonKey(key)) ? [...new Set(list)] : []
+}
+
 /** @param {readonly NamedRemoval[]} named @param {readonly NamedRemoval[]} lifted */
 export function allLifted(named, lifted) {
   return named.length > 0 && named.every((r) => lifted.some((l) => l.by === r.by && l.seq === r.seq))
 }
 
-// Does a removal this device was told of stand? Not when every removal named was lifted by the
-// readmission that let us back in, and not when our own records contradict it: the owner named is
-// one we know to be removed, or one we outrank as an owner ourselves. A remover our records do not
-// know as an owner is believed, since we may have been offline when they became one. The creator is
-// removed by nobody until they stepped down, which is their own statement and so one they know of:
-// no member's word puts them out before that.
+// Does a removal this device's fold found stand? Not when every removal named was lifted by the
+// readmission that let us back in, and not when the rest of our records contradict it: the owner
+// named is one we know to be removed, or one we outrank as an owner ourselves. The creator is
+// removed by nobody until they stepped down, which is their own statement and so one they know of.
 /**
  * @param {{ named: readonly NamedRemoval[], liftedOver: readonly NamedRemoval[], by: string | null, selfKey: string,
  *   owners?: Set<string> | null, removed?: Set<string> | null, seniority?: readonly string[] | null,
