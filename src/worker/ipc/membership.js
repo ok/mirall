@@ -25,7 +25,7 @@ import { reconcileAssertedRoot } from '../../shared/spaces/creator-root.js'
 import { classifyInvite } from '../../shared/spaces/invites.js'
 import { applyLocalApproval, applyLocalDenial, applyLocalReadmission, closeMemberView, dropTombstone, isApprovedJoiner, isDeniedJoiner, isLeft, isRemoved, keepVouchOnJoining, liftedRemovalsOf, openMemberView, recomputeMemberView, removalAppliedAt, removalOf, roleStanding } from '../../shared/spaces/member-registry.js'
 import { BLOCK, leaveBlock, removalBlock, roleChangeBlock } from '../../shared/spaces/membership/owner-actions.js'
-import { MAX_NAMED_REMOVALS, namedRemovals } from '../../shared/spaces/membership/removal-notice.js'
+import { MAX_NAMED_REMOVALS, lentRecords, namedRemovals } from '../../shared/spaces/membership/removal-notice.js'
 import { isParticipationId } from '../../shared/spaces/participation.js'
 import { ASK_PEERS, cancelVerdict, denierVerdict, denyVerdict, granterVerdict, knockSettledByRecords, knockInviteVerdict } from '../../shared/spaces/knock-policy.js'
 import { approvalPath, foldHoldsMember } from '../../shared/spaces/member-view.js'
@@ -753,12 +753,14 @@ function onMemberRemoved(spaceId, key, { by, name, first }) {
   }, { context: { space: spaceId.slice(0, 12) }, spaceId })
 }
 
-// A member that refuses us says an owner removed us. Believed from a peer we hold as a member, as a
-// denial is; what our own records say against it is weighed where the removal is applied.
+// A member that refuses us says an owner removed us. Its word takes no space off this device: it
+// names the profiles it lends on its socket, those are read there, and the fold is run again. Only
+// a removal the fold finds in the owners' own records is applied. Each profile is one the socket's
+// peer may read from us anyway, being a member we hold.
 /** @param {PeerFrame} msg @param {Partial<PeerFrameContext>} [ctx] */
 async function onRemovedNotice(msg, ctx = {}) {
-  const { spaceId } = ctx
-  if (!spaceId) return
+  const { spaceId, socket } = ctx
+  if (!spaceId || !socket) return
   const space = await getSpace(spaceId)
   if (!space || space.status === 'pending') return
   const sender = checkControlSender(ctx.peerInfo, msg)
@@ -766,8 +768,18 @@ async function onRemovedNotice(msg, ctx = {}) {
     log.warn('ignored membership:removed — sender is not a member we hold:', sender.senderKey?.slice(0, 12) ?? 'unnamed')
     return
   }
-  const by = typeof msg.by === 'string' && isPersonKey(msg.by) ? msg.by : null
-  await applyOwnRemoval(spaceId, { by, removals: namedRemovals(msg.removals), roles: roleStanding(spaceId) })
+  const records = lentRecords(msg.records)
+  if (!records.length) {
+    log.info('a membership:removed that lends no records is not acted on:', spaceId)
+    return
+  }
+  const self = getLocalPublicKeyHex()
+  /** @type {({ close: () => Promise<void> } | null)[]} */
+  const lent = await Promise.all(records.filter((key) => key !== self).map((key) => attachPeerCore(socket, key)))
+  recomputeMemberView(spaceId)
+  for (const core of lent) {
+    try { await core?.close() } catch (err) { log.debug('lent record session close failed:', errorMessage(err)) }
+  }
 }
 
 const BLOCK_CODE = {

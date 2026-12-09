@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { MAX_NAMED_REMOVALS, allLifted, asksToComeBack, keptThroughUnread, namedRemovals, removalStands } from '../../src/shared/spaces/membership/removal-notice.js'
+import { MAX_LENT_RECORDS, MAX_NAMED_REMOVALS, allLifted, asksToComeBack, keptThroughUnread, lentRecords, namedRemovals, recordsToLend, removalStands } from '../../src/shared/spaces/membership/removal-notice.js'
 
 const key = (c) => c.repeat(64)
 const SELF = key('a')
@@ -16,6 +16,25 @@ test('removals named on the wire are read as a short list of owner key and log p
   t.alike(namedRemovals([{ by: OWNER, seq: 1 }, null]), [], 'one bad entry spoils the list')
   const many = Array.from({ length: MAX_NAMED_REMOVALS + 1 }, (_, seq) => ({ by: OWNER, seq }))
   t.alike(namedRemovals(many), [], 'longer than a readmission can lift')
+})
+
+test('a notice lends the removers\' profiles and those of every owner the fold read, and nothing without a removal', (t) => {
+  t.alike(recordsToLend([{ by: OTHER }], [OWNER, OTHER, SELF]), [OTHER, OWNER, SELF], 'the remover first, each profile once')
+  t.alike(recordsToLend([{ by: OWNER }], null), [OWNER], 'a fold that named no owners still lends the remover')
+  t.alike(recordsToLend([], [OWNER, OTHER]), [], 'no removal stands: nothing to show')
+  const many = Array.from({ length: MAX_LENT_RECORDS + 5 }, (_, i) => i.toString(16).padStart(64, '0'))
+  const lent = recordsToLend([{ by: OWNER }], many)
+  t.is(lent.length, MAX_LENT_RECORDS, 'never more than one notice lends')
+  t.is(lent[0], OWNER, 'and the remover is among them')
+})
+
+test('the profiles a notice names are read as a short list of person keys, or as none', (t) => {
+  t.alike(lentRecords([OWNER, OTHER, OWNER]), [OWNER, OTHER], 'each once')
+  t.alike(lentRecords(undefined), [], 'a notice from a build that lends nothing')
+  t.alike(lentRecords('nope'), [])
+  t.alike(lentRecords([OWNER, 'short']), [], 'one bad entry spoils the list')
+  t.alike(lentRecords([OWNER, null]), [])
+  t.alike(lentRecords(Array.from({ length: MAX_LENT_RECORDS + 1 }, () => OWNER)), [], 'longer than a notice lends')
 })
 
 test('every named removal has to be lifted, and naming none lifts nothing', (t) => {

@@ -21,14 +21,14 @@ import { peerActorIn, spaceRefOf } from '../audit-refs.js'
 /** @type {{ ipc: WorkerIpc, log: Logger, tearDownRemovedSpace: (spaceId: string, held: StoredSpace | null) => Promise<void> } | null} */
 let bound = null
 
-// A removal learned while the worker is still starting: a member's notice can arrive as soon as the
-// swarm is up, which is before the handlers are registered. Applied at registration.
+// A removal learned while the worker is still starting: a fold can settle before the handlers are
+// registered. Applied at registration.
 /** @type {Map<string, OwnRemoval>} */
 const early = new Map()
 
 /**
  * What this device knows of its own removal: who removed us and which removals stand, as our own
- * records or the member that refused us name them, and what our records say of the owners.
+ * records name them, and what those records say of the owners.
  * @typedef {{ by: string | null, removals: readonly { by: string, seq: number | null }[],
  *   roles?: { owners?: Set<string>, removed?: Set<string>, seniority?: readonly string[], creatorKey?: string | null, steppedDown?: Map<string, number> } | null }} OwnRemoval
  */
@@ -49,7 +49,7 @@ function stands(space, { by, removals, roles }) {
   })
 }
 
-// Called from the fold and from a member's notice, either of which may come first or twice.
+// Called from the fold, which may say so more than once.
 /** @param {string} spaceId @param {OwnRemoval} removal */
 export async function applyOwnRemoval(spaceId, removal) {
   if (!bound) {
@@ -58,7 +58,7 @@ export async function applyOwnRemoval(spaceId, removal) {
   }
   if (isSpaceLeaving(spaceId)) return
   const { ipc, log, tearDownRemovedSpace } = bound
-  // Claimed before any await, as a leave is: the fold and a notice arrive together.
+  // Claimed before any await, as a leave is: two folds can say so in a row.
   markSpaceLeaving(spaceId)
   let tornDown = false
   try {

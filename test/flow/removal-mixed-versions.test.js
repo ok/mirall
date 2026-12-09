@@ -71,7 +71,7 @@ test('removing a current member leaves a member on an older release served', { t
   t.pass('and still receives what she shares after the removal')
 })
 
-test('a removed member on an older release is refused when it dials again, and gets nothing more of the space', { timeout: scaled(420000) }, async (t) => {
+test('a removed member on an older release is refused when it dials again, and gets no more than the records of its removal', { timeout: scaled(420000) }, async (t) => {
   const bootstrap = await localTestnet(t)
   const A = await worker(t, bootstrap, 'Alice')
   const aKey = (await A.request('profile:get')).personKey
@@ -91,7 +91,6 @@ test('a removed member on an older release is refused when it dials again, and g
   await waitFor(() => older.peer.openSockets() === 0, 30000, { label: 'Alice ends the socket that carried only the removed member' })
   t.pass('its socket, which carried nothing else, is closed')
   const listAtRemoval = mirror.length
-  const profileAtRemoval = profile.length
 
   // It takes no notice of the removal: it dials again and says it is a member, as before.
   await waitFor(() => older.peer.openSockets() > 0, 60000, { label: 'the removed member reconnects' })
@@ -101,10 +100,23 @@ test('a removed member on an older release is refused when it dials again, and g
   await t.exception(readmitted, 'its handshake is not admitted')
   const notice = await older.peer.waitFrame((m) => m.type === 'membership:removed' && !seen.includes(m), scaled(20000))
   t.is(notice.by, aKey, 'and it is told again that Alice removed it')
+  t.ok(notice.records.includes(aKey), 'with Alice\'s profile lent to it, where her removal is written')
+
+  // The profiles that show a removal are lent a few times and no more, however often it asks.
+  const lendsNothing = (m) => m.type === 'membership:removed' && Array.isArray(m.records) && m.records.length === 0
+  const asking = setInterval(() => older.peer.send(older.handshake()), 2000)
+  t.teardown(() => clearInterval(asking))
+  await older.peer.waitFrame(lendsNothing, scaled(180000))
+  const loans = older.peer.frames.filter((m) => m.type === 'membership:removed' && m.records?.length > 0).length - seen.filter((m) => m.records?.length > 0).length
+  t.ok(loans >= 1 && loans <= 3, 'it was lent the profiles ' + loans + ' time(s) before that')
+  // The last loan runs out on its own; it is not longer than this.
+  await new Promise((resolve) => setTimeout(resolve, 32000))
+  const profileAfterLoans = profile.length
 
   await sharedFolder(t, A, spaceId, 'Later')
   await A.request('profile:set', { displayName: 'Alice 2' })
   t.is(await blockAt(mirror, listAtRemoval, 8000), null, 'no block of the file list written after the removal reaches it')
   t.is(mirror.length, listAtRemoval, 'nor its new length')
-  t.is(await blockAt(profile, profileAtRemoval, 8000), null, 'and nothing more of Alice\'s profile')
+  t.is(await blockAt(profile, profileAfterLoans, 8000), null, 'and, the loans used up, nothing more of Alice\'s profile')
+  clearInterval(asking)
 })
