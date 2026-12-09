@@ -4,14 +4,15 @@
 //
 // Feed it chunk lengths via `push(len)`; it calls `emit({ bytes, total, speed,
 // eta })` at most once per `intervalMs`. The first chunk always emits (lastEmit
-// starts at 0). `speed` is the estimator's smoothed rate; `eta` is null during the
-// estimator warmup, else rounded seconds (0 when complete). `now` is injectable for
-// deterministic tests.
+// starts at 0), unless `leading` is false: then nothing is emitted for work that ends
+// inside its first interval. `speed` is the estimator's smoothed rate; `eta` is null
+// during the estimator warmup, else rounded seconds (0 when complete). `now` is
+// injectable for deterministic tests.
 import { EtaEstimator } from './eta-estimator.js'
 
-export function makeProgressTicker(total, emit, { intervalMs = 250, now = Date.now } = {}) {
+export function makeProgressTicker(total, emit, { intervalMs = 250, now = Date.now, leading = true } = {}) {
   let transferred = 0
-  let lastEmit = 0
+  let lastEmit = leading ? 0 : now()
   const est = new EtaEstimator(total)
 
   const ticker = {

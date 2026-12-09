@@ -83,3 +83,15 @@ test('eta is 0 once transferred reaches total', (t) => {
   t.is(emits[0].bytes, 200)
   t.is(emits[0].eta, 0, 'no time remaining when done')
 })
+
+test('without a leading emit, work that ends inside the first interval emits nothing', (t) => {
+  let clock = 5000
+  const emits = []
+  const ticker = makeProgressTicker(300, (p) => emits.push(p), { now: () => clock, leading: false })
+
+  clock += 100; ticker.push(100)
+  t.is(emits.length, 0, 'the first chunk is held back')
+  clock += 200; ticker.push(100)
+  t.is(emits.length, 1, 'the interval after creation opens the gate')
+  t.is(emits[0].bytes, 200, 'and carries every byte so far')
+})
