@@ -14,6 +14,7 @@ import { peerActor, spaceRef, targetRef } from '../audit/audit-record.js'
 import { TARGET_KIND } from '../contract/audit-kinds.js'
 import { rendererPath } from './transfer-id.js'
 import { rosterEntryOf } from '../spaces/membership/read.js'
+import { tipHint, TIP_HINT } from '../tips/tip-hints.js'
 /** @import { FileRecipient } from '../contract/responses.js' */
 
 const log = createLogger('file-recipients')
@@ -53,6 +54,7 @@ async function writeRecipient(key, note) {
   const timing = getAuditConfig().enabled ? note.timing ?? null : null
   await spacesMeta().put(key, { contentHash: note.contentHash, ts: Date.now(), durationMs: timing?.activeMs ?? null, rate: rateOf(timing) })
   ipc?.emit('event:recipients-updated', { spaceId: note.spaceId })
+  tipHint(TIP_HINT.TRANSFER, { activeMs: note.timing?.activeMs ?? 0 })
   if (note.quiet) return true
   const space = await getSpace(note.spaceId)
   const member = rosterEntryOf(space, note.personKey)

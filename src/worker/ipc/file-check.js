@@ -14,6 +14,7 @@ import { hasUnreportedSuppression } from '../../shared/audit/audit-log.js'
 import { createCancellation } from '../../shared/core/cancellation.js'
 import { AppError } from '../../shared/core/errors.js'
 import { CODES } from '../../shared/contract/errors.js'
+import { tipHint, TIP_HINT } from '../../shared/tips/tip-hints.js'
 
 // A multi-gigabyte read delivers tens of thousands of chunks; the bar needs a few frames a second.
 const PROGRESS_INTERVAL_MS = 150
@@ -42,9 +43,11 @@ export function registerFileCheck(ipc) {
     mine.get(msg.checkId)?.abort(cancelled('superseded by a newer check under the same id'))
     mine.set(msg.checkId, local)
     try {
-      return await runCheck(msg.filePath, local.signal, (bytes, total) => {
+      const result = await runCheck(msg.filePath, local.signal, (bytes, total) => {
         if (!local.signal.aborted) ipc.emit('event:file-check-progress', { checkId: msg.checkId, bytes, total }, { to: ctx.client })
       })
+      tipHint(TIP_HINT.FILE_CHECKED)
+      return result
     } finally {
       off?.()
       if (mine.get(msg.checkId) === local) mine.delete(msg.checkId)

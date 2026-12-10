@@ -9,6 +9,7 @@ const PREFS_DEFAULTS = {
   openAtLogin: false,
   firstHideNoticeShown: false,
   appMenuAutoHide: false,
+  showTips: true,
 }
 
 let prefs = { ...PREFS_DEFAULTS }

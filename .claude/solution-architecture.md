@@ -2518,6 +2518,35 @@ two-step setup dialog (`BackupSetupModal.tsx`: where, then the passphrase; the o
 the offer or check card on Spaces (`BackupPromptCard.tsx`) and one restore dialog
 (`RestoreBackupModal.tsx`, opened from onboarding and the locked screen) complete it.
 
+## 16b-1. Feature tips (`src/shared/tips/`, `src/worker/tips-service.js`)
+
+A tip is a card on Spaces (`components/tips/TipCard.tsx`) naming one feature the person has not used.
+The worker decides which is due, on each read of `tips:due`, from pure rules (`tip-rules.js`, tested
+by `test/unit/tip-rules.test.js`) over a per-device record and live facts (spaces and favorites, own
+mirrors, the transfer limits). At most one a week, each tip once, none before there is a space or in
+the first week of use, and none while the backup question is due: the two cards share one slot and the
+backup question protects data, so it goes first.
+
+**The record** is `tips-state.json` beside the store (`tips-state.js`): which tips were shown and
+dismissed, and the few things about the person's own use the conditions read (days of use, spaces
+opened, single downloads per folder, a large or long transfer, whether the palette, Check a File or a
+limit was ever used). The data layer reports those through `tip-hints.js` without importing the
+service; the two only a window sees (a space opened, the palette opened) arrive as `tips:space-opened`
+and `tips:palette-opened`. The Activity Log is not the source: the person can switch it off, it drops
+rows past its rate cap, and what a tip knows must not depend on what is recorded. Nothing in the record
+is written to the Activity Log, backed up, or sent to an organization or to Mirall
+(`test/integration/tips.test.js`).
+
+**Why a card and nowhere else.** A dialog or a toast interrupts, the banner slot is the update's, and a
+desktop notification reaches people outside the app for something that is not news. A card on Spaces
+cannot sit over a transfer, a dialog or an error. A tip never takes focus and is not a live region.
+
+**Switching tips off** is the `showTips` preference in `config.json`'s `general` group (General →
+Tips, and "Turn off tips" on the card); the window applies it, since the worker reads no main-process
+preference. It is free for everyone and stays that way: a tip is help, and help is neither sold nor
+taken away by paying. An installation an organization manages shows tips like any other; a setting
+for an organization would be a change to the managed-configuration contract.
+
 ## 16c. Managed configuration (`src/shared/managed/`, `src/worker/managed/`)
 
 An organization locks settings on an install through its Console. The activation link

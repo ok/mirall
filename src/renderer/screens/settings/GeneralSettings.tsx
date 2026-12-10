@@ -58,6 +58,18 @@ export default function GeneralSettings({ onBack }: GeneralSettingsProps) {
             </div>
           </section>
           <section>
+            <SectionHeading>{t('generalSettings.tips')}</SectionHeading>
+            <div className="bg-surface-container-low row-group">
+              <Toggle
+                label={t('generalSettings.showTips')}
+                description={t('generalSettings.showTipsDesc')}
+                checked={prefs?.showTips ?? true}
+                disabled={!prefs}
+                onChange={(v) => runAction(() => update({ showTips: v }))}
+              />
+            </div>
+          </section>
+          <section>
             <SectionHeading>{t('generalSettings.updates')}</SectionHeading>
             <UpdateModeCard status={status} onChange={setUpdateMode} />
           </section>

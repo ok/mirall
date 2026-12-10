@@ -23,7 +23,7 @@ function defaults() {
     version: CONFIG_VERSION,
     window: { bounds: null, zoom: 1 },
     appearance: { theme: 'system', locale: null },
-    general: { minimizeToTray: true, openAtLogin: false, firstHideNoticeShown: false, appMenuAutoHide: false },
+    general: { minimizeToTray: true, openAtLogin: false, firstHideNoticeShown: false, appMenuAutoHide: false, showTips: true },
     // A group of its own: see update-mode.js.
     updates: { mode: 'automatic' },
     notifications: null,

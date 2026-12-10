@@ -657,7 +657,10 @@
       "notifyDesc": "Les nouvelles versions s’affichent et ne se téléchargent qu’avec Mettre à jour.",
       "offDesc": "Cette version de Mirall ne se met pas à jour elle-même.",
       "offDebDesc": "Les mises à jour logicielles de votre système maintiennent cette copie de Mirall à jour."
-    }
+    },
+    "tips": "Astuces",
+    "showTips": "Afficher les astuces",
+    "showTipsDesc": "De temps en temps, une indication sur une fonction, dans la liste de vos espaces. Une par semaine au plus."
   },
   "tray": {
     "show": "Ouvrir Mirall",
@@ -1984,5 +1987,20 @@
     "curvePaused": "Interruptions : en pause",
     "curveMax": "Jusqu'à {{speed}}",
     "checkFile": "Vérifier un fichier…"
+  },
+  "tips": {
+    "favoritesTitle": "Le saviez-vous ? Les favoris ont des raccourcis",
+    "favoritesBody": "Vous ouvrez souvent {{space}}. Ajoutez-le à vos favoris : il obtient son propre raccourci clavier et vous y accédez depuis n’importe où dans Mirall.",
+    "paletteTitle": "Le saviez-vous ? Mirall a une palette de commandes",
+    "paletteBody": "Ouvrez-la et tapez ce que vous voulez faire : aller à un espace, modifier un réglage ou lancer une action, sans quitter le clavier.",
+    "mirrorTitle": "Le saviez-vous ? Vous pouvez mettre un dossier en miroir",
+    "mirrorBody": "Vous avez téléchargé plusieurs fichiers de {{folder}} un par un. Mettez le dossier en miroir sur votre disque et Mirall garde tous ses fichiers à jour tout seul. Dans {{space}}, ouvrez le dossier et choisissez « Mettre en miroir sur le disque… ».",
+    "checkFileTitle": "Le saviez-vous ? Vous pouvez vérifier un fichier",
+    "checkFileBody": "« Vérifier un fichier » vous dit si un fichier de votre disque est identique à un fichier transféré avec Mirall. Vous le trouvez dans le journal d'activité.",
+    "limitsTitle": "Le saviez-vous ? Vous pouvez limiter la vitesse de transfert",
+    "limitsBody": "Un long transfert peut occuper toute votre connexion. Fixez une limite pour les envois ou les téléchargements et tout le reste reste rapide.",
+    "openSpace": "Ouvrir {{space}}",
+    "gotIt": "Compris",
+    "turnOff": "Désactiver les astuces"
   }
 }

@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { AuditFilters } from '../types/types.js'
 import { backsThrough, parentOf, type BackTargets, type Screen } from '../shell/navigation.js'
 import type { SpaceAction, PendingSpaceAction } from '../shell/space-actions.js'
+import { noteSpaceOpened } from '../ipc/tip-notes.js'
 
 export interface AppNavigation {
   currentScreen: Screen
@@ -124,6 +125,7 @@ export function useAppNavigation(): AppNavigation {
   }, [backTargets])
 
   const navigateToSpace = useCallback((spaceId: string) => {
+    noteSpaceOpened(spaceId)
     setSelectedSpaceId(spaceId)
     setCurrentScreen('space-view')
   }, [])

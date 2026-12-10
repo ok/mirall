@@ -657,7 +657,10 @@
       "notifyDesc": "Las versiones nuevas se muestran y solo se descargan al elegir Actualizar.",
       "offDesc": "Esta compilación de Mirall no se actualiza sola.",
       "offDebDesc": "Las actualizaciones de software de tu sistema mantienen al día esta copia de Mirall."
-    }
+    },
+    "tips": "Consejos",
+    "showTips": "Mostrar consejos",
+    "showTipsDesc": "De vez en cuando, una pista sobre una función, en la lista de tus espacios. Como máximo una por semana."
   },
   "tray": {
     "show": "Abrir Mirall",
@@ -1984,5 +1987,20 @@
     "curvePaused": "Huecos: en pausa",
     "curveMax": "Hasta {{speed}}",
     "checkFile": "Comprobar un archivo…"
+  },
+  "tips": {
+    "favoritesTitle": "¿Sabías que…? Los favoritos tienen atajos",
+    "favoritesBody": "Abres {{space}} a menudo. Añádelo a tus favoritos y tendrá su propio atajo de teclado, para llegar a él desde cualquier lugar de Mirall.",
+    "paletteTitle": "¿Sabías que…? Mirall tiene una paleta de comandos",
+    "paletteBody": "Ábrela y escribe lo que quieres hacer: ir a un espacio, cambiar un ajuste o iniciar una acción, sin soltar el teclado.",
+    "mirrorTitle": "¿Sabías que…? Puedes replicar una carpeta",
+    "mirrorBody": "Has descargado varios archivos de {{folder}} uno por uno. Replica la carpeta en tu disco y Mirall mantendrá al día todos sus archivos por sí solo. En {{space}}, abre la carpeta y elige «Replicar en disco…».",
+    "checkFileTitle": "¿Sabías que…? Puedes comprobar un archivo",
+    "checkFileBody": "«Comprobar un archivo» te dice si un archivo de tu disco es idéntico a uno transferido con Mirall. Lo encuentras en el registro de actividad.",
+    "limitsTitle": "¿Sabías que…? Puedes limitar la velocidad de transferencia",
+    "limitsBody": "Una transferencia larga puede ocupar toda tu conexión. Pon un límite a las subidas o a las descargas y todo lo demás seguirá rápido.",
+    "openSpace": "Abrir {{space}}",
+    "gotIt": "Entendido",
+    "turnOff": "Desactivar consejos"
   }
 }

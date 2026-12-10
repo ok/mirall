@@ -657,7 +657,10 @@
       "notifyDesc": "Le nuove versioni vengono mostrate e scaricate solo quando scegli Aggiorna.",
       "offDesc": "Questa build di Mirall non si aggiorna da sola.",
       "offDebDesc": "Gli aggiornamenti software del sistema mantengono aggiornata questa copia di Mirall."
-    }
+    },
+    "tips": "Suggerimenti",
+    "showTips": "Mostra suggerimenti",
+    "showTipsDesc": "Ogni tanto, un’indicazione su una funzione, nell’elenco dei tuoi spazi. Al massimo una alla settimana."
   },
   "tray": {
     "show": "Apri Mirall",
@@ -1984,5 +1987,20 @@
     "curvePaused": "Interruzioni: in pausa",
     "curveMax": "Fino a {{speed}}",
     "checkFile": "Verifica un file…"
+  },
+  "tips": {
+    "favoritesTitle": "Lo sapevi? I preferiti hanno scorciatoie",
+    "favoritesBody": "Apri spesso {{space}}. Aggiungilo ai preferiti e avrà una scorciatoia da tastiera tutta sua, per raggiungerlo da qualsiasi punto di Mirall.",
+    "paletteTitle": "Lo sapevi? Mirall ha una palette dei comandi",
+    "paletteBody": "Aprila e scrivi che cosa vuoi fare: andare a uno spazio, cambiare un’impostazione o avviare un’azione, senza lasciare la tastiera.",
+    "mirrorTitle": "Lo sapevi? Puoi replicare una cartella",
+    "mirrorBody": "Hai scaricato diversi file da {{folder}} uno alla volta. Replica la cartella sul disco e Mirall tiene aggiornati da solo tutti i suoi file. In {{space}}, apri la cartella e scegli «Replica sul disco…».",
+    "checkFileTitle": "Lo sapevi? Puoi verificare un file",
+    "checkFileBody": "«Verifica un file» ti dice se un file sul tuo disco è identico a uno trasferito con Mirall. Lo trovi nel registro attività.",
+    "limitsTitle": "Lo sapevi? Puoi limitare la velocità di trasferimento",
+    "limitsBody": "Un trasferimento lungo può occupare tutta la connessione. Imposta un limite per i caricamenti o i download e tutto il resto resta veloce.",
+    "openSpace": "Apri {{space}}",
+    "gotIt": "Ho capito",
+    "turnOff": "Disattiva i suggerimenti"
   }
 }

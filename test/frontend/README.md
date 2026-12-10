@@ -65,6 +65,7 @@ One row per file in `scenarios/`; the id is the `run.mjs` argument (`node test/f
 | s80 | `s80-space-switch-roster.mjs` | Roster and online set are per-space: a solo space shows no trace of another space's roster; switching back re-derives both. |
 | s81 | `s81-space-card-facepile.mjs` | The spaces-grid card facepile shows a member's avatar (name only reachable through its accessible label) — the async full-roster path populates the card. |
 | s111 | `s111-space-card-state.mjs` | The Members card's fold and stack-vs-list choice persist per space for the session and are independent; Storage does not fold; a second space keeps its own defaults. |
+| s212 | `s212-tip-card.mjs` | A feature tip on Spaces: none beside the backup question or in the first week; after a while of use the tip shows with its three actions; "Turn off tips" flips the General switch and switching it on brings the tip back; "Got it" puts it away across a restart. |
 
 ### D. Membership approval
 | ID | File | Covers |

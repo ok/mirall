@@ -10,6 +10,7 @@ import { shareDecoKey } from '../../contract/decoration-key.js'
 import { driveBaseName } from '../../folders/path-keys.js'
 import { catalogKeyField, readCatalogEpoch } from '../../shares/catalog-keys.js'
 import { LOOSE_SHARE_ID, transferIdFor, transferIdParts } from '../transfer-id.js'
+import { tipHint, TIP_HINT } from '../../tips/tip-hints.js'
 import { isTerminalFault } from './fetch-policy.js'
 
 const LOOSE = Object.freeze({
@@ -85,7 +86,9 @@ export function createOverlayChannel({ emit, resolvePendingRow }) {
     },
 
     emitComplete: (job, localPath) => {
-      emit('event:transfer-complete', daemonPaths({ transferId: job.transferId, spaceId: job.spaceId, path: job.path, localPath, size: job.size ?? null, timing: job.clock?.summary() ?? null }))
+      const timing = job.clock?.summary() ?? null
+      emit('event:transfer-complete', daemonPaths({ transferId: job.transferId, spaceId: job.spaceId, path: job.path, localPath, size: job.size ?? null, timing }))
+      tipHint(TIP_HINT.TRANSFER, { bytes: job.size ?? 0, activeMs: timing?.activeMs ?? 0 })
       decoJob(job, { done: true })
     },
 

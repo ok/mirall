@@ -29,6 +29,10 @@ changes do not appear here.
   Activity Log settings → Check a File compares a file on your computer
   with your transfers, even after it left the space, and shows a SHA-256
   fingerprint the other person can compare with their copy.
+- **Mirall points out features you have not used yet.** Now and then a
+  short tip on the Spaces screen names one, such as favorites or
+  mirroring a folder, when the way you use Mirall suggests it would help.
+  At most one a week; switch them off in Settings → General.
 - **An organization can have its managed computers send their activity to
   it.** Mirall shows when this is on and to whom, in Activity Log settings
   and on the Organization page. Only what happened and when is sent; the
