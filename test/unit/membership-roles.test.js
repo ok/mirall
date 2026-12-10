@@ -1,5 +1,6 @@
 import test from 'brittle'
 import { foldMembership } from '../../src/shared/spaces/membership/fold.js'
+import { MAX_ROLE_GAPS, gapsToCarry } from '../../src/shared/spaces/membership/roles.js'
 
 const C = 'c'.repeat(64)
 const A = 'a'.repeat(64)
@@ -728,4 +729,156 @@ test('the joinings a removed member was vouched for are kept apart from the appr
   t.alike([...r.outJoinings.get(A)], [J])
   t.absent(r.vouchedJoinings.has(A))
   t.absent(r.approved.has(A))
+})
+
+// REGRESSION (FIX-794: demoting an owner who once stepped down dropped what they did as an owner since)
+// What an owner did while holding the role stands after the role is taken away, in every stretch
+// they held it: the one before a stepping down, and each one after a grant that resumed it. The
+// word that stands about them carries the stretches in between.
+const W = D
+const out = (from, to) => ({ cut: cut(from), resume: cut(to) })
+const demoted = (seq, length, gaps) => member(seq, { cut: cut(length), ...(gaps ? { gaps } : {}) })
+
+// A stepped down at 8 and was made an owner again from 9. The creator removed W at 22, and A let W
+// back in at 10. `word` is what the creator says of A's role now.
+const readmittedByReturnedOwner = (word, own = { [A]: member(8) }) => ({
+  [C]: rec({ approvals: { [A]: 10, [W]: 11 }, roles: { [A]: word }, removals: { [W]: removal(22, 5) } }),
+  [A]: rec({ roles: own, readmissions: { [W]: { seq: 10, lifts: [liftOf(C, 22, 5)], resume: cut(6) } } }),
+  [W]: rec(),
+})
+
+test('a readmission by an owner who came back after stepping down outlives their demotion', (t) => {
+  const before = fold(readmittedByReturnedOwner(lift(21, 8, 9)))
+  t.alike(sorted(before.members), [A, C, W], 'back in while the owner who let them in holds the role')
+  const never = fold(readmittedByReturnedOwner(demoted(23, 12), {}))
+  t.alike(sorted(never.members), [A, C, W], 'and after the demotion of an owner who never stepped down')
+
+  const after = fold(readmittedByReturnedOwner(demoted(23, 12, [out(8, 9)])))
+  t.alike(sorted(after.owners), [C], 'a demotion makes no owner, whatever it carries')
+  t.alike(sorted(after.removed), [], 'the removal stays lifted')
+  t.alike(sorted(after.members), [A, C, W], 'the demotion removes nobody')
+})
+
+test('a member let back in by an owner in their third stretch stays in when that owner is demoted', (t) => {
+  // The creator: grants A (replaced), names A's stepping down at 22 (replaced), demotes A at 23
+  // (replaced), removes W at 24 and lets them back at 25, makes A an owner again at 26, lets W back
+  // at 27 after A's removal, removes W at 28. A: steps down at 8, an owner again from 9 to 10 and
+  // from 11, removes W at 12, lets W back at 14.
+  const history = (word) => ({
+    [C]: rec({
+      approvals: { [A]: 10, [W]: 11 }, roles: { [A]: word },
+      removals: { [W]: removal(28, 9) },
+      readmissions: { [W]: { seq: 27, lifts: [liftOf(C, 24, 5, 6), liftOf(A, 12, 7)], resume: cut(8) } },
+    }),
+    [A]: rec({
+      approvals: { [W]: 13 }, roles: { [A]: member(8) },
+      removals: { [W]: removal(12, 7) },
+      readmissions: { [W]: { seq: 14, lifts: [liftOf(C, 28, 9)], resume: cut(10) } },
+    }),
+    [W]: rec({ memberSeq: 10 }),
+  })
+  const stretches = [out(8, 9), out(10, 11)]
+  const granted = owner(26, { over: 8, resume: cut(11), gaps: stretches })
+  t.alike(sorted(fold(history(granted)).members), [A, C, W], 'all three, while A is an owner')
+
+  const after = fold(history(demoted(29, 15, stretches)))
+  t.alike(sorted(after.owners), [C])
+  t.alike(sorted(after.removed), [], 'the creator’s removal stays lifted by A’s readmission')
+  t.alike(sorted(after.members), [A, C, W])
+})
+
+const returnedOwner = (word, at = 10, own = member(8)) => space(
+  { [A]: rec({ roles: { [A]: own }, removals: { [W]: removal(at, 5) } }), [W]: rec() },
+  { roles: { [A]: word } },
+)
+const removedByReturnedOwner = (...history) => fold(returnedOwner(...history))
+
+test('a removal by an owner who came back after stepping down outlives their demotion', (t) => {
+  t.alike(sorted(removedByReturnedOwner(lift(21, 8, 9)).removed), [W], 'removed while its author holds the role')
+  const after = removedByReturnedOwner(demoted(23, 12, [out(8, 9)]))
+  t.alike(sorted(after.removed), [W], 'the demotion brings nobody back')
+  t.alike(sorted(after.members), [A, C])
+  t.alike(sorted(removedByReturnedOwner(demoted(23, 12, [out(8, 11)])).removed), [], 'written before the grant resumed: never counted')
+  t.alike(sorted(removedByReturnedOwner(demoted(23, 10, [out(8, 9)])).removed), [], 'written past the demotion’s cut')
+})
+
+test('a junior owner’s demotion keeps what the owner did since that owner made them one again', (t) => {
+  const r = fold(backAgain(
+    { roles: { [A]: demoted(31, 12, [out(8, 9)]) } },
+    { removals: { [D]: removal(6, 1), [E]: removal(10, 1) } },
+  ))
+  t.alike(sorted(r.owners), [B, C])
+  t.alike(sorted(r.removed), [D, E], 'before the stepping down, and as an owner again')
+  t.is(r.removals.get(D).standing.length, 1, 'read once, although A is heard twice')
+  t.alike([...r.authors], [C, A, B], 'and A keeps the place they were first heard at')
+})
+
+// REGRESSION (FIX-795: making an owner again a second time dropped what they did the first time back)
+test('a later grant keeps the stretch an earlier grant resumed', (t) => {
+  const third = (gaps) => removedByReturnedOwner(owner(26, { over: 8, resume: cut(14), gaps }))
+  t.alike(sorted(third([out(8, 9), out(12, 14)]).removed), [W], 'written at 10, an owner from 9 to 12 and again from 14')
+  t.alike(sorted(third([out(8, 9), out(12, 14)]).owners), [A, C])
+  t.alike(sorted(third([out(8, 11), out(12, 14)]).removed), [], 'written before the first grant resumed')
+})
+
+// REGRESSION (FIX-796: stepping down a second time counted what was written while a member the first time)
+test('what they wrote while a member never counts, after stepping down again either', (t) => {
+  const again = (at) => removedByReturnedOwner(lift(21, 8, 12), at, member(15))
+  t.alike(sorted(again(10).owners), [C], 'the grant does not name the second stepping down')
+  t.alike(sorted(again(10).removed), [], 'written between the first stepping down and the grant')
+  t.alike(sorted(again(6).removed), [W], 'written before the first stepping down')
+  t.alike(sorted(again(13).removed), [W], 'written as an owner again, before the second')
+  t.alike(sorted(again(16).removed), [], 'written after the second')
+  const carried = removedByReturnedOwner(demoted(23, 20, [out(8, 12)]), 16, member(15))
+  t.alike(sorted(carried.removed), [], 'a demotion answers only the stepping down a stretch of it starts at')
+})
+
+test('a demotion that carries no stretch ends at the stepping down, and a malformed one is ignored', (t) => {
+  const bare = fold(readmittedByReturnedOwner(demoted(23, 12)))
+  t.alike(sorted(bare.owners), [C])
+  t.alike(sorted(bare.removed), [W], 'nothing A wrote after stepping down counts')
+  t.alike(sorted(removedByReturnedOwner(demoted(23, 12), 6).removed), [W], 'what A did before it stands')
+  for (const gaps of ['8-9', [null], [{ cut: cut(8) }], [{ cut: 8, resume: 9 }], [{ resume: cut(9) }]]) {
+    const r = fold(readmittedByReturnedOwner(member(23, { cut: cut(12), gaps })))
+    t.alike(sorted(r.removed), [W])
+    t.alike(sorted(r.owners), [C])
+  }
+  const forked = returnedOwner(demoted(23, 12, [{ cut: cut(8), resume: cut(9, 1) }]), 6)
+  forked[A].fork = 0
+  t.alike(sorted(fold(forked).removed), [], 'a stretch measured on another fork: nothing its member wrote counts')
+})
+
+test('a role given back after a demotion does not count what was written without it', (t) => {
+  const regranted = (at) => removedByReturnedOwner(owner(26, { gaps: [out(9, 12)] }), at, owner(1))
+  t.alike(sorted(regranted(10).owners), [A, C])
+  t.alike(sorted(regranted(10).removed), [], 'written while demoted')
+  t.alike(sorted(regranted(8).removed), [W], 'written before the demotion')
+  t.alike(sorted(regranted(12).removed), [W], 'written as an owner again')
+})
+
+test('each word on a role carries what the fold says the one it replaces held', (t) => {
+  const records = (word, own = {}) => space({ [A]: rec({ roles: own }) }, { roles: { [A]: word } })
+  const said = (word, own) => fold(records(word, own)).outOfRole.get(A)
+  t.is(said(owner(20)), undefined, 'a first grant has nothing to carry')
+  t.alike(gapsToCarry(said(owner(20), { [A]: member(8) }), { down: 8, resume: cut(9) }), [out(8, 9)], 'a grant names the stepping down it answers')
+
+  const back = said(lift(22, 8, 9), { [A]: member(8) })
+  t.alike(gapsToCarry(back, { down: 8 }), [out(8, 9)], 'a demotion carries the stretch the grant said')
+  const taken = said(demoted(23, 10, [out(8, 9)]), { [A]: member(8) })
+  t.alike(gapsToCarry(taken, { down: 8, resume: cut(11) }), [out(8, 9), out(10, 11)], 'the next grant adds the stretch since the cut')
+  t.alike(gapsToCarry(said(owner(26, { over: 8, resume: cut(11), gaps: [out(8, 9), out(10, 11)] }), { [A]: member(8) }), { down: 8 }), [out(8, 9), out(10, 11)])
+  const twice = said(lift(22, 8, 9), { [A]: member(15) })
+  t.alike(gapsToCarry(twice, { down: 15, resume: cut(16) }), [out(8, 9), out(15, 16)], 'a second stepping down is another stretch')
+  t.alike(gapsToCarry(said(demoted(23, 10)), { resume: cut(11) }), [out(10, 11)], 'an owner who never stepped down, demoted and made one again')
+})
+
+test('a word on a role holds sixteen stretches, and keeps the one that answers the stepping down', (t) => {
+  const many = Array.from({ length: MAX_ROLE_GAPS }, (_, i) => out(10 * i + 8, 10 * i + 9))
+  const kept = gapsToCarry({ gaps: many, cut: cut(200) }, { down: 8, resume: cut(201) })
+  t.is(kept.length, MAX_ROLE_GAPS)
+  t.alike(kept[0], out(8, 9), 'without it the grant would say one stretch from the stepping down to now')
+  t.alike(kept[1], out(28, 29), 'the oldest other stretch is the one dropped')
+  t.alike(kept[MAX_ROLE_GAPS - 1], out(200, 201))
+  const read = fold(space({ [A]: rec() }, { roles: { [A]: demoted(23, 500, [...many, out(300, 301)]) } }))
+  t.is(read.outOfRole.get(A).gaps.length, MAX_ROLE_GAPS, 'and no more are read')
 })

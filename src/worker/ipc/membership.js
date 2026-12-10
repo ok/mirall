@@ -26,6 +26,7 @@ import { classifyInvite } from '../../shared/spaces/invites.js'
 import { applyLocalApproval, applyLocalDenial, applyLocalReadmission, closeMemberView, dropTombstone, isApprovedJoiner, isDeniedJoiner, isLeft, isRemoved, keepVouchOnJoining, liftedRemovalsOf, openMemberView, recomputeMemberView, removalAppliedAt, removalOf, roleStanding } from '../../shared/spaces/member-registry.js'
 import { BLOCK, leaveBlock, removalBlock, roleChangeBlock } from '../../shared/spaces/membership/owner-actions.js'
 import { MAX_NAMED_REMOVALS, lentRecords, namedRemovals } from '../../shared/spaces/membership/removal-notice.js'
+import { gapsToCarry } from '../../shared/spaces/membership/roles.js'
 import { isParticipationId } from '../../shared/spaces/participation.js'
 import { ASK_PEERS, cancelVerdict, denierVerdict, denyVerdict, granterVerdict, knockSettledByRecords, knockInviteVerdict } from '../../shared/spaces/knock-policy.js'
 import { approvalPath, foldHoldsMember } from '../../shared/spaces/member-view.js'
@@ -839,15 +840,20 @@ async function setMemberRole(spaceId, publicKey, owner) {
   if (stepsDown && owner) return
   refuseIfBlocked(roleChangeBlock(standing, self, publicKey))
   if (!standing.members.has(publicKey)) throw new AppError(CODES.NOT_A_MEMBER, 'Not a member of this space')
+  // Someone who stepped down is made an owner again by a grant that names that statement. Either
+  // word replaces the one that stands, so it carries the stretches they held no role in.
+  const over = standing.steppedDown?.get(publicKey) ?? null
+  const held = standing.outOfRole.get(publicKey)
   if (owner) {
-    // Someone who stepped down is made an owner again by a grant that names that statement.
-    const over = standing.steppedDown?.get(publicKey) ?? null
-    const resume = over === null ? null : await peerBeeCut(publicKey)
-    await markOwnerRole(spaceId, publicKey, 'owner', { joining: standing.joinings.get(publicKey) ?? null, over, resume })
+    const resume = over === null && !held?.cut ? null : await peerBeeCut(publicKey)
+    await markOwnerRole(spaceId, publicKey, 'owner', { joining: standing.joinings.get(publicKey) ?? null, over, resume, gaps: gapsToCarry(held, { down: over, resume }) })
+  } else if (stepsDown) {
+    // Stepping down ends at the statement itself.
+    await markOwnerRole(spaceId, publicKey, 'member')
   } else {
-    // Stepping down ends at the statement itself; taking the role from someone else names where
-    // their log stood, since their own log is what their owner statements are positions in.
-    await markOwnerRole(spaceId, publicKey, 'member', { cut: stepsDown ? null : await peerBeeCut(publicKey) })
+    // Taking the role from someone else names where their log stood, since their own log is what
+    // their owner statements are positions in.
+    await markOwnerRole(spaceId, publicKey, 'member', { cut: await peerBeeCut(publicKey), gaps: gapsToCarry(held, { down: over }) })
   }
   recomputeMemberView(spaceId)
   if (stepsDown) record('membership.stepped_down', { actor: selfActor(), space: spaceRefOf(space), target: targetRef(TARGET_KIND.SPACE, space.spaceId, space.name) })

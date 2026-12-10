@@ -3,7 +3,7 @@ import { freshPeer } from '../helpers/store.js'
 import { makePeer, replicate, waitFor } from '../helpers/peer-bee.js'
 import { getStore } from '../../src/shared/core/store.js'
 import {
-  getLocalPublicKeyHex, getProfileBee, markOwnMembership, clearOwnMembership, markApproval, markReadmission, peerBeeCut,
+  getLocalPublicKeyHex, getProfileBee, markOwnMembership, clearOwnMembership, markApproval, markOwnerRole, markReadmission, peerBeeCut,
   peerBeeLength, readMembershipRecord,
 } from '../../src/shared/spaces/profile.js'
 import { deriveMemberSet } from '../../src/shared/spaces/member-view.js'
@@ -180,6 +180,25 @@ test('a second readmission of a member carries what the first one lifted', async
     { by: other, seq: 10, cut: { length: 5, fork: 0 }, resume: { length: 25, fork: 0 } },
     { by: me, seq: 40, cut: { length: 38, fork: 0 }, resume: { length: 45, fork: 0 } },
   ], 'each with the stretch the member was out that time')
+})
+
+// REGRESSION (FIX-794: demoting an owner who once stepped down dropped what they did as an owner since)
+test('a word on a role is written and read with the stretches it carries', async (t) => {
+  await freshPeer(t)
+  const S = 'space-role-stretches'
+  const me = getLocalPublicKeyHex()
+  const member = 'a'.repeat(64)
+  const at = (length) => ({ length, fork: 0 })
+  const gaps = [{ cut: at(8), resume: at(9) }, { cut: at(12), resume: at(14) }]
+  await markOwnMembership(S)
+  await markOwnerRole(S, member, 'owner', { over: 8, resume: at(14), gaps })
+  const granted = (await getProfileBee().get('owner/' + S + '/' + member)).value
+  t.alike([granted.over, granted.resume, granted.gaps], [8, at(14), gaps])
+  await markOwnerRole(S, member, 'member', { cut: at(20), gaps })
+  const word = (await readMembershipRecord(me, S)).roles.get(member)
+  t.alike([word.role, word.cut, word.gaps], ['member', at(20), gaps], 'the demotion replaces the grant and still says them')
+  await markOwnerRole(S, member, 'member', { cut: at(20) })
+  t.absent('gaps' in (await getProfileBee().get('owner/' + S + '/' + member)).value, 'a word with nothing to carry names none')
 })
 
 // REGRESSION (FIX-8: a failed read of the member's log wrote a cut at length 0)

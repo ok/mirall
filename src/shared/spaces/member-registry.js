@@ -579,7 +579,7 @@ function noteRoleChanges(spaceId, entry, roles) {
 
 // The owners, removals and seniority the last fold settled, for whoever asks what an owner may do.
 // Null until a view has folded once. `members` is the fold's own set, this device included.
-/** @param {string} spaceId @returns {import('./membership/owner-actions.js').Standing & { removed: Set<string>, removals: Map<string, { by: string, standing: { by: string, seq: number | null, cut?: { length: number, fork: number | null } | null }[] }>, enforcing: Set<string>, joinings: Map<string, string | null> } | null} */
+/** @param {string} spaceId @returns {import('./membership/owner-actions.js').Standing & { removed: Set<string>, removals: Map<string, { by: string, standing: { by: string, seq: number | null, cut?: { length: number, fork: number | null } | null }[] }>, enforcing: Set<string>, joinings: Map<string, string | null>, outOfRole: Map<string, import('./membership/roles.js').OutOfRole> } | null} */
 export function roleStanding(spaceId) {
   const entry = views.get(spaceId)
   const roles = entry?.roles
@@ -595,6 +595,7 @@ export function roleStanding(spaceId) {
     removals: roles.removals || new Map(),
     enforcing: roles.enforcing || new Set(),
     joinings: roles.joinings || new Map(),
+    outOfRole: roles.outOfRole || new Map(),
   }
 }
 

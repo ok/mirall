@@ -32,7 +32,7 @@
 
 import { UNKNOWN_DISPLAY_NAME } from '../../contract/limits.js'
 import { isPersonKey } from '../../contract/principals.js'
-import { foldRoles, forkMatches, inGap, sameJoining, validCut } from './roles.js'
+import { MAX_ROLE_GAPS, foldRoles, forkMatches, inGap, sameJoining, validCut } from './roles.js'
 
 /**
  * Members plus the authorization tree behind them. Callers that only need the roster take
@@ -73,7 +73,7 @@ export function foldMembership(records, creatorKey) {
     const [target, by, seq] = key.split('/')
     lifted.set(target, [...(lifted.get(target) || []), { by, seq: Number(seq) }])
   }
-  return { members, authorized, approved, vouchedJoinings, outJoinings, owners, removed: new Set(roles.removed.keys()), removals, lifted, roleBy: roles.roleBy, steppedDown: roles.steppedDown, cuts: roles.cuts, authors: roles.authors }
+  return { members, authorized, approved, vouchedJoinings, outJoinings, owners, removed: new Set(roles.removed.keys()), removals, lifted, roleBy: roles.roleBy, steppedDown: roles.steppedDown, outOfRole: roles.outOfRole, cuts: roles.cuts, authors: roles.authors }
 }
 
 function settle(norm, creatorKey, standIns) {
@@ -181,8 +181,14 @@ function roleStatement(raw) {
   if (raw?.role !== 'owner' && raw?.role !== 'member') return null
   return {
     role: raw.role, seq: seqOf(raw), cut: validCut(raw.cut), joining: typeof raw.joining === 'string' ? raw.joining : null,
-    over: Number.isInteger(raw.over) ? raw.over : null, resume: validCut(raw.resume),
+    over: Number.isInteger(raw.over) ? raw.over : null, resume: validCut(raw.resume), gaps: roleGaps(raw.gaps),
   }
+}
+
+// A stretch that lacks either end says nothing, and a statement that carries none says none.
+function roleGaps(raw) {
+  if (!Array.isArray(raw)) return []
+  return raw.slice(0, MAX_ROLE_GAPS).map((gap) => ({ cut: validCut(gap?.cut), resume: validCut(gap?.resume) })).filter((gap) => gap.cut && gap.resume)
 }
 
 function removalStatement(raw) {

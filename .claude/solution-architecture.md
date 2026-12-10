@@ -1405,6 +1405,13 @@ rules:
   remover saw them, and nothing that member writes from there on counts. A demotion's cut does the
   same for owner statements only. An owner's own statements count while they held the role, again
   by position in their own log, so a removal outlives its author leaving.
+- **A word on a role stands alone:** an owner keeps one statement per member, and a later one
+  replaces the earlier. Each therefore carries the stretches of the member's log in which they held
+  no role, from a stepping down or a demotion's cut to the place the next grant resumed from
+  (`gapsToCarry`), sixteen at most. What the member did as an owner outside those stretches stands
+  whatever the word says of them now, and what they wrote inside one never counts. A demotion that
+  carries none ends at the member's stepping down; one written that way by a build that carried
+  none is not repaired.
 
 - **A space is never without an owner:** when the creator's record is read and nobody stands as an
   owner (the creator left, and so did everyone they named), every member is one, unless a more

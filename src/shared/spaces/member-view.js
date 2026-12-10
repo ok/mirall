@@ -70,7 +70,7 @@ export async function deriveMemberSet({ creatorKey, selfKey, readRecord }) {
   await fetch(selfKey)
 
   for (let cutRounds = 0; ;) {
-    const { members, authorized, approved, vouchedJoinings, outJoinings, authors, owners, removed, removals, lifted, roleBy, steppedDown, cuts } = foldMembership(records, creatorKey)
+    const { members, authorized, approved, vouchedJoinings, outJoinings, authors, owners, removed, removals, lifted, roleBy, steppedDown, outOfRole, cuts } = foldMembership(records, creatorKey)
     let grew = false
     // Authorization is reachability from the root, so `authorized` already names every peer the
     // tree reaches — including the approvees of a departed member, whose bees must still be
@@ -85,7 +85,7 @@ export async function deriveMemberSet({ creatorKey, selfKey, readRecord }) {
     }
     if (!grew) {
       return {
-        members, approved, vouchedJoinings, outJoinings, owners, removed, removals, lifted, roleBy, steppedDown, seniority: [...authors],
+        members, approved, vouchedJoinings, outJoinings, owners, removed, removals, lifted, roleBy, steppedDown, outOfRole, seniority: [...authors],
         ownerless: selfKey === creatorKey ? withoutCreator(records, creatorKey) : null,
         ...summarize(records, fetched, members),
       }
@@ -193,7 +193,7 @@ export async function approvalPath({ creatorKey, key, maxLength, readRecord }) {
 // fires on EVERY append to a roster bee, including ones that don't change membership
 // (avatar/displayName/drive writes share the same bee); an identical signature means the
 // fold produced the same view, so the downstream reconcile + IPC emit can be skipped.
-export function viewSignature({ members, approved, requests, denied, memberTs, inactive, unread, departedTs, owners, removed, removals, lifted, enforcing, vouchedJoinings, outJoinings, roleBy, steppedDown, seniority }) {
+export function viewSignature({ members, approved, requests, denied, memberTs, inactive, unread, departedTs, owners, removed, removals, lifted, enforcing, vouchedJoinings, outJoinings, roleBy, steppedDown, outOfRole, seniority }) {
   const keys = (set) => [...(set || [])].sort().join(',')
   const stamped = (map) => [...(map || [])].map(([k, v]) => k + ':' + (typeof v === 'number' ? v : (v?.ts ?? 0) + (v?.joining ? '/' + v.joining : ''))).sort().join(',')
   // memberTs is folded in so a rejoin (a strictly-later member/<S> ts, without any member-set change)
@@ -206,9 +206,11 @@ export function viewSignature({ members, approved, requests, denied, memberTs, i
   // and the joinings vouched for because a vouch can move to a new joining of the same peer. Who
   // removed whom is folded in because a removal can pass to another owner's with the set unmoved,
   // and who applies removals because a member updating changes nothing else. Whose word on a role
-  // stands, the order of seniority and who stepped down decide what an owner may do next.
+  // stands, the order of seniority and who stepped down decide what an owner may do next, and the
+  // stretches a member held no role in are what the next word about them carries.
   const said = [...(roleBy || [])].map(([k, by]) => k + ':' + by).sort().join(',') + '|' + (seniority || []).join(',')
     + '|' + [...(steppedDown || [])].map(([k, seq]) => k + ':' + seq).sort().join(',')
+    + '|' + [...(outOfRole || [])].map(([k, out]) => k + ':' + out.gaps.map((gap) => gap.cut.length + '-' + gap.resume.length).join('+') + '@' + (out.cut?.length ?? '')).sort().join(',')
   const removers = [...(removals || [])].map(([k, r]) => k + ':' + r.standing.map((s) => s.by + '@' + s.seq).sort().join('+')).sort().join(',')
     + '|' + [...(lifted || [])].map(([k, lifts]) => k + ':' + lifts.map((s) => s.by + '@' + s.seq).sort().join('+')).sort().join(',')
   const named = (map) => [...(map || [])].map(([k, set]) => k + ':' + [...set].map(String).sort().join('+')).sort().join(',')
