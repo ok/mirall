@@ -207,7 +207,7 @@ ipcMain.on('config:get', (evt) => { evt.returnValue = config().rendererSnapshot(
 // length), so the renderer must adopt what was stored rather than its optimistic copy.
 ipcMain.handle('config:set', (_evt, patch) => { config().setRenderer(patch); return config().rendererSnapshot() })
 
-registerRelaySlot({ getPear })
+registerRelaySlot({ getPear, identityKEK: () => identityKEKHex })
 registerNetOnline()
 
 registerUpdater()

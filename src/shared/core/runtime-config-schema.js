@@ -40,8 +40,9 @@ const NULLABLE = ['storage', 'appVersion', 'downloadFolder', 'defaultDownloadFol
 // space named by its bearer topic, and sends a space's identity, leave and cancel frames only to a
 // socket that named that space first. logTimestamps puts the time on each log line, for a worker
 // whose output nobody else stamps. transferTrace records what the transport, the transfer engine and
-// the host do each second of a transfer; only the test run file turns it on.
-const BOOLEAN = ['dev', 'verbose', 'membershipControlBindingEnforced', 'topicRefsEnforced', 'identityWeak', 'managedAllowHttpLoopback', 'logTimestamps', 'transferTrace']
+// the host do each second of a transfer; only the test run file turns it on. keyFilesInStore puts a
+// new store's key files inside the store directory.
+const BOOLEAN = ['dev', 'verbose', 'membershipControlBindingEnforced', 'topicRefsEnforced', 'keyFilesInStore', 'identityWeak', 'managedAllowHttpLoopback', 'logTimestamps', 'transferTrace']
 
 // Keys production never sets, each defaulting to "off"; tests set them for a deterministic
 // reproduction.

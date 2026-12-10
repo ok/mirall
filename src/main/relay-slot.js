@@ -1,5 +1,5 @@
-// The relay slot's secret half: the member seed behind a private-relay ticket, kept in the
-// safeStorage vault. The public half of the slot is the worker's (network:set-relay), and the
+// The relay slot's secret half: the member seed behind a private-relay ticket, kept in its vault
+// (relay-secret.js). The public half of the slot is the worker's (network:set-relay), and the
 // renderer writes the two in that order: the seed first, so a slot that names a seed can always
 // find it, then the slot.
 //
@@ -11,7 +11,7 @@ const relaySecret = require('./relay-secret.js')
 
 const relayTicketReady = import('../shared/network/relay-ticket.js')
 
-function registerRelaySlot({ getPear }) {
+function registerRelaySlot({ getPear, identityKEK }) {
   // Classify and validate a pasted relay input. No side effects, and no secret in the reply:
   // the renderer needs the relay key a ticket decodes to and an error code, nothing else.
   ipcMain.handle('relay:parse', async (_evt, input) => {
@@ -38,7 +38,7 @@ function registerRelaySlot({ getPear }) {
     const parsed = parseRelayInput(typeof payload.relay?.input === 'string' ? payload.relay.input : '')
     if (!parsed.ok) return { ok: false, code: parsed.code }
     try {
-      if (parsed.kind === 'private') relaySecret.writeRelaySeedHex(storagePath, Buffer.from(parsed.seed).toString('hex'))
+      if (parsed.kind === 'private') relaySecret.writeRelaySeedHex(storagePath, Buffer.from(parsed.seed).toString('hex'), { kekHex: identityKEK() })
       else relaySecret.clearRelaySeed(storagePath)
     } catch (err) {
       console.error('[relay] could not write the member seed:', err && err.message ? err.message : err)

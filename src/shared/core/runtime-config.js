@@ -124,6 +124,10 @@ export function isTopicRefsEnforced() {
   return config.topicRefsEnforced
 }
 
+export function isKeyFilesInStore() {
+  return config.keyFilesInStore
+}
+
 export function getPeerPresenceDwellMs() {
   return read('peerPresenceDwellMs')
 }

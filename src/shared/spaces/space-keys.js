@@ -2,10 +2,12 @@
 // holding it is read access) kept in memory and persisted to space-keys.enc, wrapped by
 // a vault key derived from the master secret. Each space holds its current epoch's key and
 // the keys of earlier epochs (space-keys-codec.js); the file's plaintext stays in the shape a
-// release before epochs reads until an entry leaves epoch 0.
+// release before epochs reads until an entry leaves epoch 0. The file is rewritten where it is and
+// in the envelope it has; a new one follows the store's identity (contract/secret-files.js), inside
+// the store in the v2 envelope or beside it in v1.
 import b4a from 'b4a'
-import { wrap, unwrap, open } from '../core/identity-envelope.js'
-import { SECRET_FILE, resolveSecretFile } from '../contract/secret-files.js'
+import { wrap, unwrap, open, seal } from '../core/identity-envelope.js'
+import { SECRET_FILE, placeSecretFile } from '../contract/secret-files.js'
 import { getSpaceKeysVaultKey, getStoragePath } from '../core/store.js'
 import { writeFileAtomic } from '../core/atomic-file.js'
 import { Subsystem } from '../core/subsystem.js'
@@ -17,13 +19,14 @@ import { URGENCY } from '../storage/backup/schedule-rules.js'
 // globals; only the vault's fs paths do, and those run in the worker.
 let map = new Map()   // spaceId -> { epoch, key, history }
 let reserved = {}
+let envelopeVersion = null   // of the file in place; null until one is read or written
 
 const toHex = (buf) => b4a.toString(buf, 'hex')
 
 async function keysFile() {
   const path = (await import('bare-path')).default
   const fs = (await import('bare-fs')).default
-  return resolveSecretFile(getStoragePath(), SECRET_FILE.SPACE_KEYS, { join: path.join, dirname: path.dirname, exists: fs.existsSync })
+  return placeSecretFile(getStoragePath(), SECRET_FILE.SPACE_KEYS, { join: path.join, dirname: path.dirname, exists: fs.existsSync })
 }
 
 // The v2 envelope authenticates its version, so a v1 reader's blob cannot pass for it.
@@ -40,14 +43,16 @@ function unsealVault(env, vault) {
 export async function initSpaceKeys() {
   map = new Map()
   reserved = {}
+  envelopeVersion = null
   const vault = getSpaceKeysVaultKey()
   if (!vault) return
   const fs = (await import('bare-fs')).default
-  const file = await keysFile()
-  if (!fs.existsSync(file)) return
+  const { file, exists } = await keysFile()
+  if (!exists) return
   const env = JSON.parse(b4a.toString(fs.readFileSync(file)))
   const plain = unsealVault(env, vault)
   if (!plain) throw new Error('space-keys: unlock failed')
+  envelopeVersion = env.v
   const vaultPlain = JSON.parse(b4a.toString(plain))
   map = decodeVault(vaultPlain, b4a.from)
   reserved = reservedSlots(vaultPlain)
@@ -80,14 +85,16 @@ export async function putContentKey(spaceId, sck, { epoch = 0 } = {}) {
 async function persist() {
   const vault = getSpaceKeysVaultKey()
   if (!vault) throw new Error('space-keys: identity mode required to persist content keys')
-  const plain = encodeVault(map, toHex, reserved)
-  const { nonce, ciphertext } = wrap(b4a.from(JSON.stringify(plain)), vault)
+  const { file, inStore } = await keysFile()
+  envelopeVersion ??= inStore ? 2 : 1
+  const plain = b4a.from(JSON.stringify(encodeVault(map, toHex, reserved)))
+  const { nonce, ciphertext } = envelopeVersion === 2 ? seal(plain, vault, VAULT_AAD_V2) : wrap(plain, vault)
   const env = {
-    v: 1,
+    v: envelopeVersion,
     nonce: b4a.toString(nonce, 'base64'),
     ciphertext: b4a.toString(ciphertext, 'base64'),
   }
-  await writeFileAtomic(await keysFile(), b4a.from(JSON.stringify(env)))
+  await writeFileAtomic(file, b4a.from(JSON.stringify(env)))
 }
 
 export class SpaceKeysVault extends Subsystem {
@@ -97,5 +104,6 @@ export class SpaceKeysVault extends Subsystem {
     for (const buf of listContentKeys()) { try { b4a.fill(buf, 0) } catch {} }
     map = new Map()
     reserved = {}
+    envelopeVersion = null
   }
 }
