@@ -106,6 +106,7 @@ export default function MirrorFolderModal({
         progress={wizard.progress}
         onConfirm={wizard.confirm}
         onCancel={wizard.backToEdit}
+        onClose={onClose}
       />
     )
   }

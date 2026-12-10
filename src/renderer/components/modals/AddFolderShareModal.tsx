@@ -97,6 +97,7 @@ export default function AddFolderShareModal({
         progress={wizard.progress}
         onConfirm={wizard.confirm}
         onCancel={wizard.backToEdit}
+        onClose={onClose}
       />
     )
   }

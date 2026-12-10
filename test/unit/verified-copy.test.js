@@ -1,5 +1,16 @@
 import test from 'brittle'
-import { fingerprintMatches, verifiedCopyVerdict, COPY_VERDICT } from '../../src/shared/transfer/verified-copy.js'
+import { fingerprintMatches, isMirrorRecord, verifiedCopyVerdict, COPY_VERDICT } from '../../src/shared/transfer/verified-copy.js'
+
+test('isMirrorRecord: a record is the mirror\'s unless it names an absolute landing path', (t) => {
+  t.ok(isMirrorRecord({ hash: 'h', local: 'Docs/a.txt' }), 'a path under the mount')
+  t.ok(isMirrorRecord({ hash: 'h', local: 'a (1).txt' }), 'the sibling a mirror renamed onto')
+  t.ok(isMirrorRecord({ hash: 'h', local: null }), 'a record that predates the landing path')
+  t.ok(isMirrorRecord({ hash: 'h' }))
+  t.absent(isMirrorRecord({ hash: 'h', local: '/Users/me/Downloads/a.txt' }), 'a download on POSIX')
+  t.absent(isMirrorRecord({ hash: 'h', local: 'C:\\Users\\me\\Downloads\\a.txt' }), 'a download on Windows')
+  t.absent(isMirrorRecord({ hash: 'h', local: '\\\\nas\\share\\a.txt' }), 'a download on a network share')
+  t.absent(isMirrorRecord(null), 'no record')
+})
 
 const AT = 1_700_000_000_000
 const rec = (o = {}) => ({ hash: 'h1', at: AT, local: 'a.txt', mtime: AT - 5000, ino: 42, ...o })

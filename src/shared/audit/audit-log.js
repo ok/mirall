@@ -48,6 +48,12 @@ const rateGuard = createRateGuard({
   onSuppressed: (kind, count) => record(SUPPRESSED_KIND, { subject: { kind, count, windowMs: RATE_WINDOW_MS } }),
 })
 
+// Whether rows of this kind were refused in the minute still open: their audit.suppressed row is
+// written only when the next minute of that kind opens, so until then the log does not show the gap.
+export function hasUnreportedSuppression(kind) {
+  return rateGuard.pending(kind) > 0
+}
+
 // A failing store fails every row the same way, so a lost row is reported once per (stage, kind,
 // code) per window, and the repeats as one count when the next window opens or the log closes.
 const failureWarnings = createRateGuard({

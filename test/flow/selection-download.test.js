@@ -44,7 +44,10 @@ test('a ticked folder downloads everything below it, by rule',
     t.alike(before, { count: 1, bytes: bytes['Contracts/a.txt'].length, hidden: 0, onDevice: 0, download: 1, downloadBytes: bytes['Contracts/a.txt'].length, complete: true })
 
     const landed = B.waitFor('event:transfer-complete', (m) => m.path === '/Handover/Contracts/a.txt', 120000)
+    const named = B.waitFor('event:download-batch-progress', (m) => m.shareId === share.id, 120000)
     const res = await B.request('share:read-selection', { ...listing, rule })
+    const batch = await named
+    t.alike([batch.spaceId, batch.relPaths, batch.bytes], [spaceId, ['Contracts/a.txt'], bytes['Contracts/a.txt'].length], 'the caller is told what the batch holds before its files start')
     t.alike(res, { started: 1, alreadyHere: 0, waitingOnOwner: 0, removed: 0, failed: 0, relPaths: ['Contracts/a.txt'], bytes: bytes['Contracts/a.txt'].length })
     await landed
     const expected = path.join(B.downloads, 'Handover', 'Contracts', 'a.txt')
@@ -54,7 +57,7 @@ test('a ticked folder downloads everything below it, by rule',
     await B.until('share:selection-summary', { ...listing, rule, filter: '' }, (s) => s?.onDevice === 1 && s.download === 0, { ms: 60000 })
     const after = await B.until('share:list-folder', top, (r) => r?.onDevice === 1, { ms: 60000 })
     t.alike(after.folders.map((f) => [f.path, f.onDevice]), [['Contracts', 1], ['Photos', 0]], 'the folder row counts what landed')
-    t.alike(await B.request('share:list-under-way', listing), { entries: [] }, 'nothing is under way any more')
+    t.alike(await B.request('share:list-under-way', listing), { entries: [], notStarted: { files: 0, bytes: 0 } }, 'nothing is under way any more')
 
     // Everything, by the top box: what is here already starts nothing.
     const all = JSON.stringify(markFolder(EMPTY_RULE, '', true, ''))

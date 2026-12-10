@@ -8,6 +8,7 @@ const EVENTS = Object.freeze({
   AUDIT_UPDATED: 'event:audit-updated',
   AWARENESS: 'event:awareness',
   DECORATION: 'event:decoration',
+  DOWNLOAD_BATCH_PROGRESS: 'event:download-batch-progress',
   DOWNLOAD_ROOTS_STATUS: 'event:download-roots-status',
   FILE_CHECK_PROGRESS: 'event:file-check-progress',
   FILES_UPDATED: 'event:files-updated',
@@ -62,6 +63,7 @@ export const TARGETED_EVENTS = Object.freeze([
   'event:owned-folder-preview-progress',
   'event:foreign-folder-preview-progress',
   'event:file-check-progress',
+  'event:download-batch-progress',
 ])
 
 // Events a late or reconnecting client is NOT replayed: per-chunk progress, and soft-state whose

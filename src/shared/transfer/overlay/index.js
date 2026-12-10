@@ -4,7 +4,7 @@
 import { collectOwnShare, ownCatalogVersion, ownShareChanges, readOwnEntries, readOwnFolderNames } from '../../shares/own-catalog.js'
 import { peerCatalogVersion } from '../../shares/peer-catalog.js'
 import { folderPublishAdd, folderPublishDelete } from './folder-publish.js'
-import { listPeerChanges, listPeerEntries, listPeerFolderNames, listPeerWithMeta, requestShareDownload, requestShareDownloads, watchedCatalogVersion } from './share-downloads.js'
+import { listPeerChanges, listPeerEntries, listPeerFolderNames, listPeerWithMeta, cancelListingDownloads, requestShareDownload, requestShareDownloads, watchedCatalogVersion } from './share-downloads.js'
 import { sweepOwnedPresence } from './overlay-maintenance.js'
 
 export const overlayBackend = {
@@ -31,5 +31,6 @@ export const overlayBackend = {
   catalogVersion: peerCatalogVersion,
   requestDownload: requestShareDownload,
   requestDownloads: requestShareDownloads,
+  cancelDownloads: cancelListingDownloads,
   sweepPresence: sweepOwnedPresence,
 }

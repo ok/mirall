@@ -9,7 +9,8 @@ import fs from 'bare-fs'
 import path from 'bare-path'
 import { hashFileWithSha256 } from '../../shared/transfer/overlay/overlay-hash.js'
 import { everyRowNewestFirst } from '../../shared/audit/audit-query.js'
-import { fileCheckVerdict } from '../../shared/audit/file-check-verdict.js'
+import { fileCheckVerdict, RECEIPT_KINDS } from '../../shared/audit/file-check-verdict.js'
+import { hasUnreportedSuppression } from '../../shared/audit/audit-log.js'
 import { createCancellation } from '../../shared/core/cancellation.js'
 import { AppError } from '../../shared/core/errors.js'
 import { CODES } from '../../shared/contract/errors.js'
@@ -76,6 +77,7 @@ async function runCheck(filePath, signal, report) {
     contentHash,
     fileName: path.basename(filePath),
     records: everyRowNewestFirst(),
+    summarisedNow: RECEIPT_KINDS.some(hasUnreportedSuppression),
   })
   return { verdict, sha256, size, modifiedAt: stat.mtimeMs, matches }
 }

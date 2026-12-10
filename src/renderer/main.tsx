@@ -8,6 +8,7 @@ import { request } from './ipc/ipc.js'
 import { configureQueryStore } from './store/query-store.js'
 import { configureMainStore, installMainPushBridge } from './store/main-store.js'
 import { installPushBridges, installReconcileBridge } from './store/reconcile.js'
+import { installDownloadBatchBridge } from './hooks/useDownloadBatch.js'
 
 // Before the first render: both stores' transports, the single reconcile subscription every
 // worker-backed view re-derives from, and the one subscription per pushing main fact.
@@ -16,6 +17,7 @@ configureMainStore(window.bridge)
 installMainPushBridge()
 installReconcileBridge()
 installPushBridges()
+installDownloadBatchBridge()
 
 if (__DEV__ && window.bridge?.isDev?.()) {
   void (async () => {

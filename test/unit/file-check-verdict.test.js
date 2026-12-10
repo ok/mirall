@@ -48,3 +48,30 @@ test('matches are capped and keep the newest-first order they arrive in', async 
   t.is(r.matches.length, MAX_CHECK_MATCHES)
   t.is(r.matches[0].seq, 100)
 })
+
+const summarised = (kind, count = 40) => ({ kind: 'audit.suppressed', subject: { kind, count, windowMs: 60000 } })
+
+test('REGRESSION (FIX-805: a file from a summarised burst read as changed): with receipts left out of the log, no hash match is UNCONFIRMED, never DIFFERENT', async (t) => {
+  for (const kind of ['transfer.completed', 'serve.completed']) {
+    const r = await fileCheckVerdict({ contentHash: H, fileName: 'report.pdf', records: [summarised(kind), downloaded(OTHER)] })
+    t.is(r.verdict, FILE_CHECK_VERDICT.UNCONFIRMED, kind + ' rows were summarised')
+    t.alike(r.matches.map((m) => m.subject.contentHash), [OTHER], 'the same-named rows are still shown')
+  }
+  const bare = await fileCheckVerdict({ contentHash: H, fileName: 'report.pdf', records: [summarised('transfer.completed')] })
+  t.is(bare.verdict, FILE_CHECK_VERDICT.UNCONFIRMED, 'nor is it NOT_FOUND: its row may be one of those left out')
+  t.alike(bare.matches, [])
+})
+
+test('a summary of another kind of row leaves the verdict alone, and a hash match still decides', async (t) => {
+  const other = await fileCheckVerdict({ contentHash: H, fileName: 'report.pdf', records: [summarised('peer.connected'), downloaded(OTHER)] })
+  t.is(other.verdict, FILE_CHECK_VERDICT.DIFFERENT)
+  const none = await fileCheckVerdict({ contentHash: H, fileName: 'report.pdf', records: [summarised('peer.connected')] })
+  t.is(none.verdict, FILE_CHECK_VERDICT.NOT_FOUND)
+  const hit = await fileCheckVerdict({ contentHash: H, fileName: 'report.pdf', records: [summarised('transfer.completed'), downloaded(H)] })
+  t.is(hit.verdict, FILE_CHECK_VERDICT.IDENTICAL)
+})
+
+test('receipts refused in the minute still open count as left out, before their summary row is written', async (t) => {
+  const r = await fileCheckVerdict({ contentHash: H, fileName: 'report.pdf', records: [downloaded(OTHER)], summarisedNow: true })
+  t.is(r.verdict, FILE_CHECK_VERDICT.UNCONFIRMED)
+})

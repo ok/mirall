@@ -55,6 +55,35 @@ test('inside the start window a batch file not under way has not started yet', (
   t.alike([none.files, none.done, none.batchLive], [3, 0, true], 'the strip shows at once')
 })
 
+// A batch of ten 100-byte files as its request hands them to the engine: `started` have been
+// reached, of which `finished` are done and the rest are half fetched. The worker has counted the
+// batch, so its start window no longer applies.
+function handover(started, finished) {
+  const keys = Array.from({ length: 10 }, (_, i) => 'f' + i)
+  const rows = keys.slice(finished, started).map((key) => row(key, 'downloading', 100))
+  const notStarted = { files: 10 - started, bytes: (10 - started) * 100 }
+  return deriveShareProgress({ rows, bytesOf: half, batch: { keys, bytes: 1000 }, notStarted })
+}
+
+test('REGRESSION (FIX-802: the strip counted the queue while a batch was still starting): the strip covers the whole batch from the press', (t) => {
+  const steps = [handover(2, 0), handover(4, 1), handover(6, 4), handover(10, 7)]
+  t.alike(steps.map((p) => p.files), [10, 10, 10, 10], 'every file of the batch, started or not')
+  t.alike(steps.map((p) => p.done), [0, 1, 4, 7], 'a file that left the rows after it started has finished')
+  t.alike(steps.map((p) => p.bytesLeft), [900, 750, 500, 150], 'the bytes left only shrink')
+  t.alike(steps.map((p) => p.pct), [10, 25, 50, 85], 'and the percentage only grows')
+  t.ok(steps.every((p) => p.batchLive && p.moving), 'the batch is live for as long as a file has not started')
+})
+
+test('a batch whose files are still being read has started none and fetched nothing', (t) => {
+  const batch = { keys: ['a', 'b', 'c', 'd'], bytes: 400 }
+  const reading = deriveShareProgress({ rows: [], bytesOf: half, batch, recent: true, notStarted: { files: 3, bytes: null } })
+  t.alike([reading.files, reading.done, reading.bytesLeft, reading.pct], [4, 1, 400, 0], 'a file already here is done; its bytes wait for the count')
+  const stale = deriveShareProgress({ rows: [], bytesOf: half, batch, recent: true, notStarted: { files: 0, bytes: 0 } })
+  t.alike([stale.files, stale.done, stale.bytesLeft], [4, 0, 400], 'a reading from before the press counts nothing started')
+  const over = deriveShareProgress({ rows: [row('a', 'downloading', 100)], bytesOf: half, batch, notStarted: { files: 0, bytes: 0 } })
+  t.alike([over.files, over.done, over.bytesLeft, over.pct], [4, 3, 50, 87], 'once every file was started, a file in no row has finished')
+})
+
 test('no strip once nothing is under way, nor for one lone download outside a batch', (t) => {
   t.is(deriveShareProgress({ rows: [], bytesOf: half, batch: { keys: ['a'], bytes: 10 } }), null, 'the batch has finished')
   t.is(deriveShareProgress({ rows: [row('a', 'downloading', 10)], bytesOf: half }), null)

@@ -24,7 +24,10 @@ interface ScanPreviewModalProps {
   loading?: boolean
   progress?: PreviewProgress | null
   onConfirm: () => void | Promise<void>
+  // Cancel is the wizard's step back; Close, Escape and the backdrop leave the dialog, as they do
+  // on every other step. Neither is offered while the confirmed action is running.
   onCancel: () => void
+  onClose: () => void
 }
 
 export default function ScanPreviewModal({
@@ -38,6 +41,7 @@ export default function ScanPreviewModal({
   progress,
   onConfirm,
   onCancel,
+  onClose,
 }: ScanPreviewModalProps) {
   const { t } = useTranslation()
   const [confirming, setConfirming] = useState(false)
@@ -61,11 +65,12 @@ export default function ScanPreviewModal({
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onCancel}
+      onClose={onClose}
       onConfirm={busy || overLimit ? undefined : handleConfirm}
       ariaLabel={title}
+      isDismissable={!confirming}
     >
-      <ModalHeader title={title} description={description} onClose={onCancel} />
+      <ModalHeader title={title} description={description} onClose={onClose} closeDisabled={confirming} />
 
       <div className="px-10 pb-10 space-y-4">
         <ScanPreviewBody

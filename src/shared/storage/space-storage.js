@@ -43,11 +43,11 @@ async function shareContribution(spaceId, share, me) {
     const { totalBytes, stalled } = await readShareCatalog({ spaceId, share, isOwn: false, backend, limit: 0 })
     return { totalBytes, onDeviceBytes: 0, complete: peerComplete(share, stalled) }
   }
-  // Mirrored: a file counts on-device iff its verified-download record still matches
-  // the owner's advertised hash, joined in bulk during the one count-only drain with no
-  // per-file stat. A copy edited in place still counts, as its 'modified' row does; a copy
-  // the user deleted from the mirror keeps counting only until the sync loop re-lands it.
-  const verified = await listVerifiedForShare(spaceId, share.id)
+  // Mirrored: a file counts on-device iff the mirror's own verified record still matches the
+  // owner's advertised hash, joined in bulk during the one count-only drain with no per-file
+  // stat. A copy edited in place still counts, as its 'modified' row does; a copy the user
+  // deleted from the mirror keeps counting only until the sync loop re-lands it.
+  const verified = await listVerifiedForShare(spaceId, share.id, { mirrorOnly: true })
   let onDeviceBytes = 0
   const { totalBytes, stalled } = await readShareCatalog({
     spaceId,

@@ -159,6 +159,11 @@ export const REQUESTS = Object.freeze({
     spaceId: { type: ARG.spaceId },
   } },
   'files:cancel-download': { kind: 'command', args: { transferId: { type: ARG.string } } },
+  // One listing's downloads: a folder share's, or under LOOSE_SHARE_ID the space's loose files.
+  'files:cancel-downloads': { kind: 'command', deadlineMs: 0, args: {
+    shareId: { type: ARG.shareId },
+    spaceId: { type: ARG.spaceId },
+  } },
   'files:cancel-publish': { kind: 'command', args: { path: { type: ARG.path }, spaceId: { type: ARG.spaceId } } },
   'files:download': { kind: 'command', args: {
     destDir: DEST_DIR,

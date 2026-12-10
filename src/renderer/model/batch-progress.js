@@ -54,37 +54,63 @@ export function deriveDownloadProgress({ rows, keyOf, bytesOf, batchKeys = [], r
   return { files, done, bytesLeft: Math.max(0, total - got), pct: total > 0 ? Math.floor((got / total) * 100) : 0, moving, batchLive, transferIds }
 }
 
+// Of a batch's files in no row, the ones not started yet, with their bytes; the rest finished.
+// The worker's count decides where it has one. A batch it has not counted has started none while
+// its start window is open, and all of them after. `bytes` is null while the worker still reads.
+/** @param {{ absent: number, absentBytes: number, recent: boolean, notStarted: { files: number, bytes: number | null } | null }} args */
+function unstartedOf({ absent, absentBytes, recent, notStarted }) {
+  if (notStarted === null || notStarted.files === 0) return recent ? { files: absent, bytes: absentBytes } : { files: 0, bytes: 0 }
+  if (notStarted.files >= absent) return { files: absent, bytes: absentBytes }
+  return { files: notStarted.files, bytes: Math.min(absentBytes, notStarted.bytes ?? absentBytes) }
+}
+
 /**
  * The same strip for a listing that holds only the rows in view: `rows` are the share's rows under
- * way, read from the worker, so a batch file that is in none of them has finished. Inside the start
- * window it has not started yet instead. `batch.bytes` is the size of what the batch asked for, which
- * is what a finished file still counts with.
+ * way, read from the worker, so a batch file that is in none of them has finished or has not
+ * started. `notStarted` is the worker's count of the second kind, read with the rows: a large
+ * batch starts its files one after the other, and the strip covers all of them from the press.
+ * Where that count is nothing, a batch inside its start window (`recent`) has started none yet.
+ * `batch.bytes` is the size of what the batch asked for, which is what a file counts with while it
+ * is in no row.
  * @template {ProgressRow & { relPath: string }} T
- * @param {{ rows: readonly T[], bytesOf: (row: T) => number, batch?: { keys: readonly string[], bytes: number } | null, recent?: boolean }} args
+ * @param {{ rows: readonly T[], bytesOf: (row: T) => number, batch?: { keys: readonly string[], bytes: number } | null, recent?: boolean, notStarted?: { files: number, bytes: number | null } | null }} args
  * @returns {BatchProgress | null}
  */
-export function deriveShareProgress({ rows, bytesOf, batch = null, recent = false }) {
+export function deriveShareProgress({ rows, bytesOf, batch = null, recent = false, notStarted = null }) {
   const live = rows.filter((row) => MOVING.has(row.status) || HELD.has(row.status))
   const batchKeys = new Set(batch?.keys ?? [])
   const liveInBatch = live.filter((row) => batchKeys.has(row.relPath))
   const absent = batchKeys.size - liveInBatch.length
-  const done = recent ? 0 : absent
-  const files = live.length + absent
-  const batchLive = liveInBatch.length > 0 || (recent && absent > 0)
-  const underWay = files - done
-  if (underWay === 0 || (underWay < MIN_UNBATCHED && !batchLive)) return null
   const sum = (/** @type {readonly T[]} */ list, /** @type {(row: T) => number} */ of) => list.reduce((n, row) => n + of(row), 0)
   // What the batch asked for beyond the rows still under way: finished, or not started yet.
   const absentBytes = Math.max(0, (batch?.bytes ?? 0) - sum(liveInBatch, (row) => row.size))
+  const { files: unstarted, bytes: unstartedBytes } = unstartedOf({ absent, absentBytes, recent, notStarted })
+  const done = absent - unstarted
+  const files = live.length + absent
+  const batchLive = liveInBatch.length > 0 || unstarted > 0
+  const underWay = files - done
+  if (underWay === 0 || (underWay < MIN_UNBATCHED && !batchLive)) return null
   const total = sum(live, (row) => row.size) + absentBytes
-  const got = sum(live, bytesOf) + (recent ? 0 : absentBytes)
+  const got = sum(live, bytesOf) + absentBytes - unstartedBytes
   return {
     files,
     done,
     bytesLeft: Math.max(0, total - got),
     pct: total > 0 ? Math.floor((got / total) * 100) : 0,
-    moving: live.some((row) => !HELD.has(row.status)) || (recent && absent > 0),
+    moving: live.some((row) => !HELD.has(row.status)) || unstarted > 0,
     batchLive,
     transferIds: live.flatMap((row) => (row.transferId ? [row.transferId] : [])),
   }
+}
+
+/**
+ * What the batch's live region says: one sentence when downloads start, one when they end. A set
+ * the user cancelled did not finish, and is not said to have.
+ * @param {{ live: boolean, ended: boolean, cancelled: boolean }} state
+ * @returns {'batch.progressAnnounce' | 'batch.progressCancelled' | 'batch.progressEnded' | null}
+ */
+export function batchAnnouncementKey({ live, ended, cancelled }) {
+  if (live) return 'batch.progressAnnounce'
+  if (!ended) return null
+  return cancelled ? 'batch.progressCancelled' : 'batch.progressEnded'
 }

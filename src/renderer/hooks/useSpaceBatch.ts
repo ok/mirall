@@ -10,7 +10,7 @@ import { useToast } from '../components/toast/ToastProvider.js'
 import { useRunAction } from './useRunAction.js'
 import { useBatchSelection } from './useBatchSelection.js'
 import { useSelectionKeys } from './useSelectionKeys.js'
-import { batchIsRecent, batchScope, startDownloadBatch, useDownloadBatch } from './useDownloadBatch.js'
+import { batchIsRecent, batchScope, settleDownloadBatch, startDownloadBatch, useDownloadBatch } from './useDownloadBatch.js'
 import { useCancelAll, useRetireBatch } from './useFolderBatch.js'
 import { downloadToToastId, type DownloadTo } from './useDownloadTo.js'
 import { batchToastText } from '../model/batch-toast.js'
@@ -70,6 +70,8 @@ export interface SpaceBatch {
   end: () => void
   progress: BatchProgress | null
   cancelAll: () => void
+  /** The downloads last under way here were cancelled, not finished. */
+  cancelled: boolean
 }
 
 export function useSpaceBatch({ spaceId, files, shares, selfKey, getDecoration, markSeeded, downloadTo }: SpaceBatchArgs): SpaceBatch {
@@ -113,8 +115,9 @@ export function useSpaceBatch({ spaceId, files, shares, selfKey, getDecoration, 
 
   // One request per owner, one after the other: a loose transfer is named by its path alone, so
   // two owners' same-named files share one transfer identity, and a second request sent while the
-  // first runs would attach to it instead of starting its own. The strip and the seeds cover only
-  // the owners whose batch started something.
+  // first runs would attach to it instead of starting its own. The strip covers every picked file
+  // from the press, since the requests take as long as the batch is large; once they are answered
+  // it and the seeds keep only the owners whose batch started something.
   const { current, movedText } = downloadTo
   const downloadSelected = useCallback((folder?: string) => run(async () => {
     const byOwner = new Map<string, FileEntry[]>()
@@ -123,21 +126,23 @@ export function useSpaceBatch({ spaceId, files, shares, selfKey, getDecoration, 
     const started: FileEntry[] = []
     const results: BatchDownloadResult[] = []
     let failure: Error | null = null
+    startDownloadBatch(scopeKey, full.download.map(looseSelectKey), 0, { handingOver: true })
+    end()
     for (const [ownerKey, owned] of byOwner) {
       try {
         const res = await request('files:download-many', { spaceId, ownerKey, paths: owned.map((f) => f.path), destDir })
         if ('mirrored' in res) continue
+        // A Cancel All stopped this owner's batch, and the owners after it are not asked.
+        if (res.cancelled) break
         if (res.started > 0) started.push(...owned)
         results.push(res)
       } catch (err) {
         failure = err instanceof Error ? err : new Error(String(err))
       }
     }
-    if (started.length > 0) {
-      startDownloadBatch(scopeKey, started.map(looseSelectKey))
-      markSeeded(started.map((f) => f.path))
-    }
-    end()
+    // Nothing to settle after a Cancel All: the batch is gone, and so is its toast.
+    if (!settleDownloadBatch(scopeKey, started.map(looseSelectKey))) return
+    if (started.length > 0) markSeeded(started.map((f) => f.path))
     const text = batchToastText({ results, moved: destDir ? movedText(destDir) : null, t })
     if (text) toast.info(text, { id: downloadToToastId(spaceId) })
     if (failure) throw failure
@@ -153,7 +158,7 @@ export function useSpaceBatch({ spaceId, files, shares, selfKey, getDecoration, 
     recent,
   }), [files, getDecoration, batch, recent])
   useRetireBatch(scopeKey, batch, progress)
-  const cancelAll = useCancelAll(scopeKey, progress)
+  const { cancelAll, cancelled } = useCancelAll(scopeKey, { spaceId, shareId: null }, progress !== null)
 
   return {
     filter,
@@ -178,5 +183,6 @@ export function useSpaceBatch({ spaceId, files, shares, selfKey, getDecoration, 
     end,
     progress,
     cancelAll,
+    cancelled,
   }
 }

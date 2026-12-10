@@ -18,7 +18,8 @@ import { getForeignMount } from '../../folders/mount-store.js'
 import { relKeyEscapes } from '../../folders/path-keys.js'
 import { checkWindowsSegments } from '../../folders/mount-validate.js'
 import { createLogger } from '../../core/logger.js'
-import { getPendingFor, recordPendingIntent } from '../pending-transfers.js'
+import { createCancellation } from '../../core/cancellation.js'
+import { getPendingFor, listPendingForSpace, recordPendingIntent } from '../pending-transfers.js'
 import { pinnedDest, resolveDest, partialAllocatedBytes } from '../download-dest.js'
 import { hasDownloadedCopy } from '../files.js'
 import { LOOSE_SHARE_ID, looseDrivePath, transferIdFor } from '../transfer-id.js'
@@ -41,7 +42,10 @@ let downloadEngine = null
 let catalogChangeHook = null
 
 export function initShareDownloads({ ipc }) { ipcRef = ipc }
-export function resetShareDownloads() { ipcRef = null }
+export function resetShareDownloads() {
+  ipcRef = null
+  handovers.clear()
+}
 export function setDownloadEngine(next) { downloadEngine = next }
 export function setOverlayCatalogChangeHook(fn) { catalogChangeHook = fn }
 
@@ -51,6 +55,45 @@ function engine() {
 }
 
 const isLoose = (share) => share.id === LOOSE_SHARE_ID
+
+// The batches still being handed to the engine, by the listing they belong to: a folder share, or
+// a space's loose files. A batch starts its files one after the other, so for as long as that runs
+// the engine holds only the files reached so far. This is where the rest are counted, and where
+// a cancel of the listing reaches the files not yet started.
+/** @type {Map<string, Set<{ files: number, bytes: number | null, signal: import('../../core/cancellation.js').CancellationSignal, abort: () => void }>>} */
+const handovers = new Map()
+const listingKey = (spaceId, shareId) => spaceId + '|' + shareId
+
+function beginHandover(spaceId, shareId, files) {
+  const { signal, abort } = createCancellation()
+  // `bytes` is unknown until the batch has read what it still has to fetch.
+  const handover = { files, bytes: /** @type {number | null} */ (null), signal, abort: () => abort() }
+  const key = listingKey(spaceId, shareId)
+  const set = handovers.get(key) ?? new Set()
+  handovers.set(key, set.add(handover))
+  return {
+    handover,
+    end() {
+      set.delete(handover)
+      if (set.size === 0 && handovers.get(key) === set) handovers.delete(key)
+    },
+  }
+}
+
+/**
+ * What the batches of a listing have not handed to the engine yet. `bytes` is null while a batch
+ * is still reading what it has to fetch.
+ * @returns {{ files: number, bytes: number | null }}
+ */
+export function downloadsNotStarted(spaceId, shareId) {
+  let files = 0
+  let bytes = /** @type {number | null} */ (0)
+  for (const handover of handovers.get(listingKey(spaceId, shareId)) ?? []) {
+    files += handover.files
+    bytes = bytes === null || handover.bytes === null ? null : bytes + handover.bytes
+  }
+  return { files, bytes }
+}
 
 // The engine's folder probe, which the convergence tick also judges a row's folder by, so a row's
 // landing and its verdict read one answer.
@@ -348,14 +391,16 @@ async function downloadBatchFile(spaceId, share, cat, relPath, entry, destDir) {
 // copy of ITS content is on the device: the claim is keyed by name, so the hash is what tells one
 // owner's file from another's under the same name, and the check prunes nothing. A row that
 // resumes a partial needs only what its partial does not already hold.
-async function batchWanted(spaceId, share, cat, relPaths, counts) {
+async function batchWanted(spaceId, share, cat, relPaths, counts, handover) {
   const wanted = []
   let needBytes = 0
   for (const relPath of relPaths) {
+    if (handover.signal.aborted) break
     const pendingKey = pendingKeyFor(share, relPath)
     const entry = cat.readable ? await getPeerEntryState(cat.keyHex, share.id, relPath, { sck: cat.sck }) : null
     if (entry?.contentHash && await hasDownloadedCopy(spaceId, pendingKey, entry.contentHash)) {
       counts.alreadyHere += 1
+      handover.files -= 1
       continue
     }
     wanted.push({ relPath, entry })
@@ -389,11 +434,58 @@ export async function requestShareDownloads(spaceId, share, relPaths, { destDir 
     if (isLoose(share)) for (const relPath of unique) await recordLooseIntent({ spaceId, share, relPath, entry: null, destDir })
     return counts
   }
-  const cat = await openCatalog(spaceId, share)
-  const { wanted, needBytes } = await batchWanted(spaceId, share, cat, unique, counts)
-  if (cat.readable) assertBatchFits(destDir || getDownloadDir(spaceId), needBytes)
-  for (const { relPath, entry } of wanted) tally(counts, await downloadBatchFile(spaceId, share, cat, relPath, entry, destDir))
-  return counts
+  const { handover, end } = beginHandover(spaceId, share.id, unique.length)
+  try {
+    const cat = await openCatalog(spaceId, share)
+    const { wanted, needBytes } = await batchWanted(spaceId, share, cat, unique, counts, handover)
+    if (cat.readable && !handover.signal.aborted) assertBatchFits(destDir || getDownloadDir(spaceId), needBytes)
+    handover.files = wanted.length
+    handover.bytes = wanted.reduce((sum, { entry }) => sum + (entry?.size || 0), 0)
+    for (const { relPath, entry } of wanted) {
+      if (handover.signal.aborted) break
+      const res = await downloadBatchFile(spaceId, share, cat, relPath, entry, destDir)
+      handover.files -= 1
+      handover.bytes -= entry?.size || 0
+      // A cancel that arrived while this file was starting has already swept the engine.
+      if (handover.signal.aborted) await cancelStarted(spaceId, share.id, relPath)
+      else tally(counts, res)
+    }
+    return handover.signal.aborted ? { ...counts, cancelled: true } : counts
+  } finally {
+    end()
+  }
+}
+
+async function cancelStarted(spaceId, shareId, relPath) {
+  await engine().cancel(transferIdFor(spaceId, shareId, relPath)).catch((err) => log.warn('cancel of a batch file failed:', relPath, '-', err.message))
+}
+
+/**
+ * Cancel All for one listing: a folder share (`shareId`), or a space's loose files
+ * (LOOSE_SHARE_ID). Stops the batches still being handed over, then every download of the listing
+ * the engine holds or keeps a row for. A failed row stays, with its own Retry and Discard, and a
+ * mirror's sync is not a download to cancel.
+ * @param {string} spaceId
+ * @param {string} shareId
+ */
+export async function cancelListingDownloads(spaceId, shareId) {
+  for (const handover of handovers.get(listingKey(spaceId, shareId)) ?? []) handover.abort()
+  if (shareId !== LOOSE_SHARE_ID && await getForeignMount(spaceId, shareId)) return
+  /** @type {Map<string, string>} */
+  const pendingKeys = new Map()
+  for (const [transferId, slot] of engine().activeSlots()) {
+    if (slot.spaceId === spaceId && slot.job?.shareId === shareId) pendingKeys.set(transferId, slot.pendingKey)
+  }
+  for (const row of await listPendingForSpace(spaceId)) {
+    if (row.shareId !== shareId || row.errorCode || !downloadChannel.ownsPendingRow(row)) continue
+    pendingKeys.set(downloadChannel.transferIdForRow(spaceId, row), row.filePath)
+  }
+  // One after the other: each clears a durable row, and a batch of them at once starves the reads
+  // the listing answers from.
+  for (const [transferId, pendingKey] of pendingKeys) {
+    await engine().cancelByKey(spaceId, pendingKey, transferId).catch((err) => log.warn('cancel all: could not cancel', transferId, '-', err.message))
+  }
+  memberWaits.cancelShare(spaceId, shareId, SHARE_WAIT_SOURCE.CLICK)
 }
 
 export const pauseShareDownload = (transferId) => engine().pause(transferId)

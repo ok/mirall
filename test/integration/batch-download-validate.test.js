@@ -183,3 +183,15 @@ test('a mirrored folder answers mirrored without starting anything', async (t) =
   await createForeignMount({ spaceId: ctx.spaceId, shareId: share.id, ownerKey: share.owner, mountPath: ctx.tmpDir('mirror'), enabled: true, status: 'active', attachedAt: Date.now(), syncedPaths: [] })
   t.alike(await requestShareDownloads(ctx.spaceId, share, ['a.txt']), { mirrored: true })
 })
+
+test('Cancel All for a listing is one request, and tells the listing its transfers changed', async (t) => {
+  const ctx = await withHandlers(t)
+  const { ownerKey, shareId } = await stagePeerShare(ctx.spaceId)
+  t.ok(/shareId/.test(validateArgs(REQUESTS['files:cancel-downloads'].args, { spaceId: ctx.spaceId }) ?? ''), 'the listing is named: loose files have their own id')
+  const before = ctx.fake.emitted('event:share-files-updated').length
+  t.alike(await ctx.fake.call('files:cancel-downloads', { spaceId: ctx.spaceId, shareId }), { ok: true }, 'with nothing under way it still answers')
+  const told = ctx.fake.emitted('event:share-files-updated').slice(before).map((e) => e.payload)
+  t.alike(told, [{ spaceId: ctx.spaceId, shareId, cause: 'transfer' }], 'the strip reads its rows again')
+  await createForeignMount({ spaceId: ctx.spaceId, shareId, ownerKey, mountPath: ctx.tmpDir('mirror'), enabled: true, status: 'active', attachedAt: Date.now(), syncedPaths: [] })
+  t.alike(await ctx.fake.call('files:cancel-downloads', { spaceId: ctx.spaceId, shareId }), { ok: true }, 'a mirrored folder has no download to cancel')
+})

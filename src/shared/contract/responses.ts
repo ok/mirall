@@ -499,8 +499,23 @@ export type ShareDownloadResult = FolderChange & (
  */
 export type BatchDownloadResult = FolderChange & (
   | { mirrored: true }
-  | { started: number, alreadyHere: number, waitingOnOwner: number, removed: number, failed: number }
+  // `cancelled`: the listing's downloads were cancelled while this batch was still starting its
+  // files, so the counts cover only what it reached, and none of that is left running.
+  | { started: number, alreadyHere: number, waitingOnOwner: number, removed: number, failed: number, cancelled?: boolean }
 )
+
+// A member's share rows under way, and what its batches have not handed to the download engine
+// yet. `bytes` is null while a batch is still reading what it has to fetch.
+export interface ShareUnderWay {
+  entries: ShareFileRow[]
+  notStarted: { files: number, bytes: number | null }
+}
+
+// A batch the worker accepted, told to the client that asked for it before the first file starts:
+// starting them takes as long as the batch is large, and the strip covers the batch from the press.
+// Its event is a progress event by name, so it is never replayed: a batch named again to a client
+// that reconnected would count as still starting, with no request left to say it has.
+export interface DownloadBatchStarted { spaceId: string, shareId: string, relPaths: string[], bytes: number }
 
 // What a selection rule covers in a member's share. `onDevice` goes by this device's records;
 // `download` is what a batch would still ask for. `complete` is false when the owner's catalog
@@ -853,6 +868,7 @@ interface Responses {
   'feedback:send': Ack
   'files:add': Ack
   'files:cancel-download': Ack
+  'files:cancel-downloads': Ack
   'files:cancel-publish': Ack
   'files:download': LooseDownloadResult
   'files:download-many': BatchDownloadResult
@@ -923,7 +939,7 @@ interface Responses {
   'share:list-files': ShareFileListing
   'share:changes': ShareFolderChanges
   'share:list-folder': ShareFolderListing
-  'share:list-under-way': { entries: ShareFileRow[] }
+  'share:list-under-way': ShareUnderWay
   'share:read-file': ShareDownloadResult
   'share:read-files': BatchDownloadResult
   'share:read-selection': SelectionDownloadResult

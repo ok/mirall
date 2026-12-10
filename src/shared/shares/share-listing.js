@@ -15,7 +15,7 @@ import { getLocalPublicKeyHex } from '../spaces/profile.js'
 import { foreignFetchActive, foreignFetchPath } from '../folders/mirror-fetch.js'
 import { requestMirrorWalk } from '../folders/foreign-verbs.js'
 import { localRelOf } from '../folders/mirror-state.js'
-import { shareDownloadPhase, activeShareDownloads } from '../transfer/overlay/share-downloads.js'
+import { shareDownloadPhase, activeShareDownloads, downloadsNotStarted } from '../transfer/overlay/share-downloads.js'
 import { markListIncomplete } from '../transfer/list-deficits.js'
 import {
   claimedPathFor,
@@ -65,6 +65,7 @@ export const listingDeps = {
   holdMarksAt,
   foreignFetchPath,
   activeShareDownloads,
+  downloadsNotStarted,
   pruneDownloadClaims,
 }
 
@@ -482,29 +483,36 @@ export async function listShareFolder(spaceId, share, backend, { dir = '', offse
   }
 }
 
+/** @type {import('../contract/responses.js').ShareUnderWay} */
+export const NOTHING_UNDER_WAY = Object.freeze({ entries: [], notStarted: Object.freeze({ files: 0, bytes: 0 }) })
+
 // The rows of a member's share whose download is under way: fetching, waiting, paused or failed. It
 // is what the strip above a windowed list counts, since the window holds only the rows in view.
-// Read by path, from the download engine's slots and the downloads kept across a restart.
+// Read by path, from the download engine's slots and the downloads kept across a restart. With
+// them, what a batch has not handed to the engine yet: those files have no row to read.
 /**
  * @param {string} spaceId
  * @param {StoredShare} share
  * @param {typeof import('../transfer/overlay/index.js').overlayBackend} backend
  * @param {{ signal?: CancellationSignal | null }} [opts]
  * @param {typeof listingDeps} [deps]
- * @returns {Promise<{ entries: ShareFileRow[] }>}
+ * @returns {Promise<import('../contract/responses.js').ShareUnderWay>}
  */
 export async function listShareUnderWay(spaceId, share, backend, { signal = null } = {}, deps = listingDeps) {
-  if (share.owner === deps.getLocalPublicKeyHex()) return { entries: [] }
+  if (share.owner === deps.getLocalPublicKeyHex()) return NOTHING_UNDER_WAY
+  // Read before the first await, with the engine's slots: a file a batch starts while the rows
+  // are being built would otherwise be in neither count.
+  const notStarted = deps.downloadsNotStarted(spaceId, share.id)
+  const relPaths = new Set(deps.activeShareDownloads(share))
   const { ownerOnline, ownedMount, foreignMount, pending } = await loadListingContext(spaceId, share, false, deps)
   const prefix = '/' + share.name + '/'
-  const relPaths = new Set(deps.activeShareDownloads(share))
   for (const drivePath of /** @type {Map<string, unknown>} */ (pending).keys()) if (drivePath.startsWith(prefix)) relPaths.add(drivePath.slice(prefix.length))
-  if (relPaths.size === 0) return { entries: [] }
+  if (relPaths.size === 0) return { entries: [], notStarted }
   const found = await backend.peerEntries(spaceId, share, [...relPaths])
   throwIfAborted(signal)
-  if (found === null) return { entries: [] }
+  if (found === null) return { entries: [], notStarted }
   const { verified, claims } = await prefetchRowState(spaceId, share, found, { isOwn: false, foreignMount, deps, paged: true })
-  return { entries: await buildRows(spaceId, share, found, { isOwn: false, ownerOnline, ownedMount, foreignMount, pending, verified, claims, deps }) }
+  return { entries: await buildRows(spaceId, share, found, { isOwn: false, ownerOnline, ownedMount, foreignMount, pending, verified, claims, deps }), notStarted }
 }
 
 // Where a consumer's copy of a share file sits, by the rule its row's localPath follows: an enabled

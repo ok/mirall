@@ -70,11 +70,25 @@ changes do not appear here.
 - **Activity an organization has sent to it is no longer lost.** A network
   filter refusing the upload could discard it, and so could deleting the
   Activity Log, which is now locked while the organization has it sent.
+- **Cancel All stops the whole download.** On a large selection it stopped
+  only the files that had already begun, and the rest went on downloading.
+  A screen reader now hears that the download was cancelled, not finished.
+- **A mirrored folder counts the files in its own folder.** Files you had
+  downloaded elsewhere were counted as mirrored, so the folder showed too
+  few files to fetch and stood still while it copied them in.
 - **A file that could not be added no longer stays listed as being added.**
   When reading it stopped, for example on a network drive that went away,
   the error was shown but the row stayed until Mirall was restarted.
 - **A paused mirrored folder shows the files it already holds.** While it
   was paused, the folder said that none of its files were on this device.
+- **Download progress covers the whole selection from the start.** While
+  a large download was still starting, the files counted, the bytes left
+  and the percentage followed only the files begun so far.
+- **Progress keeps up while many files arrive.** The progress of a large
+  download or a mirrored folder could stand still for long stretches and
+  end well after the last file.
+- **Close closes Add Folder and Mirror Folder from the preview.** The X and
+  Escape went back one step there instead; Cancel still does.
 
 ### Security
 

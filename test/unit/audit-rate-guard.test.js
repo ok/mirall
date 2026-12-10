@@ -26,6 +26,16 @@ test('the suppressed count is reported once when the next window opens', (t) => 
   t.alike(suppressed, [['a', 2]], 'a window without overflow reports nothing')
 })
 
+test('a count still pending can be read before it is reported', (t) => {
+  const { g, tick } = guard()
+  for (let i = 0; i < 5; i++) g.admit('a')
+  t.is(g.pending('a'), 2)
+  t.is(g.pending('b'), 0, 'a kind that never overflowed has none')
+  tick(1000)
+  g.admit('a')
+  t.is(g.pending('a'), 0, 'reported with the window that closed')
+})
+
 test('reset forgets every bucket', (t) => {
   const { g, suppressed } = guard()
   for (let i = 0; i < 5; i++) g.admit('a')

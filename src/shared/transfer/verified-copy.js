@@ -19,6 +19,17 @@ export function fingerprintMatches(rec, stat, expectedSize, { expectLocal = null
   return true
 }
 
+// Whose file a record describes. Both writers key it by the owner's path: a download records the
+// absolute path it landed at, a mirror the path under its mount, and a record that names none
+// predates `local` and is taken as the mirror's. So a mirror counts a file as its own by the record
+// alone, and a copy the same content has in a download folder is not a file in the mirror's folder.
+export function isMirrorRecord(rec) {
+  if (!rec) return false
+  const local = rec.local
+  if (typeof local !== 'string') return true
+  return !(local.startsWith('/') || local.startsWith('\\\\') || /^[A-Za-z]:[\\/]/.test(local))
+}
+
 export const COPY_VERDICT = Object.freeze({
   VERIFIED: 'verified',
   MODIFIED: 'modified',
