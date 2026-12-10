@@ -122,16 +122,17 @@ test('track is idempotent per key and close() closes every watcher', async (t) =
 
 test('debounceMs collapses a burst spread across ticks into one fold', async (t) => {
   let folds = 0
-  const dv = createDerivedView({ fold: async () => { folds++ }, onChange: () => {}, debounceMs: 30 })
+  // The window is many ticks wide: a timer can fire a clock interrupt late, 15 ms on Windows.
+  const dv = createDerivedView({ fold: async () => { folds++ }, onChange: () => {}, debounceMs: 300 })
 
   dv.recompute()
-  await tick()                 // +10ms — inside the 30ms window
+  await tick()                 // inside the window
   dv.recompute()
-  await tick()                 // +20ms — still inside
+  await tick()                 // still inside
   dv.recompute()
   t.is(folds, 0, 'no fold yet — three signals coalesced within the debounce window')
 
-  await new Promise((r) => setTimeout(r, 40))
+  await new Promise((r) => setTimeout(r, 400))
   t.is(folds, 1, 'exactly one fold after the window, despite three signals across ticks')
   await dv.close()
 })

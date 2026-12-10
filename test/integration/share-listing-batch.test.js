@@ -220,7 +220,8 @@ function recordFor(w, fingerprintOf, landed) {
   const fp = fingerprintOf(local)
   const rec = { hash: 'h1', at: Date.now(), local, mtime: fp.mtime, ino: fp.ino }
   if (w.verified === 'edited') return { ...rec, mtime: fp.mtime - 1000 }
-  if (w.verified === 'moved') return { ...rec, ino: fp.ino + 1 }
+  // Another inode at any magnitude: above 2^53, where Windows file ids sit, adding one changes nothing.
+  if (w.verified === 'moved') return { ...rec, ino: fp.ino * 2 + 1 }
   if (w.verified === 'unlocal') return { ...rec, local: null }
   if (w.verified === 'elsewhere') return { ...rec, local: '/somewhere/else/f.txt' }
   if (w.verified === 'stale') return { ...rec, hash: 'hZ' }

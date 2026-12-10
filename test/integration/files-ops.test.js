@@ -198,6 +198,10 @@ test('isVerifiedUnchanged vouches only for the path the bytes landed at', async 
   const { spaceId, tmpDir } = await setup(t)
   const landed = path.join(tmpDir('v'), 'a.txt')
   fs.writeFileSync(landed, 'bytes')
+  // A record without a fingerprint vouches for a file no newer than itself, and a file just written
+  // can carry a time a moment ahead of the clock the record is stamped with: written well before.
+  const before = new Date(Date.now() - 5000)
+  fs.utimesSync(landed, before, before)
   const stat = fs.statSync(landed)
   const key = 'share1|a.txt'
 
