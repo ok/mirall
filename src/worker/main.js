@@ -240,6 +240,10 @@ if (headless) {
 // The package root is two levels up from this entry — the repo in dev, app.asar.unpacked when
 // packaged — and feature-flags.json sits there. The settings file is the worker's own and is read
 // before anything else needs a preference; a first boot imports it from main's config.json.
+// The identity opens only by identity:unlock over a host connection: a key a spawn frame carries is
+// dropped unread, so the pipe is never a way to hand one over.
+delete bootstrap.identityKEK
+delete bootstrap.relaySeed
 const flags = loadFeatureFlags(packageRoot, { override: bootstrap.featureFlags, log })
 const settingsLoad = await loadSettings(bootstrap.storage)
 if (settingsLoad.imported) log.info('settings: imported from config.json')
@@ -347,14 +351,6 @@ function serveRecoveryOnly() {
   ipc.start()
 }
 
-// A key on the spawn frame is still honoured through 1.14.
-if (bootstrap.identityKEK) {
-  try {
-    await keyWait.unlock({ kek: bootstrap.identityKEK, relaySeed: bootstrap.relaySeed ?? null })
-  } catch {
-    // Read below: a lock is the key wait's code, anything else fails its boot.
-  }
-}
 if (keyWait.code === CODES.IDENTITY_AWAITING_KEY) {
   // Under a host this is every normal start: the key follows within moments. Started by hand,
   // nothing sends one unasked, so the person at the terminal is told.

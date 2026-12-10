@@ -27,8 +27,8 @@ test('the worker assembles the frame, its settings and its flags into the runtim
   const handed = worker.indexOf('setRuntimeConfig(assembleRuntimeConfig({ bootstrap, settings: getSettings(), flags, testRun }))')
   t.ok(awaited !== -1 && handed > awaited, 'the frame is awaited whole, then assembled into the config')
   const between = worker.slice(awaited, handed)
-  t.alike(between.match(/\bbootstrap\.\w+/g), ['bootstrap.featureFlags', 'bootstrap.storage', 'bootstrap.storage'],
-    'only the flag override and the storage path are read off it first — what the other sources need, the settings and the test run file each locating its own file')
+  t.alike(between.match(/\bbootstrap\.\w+/g), ['bootstrap.identityKEK', 'bootstrap.relaySeed', 'bootstrap.featureFlags', 'bootstrap.storage', 'bootstrap.storage'],
+    'a key the frame carries is deleted, and only the flag override and the storage path are read off it first — what the other sources need, the settings and the test run file each locating its own file')
   const saved = getRuntimeConfig()
   t.teardown(() => setRuntimeConfig(saved))
   setRuntimeConfig({ downloadConcurrency: 3 })

@@ -186,22 +186,18 @@ test('a running identity is never unlocked with a backup: that would fork it', {
   t.is(await codeOf(peer.request('identity:set-aside')), 'NOT_AUTHORIZED')
 })
 
-// The one-release seam: a key on the spawn frame still opens the identity, and a wrong one still
-// locks it with its code. A headless worker has no spawn frame, so it is spawned here.
-test('the one-release seam: a key on the spawn frame still boots, and a wrong one still locks', { timeout: scaled(150000) }, async (t) => {
+// A key on the spawn frame is dropped unread: the worker waits for one over its connection, as if
+// the frame had carried none. A headless worker has no spawn frame, so it is spawned here.
+test('a key on the spawn frame opens nothing: the worker waits for identity:unlock', { timeout: scaled(150000) }, async (t) => {
   const transport = process.env.MIRALL_TEST_IPC_TRANSPORT === 'headless' ? 'pipe' : undefined
   const bootstrap = await localTestnet(t)
   const home = peerHome(t)
   const identityKEK = kekHex()
-  const first = await launchPeer(t, { transport, bootstrap, displayName: 'Alice', ...home, flags: { identityKEK }, keyOnBootstrap: true })
-  t.alike(await first.request('identity:status'), { locked: false, code: null, restore: null }, 'opened from the frame')
-  const personKey = (await first.request('profile:get')).personKey
-  await stop(first)
-
-  const wrong = await launchPeer(t, { transport, bootstrap, ...home, flags: { identityKEK: kekHex() }, keyOnBootstrap: true, setProfile: false })
-  t.alike(await wrong.request('identity:status'), { locked: true, code: 'IDENTITY_UNLOCK_FAILED', restore: null }, 'a wrong one locks, and says why')
-  const live = wrong.waitFor('event:worker-ready', () => true, 60000)
-  t.alike(await wrong.request('identity:unlock', { kek: identityKEK }), { ok: true }, 'and the right one opens it over the connection')
+  const peer = await launchPeer(t, { transport, bootstrap, ...home, flags: { identityKEK }, keyOnBootstrap: true, setProfile: false })
+  t.alike(await peer.request('identity:status'), { locked: true, code: 'IDENTITY_AWAITING_KEY', restore: null }, 'the key on the frame was not used')
+  t.absent(fs.existsSync(path.join(home.root, 'identity.enc')), 'and no identity was created with it')
+  const live = peer.waitFor('event:worker-ready', () => true, 60000)
+  t.alike(await peer.request('identity:unlock', { kek: identityKEK }), { ok: true }, 'the same key over the connection opens it')
   await live
-  t.is((await wrong.request('profile:get')).personKey, personKey)
+  t.alike(await peer.request('identity:status'), { locked: false, code: null, restore: null })
 })
