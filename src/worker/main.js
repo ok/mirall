@@ -28,6 +28,7 @@ import { registerIdentityUnlock } from './ipc/identity-unlock.js'
 import { createKeyWait } from './key-wait.js'
 import { registerBackup } from './ipc/backup.js'
 import { registerBackupRestore } from './ipc/backup-restore.js'
+import { registerTips } from './ipc/tips.js'
 import { registerManaged } from './ipc/managed.js'
 import { createPassphraseThrottle } from '../shared/core/identity-recovery.js'
 import { applyPendingIdentityChange } from '../shared/core/identity-adopt.js'
@@ -401,6 +402,7 @@ function goLive(opened) {
   registerSpaces(ipc, { log, chooseFolder })
 
   registerBackup(ipc, { backup: opened.backup, paused: opened.backupPaused, openRecovery })
+  registerTips(ipc, { storagePath: bootstrap.storage, backup: opened.backup, paused: opened.backupPaused, log })
 
   const { tearDownRemovedSpace } = registerSpaceLeave(ipc, { log, mounts, overlayBackend, discardPendingSpace, dropSpaceDownloadRoot })
   registerSpaceRemoved(ipc, { log, tearDownRemovedSpace })

@@ -16,6 +16,7 @@ import type { FILE_STATUSES, OWNED_MOUNT_STATUSES, FOREIGN_MOUNT_STATUSES, MIRRO
 import type { CATEGORIES, OUTCOMES, ACTOR_TYPES, TARGET_KINDS, FILE_CHECK_VERDICTS } from './audit-kinds.js'
 import type { CANARY_STATES } from './reachability.js'
 import type { DENY_OUTCOMES } from './deny-outcome.js'
+import type { TIP_ORDER } from './tips.js'
 import type { RESTORE_VERDICTS } from './restore-verdict.js'
 import type { MemberReach } from './member-reach.js'
 import type { RequestName } from './requests.js'
@@ -802,6 +803,12 @@ export interface BackupStatus {
   verdictReason: 'not-set-up' | 'required-not-set-up' | 'failing' | 'first-backup' | 'key-not-in-folder' | 'unconfirmed' | 'stale' | 'no-key' | 'offline' | null
 }
 
+/** The feature tip due on the Spaces screen, or none; `context` names the space or folder the tip is about. */
+export interface TipStatus {
+  tip: (typeof TIP_ORDER)[number] | null
+  context: { spaceId?: string; spaceName?: string; folder?: string }
+}
+
 /** What a backup folder shows before any passphrase: a backup, the date of the key it keeps, and its newest snapshot's time. */
 export interface BackupPeek {
   backup: boolean
@@ -969,6 +976,10 @@ interface Responses {
   'storage:free-up': FreeUpResult
   'storage:info': StorageInfo
   'storage:measure': StorageInfo
+  'tips:answer': TipStatus
+  'tips:due': TipStatus
+  'tips:palette-opened': Ack
+  'tips:space-opened': Ack
   'transfers:list': TransferSpace[]
   'transfers:pause-all': TransferBulkResult
   'transfers:rates': TransferRateSample[]

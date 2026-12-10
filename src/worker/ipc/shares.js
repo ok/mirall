@@ -38,6 +38,7 @@ import { selfActor, targetRef } from '../../shared/audit/audit-record.js'
 import { spaceRefOf } from '../audit-refs.js'
 import { assertCatalogWritable, assertProfileWritable } from '../../shared/core/restore-guard.js'
 import { emptyListing } from '../../shared/transfer/listing-envelope.js'
+import { tipHint, TIP_HINT } from '../../shared/tips/tip-hints.js'
 
 // The share record the space would see, with every refusal already made and nothing written down
 // yet. Split from the publish below because the composed create-and-mount has to record a durable
@@ -349,6 +350,9 @@ export function registerShares(ipc, { log, intents, mountOwnedShare, chooseFolde
     if (isOwn) return { ok: true, alreadyOwned: true }
     const destDir = await chooseFolder.validate(msg.destDir)
     const res = await backend.requestDownload(msg.spaceId, share, msg.relPath, { destDir })
+    // A loose file has no label, and is not a folder to mirror.
+    const folder = shareLabel(share)
+    if (folder) tipHint(TIP_HINT.SINGLE_DOWNLOAD, { spaceId: msg.spaceId, shareId: msg.shareId, folder })
     return await chooseFolder.commitDownload(msg.spaceId, destDir, res)
   })
 

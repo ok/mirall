@@ -687,7 +687,10 @@
       "notifyDesc": "New versions are shown, and download only when you choose Update.",
       "offDesc": "This build of Mirall doesn't update itself.",
       "offDebDesc": "Your system's software updates keep this copy of Mirall current."
-    }
+    },
+    "tips": "Tips",
+    "showTips": "Show tips",
+    "showTipsDesc": "An occasional hint about a feature, in the list of your spaces. At most one a week."
   },
   "tray": {
     "show": "Show Mirall",
@@ -1984,5 +1987,19 @@
     "curvePaused": "Gaps: paused",
     "curveMax": "Up to {{speed}}",
     "checkFile": "Check a File…"
+  },
+  "tips": {
+    "favoritesTitle": "Did you know? Favorites have shortcuts",
+    "favoritesBody": "You open {{space}} often. Add it to your favorites and it gets its own keyboard shortcut, so you can jump to it from anywhere in Mirall.",
+    "paletteTitle": "Did you know? Mirall has a Command Palette",
+    "paletteBody": "Open it and type what you want to do: jump to a space, change a setting or start an action, without leaving the keyboard.",
+    "mirrorTitle": "Did you know? You can mirror a folder",
+    "mirrorBody": "You downloaded several files from {{folder}} one at a time. Mirror the folder to your disk and Mirall keeps every file in it up to date on its own. In {{space}}, open the folder and choose “Mirror to Disk…”.",
+    "checkFileTitle": "Did you know? You can check a file",
+    "checkFileBody": "Check a File tells you whether a file on your disk is identical to one that was transferred with Mirall. You find it in the Activity Log.",
+    "limitsTitle": "Did you know? You can limit transfer speed",
+    "limitsBody": "A long transfer can take up your whole connection. Set a limit for uploads or downloads and everything else stays fast.",
+    "openSpace": "Open {{space}}",
+    "gotIt": "Got it"
   }
 }

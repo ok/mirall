@@ -16,6 +16,7 @@ import { GLOBAL_HOTKEYS } from './registry.js'
 import { createCommandContext, matchAccelerator, shouldIgnore } from './accelerator.js'
 import { acceleratorFor } from './known-commands.js'
 import { CLOSE_MODALS_EVENT } from '../components/primitives/Modal.js'
+import { notePaletteOpened } from '../ipc/tip-notes.js'
 
 interface KeyboardApi {
   registerCommand: (cmd: Command) => () => void
@@ -133,6 +134,11 @@ export function KeyboardProvider({ currentScreen, selectedSpaceId, children }: P
   useEffect(() => {
     return window.bridge.onKeyboardCommand((id) => dispatch(id))
   }, [dispatch])
+
+  // Every way in (the chord, the menu, a button) ends in this state, so this is where an open is seen.
+  useEffect(() => {
+    if (paletteOpen) notePaletteOpened()
+  }, [paletteOpen])
 
   const api: KeyboardApi = {
     registerCommand,

@@ -75,6 +75,7 @@ export interface AppPrefs {
   openAtLogin: boolean
   firstHideNoticeShown: boolean
   appMenuAutoHide: boolean
+  showTips: boolean
 }
 
 export interface TrayLabels {

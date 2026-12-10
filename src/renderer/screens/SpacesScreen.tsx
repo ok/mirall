@@ -11,6 +11,7 @@ import Button from '../components/primitives/Button.js'
 import DocsCard from '../components/cards/DocsCard.js'
 import FavoritesEmptyState from '../components/space/FavoritesEmptyState.js'
 import BackupPromptCard from '../components/backup/BackupPromptCard.js'
+import TipCard from '../components/tips/TipCard.js'
 import { useRestoreHold } from '../hooks/useRestoreHold.js'
 import { useHeldControl } from '../hooks/useHeldControl.js'
 import { inHeldOrder } from '../model/held-order.js'
@@ -95,6 +96,7 @@ export default function YourSpaces({ onSelectSpace, onShowCreate, onShowJoin }: 
       </div>
 
       <BackupPromptCard />
+      <TipCard onOpenSpace={onSelectSpace} />
 
       <div
         ref={listRef}

@@ -21,6 +21,7 @@ import { Scope } from '../../shared/contract/scope.js'
 import { validateDownloadFolderAgainstMounts } from '../../shared/folders/mount-validate.js'
 import { effectiveNetwork } from '../../shared/core/managed-effective.js'
 import { getManagedOverlay, getOrgRelayTest } from '../../shared/core/managed-overlay.js'
+import { tipHint, TIP_HINT } from '../../shared/tips/tip-hints.js'
 
 /** @param {unknown} value */
 function validCap(value) {
@@ -89,6 +90,7 @@ export function registerSettings(ipc, { mounts, publishRevealRoots, revealRoots 
       return s
     })
     setBandwidthLimits({ downloadKBps: network.downloadKBps, uploadKBps: network.uploadKBps })
+    if (network.downloadKBps > 0 || network.uploadKBps > 0) tipHint(TIP_HINT.LIMIT_SET)
     poke()
     return settingsView()
   })

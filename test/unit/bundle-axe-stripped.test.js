@@ -42,10 +42,10 @@ test('REGRESSION (FIX-AXE-1): production bundle (__DEV__=false) strips axe-core'
   t.absent(out.includes('color-contrast'), 'no axe-core rule ids in prod bundle')
   // A backstop for the two string checks above, not a size budget: axe-core adds ~616KB,
   // so any inclusion blows past this by a wide margin. Sized to sit midway between the two real
-  // outcomes — prod ~1.29MB, dev ~1.90MB — because a bound just above the prod bundle becomes a
+  // outcomes — prod ~1.60MB, dev ~2.29MB — because a bound just above the prod bundle becomes a
   // hard gate on UI copy: a patch bump to marked (+782 bytes) once failed it. The five
   // statically-bundled locales are still ~24% of the bundle; lazy-loading them is the real fix.
-  t.ok(out.length < 1_600_000, `prod bundle is small without axe-core (${out.length} bytes)`)
+  t.ok(out.length < 1_950_000, `prod bundle is small without axe-core (${out.length} bytes)`)
 })
 
 test('FIX-AXE-1 control: dev bundle (__DEV__=true) still ships axe-core', async (t) => {

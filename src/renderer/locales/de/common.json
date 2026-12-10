@@ -657,7 +657,10 @@
       "notifyDesc": "Neue Versionen werden angezeigt und erst mit „Aktualisieren“ geladen.",
       "offDesc": "Dieser Build von Mirall aktualisiert sich nicht selbst.",
       "offDebDesc": "Die Softwareaktualisierung deines Systems hält diese Kopie von Mirall aktuell."
-    }
+    },
+    "tips": "Tipps",
+    "showTips": "Tipps anzeigen",
+    "showTipsDesc": "Gelegentlich ein Hinweis auf eine Funktion, in der Übersicht deiner Räume. Höchstens einer pro Woche."
   },
   "tray": {
     "show": "Mirall öffnen",
@@ -1984,5 +1987,19 @@
     "curvePaused": "Lücken: pausiert",
     "curveMax": "Bis {{speed}}",
     "checkFile": "Datei prüfen…"
+  },
+  "tips": {
+    "favoritesTitle": "Schon gewusst? Favoriten haben Tastenkürzel",
+    "favoritesBody": "Du öffnest {{space}} häufig. Füge den Raum zu deinen Favoriten hinzu, dann bekommt er ein eigenes Tastenkürzel und du erreichst ihn von überall in Mirall.",
+    "paletteTitle": "Schon gewusst? Mirall hat eine Befehlspalette",
+    "paletteBody": "Öffne sie und tippe, was du tun möchtest: zu einem Raum springen, eine Einstellung ändern oder eine Aktion starten, ohne die Tastatur zu verlassen.",
+    "mirrorTitle": "Schon gewusst? Du kannst einen Ordner spiegeln",
+    "mirrorBody": "Du hast mehrere Dateien aus {{folder}} einzeln heruntergeladen. Spiegele den Ordner auf deine Festplatte, dann hält Mirall jede Datei darin von selbst aktuell. Öffne in {{space}} den Ordner und wähle „Auf Festplatte spiegeln…“.",
+    "checkFileTitle": "Schon gewusst? Du kannst eine Datei prüfen",
+    "checkFileBody": "„Datei prüfen“ sagt dir, ob eine Datei auf deiner Festplatte mit einer Datei identisch ist, die mit Mirall übertragen wurde. Du findest die Funktion im Aktivitätsprotokoll.",
+    "limitsTitle": "Schon gewusst? Du kannst die Übertragungsgeschwindigkeit begrenzen",
+    "limitsBody": "Eine lange Übertragung kann deine ganze Verbindung belegen. Lege ein Limit für Uploads oder Downloads fest, dann bleibt alles andere schnell.",
+    "openSpace": "{{space}} öffnen",
+    "gotIt": "Verstanden"
   }
 }

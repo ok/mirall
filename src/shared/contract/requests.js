@@ -483,6 +483,13 @@ export const REQUESTS = Object.freeze({
   'storage:free-up': { kind: 'command', args: {} },
   'storage:info': { kind: 'query', args: {} },
   'storage:measure': { kind: 'command', args: {} },
+  'tips:answer': { kind: 'command', args: {
+    action: { type: ARG.string, max: ARG_MAX.name },
+    tip: { type: ARG.string, max: ARG_MAX.name },
+  } },
+  'tips:due': { kind: 'query', args: {} },
+  'tips:palette-opened': { kind: 'command', args: {} },
+  'tips:space-opened': { kind: 'command', args: { spaceId: { type: ARG.spaceId } } },
   'transfers:list': { kind: 'query', args: {} },
   'transfers:pause-all': { kind: 'command', args: {} },
   'transfers:rates': { kind: 'query', args: { window: { type: ARG.string, max: ARG_MAX.key } } },
