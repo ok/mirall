@@ -2000,7 +2000,6 @@
     "limitsTitle": "Lo sapevi? Puoi limitare la velocità di trasferimento",
     "limitsBody": "Un trasferimento lungo può occupare tutta la connessione. Imposta un limite per i caricamenti o i download e tutto il resto resta veloce.",
     "openSpace": "Apri {{space}}",
-    "gotIt": "Ho capito",
-    "turnOff": "Disattiva i suggerimenti"
+    "gotIt": "Ho capito"
   }
 }

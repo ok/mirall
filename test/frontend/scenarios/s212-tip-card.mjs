@@ -3,9 +3,9 @@ import { join } from 'node:path'
 import { Instance } from '../instance.mjs'
 import { makeReport, waitFor } from '../assert.mjs'
 
-// A feature tip on Spaces: it waits for the backup question, can be switched off from the card and
-// back on in General, and "Got it" puts it away for good. The harness has no clock, so the record of
-// someone who has used the app for a while is written between two launches.
+// A feature tip on Spaces: it waits for the backup question, goes when tips are switched off in General, and
+// "Got it" puts it away for good. The harness has no clock, so the record of someone who has used the
+// app for a while is written between two launches.
 const TIP = 'Did you know? Mirall has a Command Palette'
 const DAY_MS = 24 * 60 * 60 * 1000
 const tipShown = (A) => A.hasText(TIP)
@@ -28,25 +28,30 @@ export default async function s212({ runDir, bootstrap }) {
       if (await tipShown(A)) throw new Error('a tip in the first week of use')
     })
 
-    await r.ok('after a while of use, a tip is on Spaces with its three actions', async () => {
+    await r.ok('after a while of use, a tip is on Spaces with its two actions', async () => {
       await A.quit()
       const record = { v: 1, firstSeenAt: Date.now() - 30 * DAY_MS, days: { count: 3, last: 20200101 } }
       writeFileSync(join(A.store, 'tips-state.json'), JSON.stringify(record))
       await A.launch({ onboard: false })
       await A.waitText(TIP, 30000)
-      for (const name of ['Open Command Palette', 'Got it', 'Turn off tips']) {
+      for (const name of ['Open Command Palette', 'Got it']) {
         if (!(await A.has({ role: 'button', name }))) throw new Error(`no "${name}" button on the tip`)
       }
       await A.shot('s212-tip', runDir)
     })
 
-    await r.ok('"Turn off tips" removes it and flips the switch in General', async () => {
-      await A.click({ role: 'button', name: 'Turn off tips' })
-      await waitFor(async () => !(await tipShown(A)), 8000, 'tip gone')
+    await r.ok('switching tips off in General removes the tip', async () => {
       await A.gotoSettings('General')
       await A.waitText('Launch at login', 8000)
+      if ((await A.nodeValue(showTips)) !== '1') throw new Error('Show tips is not on')
+      await A.click(showTips)
       await waitFor(async () => (await A.nodeValue(showTips)) === '0', 8000, 'Show tips is off')
       await A.shot('s212-general', runDir)
+      await A.click({ name: 'Home' })
+      await A.waitText('Aurora', 15000)
+      if (await tipShown(A)) throw new Error('a tip with tips switched off')
+      await A.gotoSettings('General')
+      await A.waitText('Launch at login', 8000)
     })
 
     await r.ok('switching tips back on brings the same tip back', async () => {

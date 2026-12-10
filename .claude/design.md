@@ -895,7 +895,7 @@ see `cards/JoinRequestCard.tsx`, which despite its name is a card, not a banner.
 the backup question (`backup/BackupPromptCard.tsx`) while one is due, otherwise at most one feature
 tip (`tips/TipCard.tsx`). Both are a `bg-surface-container-low rounded-xl p-6` section named by its
 title, with a 40px icon tile, a headline, one or two sentences and the actions. A tip's actions are a
-`secondary` `Button` that leads to the feature and two `TextButton`s ("Got it", "Turn off tips"); it
+`secondary` `Button` that leads to the feature and one `TextButton`, "Got it"; it
 never carries a `primary` button, so it cannot outweigh Create Space.
 
 ### Cards — `components/cards/`

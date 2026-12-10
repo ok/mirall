@@ -2000,7 +2000,6 @@
     "limitsTitle": "Schon gewusst? Du kannst die Übertragungsgeschwindigkeit begrenzen",
     "limitsBody": "Eine lange Übertragung kann deine ganze Verbindung belegen. Lege ein Limit für Uploads oder Downloads fest, dann bleibt alles andere schnell.",
     "openSpace": "{{space}} öffnen",
-    "gotIt": "Verstanden",
-    "turnOff": "Tipps ausschalten"
+    "gotIt": "Verstanden"
   }
 }

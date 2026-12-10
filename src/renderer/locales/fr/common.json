@@ -2000,7 +2000,6 @@
     "limitsTitle": "Le saviez-vous ? Vous pouvez limiter la vitesse de transfert",
     "limitsBody": "Un long transfert peut occuper toute votre connexion. Fixez une limite pour les envois ou les téléchargements et tout le reste reste rapide.",
     "openSpace": "Ouvrir {{space}}",
-    "gotIt": "Compris",
-    "turnOff": "Désactiver les astuces"
+    "gotIt": "Compris"
   }
 }

@@ -23,7 +23,7 @@ export default function TipCard({ onOpenSpace }: TipCardProps) {
   const { t } = useTranslation()
   const runAction = useRunAction()
   const { openPalette, runCommand } = useKeyboard()
-  const { data: prefs, patch } = useMainQuery('main:prefs')
+  const { data: prefs } = useMainQuery('main:prefs')
   const tip = tipView(useTip(), prefs?.showTips)
   const tipId = tip?.id ?? null
 
@@ -59,7 +59,6 @@ export default function TipCard({ onOpenSpace }: TipCardProps) {
           <div className="flex flex-wrap items-center gap-4">
             <Button variant="secondary" onClick={() => runAction(() => follow(tip))}>{t(tip.actionKey, tip.params)}</Button>
             <TextButton onClick={() => runAction(dismiss)}>{t('tips.gotIt')}</TextButton>
-            <TextButton onClick={() => runAction(() => patch({ showTips: false }))}>{t('tips.turnOff')}</TextButton>
           </div>
         </div>
       </div>

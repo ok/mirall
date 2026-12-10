@@ -2542,7 +2542,7 @@ desktop notification reaches people outside the app for something that is not ne
 cannot sit over a transfer, a dialog or an error. A tip never takes focus and is not a live region.
 
 **Switching tips off** is the `showTips` preference in `config.json`'s `general` group (General →
-Tips, and "Turn off tips" on the card); the window applies it, since the worker reads no main-process
+Tips); the card itself carries no way to switch them off; the window applies it, since the worker reads no main-process
 preference. It is free for everyone and stays that way: a tip is help, and help is neither sold nor
 taken away by paying. An installation an organization manages shows tips like any other; a setting
 for an organization would be a change to the managed-configuration contract.

@@ -2000,7 +2000,6 @@
     "limitsTitle": "Did you know? You can limit transfer speed",
     "limitsBody": "A long transfer can take up your whole connection. Set a limit for uploads or downloads and everything else stays fast.",
     "openSpace": "Open {{space}}",
-    "gotIt": "Got it",
-    "turnOff": "Turn off tips"
+    "gotIt": "Got it"
   }
 }

@@ -2000,7 +2000,6 @@
     "limitsTitle": "¿Sabías que…? Puedes limitar la velocidad de transferencia",
     "limitsBody": "Una transferencia larga puede ocupar toda tu conexión. Pon un límite a las subidas o a las descargas y todo lo demás seguirá rápido.",
     "openSpace": "Abrir {{space}}",
-    "gotIt": "Entendido",
-    "turnOff": "Desactivar consejos"
+    "gotIt": "Entendido"
   }
 }
