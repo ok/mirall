@@ -224,8 +224,9 @@ export function useFolderBatch({ spaceId, share, offered, listing, getDecoration
   const downloadSelected = useCallback((folder?: string) => run(async () => {
     const destDir = folder ?? current?.path
     // The worker names the batch's files before it starts them (installDownloadBatchBridge), and
-    // the answer says whether any is left under way.
-    const res = await request('share:read-selection', { spaceId, ownerKey, shareId, rule: JSON.stringify(live.current.rule), destDir })
+    // the answer says whether any is left under way. It comes once every file is handed over, which
+    // a large batch takes minutes for, so the request has no time limit.
+    const res = await request('share:read-selection', { spaceId, ownerKey, shareId, rule: JSON.stringify(live.current.rule), destDir }, 0)
       .catch((err: unknown) => { settleDownloadBatch(scopeKey, []); throw err })
     const kept = !('mirrored' in res) && res.started > 0 && res.cancelled !== true
     const settled = settleDownloadBatch(scopeKey, kept ? null : [])
