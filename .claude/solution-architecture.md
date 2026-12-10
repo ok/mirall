@@ -105,6 +105,16 @@ Verbosity: `--verbose`, then `MIRALL_VERBOSE=1`, then the stored choice. A spawn
 waiting or locked is not booted: its host's pipe closing still stops it as orphaned, a `shutdown`
 request stops it with exit 0, and the crash backstop stays disarmed.
 
+**Service prototype (not shipped).** `scripts/service-prototype/` installs the back end as a
+per-user service for a source checkout: a launchd agent, a systemd user unit, or a scheduled task at
+logon that is not elevated. Per-user because the back end opens that person's data folder and the
+app uses a back end only when its socket or pipe belongs to exactly that user; a Windows service or
+a system-wide daemon runs under another account. It is restarted only after a crash: exit 0 and
+exit 73 (another back end holds the data folder) end it until the next login, or a back end the app
+started first would make the service start again and again. launchd's `ProcessType` `Background` is
+left out on purpose: it throttles the process so far that a stop can arrive before the back end has
+opened its socket. The README there lists what each system still has to show.
+
 **Default data folder.** Started without `--storage`, a headless worker opens the folder the desktop
 app uses: Electron's `userData` is `<appData>/<productName>` — `productName` is "Mirall", not the npm
 name `mirall`, which on Linux would be another folder — and the store is `app-storage` inside it
