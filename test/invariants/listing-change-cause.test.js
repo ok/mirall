@@ -27,6 +27,9 @@ const WHOLE_LISTING = {
   'worker/ipc/owned-folders.js': 1,
 }
 
+// The list names its files with forward slashes on every platform.
+const rel = (file) => path.relative(SRC, file).split(path.sep).join('/')
+
 // A listing a reader follows is brought up to date from the catalog and from this device's
 // transfers. A change event either says which of the two records it (`cause`), or it stops every
 // reader following that listing and they read it again. A new emit site has to choose, here.
@@ -43,7 +46,7 @@ test('every share-files-updated site says where its change is recorded, or is li
       const payload = node.arguments[1]
       const cause = payload?.type === 'ObjectExpression' ? payload.properties.find((p) => p.type === 'Property' && p.key.name === 'cause') : null
       if (cause) causes.add(staticString(cause.value))
-      else bare[path.relative(SRC, file)] = (bare[path.relative(SRC, file)] ?? 0) + 1
+      else bare[rel(file)] = (bare[rel(file)] ?? 0) + 1
     })
   }
   t.alike(bare, WHOLE_LISTING)
