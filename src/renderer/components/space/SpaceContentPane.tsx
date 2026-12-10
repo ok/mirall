@@ -118,7 +118,7 @@ export default function SpaceContentPane(props: SpaceContentPaneProps) {
             <BatchProgressStrip progress={batch.progress} onCancelAll={batch.cancelAll} />
           </div>
         )}
-        <BatchAnnouncement live={batch.progress !== null} />
+        <BatchAnnouncement live={batch.progress !== null} cancelled={batch.cancelled} />
         <SelectionBar
           selecting={batch.selecting}
           summary={batch.summary}

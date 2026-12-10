@@ -115,12 +115,15 @@
 
   function route(type, payload) {
     const shareFiles = (window.__HARNESS_CFG && window.__HARNESS_CFG.shareFiles) || files
+    // A harness may seed the answer to any request type it needs and this table does not carry.
+    const seeded = window.__HARNESS_CFG && window.__HARNESS_CFG.replies
+    if (seeded && type in seeded) return seeded[type]
     switch (type) {
       case 'ping': return { ok: true }
       // A harness that needs its own tree seeds `shareFiles`; the default is the album above.
       case 'share:list-files': return listing(shareFiles)
       case 'share:list-folder': return listFolder(shareFiles, payload)
-      case 'share:list-under-way': return { entries: shareFiles.filter((f) => UNDER_WAY.includes(f.status)) }
+      case 'share:list-under-way': return { entries: shareFiles.filter((f) => UNDER_WAY.includes(f.status)), notStarted: { files: 0, bytes: 0 } }
       // A harness that selects seeds the answer it wants to see in the strip.
       case 'share:selection-summary': return (window.__HARNESS_CFG && window.__HARNESS_CFG.selectionSummary) || { count: 0, bytes: 0, hidden: 0, onDevice: 0, download: 0, downloadBytes: 0, complete: true }
       case 'share:folder-info': return folderInfo()

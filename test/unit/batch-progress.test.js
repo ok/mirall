@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { deriveDownloadProgress } from '../../src/renderer/model/batch-progress.js'
+import { batchAnnouncementKey, deriveDownloadProgress } from '../../src/renderer/model/batch-progress.js'
 
 const rowsOf = (list) => list.map(([key, status, size, got = 0]) => ({ key, status, size, got, transferId: `t-${key}` }))
 const args = (list, opts = {}) => ({ rows: rowsOf(list), keyOf: (r) => r.key, bytesOf: (r) => r.got, ...opts })
@@ -57,4 +57,23 @@ test('a batch whose files all finished, beside other downloads, is no longer liv
   const p = deriveDownloadProgress(args([['a', 'downloaded', 100], ['x', 'downloading', 100], ['y', 'waiting', 100]], { batchKeys: ['a'] }))
   t.is(p.batchLive, false, 'the batch can be retired')
   t.is(p.files, 3, 'while it is still recorded, its done file counts')
+})
+
+test('REGRESSION (FIX-801: a cancelled batch was announced as finished): the end of a batch says whether it finished or was cancelled', (t) => {
+  t.is(batchAnnouncementKey({ live: false, ended: true, cancelled: true }), 'batch.progressCancelled')
+  t.is(batchAnnouncementKey({ live: false, ended: true, cancelled: false }), 'batch.progressEnded')
+  t.is(batchAnnouncementKey({ live: true, ended: false, cancelled: false }), 'batch.progressAnnounce')
+  t.is(batchAnnouncementKey({ live: true, ended: false, cancelled: true }), 'batch.progressAnnounce', 'downloads still stopping are not yet cancelled')
+  t.is(batchAnnouncementKey({ live: false, ended: false, cancelled: false }), null, 'nothing has run: nothing is said')
+})
+
+test('a batch still handing over counts every picked file from the press', (t) => {
+  const keys = ['a', 'b', 'c', 'd']
+  const at = (list) => deriveDownloadProgress(args(list, { batchKeys: keys, recent: true }))
+  const steps = [
+    at([['a', 'remote', 100], ['b', 'remote', 100], ['c', 'remote', 100], ['d', 'remote', 100]]),
+    at([['a', 'downloading', 100, 50], ['b', 'waiting', 100], ['c', 'remote', 100], ['d', 'remote', 100]]),
+    at([['a', 'downloaded', 100], ['b', 'downloading', 100, 50], ['c', 'waiting', 100], ['d', 'remote', 100]]),
+  ]
+  t.alike(steps.map((p) => [p.files, p.done, p.bytesLeft, p.pct]), [[4, 0, 400, 0], [4, 0, 350, 12], [4, 1, 250, 37]])
 })

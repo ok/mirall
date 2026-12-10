@@ -256,6 +256,7 @@ export default function FolderScreen({ spaceId, share, onBack, onMirror }: Folde
         workAnnouncement={workAnnouncement}
         batch={batch.progress}
         onCancelBatch={batch.cancelAll}
+        batchCancelled={batch.cancelled}
       />
 
       {/* No `overflow-hidden` on either box: a `focus-visible:ring-2` paints OUTSIDE the border box,

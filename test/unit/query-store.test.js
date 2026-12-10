@@ -310,6 +310,8 @@ test('coalescing collapses a burst of hints into one leading and one trailing re
 
   const unsub = subscribeKey(keyOf('space:storage-summary', { spaceId: 'S1' }), () => {})
   for (let i = 0; i < 5; i++) invalidate({ kind: 'files', spaceId: 'S1' })
+  t.is(tr.count(), 2, 'the first hint refetches at once')
+  tr.settle(1, { totalBytes: 2 })
   await new Promise((r) => setTimeout(r, 80))
 
   t.is(tr.count(), 3, 'five hints: one immediate refetch, one trailing — not five')
@@ -328,8 +330,13 @@ test('REGRESSION (FIX-QUERY-STARVE): a sustained hint stream still refreshes the
   const unsub = subscribeKey(keyOf('space:storage-summary', { spaceId: 'S1' }), () => {})
 
   const before = tr.count()
-  // A hint every 20 ms for 300 ms — faster than the 50 ms window, the shape a large index emits.
-  const stream = setInterval(() => invalidate({ kind: 'files', spaceId: 'S1' }), 20)
+  let answered = before
+  // A hint every 20 ms for 300 ms — faster than the 50 ms window, the shape a large index emits —
+  // against a worker that answers each read between two hints.
+  const stream = setInterval(() => {
+    while (answered < tr.count()) tr.settle(answered++, { totalBytes: answered })
+    invalidate({ kind: 'files', spaceId: 'S1' })
+  }, 20)
   await new Promise((r) => setTimeout(r, 300))
   clearInterval(stream)
 
@@ -629,4 +636,80 @@ test('a hint watcher hears the hints for its scopes and a resync, and nothing af
   invalidate({ kind: 'share-files', spaceId: 's1', shareId: 'a' })
   resyncQueries()
   t.is(heard.length, 3)
+})
+
+// REGRESSION (FIX-806: a hint gave up the read a watched entry had in flight and started another.
+// While a folder downloads there is a hint for every file, so a read that took longer than the gap
+// between two hints never landed: the count on screen stood still until the hints stopped.)
+test('REGRESSION (FIX-806): a read slower than the hints still lands while they keep coming', async (t) => {
+  const tr = setup(t)
+  const scope = { kind: 'share-files', spaceId: 'S1', shareId: 'a' }
+  const key = keyOf('share:list-under-way', { spaceId: 'S1' })
+  const first = fetchQuery('share:list-under-way', { spaceId: 'S1' }, scope, { coalesceMs: 20 })
+  tr.settle(0, { done: 0 })
+  await first
+  const unsub = subscribeKey(key, () => {})
+
+  invalidate(scope)
+  t.is(tr.count(), 2, 'the first hint reads at once')
+  invalidate(scope)
+  invalidate(scope)
+  t.alike(tr.aborted, [], 'a later hint does not give that read up')
+  t.is(tr.count(), 2, 'nor start a second one beside it')
+
+  tr.settle(1, { done: 40 })
+  await tick()
+  t.alike(peek(key).data, { done: 40 }, 'its answer is shown, though hints came while it was read')
+
+  await new Promise((r) => setTimeout(r, 60))
+  t.is(tr.count(), 3, 'and what changed meanwhile is read once more')
+  invalidate(scope)
+  tr.settle(2, { done: 90 })
+  await tick()
+  t.alike(peek(key).data, { done: 90 })
+  await new Promise((r) => setTimeout(r, 60))
+  t.is(tr.count(), 4, 'the last hint is followed by a read of its own')
+  unsub()
+})
+
+// The worker writes an answer and the next hint one after the other, and a busy window reads both
+// in one go: the hint is then handled before the answer's promise has been delivered.
+test('REGRESSION (FIX-806): an answer that arrives just ahead of a hint is kept', async (t) => {
+  const tr = setup(t)
+  const scope = { kind: 'share-files', spaceId: 'S1', shareId: 'a' }
+  const key = keyOf('share:list-under-way', { spaceId: 'S1' })
+  const unsub = subscribeKey(key, () => {})
+  fetchQuery('share:list-under-way', { spaceId: 'S1' }, scope).catch(() => {})
+
+  tr.settle(0, { done: 7 })
+  invalidate(scope)
+  await tick()
+  t.alike(peek(key).data, { done: 7 }, 'the answer is shown')
+  t.is(tr.count(), 2, 'and the hint reads again')
+  unsub()
+})
+
+test('a hint during a read that fails is still read again', async (t) => {
+  const tr = setup(t)
+  const scope = { kind: 'share-files', spaceId: 'S1', shareId: 'a' }
+  const key = keyOf('share:list-under-way', { spaceId: 'S1' })
+  const unsub = subscribeKey(key, () => {})
+  fetchQuery('share:list-under-way', { spaceId: 'S1' }, scope).catch(() => {})
+
+  invalidate(scope)
+  tr.fail(0, Object.assign(new Error('IPC timeout'), { code: 'TIMEOUT' }))
+  await tick()
+  t.is(tr.count(), 2, 'the change the hint named is not left unread')
+  tr.settle(1, { done: 3 })
+  await tick()
+  t.alike([peek(key).data, peek(key).error], [{ done: 3 }, null])
+  unsub()
+})
+
+test('a hint still gives up the read of an entry nobody is watching', async (t) => {
+  const tr = setup(t)
+  const scope = { kind: 'share-files', spaceId: 'S1', shareId: 'a' }
+  fetchQuery('share:list-under-way', { spaceId: 'S1' }, scope).catch(() => {})
+  invalidate(scope)
+  t.alike(tr.aborted, ['share:list-under-way'])
 })

@@ -63,6 +63,18 @@ function Identical({ name, result }: { name: string; result: FileCheckResult }) 
   )
 }
 
+function SameNameList({ result }: { result: FileCheckResult }) {
+  const { t } = useTranslation()
+  return (
+    <div>
+      <EventList heading={t('activityLogSettings.checkSameName')} entries={result.matches} />
+      <p className="text-xs text-on-surface-variant mt-2">
+        {t('activityLogSettings.checkThisCopy', { size: formatSize(result.size), date: formatDateTime(result.modifiedAt) })}
+      </p>
+    </div>
+  )
+}
+
 function Different({ name, result }: { name: string; result: FileCheckResult }) {
   const { t } = useTranslation()
   return (
@@ -70,12 +82,21 @@ function Different({ name, result }: { name: string; result: FileCheckResult }) 
       <Callout tone="warning" role="status" title={t('activityLogSettings.checkDifferent')}>
         <Trans i18nKey="activityLogSettings.checkDifferentBody" values={{ name }} components={{ name: <strong /> }} />
       </Callout>
-      <div>
-        <EventList heading={t('activityLogSettings.checkSameName')} entries={result.matches} />
-        <p className="text-xs text-on-surface-variant mt-2">
-          {t('activityLogSettings.checkThisCopy', { size: formatSize(result.size), date: formatDateTime(result.modifiedAt) })}
-        </p>
-      </div>
+      <SameNameList result={result} />
+    </>
+  )
+}
+
+// The log left transfers out, so it neither confirms the file nor shows it changed: a note, never
+// the warning a proven difference gets.
+function Unconfirmed({ result }: { result: FileCheckResult }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <Callout tone="note" role="status" title={t('activityLogSettings.checkUnconfirmed')}>
+        {t('activityLogSettings.checkUnconfirmedBody')}
+      </Callout>
+      {result.matches.length > 0 && <SameNameList result={result} />}
     </>
   )
 }
@@ -173,6 +194,7 @@ function Body({ state, config }: Pick<CheckFileModalProps, 'state' | 'config'>):
       {result.verdict === FILE_CHECK_VERDICT.IDENTICAL && <Identical name={name} result={result} />}
       {result.verdict === FILE_CHECK_VERDICT.DIFFERENT && <Different name={name} result={result} />}
       {result.verdict === FILE_CHECK_VERDICT.NOT_FOUND && <NotFound config={config} />}
+      {result.verdict === FILE_CHECK_VERDICT.UNCONFIRMED && <Unconfirmed result={result} />}
       <Fingerprint key={result.sha256} sha256={result.sha256} />
     </>
   )

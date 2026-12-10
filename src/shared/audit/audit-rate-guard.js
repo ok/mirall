@@ -27,5 +27,8 @@ export function createRateGuard({ windowMs, max, now = Date.now, onSuppressed })
     buckets.clear()
   }
 
-  return { admit, reset: () => buckets.clear(), flush }
+  // How many of a kind were refused in its open window and are not reported yet.
+  const pending = (kind) => buckets.get(kind)?.suppressed ?? 0
+
+  return { admit, pending, reset: () => buckets.clear(), flush }
 }

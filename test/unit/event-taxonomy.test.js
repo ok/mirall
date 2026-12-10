@@ -75,6 +75,7 @@ const TAXONOMY = {
   'event:owned-folder-preview-progress': 'signal',
   'event:foreign-folder-preview-progress': 'signal',
   'event:file-check-progress': 'signal',
+  'event:download-batch-progress': 'signal',
   'event:state': 'snapshot',
 }
 

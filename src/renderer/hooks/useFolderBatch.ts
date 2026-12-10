@@ -11,8 +11,7 @@ import { useQuery } from '../store/useQuery.js'
 import { useToast } from '../components/toast/ToastProvider.js'
 import { useRunAction } from './useRunAction.js'
 import { useSelectionKeys } from './useSelectionKeys.js'
-import { useTransferControls } from './useTransferControls.js'
-import { batchIsRecent, batchScope, clearDownloadBatch, startDownloadBatch, useDownloadBatch, type DownloadBatch } from './useDownloadBatch.js'
+import { batchIsRecent, batchScope, clearDownloadBatch, hasDownloadBatch, settleDownloadBatch, startDownloadBatch, useDownloadBatch, type DownloadBatch } from './useDownloadBatch.js'
 import { TOP_BOX, dirId, type Gesture } from '../model/batch-selection.js'
 import { RULE_AT_REST, keepShown, nextRuleSelection, selectAllShown, type RuleContext, type RuleSelection, type RowRef } from '../model/folder-selection.js'
 import { indexOfRow, parentOf } from '../model/folder-rows.js'
@@ -22,6 +21,7 @@ import { rowBytesOnDevice } from '../model/row-view.js'
 import { batchToastText } from '../model/batch-toast.js'
 import { folderBoxState, needleOf, ruleCovers, ruleIsEmpty, type SelectionRule } from '../../shared/contract/selection-rule.js'
 import { compareListingOrder } from '../../shared/contract/listing-order.js'
+import { LOOSE_SHARE_ID } from '../../shared/contract/entry-ref.js'
 import { downloadToToastId, type DownloadTo } from './useDownloadTo.js'
 import type { FolderListing } from './useFolderListing.js'
 import type { TreeSelection } from '../components/folder/FolderTree.js'
@@ -59,6 +59,8 @@ export interface FolderBatch {
   end: () => void
   progress: BatchProgress | null
   cancelAll: () => void
+  /** The downloads last under way here were cancelled, not finished. */
+  cancelled: boolean
 }
 
 /** A batch none of whose files is under way any more is retired once its start window has passed. */
@@ -68,13 +70,63 @@ export function useRetireBatch(scopeKey: string, batch: DownloadBatch | null, pr
   }, [scopeKey, batch, progress])
 }
 
-/** Cancel All stops every download the strip counts, and forgets the batch. */
-export function useCancelAll(scopeKey: string, progress: BatchProgress | null): () => void {
-  const { cancelMany } = useTransferControls()
-  return useCallback(() => {
-    if (progress) cancelMany(progress.transferIds)
+/**
+ * Cancel All stops every download of the listing, a folder share's or (no `shareId`) the space's
+ * loose files, and forgets the batch. The worker is asked for the listing, not for the rows on
+ * screen: a batch still starting its files has more of them than the rows show. `cancelled`
+ * holds from the press until downloads are under way here again.
+ */
+export function useCancelAll(scopeKey: string, target: { spaceId: string, shareId: string | null }, live: boolean): { cancelAll: () => void, cancelled: boolean } {
+  const { spaceId, shareId } = target
+  const run = useRunAction()
+  const [cancelled, setCancelled] = useState(false)
+  const [seen, setSeen] = useState({ scopeKey, live })
+  if (seen.scopeKey !== scopeKey || seen.live !== live) {
+    setSeen({ scopeKey, live })
+    if (seen.scopeKey !== scopeKey || live) setCancelled(false)
+  }
+  const cancelAll = useCallback(() => {
+    setCancelled(true)
     clearDownloadBatch(scopeKey)
-  }, [progress, cancelMany, scopeKey])
+    run(() => request('files:cancel-downloads', { spaceId, shareId: shareId ?? LOOSE_SHARE_ID }), 'transferFailed')
+  }, [run, scopeKey, spaceId, shareId])
+  return { cancelAll, cancelled }
+}
+
+/**
+ * The strip over a browse folder's downloads, from the worker's reading of them: the rows under
+ * way and the files a batch has not started yet. Only a browse folder downloads by hand: a
+ * mirror's own sync is not the user's to cancel here.
+ */
+function useShareStrip(target: { spaceId: string, ownerKey: string, shareId: string }, offered: boolean, getDecoration: (relPath: string) => Decoration | null) {
+  const { spaceId, shareId } = target
+  const scopeKey = batchScope(spaceId, shareId)
+  const { data: underWay } = useQuery(
+    'share:list-under-way',
+    target,
+    useMemo(() => [{ kind: 'share-files' as const, spaceId, shareId }], [spaceId, shareId]),
+    { coalesceMs: 750, enabled: offered },
+  )
+  const rows = underWay?.entries ?? NO_ROWS
+  const notStarted = underWay?.notStarted ?? null
+  const batch = useDownloadBatch(scopeKey)
+  // Once the worker has counted the unstarted files of the batch's latest request, its rows and
+  // that count are one reading and say which files finished; the start window is for a request
+  // it has not counted, or never does.
+  const counted = useRef(0)
+  if (batch === null) counted.current = 0
+  else if ((notStarted?.files ?? 0) > 0) counted.current = batch.requests
+  const recent = batch !== null && batchIsRecent(batch) && counted.current !== batch.requests
+  const progress = useMemo(() => (offered ? deriveShareProgress({
+    rows,
+    bytesOf: (row) => rowBytesOnDevice(row, getDecoration(row.relPath)),
+    batch,
+    recent,
+    notStarted,
+  }) : null), [offered, rows, getDecoration, batch, recent, notStarted])
+  useRetireBatch(scopeKey, batch, progress)
+  const { cancelAll, cancelled } = useCancelAll(scopeKey, { spaceId, shareId }, progress !== null)
+  return { progress, cancelAll, cancelled }
 }
 
 const selectableRow = (file: ShareFileRow) => isBatchSelectable(batchVerbsFor(file, BROWSE_CTX))
@@ -166,41 +218,31 @@ export function useFolderBatch({ spaceId, share, offered, listing, getDecoration
   } : null), [offered, state, needle, select, onBox])
   useSelectionKeys({ enabled: offered && shownTotal > 0, selecting: state.mode, onSelectAll: selectAllNow, onEnd: end })
 
-  const { data: underWay } = useQuery(
-    'share:list-under-way',
-    { spaceId, ownerKey, shareId },
-    useMemo(() => [{ kind: 'share-files' as const, spaceId, shareId }], [spaceId, shareId]),
-    { coalesceMs: 750, enabled: offered },
-  )
-  const rows = underWay?.entries ?? NO_ROWS
   const summary = useSelectionSummary({ spaceId, ownerKey, shareId }, state.rule, shownFilter, offered && state.mode)
 
   const { current, movedText } = downloadTo
   const downloadSelected = useCallback((folder?: string) => run(async () => {
     const destDir = folder ?? current?.path
+    // The worker names the batch's files before it starts them (installDownloadBatchBridge), and
+    // the answer says whether any is left under way.
     const res = await request('share:read-selection', { spaceId, ownerKey, shareId, rule: JSON.stringify(live.current.rule), destDir })
+      .catch((err: unknown) => { settleDownloadBatch(scopeKey, []); throw err })
+    const kept = !('mirrored' in res) && res.started > 0 && res.cancelled !== true
+    const settled = settleDownloadBatch(scopeKey, kept ? null : [])
     if ('mirrored' in res) return
     const relPaths = res.relPaths ?? []
-    if (res.started > 0) {
-      startDownloadBatch(scopeKey, relPaths, res.bytes ?? 0)
+    if (kept) {
+      if (!settled && !hasDownloadBatch(scopeKey)) startDownloadBatch(scopeKey, relPaths, res.bytes ?? 0)
       markSeeded(relPaths)
     }
+    if (res.cancelled) return
     const text = batchToastText({ results: [res], moved: destDir ? movedText(destDir) : null, t })
     if (text) toast.info(text, { id: downloadToToastId(spaceId) })
     end()
   }, 'transferFailed'), [run, current, movedText, spaceId, ownerKey, shareId, scopeKey, markSeeded, t, toast, end])
 
-  const batch = useDownloadBatch(scopeKey)
-  const recent = batch !== null && batchIsRecent(batch)
-  // Only a browse folder downloads by hand: a mirror's own sync is not the user's to cancel here.
-  const progress = useMemo(() => (offered ? deriveShareProgress({
-    rows,
-    bytesOf: (row) => rowBytesOnDevice(row, getDecoration(row.relPath)),
-    batch,
-    recent,
-  }) : null), [offered, rows, getDecoration, batch, recent])
-  useRetireBatch(scopeKey, batch, progress)
-  const cancelAll = useCancelAll(scopeKey, progress)
+  const target = useMemo(() => ({ spaceId, ownerKey, shareId }), [spaceId, ownerKey, shareId])
+  const { progress, cancelAll, cancelled } = useShareStrip(target, offered, getDecoration)
 
   // No top box over nothing: a listing with no file has no column to open.
   const selectAll = offered && shownTotal > 0 ? {
@@ -221,5 +263,6 @@ export function useFolderBatch({ spaceId, share, offered, listing, getDecoration
     end,
     progress,
     cancelAll,
+    cancelled,
   }
 }

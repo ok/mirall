@@ -15,6 +15,7 @@ interface FolderStripBandProps {
   /** The downloads under way in this folder: their strip goes after the derived strips. */
   batch: BatchProgress | null
   onCancelBatch: () => void
+  batchCancelled: boolean
 }
 
 /**
@@ -23,7 +24,7 @@ interface FolderStripBandProps {
  * The band sits outside the scroll pane so folder state can never scroll away from the folder it
  * describes, and it is a band rather than a reserved slot: no strip, no height.
  */
-export default function FolderStripBand({ strips, overLimit, ownerName, onAction, workAnnouncement, batch, onCancelBatch }: FolderStripBandProps) {
+export default function FolderStripBand({ strips, overLimit, ownerName, onAction, workAnnouncement, batch, onCancelBatch, batchCancelled }: FolderStripBandProps) {
   const visible = strips.length > 0 || batch !== null
   return (
     <>
@@ -50,7 +51,7 @@ export default function FolderStripBand({ strips, overLimit, ownerName, onAction
       <div role="status" aria-live="polite" className="sr-only">
         {workAnnouncement}
       </div>
-      <BatchAnnouncement live={batch !== null} />
+      <BatchAnnouncement live={batch !== null} cancelled={batchCancelled} />
     </>
   )
 }

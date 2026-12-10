@@ -1,12 +1,12 @@
 // How much of a mirrored folder is on this device, for its row on the transfers page: the count the
 // folder screen reads, asked for without rows. A mirror pokes its share on every file it starts and
-// lands, so the read is held to one every few seconds; the row shows a share of the folder, which
+// lands, so the read is held to one every two seconds; the row shows a share of the folder, which
 // does not need to move faster.
 import { useMemo } from 'react'
 import { useQuery } from '../store/useQuery.js'
 import { mirrorSyncOf, type MirrorSyncSummary } from '../model/mirror-sync.js'
 
-const COALESCE_MS = 3000
+const COALESCE_MS = 2000
 
 export function useMirrorNumbers(spaceId: string, ownerKey: string, shareId: string): MirrorSyncSummary | null {
   const scopes = useMemo(() => [{ kind: 'share-files' as const, spaceId, shareId }], [spaceId, shareId])

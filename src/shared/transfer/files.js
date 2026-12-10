@@ -21,7 +21,7 @@ import path from 'bare-path'
 import { getDownloadDir, getNewSpaceDownloadDir, isInsideDownloadDir } from '../core/paths.js'
 
 import { claimVerdict } from './download-claim.js'
-import { fingerprintMatches } from './verified-copy.js'
+import { fingerprintMatches, isMirrorRecord } from './verified-copy.js'
 import { prefixRange } from '../core/bee-keys.js'
 
 // Reveal keeps its address here: the IPC layer reaches a file's on-disk location through this
@@ -99,11 +99,12 @@ export async function getVerifiedHash(spaceId, key, { expectLocal = null } = {})
 
 // Bulk form of getVerifiedHash for one share: relPath -> verified hash, in a single
 // range scan. The space-storage summary joins this map against the owner's catalog
-// to sum a mirror's on-device bytes without stat'ing each file. The map is transient
-// and worker-only (never serialized over IPC); for a fully-mirrored huge share it
+// to sum a mirror's on-device bytes without stat'ing each file, and asks for the mirror's own
+// records (`mirrorOnly`): a download of the same share writes under the same keys. The map is
+// transient and worker-only (never serialized over IPC); for a fully-mirrored huge share it
 // holds O(files) short strings — bounded, unlike retaining full row arrays.
-export async function listVerifiedForShare(spaceId, shareId, { keep = null } = {}) {
-  return await scanVerified(spaceId, shareId, keep, (rec) => rec.hash)
+export async function listVerifiedForShare(spaceId, shareId, { keep = null, mirrorOnly = false } = {}) {
+  return await scanVerified(spaceId, shareId, keep, (rec) => rec.hash, null, mirrorOnly ? isMirrorRecord : null)
 }
 
 // The same scan keeping the whole record, for a listing that must judge whether each local copy is
@@ -118,13 +119,13 @@ function recordRange(prefix, span) {
   return span ? { gte: prefix + span.first, lte: prefix + span.last } : prefixRange(prefix)
 }
 
-async function scanVerified(spaceId, shareId, keep, project, span = null) {
+async function scanVerified(spaceId, shareId, keep, project, span = null, accept = null) {
   const prefix = verifiedPrefix(spaceId, shareId)
   const map = new Map()
   for await (const node of downloadsBee.createReadStream(recordRange(prefix, span))) {
     const relPath = node.key.slice(prefix.length)
     if (keep && !keep.has(relPath)) continue
-    if (node.value?.hash) map.set(relPath, project(node.value))
+    if (node.value?.hash && (!accept || accept(node.value))) map.set(relPath, project(node.value))
   }
   return map
 }
@@ -153,11 +154,16 @@ export async function listDownloadClaimsForShare(spaceId, shareName, { keep = nu
 // exactly this version.
 export const downloadRecordsVersion = () => downloadsBee.version
 
-// The records that say whether this device holds a share's files: what a mirror verified, or what
-// a browser downloaded. Each is read down to a mark: the content hash it names, '' for a download
-// that names none, undefined where there is no record.
+// The records that say whether this device holds a share's files: what a mirror verified in its own
+// folder, or what a browser downloaded. Each is read down to a mark: the content hash it names, ''
+// for a download that names none, undefined where there is no record. A download writes a verified
+// record under the mirror's key too, and that one is no mark of the mirror's (isMirrorRecord).
 const holdPrefix = (spaceId, share, mirrored) => (mirrored ? verifiedPrefix(spaceId, share.id) : spaceId + ':/' + share.name + '/')
-const holdMark = (value, mirrored) => (!value ? undefined : mirrored ? value.hash || undefined : value.hash || '')
+function holdMark(value, mirrored) {
+  if (!value) return undefined
+  if (!mirrored) return value.hash || ''
+  return isMirrorRecord(value) ? value.hash || undefined : undefined
+}
 
 // Every such mark of a share by path, with the version of the history they were read at.
 /** @returns {Promise<{ version: number, marks: Map<string, string> }>} */

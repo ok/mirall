@@ -1851,7 +1851,14 @@ The rules for adding to the contract:
   `maxItems` and `itemMax` the way a string is by `max`; a batch that names its files takes at most
   `BATCH_MAX_ITEMS`, which is bounded by the frame it travels in and is not the folder ceiling. A
   download by selection rule (`share:read-selection`) names nothing and takes up to a whole folder
-  (`SHARE_FILE_CEILING`). The renderer's own give-up
+  (`SHARE_FILE_CEILING`). A batch starts its files one after the other, so its request is answered
+  only once the last one has started. Until then the batch is known two ways: the worker names a
+  selection's files to the caller alone before the first start (`event:download-batch-progress`),
+  and `share:list-under-way` counts the files not handed to the engine yet (`notStarted`) beside
+  the rows. `files:cancel-downloads` cancels one listing's downloads in the worker, a folder
+  share's or (under `LOOSE_SHARE_ID`) a space's loose files: it stops the batches still starting
+  files as well as the downloads the engine holds, which the caller's rows cannot name. A batch
+  stopped that way answers `cancelled: true`. The renderer's own give-up
   timeout (`src/renderer/ipc/ipc.ts`) is a separate bound. A caller that gives up sends `cancel`,
   which is a control frame so it is not queued behind the request it cancels.
 - `test/unit/event-taxonomy.test.js` checks that the emit sites, the renderer subscriptions and
@@ -1948,8 +1955,11 @@ could disagree with the store.
 - **`query-store.js`** (the worker contract, via
   `useQuery(type, params, scopes, { enabled, coalesceMs, passive })`). It has one entry per
   `[type, sorted params]` and owns fetching, dedup, caching and scope invalidation. An invalidation
-  bumps `seq`, aborts the read in flight (`cancel`), keeps the cached value, and refetches only
-  subscribed entries. The store does **not** interpret responses. The never-blank merge and the
+  keeps the cached value and refetches only subscribed entries. For an entry nobody watches it
+  bumps `seq` and aborts the read in flight (`cancel`). A watched entry's read in flight is let
+  land and is then read again, so an entry never has two reads out: hints come faster than a read
+  answers while a folder downloads (one per file), and a read given up at each hint would show
+  nothing until they stop, and leave the worker a read to finish for every hint. The store does **not** interpret responses. The never-blank merge and the
   terminal-vs-transient error policy are per-view decisions and stay in the hooks. `enabled: false`
   means the ids are not ready: the hook neither fetches nor subscribes. `passive: true` subscribes
   without fetching, for an entry another always-mounted reader keeps fresh — `downloads:roots-status`

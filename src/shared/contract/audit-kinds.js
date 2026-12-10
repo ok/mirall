@@ -167,10 +167,13 @@ export const TARGET_KINDS = Object.freeze(Object.values(TARGET_KIND))
 
 // What "Check a File" concludes about a local file. IDENTICAL: a transfer row carries its content
 // hash. DIFFERENT: none does, but a transfer row names a file of the same name. NOT_FOUND: neither.
+// UNCONFIRMED: none does, and the log left some transfer rows out (audit.suppressed counts them
+// instead), so the file may be one of those and neither of the two answers above can be given.
 export const FILE_CHECK_VERDICT = Object.freeze({
   IDENTICAL: 'identical',
   DIFFERENT: 'different',
   NOT_FOUND: 'not-found',
+  UNCONFIRMED: 'unconfirmed',
 })
 export const FILE_CHECK_VERDICTS = Object.freeze(Object.values(FILE_CHECK_VERDICT))
 /** @typedef {(typeof FILE_CHECK_VERDICTS)[number]} FileCheckVerdict */

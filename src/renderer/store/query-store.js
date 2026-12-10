@@ -23,6 +23,7 @@ import { CODES } from '../../shared/contract/errors.js'
  * @property {number} coalesceMs
  * @property {ReturnType<typeof setTimeout> | null} timer
  * @property {boolean} pendingHint
+ * @property {boolean} outdated
  * @property {Snapshot<unknown>} snapshot
  */
 
@@ -89,6 +90,9 @@ function entryFor(key, scopes) {
       coalesceMs: 0,
       timer: null,
       pendingHint: false,
+      // A hint arrived while a watched entry's read was in flight: its answer may predate the
+      // change, so it is shown and then read again.
+      outdated: false,
       snapshot: { data: undefined, error: null, loading: true },
     }
     entries.set(key, entry)
@@ -129,8 +133,17 @@ function publish(entry) {
 function abandon(entry) {
   entry.seq += 1
   entry.promise = null
+  entry.outdated = false
   entry.controller?.abort()
   entry.controller = null
+}
+
+// The read a hint found in flight has settled: what changed while it ran is read now.
+/** @param {Entry} entry */
+function readAgainIfOutdated(entry) {
+  if (!entry.outdated) return
+  entry.outdated = false
+  scheduleRefetch(entry)
 }
 
 /**
@@ -165,6 +178,7 @@ export function fetchQuery(type, params = {}, scopes = null, { coalesceMs } = {}
       entry.error = null
       entry.promise = null
       publish(entry)
+      readAgainIfOutdated(entry)
       return data
     },
     /** @param {Error & { code?: string }} err */
@@ -179,6 +193,7 @@ export function fetchQuery(type, params = {}, scopes = null, { coalesceMs } = {}
         entry.error = err
         entry.promise = null
         publish(entry)
+        readAgainIfOutdated(entry)
       }
       throw err
     },
@@ -222,13 +237,19 @@ export function invalidate(hint) {
   const touched = []
   for (const [key, entry] of entries) {
     if (!entry.scopes.some((view) => scopeMatches(hint, view))) continue
-    abandon(entry)
     touched.push(key)
+    const watched = entry.subscribers.size > 0 && entry.type
+    // A watched entry's read in flight is let land and is then read again. Hints can come faster
+    // than a read answers, one for every file of a folder on its way: giving the read up at each
+    // would show nothing new until they stop, and would leave the worker a read to finish for
+    // every hint.
+    if (watched && entry.promise) { entry.outdated = true; continue }
+    abandon(entry)
     publish(entry)
     // An entry nobody is watching is left stale and refetches when a view next mounts. One that IS
     // being watched refetches now, because "invalidate" with no refetch is just a slow way to show
     // stale data forever.
-    if (entry.subscribers.size > 0 && entry.type) scheduleRefetch(entry)
+    if (watched) scheduleRefetch(entry)
   }
   return touched
 }

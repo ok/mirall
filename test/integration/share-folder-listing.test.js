@@ -377,6 +377,7 @@ function spyDeps(spans) {
     holdMarksAt,
     foreignFetchPath: () => null,
     activeShareDownloads: () => [],
+    downloadsNotStarted: () => ({ files: 0, bytes: 0 }),
     pruneDownloadClaims: async () => 0,
   }
 }
@@ -465,6 +466,32 @@ test('REGRESSION (FIX-PAUSED-MIRROR-COUNT): a paused mirror still counts the fil
   t.alike([numbers.total, numbers.onDevice, numbers.onDeviceBytes], [PATHS.length, 2, 20])
 })
 
+// A download and a mirror write a path's verified record under one key; `local` says whose it is.
+test('REGRESSION (FIX-803: a mirror counted files a download had fetched elsewhere): a mirror holds only what it placed in its own folder, and its count follows each file it places', async (t) => {
+  await freshPeer(t)
+  const space = await createSpace('Aurora')
+  const B = await makePeer(t)
+  for (const relPath of PATHS) await B.bee.put('file/' + SHARE_ID + '/' + relPath, { size: 10, mtime: 1, contentHash: 'h'.repeat(64) })
+  replicate(getStore(), B.store, t)
+  t.ok(await waitFor(async () => (await collectPeerShare(B.key, SHARE_ID)).total === PATHS.length), 'the peer catalog replicated')
+  const share = { id: SHARE_ID, name: 'Folder', owner: 'b'.repeat(64), catalogKey: B.key }
+  const downloaded = (relPath) => markVerified(space.spaceId, SHARE_ID + '|' + relPath, 'h'.repeat(64), { local: '/Users/me/Downloads/Aurora/Folder/' + relPath })
+  const placed = (relPath) => markVerified(space.spaceId, SHARE_ID + '|' + relPath, 'h'.repeat(64), { local: relPath })
+  for (const relPath of ['Docs/one.pdf', 'Docs/two.pdf', 'media/clip 2.mov', 'zeta']) await downloaded(relPath)
+  await placed('a.txt')
+  const deps = { ...spyDeps([]), getForeignMount: async () => ({ enabled: true, mountPath: '/nowhere', spaceId: space.spaceId, shareId: SHARE_ID }) }
+  const numbers = async () => {
+    const res = await listShareFolder(space.spaceId, share, overlayBackend, { limit: 0 }, deps)
+    return [res.total, res.onDevice, res.onDeviceBytes, ...res.folders.map((f) => f.path + ' ' + f.onDevice)]
+  }
+  t.alike(await numbers(), [PATHS.length, 1, 10, 'Docs 0', 'media 0'], 'the downloaded copies are not in the mirror folder')
+  // The second read follows the records from the kept summary instead of reading the share whole.
+  await numbers()
+  await placed('Docs/one.pdf')
+  await placed('zeta')
+  t.alike(await numbers(), [PATHS.length, 3, 30, 'Docs 1', 'media 0'], 'a file placed from content already downloaded is counted when it lands')
+})
+
 async function peerShare(t, entryOf = () => ({ size: 10, mtime: 1, contentHash: 'h'.repeat(64) })) {
   await freshPeer(t)
   const space = await createSpace('Aurora')
@@ -511,6 +538,10 @@ test('the rows under way are read by path, from the engine\'s slots and the down
   }
   const res = await listShareUnderWay(spaceId, share, overlayBackend, {}, deps)
   t.alike(res.entries.map((e) => e.relPath).sort(), ['Docs/one.pdf', 'media/clip 2.mov'], 'another share\'s download and a file that left the catalog are not rows')
-  t.alike(await listShareUnderWay(spaceId, share, overlayBackend, {}, spyDeps([])), { entries: [] }, 'nothing under way reads nothing')
-  t.alike(await listShareUnderWay(spaceId, { ...share, owner: getLocalPublicKeyHex() }, overlayBackend, {}, deps), { entries: [] }, 'an own folder downloads nothing')
+  t.alike(res.notStarted, { files: 0, bytes: 0 }, 'with no batch still starting its files')
+  const handing = await listShareUnderWay(spaceId, share, overlayBackend, {}, { ...deps, downloadsNotStarted: () => ({ files: 7, bytes: 70 }) })
+  t.alike([handing.entries.length, handing.notStarted], [2, { files: 7, bytes: 70 }], 'the files a batch has not started yet are counted beside the rows')
+  const none = { entries: [], notStarted: { files: 0, bytes: 0 } }
+  t.alike(await listShareUnderWay(spaceId, share, overlayBackend, {}, spyDeps([])), none, 'nothing under way reads nothing')
+  t.alike(await listShareUnderWay(spaceId, { ...share, owner: getLocalPublicKeyHex() }, overlayBackend, {}, deps), none, 'an own folder downloads nothing')
 })

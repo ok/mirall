@@ -17,11 +17,11 @@ import { isPeerCatalogWatched } from '../../src/shared/shares/peer-catalog.js'
 import { generateShareId, publishShare, tombstoneShare } from '../../src/shared/shares/shares.js'
 import { advertise, ownCatalogKeyHex, tombstone } from '../../src/shared/shares/own-catalog.js'
 import { CODES } from '../../src/shared/contract/errors.js'
-import { initPendingTransfers, recordPending, recordPendingError, getPendingFor, _pendingBeeForTests } from '../../src/shared/transfer/pending-transfers.js'
+import { initPendingTransfers, recordPending, recordPendingError, getPendingFor, listPendingForSpace, _pendingBeeForTests } from '../../src/shared/transfer/pending-transfers.js'
 import { memberWaits } from '../../src/shared/network/share-wait.js'
 import { createOverlayDownloadEngine } from '../../src/shared/transfer/overlay/overlay-download.js'
 import {
-  cancelShareDownload, downloadChannel, listPeerWithMeta, requestShareDownload, requestShareDownloads, setDownloadEngine, watchedCatalogVersion,
+  cancelListingDownloads, cancelShareDownload, downloadChannel, downloadsNotStarted, listPeerWithMeta, requestShareDownload, requestShareDownloads, setDownloadEngine, watchedCatalogVersion,
 } from '../../src/shared/transfer/overlay/share-downloads.js'
 import { downloadJob, looseShareFor } from '../../src/shared/transfer/overlay/download-job.js'
 import { LOOSE_SHARE_ID, looseTransferIdFor, transferIdFor } from '../../src/shared/transfer/transfer-id.js'
@@ -563,4 +563,61 @@ test('a tombstoned share record resolves the row but arms no watch', async (t) =
 
   await downloadChannel.resolvePendingRow(ctx.spaceId, row)
   t.absent(isPeerCatalogWatched(share.catalogKeyEnc, 'download:' + share.id), 'a deleted share is not watched for changes')
+})
+
+// A batch of eight files of one listing, on the real engine with the owner away: each start writes
+// its row and parks. `onStart(n)` runs as the n-th file has started.
+async function batchOfEight(t, kind, onStart) {
+  const ctx = await setup(t)
+  const share = (await ownAsPeer(ctx))[kind]
+  setSpaceDownloadRoot(ctx.spaceId, ctx.tmpDir('dl-space'))
+  const engine = createOverlayDownloadEngine({ ...downloadChannel, isOwnerOnline: () => false })
+  setDownloadEngine(engine)
+  t.teardown(() => setDownloadEngine(null))
+  const relPaths = Array.from({ length: 8 }, (_, i) => 'f' + i + '.bin')
+  for (const [i, relPath] of relPaths.entries()) await advertise(ctx.spaceId, share.id, relPath, { size: 4, mtime: 1, contentHash: String(i).repeat(64) })
+  const realStart = engine.start
+  let starts = 0
+  engine.start = async (job) => {
+    const res = await realStart(job)
+    starts += 1
+    await onStart(starts, ctx.spaceId, share)
+    return res
+  }
+  const res = await requestShareDownloads(ctx.spaceId, share, relPaths)
+  const rows = async () => (await listPendingForSpace(ctx.spaceId)).filter((row) => row.shareId === share.id)
+  return { ctx, share, res, rows, starts: () => starts, slots: () => [...engine.activeSlots()].length }
+}
+
+for (const kind of ['folder', 'loose']) {
+  test(`REGRESSION (FIX-800: Cancel All stopped only the files already started): cancelling a ${kind} listing stops the batch still starting its files`, async (t) => {
+    let counted = null
+    let cancelling = null
+    const s = await batchOfEight(t, kind, (n, spaceId, share) => {
+      if (n !== 3) return
+      counted = downloadsNotStarted(spaceId, share.id)
+      cancelling = cancelListingDownloads(spaceId, share.id)
+    })
+    await cancelling
+    t.alike(counted, { files: 6, bytes: 24 }, 'while it runs, the files not yet handed to the engine are counted')
+    t.is(s.starts(), 3, 'no file is started after the cancel')
+    t.is(s.res.cancelled, true, 'the batch says it was cancelled')
+    t.is((await s.rows()).length, 0, 'and the files it had started are not left to download')
+    t.is(s.slots(), 0)
+    t.alike(downloadsNotStarted(s.ctx.spaceId, s.share.id), { files: 0, bytes: 0 }, 'nothing is left to hand over')
+  })
+}
+
+test('cancelling a listing leaves a failed row, another listing and a later batch alone', async (t) => {
+  const s = await batchOfEight(t, 'folder', () => {})
+  t.alike([s.res.waitingOnOwner, s.res.cancelled, (await s.rows()).length], [8, undefined, 8], 'a batch nobody cancelled keeps every file')
+  await recordPendingError(s.ctx.spaceId, '/Vault/f0.bin', CODES.TRANSFER_DISK_FULL)
+  await recordPending(s.ctx.spaceId, '/other.bin', { inPlace: true, shareId: LOOSE_SHARE_ID, relPath: 'other.bin', ownerKey: OWNER, total: 4 })
+
+  await cancelListingDownloads(s.ctx.spaceId, s.share.id)
+  const left = (await listPendingForSpace(s.ctx.spaceId)).map((row) => row.filePath).sort()
+  t.alike(left, ['/Vault/f0.bin', '/other.bin'], 'the failed file keeps its row, and a loose download is not this folder\'s')
+
+  const again = await requestShareDownloads(s.ctx.spaceId, s.share, ['f1.bin', 'f2.bin'])
+  t.alike([again.waitingOnOwner, again.cancelled, (await s.rows()).length], [2, undefined, 3], 'a batch asked for after the cancel runs')
 })

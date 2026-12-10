@@ -116,6 +116,13 @@ export function registerFiles(ipc, { log, chooseFolder }) {
     if ('waitingOnOwner' in res && res.waitingOnOwner > 0) rescueStalledTransfers().catch((err) => log.debug('stalled-transfer rescue failed:', errorMessage(err)))
     return await chooseFolder.commitDownload(msg.spaceId, destDir, res)
   })
+  // Cancel All for one listing, stopped where the batch is handed to the engine: the caller can
+  // name only the downloads it has rows for, and a large batch is still starting the rest.
+  ipc.handle('files:cancel-downloads', async (msg) => {
+    await overlayBackend.cancelDownloads(msg.spaceId, msg.shareId)
+    ipc.emit('event:share-files-updated', { spaceId: msg.spaceId, shareId: msg.shareId, cause: 'transfer' })
+    return { ok: true }
+  })
   ipc.handle('files:cancel-download', async (msg) => {
     const id = msg.transferId
     // One verb for "stop it and drop the partial", from a downloading row's Cancel and a paused or

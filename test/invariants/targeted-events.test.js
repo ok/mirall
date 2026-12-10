@@ -35,6 +35,7 @@ function walk(dir, out = []) {
 test('every targeted event is emitted with a target', (t) => {
   const targeted = new Set(targetedNames())
   t.alike([...targeted].sort(), [
+    'event:download-batch-progress',
     'event:file-check-progress',
     'event:foreign-folder-preview-progress',
     'event:owned-folder-preview-progress',

@@ -83,6 +83,15 @@ export const CASES = [
       ],`,
   },
   { name: "pokescope", title: "Mirall listing poke-scope harness" },
+  {
+    name: "previewclose",
+    title: "Mirall folder-wizard preview close harness",
+    // A folder that validates and scans to a one-file summary, so the wizard reaches its preview.
+    cfg: `      replies: {
+        'owned-folder:validate': { ok: true },
+        'owned-folder:preview': { flow: 'add-owned-folder', toUpload: 1, toDownload: 0, conflicts: 0, existingAtDestination: 0, totalBytes: 64, perFile: [], totalFiles: 1, fileLimit: 50000, overFileLimit: false, complete: true },
+      },`,
+  },
   { name: "progress", title: "Mirall progress-lane ARIA harness" },
   { name: "segments", title: "Mirall segmented-control harness" },
   { name: "sharecard", title: "Mirall ShareCard hit-area layout harness" },

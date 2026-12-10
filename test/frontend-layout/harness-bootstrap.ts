@@ -8,9 +8,11 @@ import { request } from '../../src/renderer/ipc/ipc.js'
 import { configureQueryStore } from '../../src/renderer/store/query-store.js'
 import { configureMainStore, installMainPushBridge } from '../../src/renderer/store/main-store.js'
 import { installPushBridges, installReconcileBridge } from '../../src/renderer/store/reconcile.js'
+import { installDownloadBatchBridge } from '../../src/renderer/hooks/useDownloadBatch.js'
 
 configureQueryStore({ request: (type, params, opts) => request(type, params, undefined, opts) })
 configureMainStore(window.bridge)
 installMainPushBridge()
 installReconcileBridge()
 installPushBridges()
+installDownloadBatchBridge()

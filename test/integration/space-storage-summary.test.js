@@ -112,9 +112,10 @@ test('a mirrored share counts only hash-verified files on-device; a stale hash d
   })
   // a.bin materialized + verified against the current hash; b.bin's record is
   // stale (the owner re-published under a new hash) → must NOT count; c.bin
-  // never landed.
+  // never landed in the mirror: its record is a download's, of a copy in another folder.
   await markVerified(ctx.spaceId, shareId + '|a.bin', 'ha')
   await markVerified(ctx.spaceId, shareId + '|b.bin', 'OLD')
+  await markVerified(ctx.spaceId, shareId + '|c.bin', 'hc', { local: '/Users/me/Downloads/c.bin' })
 
   const s = await spaceStorageSummary(ctx.spaceId)
   t.is(s.totalBytes, 60, 'the whole share counts toward the space total')

@@ -19,7 +19,7 @@ import { getSpace, getSpaceContentKey, isLegacySpace, LEGACY_SPACE_MESSAGE } fro
 import { publishShare, tombstoneShare, readOwnShares, isValidShareName, generateShareId } from '../../shared/shares/shares.js'
 import { shareLabel } from '../../shared/shares/share-label.js'
 import { listSharesForSpace } from '../../shared/shares/share-registry.js'
-import { consumerFilePath, listOverlayShareFiles, listShareFolder, listShareUnderWay, readShareCatalog } from '../../shared/shares/share-listing.js'
+import { NOTHING_UNDER_WAY, consumerFilePath, listOverlayShareFiles, listShareFolder, listShareUnderWay, readShareCatalog } from '../../shared/shares/share-listing.js'
 import { listShareChanges } from '../../shared/shares/share-changes.js'
 import { resolveSelection } from '../../shared/shares/share-selection.js'
 import { readRule } from '../../shared/contract/selection-rule.js'
@@ -127,13 +127,15 @@ function registerShareSelection(ipc, chooseFolder) {
     return summary
   })
 
-  ipc.handle('share:read-selection', async (msg) => {
+  ipc.handle('share:read-selection', async (msg, ctx) => {
     const { share, rule } = await selectionOf(msg.spaceId, msg.ownerKey, msg.shareId, msg.rule)
     const destDir = await chooseFolder.validate(msg.destDir)
     const { relPaths, bytes } = await resolveSelection(msg.spaceId, share, backend, { rule })
     if (relPaths.length === 0) return { started: 0, alreadyHere: 0, waitingOnOwner: 0, removed: 0, failed: 0 }
     // A rule names no file, so it is bound by what a folder may hold, not by what a request may list.
     if (relPaths.length > SHARE_FILE_CEILING) throw new AppError(CODES.INVALID_ARGUMENT, 'selection: more files than a folder may hold')
+    // The files start one after the other, so the caller learns what the batch holds now.
+    if (ctx?.client) ipc.emit('event:download-batch-progress', { spaceId: msg.spaceId, shareId: share.id, relPaths, bytes }, { to: ctx.client })
     const res = await backend.requestDownloads(msg.spaceId, share, relPaths, { destDir })
     const done = await chooseFolder.commitDownload(msg.spaceId, destDir, res)
     return 'mirrored' in done ? done : { ...done, relPaths, bytes }
@@ -150,7 +152,7 @@ function registerShareSelection(ipc, chooseFolder) {
 
   ipc.handle('share:list-under-way', async (msg, ctx) => {
     const share = await loadShareDescriptor(msg.spaceId, msg.ownerKey, msg.shareId)
-    if (!isServableShare(share) || isLegacySpace(await getSpace(msg.spaceId))) return { entries: [] }
+    if (!isServableShare(share) || isLegacySpace(await getSpace(msg.spaceId))) return NOTHING_UNDER_WAY
     return await listShareUnderWay(msg.spaceId, share, backend, { signal: ctx?.signal ?? null })
   })
 }
