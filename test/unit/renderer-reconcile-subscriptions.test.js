@@ -20,6 +20,7 @@ test('reconcile-driven hooks subscribe the reconcile channel, not the named poke
   const banned = {
     'useFiles.ts': ['event:files-updated', 'event:share-files-updated'],
     'useFolderListing.ts': ['event:share-files-updated', 'event:files-updated', 'event:share-file-progress'],
+    'useFollowedPages.ts': ['event:share-files-updated', 'event:files-updated', 'event:share-file-progress'],
     'useMembers.ts': ['event:members-updated', 'event:member-left', 'event:member-avatar-updated',
       'event:member-join-request', 'event:join-requests-updated'],
     'useShares.ts': ['event:shares-updated', 'event:foreign-folder-mount-status', 'event:owned-folder-mount-status'],
@@ -41,14 +42,21 @@ test('reconcile-driven hooks subscribe the reconcile channel, not the named poke
   // null and an entry with no scopes can never be matched by an invalidate, so a hook that omitted
   // it would satisfy a presence-only check while silently never re-deriving — the very failure this
   // test exists to catch.
+  // A hook may also reach the channel through another hook it hands its scopes to, which is then
+  // held to this test itself.
+  const through = { 'useFolderListing.ts': 'useFollowedPages.ts' }
   for (const [file, events] of Object.entries(banned)) {
     const src = hookSrc(file)
     // readQuery is the store's own read for a hook that holds many entries at once.
     const usesStore = /useQuery[<(]|readQuery\(/.test(src)
-    if (usesStore) {
+    if (through[file]) {
+      t.ok(src.includes(`from './${through[file].replace(/\.ts$/, '.js')}'`) && /kind: '/.test(src) && through[file] in banned,
+        `${file} hands its scopes to ${through[file]}, which reaches the channel`)
+    } else if (usesStore) {
       // The type argument is gone — useQuery is keyed by the request name now — so the shape to
-      // match is the third positional argument, which is where the scopes go.
-      const scoped = /useQuery\(\s*'[^']+',[^,]*,\s*[A-Za-z_[]/.test(src) || /kind: '/.test(src)
+      // match is the third positional argument, which is where the scopes go. A hook that follows
+      // its view by asking what changed holds the store's hint subscription for its scopes instead.
+      const scoped = /useQuery\(\s*'[^']+',[^,]*,\s*[A-Za-z_[]/.test(src) || /kind: '/.test(src) || /subscribeHint\(scopes,/.test(src)
       t.ok(scoped, `${file} passes scopes to useQuery, so an invalidate can reach it`)
     } else {
       t.ok(subscribes(src, 'event:reconcile'), `${file} consumes event:reconcile`)

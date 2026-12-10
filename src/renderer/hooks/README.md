@@ -28,7 +28,10 @@ must not subscribe — two mounts would double-write. A view that only watches s
 always-mounted owner reads it (DownloadFolderToastBridge reads download-roots status) passes
 `passive`: it is notified of every value and never reads, so mounting a screen costs the worker
 nothing. An entry keeps the scopes it was FIRST
-registered with, so shared scope constants live in `../store/scopes.ts`. Decoration events
+registered with, so shared scope constants live in `../store/scopes.ts`. One view does not let the
+store re-read it: an open folder's pages (`useFollowedPages.ts`) carry no scope, and the hook holds
+the store's hint subscription for the share (`subscribeHint`) and asks the worker what changed
+instead, so a change costs the rows it touched and not a read of every page in view. Decoration events
 (progress frames, index progress) carry no scope and are subscribed by name, for per-consumer
 local state only.
 

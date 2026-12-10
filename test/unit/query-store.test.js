@@ -1,7 +1,7 @@
 import test from 'brittle'
 import {
   configureQueryStore, fetchQuery, invalidate, keyOf, peek, subscribeKey, resetQueryStore,
-  setQueryData, refetchQuery, invalidateKey, pruneByParam, resyncQueries,
+  setQueryData, refetchQuery, invalidateKey, pruneByParam, resyncQueries, subscribeHint,
 } from '../../src/renderer/store/query-store.js'
 
 // A transport that records every call and lets a test settle each one by hand, so concurrency is
@@ -604,4 +604,29 @@ test('REGRESSION (FIX-QS-DROP: dropping an unwatched entry resolves its read qui
   const resynced = fetchQuery('space:members', { spaceId: 's1' }, null)
   resyncQueries()
   await t.execution(resynced, 'the resync drops by the same rule')
+})
+
+// A reader that follows its view by asking what changed holds no entry for the store to re-read:
+// it is told of the hints for its scopes, and of a new worker generation.
+test('a hint watcher hears the hints for its scopes and a resync, and nothing after it leaves', (t) => {
+  setup(t)
+  const heard = []
+  const off = subscribeHint([{ kind: 'share-files', spaceId: 's1', shareId: 'a' }], (event) => heard.push(event))
+
+  invalidate({ kind: 'share-files', spaceId: 's1', shareId: 'a' })
+  invalidate({ kind: 'share-files', spaceId: 's1', shareId: 'b' })
+  invalidate({ kind: 'share-files', spaceId: 's2', shareId: 'a' })
+  invalidate({ kind: 'members', spaceId: 's1' })
+  t.alike(heard, [{ resync: false }], 'its own share only')
+
+  invalidate({ kind: 'share-files', spaceId: 's1' })
+  t.is(heard.length, 2, 'and the space-wide hint, which may have changed any listing')
+
+  resyncQueries()
+  t.alike(heard[2], { resync: true }, 'a new worker generation is said as such')
+
+  off()
+  invalidate({ kind: 'share-files', spaceId: 's1', shareId: 'a' })
+  resyncQueries()
+  t.is(heard.length, 3)
 })
