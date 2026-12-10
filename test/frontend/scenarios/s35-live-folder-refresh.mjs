@@ -7,7 +7,8 @@ import { workDir } from '../paths.mjs'
 
 // P1 / G10 — the peer is ALREADY viewing the folder when the owner changes it.
 // The open FolderScreen must refresh on its own (event-driven, `share-files-updated`)
-// — a new file appears and a removed file disappears without re-navigating.
+// — a new file appears, a changed file shows its new size and a removed file disappears, all
+// without re-navigating.
 export default async function s35({ runDir, bootstrap }) {
   mkdirSync(runDir, { recursive: true })
   const r = makeReport()
@@ -18,6 +19,8 @@ export default async function s35({ runDir, bootstrap }) {
   const mirrorDir = workDir('mirror-')
   mkdirSync(ownDir, { recursive: true })
   writeFileSync(path.join(ownDir, 'start.txt'), 'present at open')
+  // Keeps the share's total apart from any one row's size, so a size on screen names a row.
+  writeFileSync(path.join(ownDir, 'ballast.bin'), Buffer.alloc(500000, 1))
 
   try {
     await r.ok('A shares "Live", B mirrors and opens the folder', async () => {
@@ -35,6 +38,11 @@ export default async function s35({ runDir, bootstrap }) {
       writeFileSync(path.join(ownDir, 'arrived.txt'), 'added while open')
       await B.waitText('arrived.txt', 30000)               // no re-navigation
       await B.shot('s35-B-live-added', runDir)
+    })
+    await r.ok('a file the owner changes shows its new size in the already-open folder view', async () => {
+      writeFileSync(path.join(ownDir, 'arrived.txt'), Buffer.alloc(7300, 2))
+      await B.waitText('7.3 KB', 30000)                    // the row itself: the total is far above it
+      await B.shot('s35-B-live-changed', runDir)
     })
     await r.ok('a file the owner removes disappears from the already-open folder view', async () => {
       rmSync(path.join(ownDir, 'start.txt'))

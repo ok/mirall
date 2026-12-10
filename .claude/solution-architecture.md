@@ -2143,8 +2143,19 @@ not await async listeners.
     cannot hold a folder whose rows were never loaded. Both sides read a run in the one listing
     order (`contract/listing-order.js`).
   - **The window keeps a page's last complete answer** when a later read comes back partial
-    (`renderer/model/folder-pages.js`), and re-reads only the pages in view when the share changes:
-    a page scrolled away is read again when it comes back.
+    (`renderer/model/folder-pages.js`). A page scrolled away is read again when it comes back.
+  - **The window follows an open folder by asking what changed** (`share:changes`,
+    `renderer/model/folder-follow.js`, `hooks/useFollowedPages.ts`). A hint for the share asks from
+    the token held; the changed rows are laid over the pages that hold them and no page is read.
+    Only the pages in view of a folder where a file or subfolder came or went are read again, and
+    after `many`, `unknown` or a failed ask all pages in view. Those re-reads run at once and then
+    at most every 3 s with one last read as the burst settles, so a first index costs the rows in
+    view once per interval at any folder size; the share's numbers are a separate, cheap read on
+    every hint and stay live. Two rules keep a row from going back in time. The token is taken
+    before the first page of a term is read. And every answer that lands is numbered: a page
+    remembers the number current when its read started, and a change covers it only if it landed
+    after that (`test/unit/folder-follow.test.js`). Do not put the `share-files` scope back on the
+    pages: the store would then read every page in view on every change again.
   - **Rows out of view are not in the document,** so each row carries its level, its place among
     its siblings and their number for assistive technology.
 - **Departed members can linger.** Leave convergence rides the leaver's own `member/<S>` record. A

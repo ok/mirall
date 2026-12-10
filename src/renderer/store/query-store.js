@@ -200,8 +200,24 @@ export function readQuery(type, params, scopes, opts) {
   fetchQuery(type, params, scopes, opts).catch(() => {})
 }
 
+// A reader that follows its view by asking what changed, instead of holding an entry the store
+// re-reads, is told of the hints for its scopes here. `resync` says the answers it holds came from
+// a worker that is gone.
+/** @type {Set<{ scopes: ScopePattern[], notify: (event: { resync: boolean }) => void }>} */
+const hintWatchers = new Set()
+
+/** @param {Scopes} scopes @param {(event: { resync: boolean }) => void} notify @returns {() => void} */
+export function subscribeHint(scopes, notify) {
+  const watcher = { scopes: normalizeScopes(scopes), notify }
+  hintWatchers.add(watcher)
+  return () => { hintWatchers.delete(watcher) }
+}
+
 /** @param {ScopePattern} hint */
 export function invalidate(hint) {
+  for (const watcher of [...hintWatchers]) {
+    if (watcher.scopes.some((view) => scopeMatches(hint, view))) watcher.notify({ resync: false })
+  }
   /** @type {string[]} */
   const touched = []
   for (const [key, entry] of entries) {
@@ -259,6 +275,7 @@ export function peek(key) {
 
 /** @internal */
 export function resetQueryStore() {
+  hintWatchers.clear()
   entries.clear()
 }
 
@@ -286,6 +303,14 @@ export function refetchQuery(type, params = {}, scopes = null) {
   const entry = entries.get(key)
   if (entry) abandon(entry)
   return fetchQuery(type, params, scopes ?? entry?.scopes ?? null)
+}
+
+// refetchQuery for a caller whose view renders the entry: the failure stays there, as readQuery's does.
+/** @param {RequestName} type @param {RequestParams} params */
+export function rereadQuery(type, params) {
+  const entry = entries.get(keyOf(type, params))
+  if (entry) abandon(entry)
+  readQuery(type, params, entry?.scopes ?? null)
 }
 
 // Read one param back out of a key. keyOf writes `k=String(v)` joined with `&` and encodes
@@ -366,5 +391,6 @@ export function resyncQueries() {
     // per worker generation — there is nothing to coalesce it with.
     refetch(entry)
   }
+  for (const watcher of [...hintWatchers]) watcher.notify({ resync: true })
   return refetched
 }

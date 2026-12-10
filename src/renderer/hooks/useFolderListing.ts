@@ -2,22 +2,24 @@
 // each open folder is read one page at a time (share:list-folder), the worker filters and counts,
 // and the list is laid out from each folder's file count rather than from its rows.
 //
-// The query store keeps each page as its own entry, so a change in the share re-reads exactly the
-// pages this hook is subscribed to, which are the ones in view; a page scrolled away goes stale and
-// is read again when it comes back. A page that comes back incomplete (the owner went quiet
+// The query store keeps each page as its own entry. A page is read when it comes into view and is
+// not read again for a change in the share: the hook asks what changed since its token
+// (share:changes, model/folder-follow.js), lays the changed rows over the pages that hold them, and
+// reads again only the pages in view of a folder where a file or subfolder came or went. The
+// share's own numbers are the one read every change still costs. A page scrolled away goes stale
+// and is read again when it comes back. A page that comes back incomplete (the owner went quiet
 // mid-read) never replaces a complete one: the never-blank rule, per page.
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { invalidateKey, keyOf, peek, readQuery, subscribeKey } from '../store/query-store.js'
+import { invalidateKey, keyOf, peek, subscribeKey } from '../store/query-store.js'
+import { FOLDER_PAGE_SIZE, LIST_FOLDER as TYPE, useHeldPages, useListingFollow, type PageArgs } from './useFollowedPages.js'
 import { buildSegments, itemAt, pageOffset, pagesInRange, parentOf, type RowItem, type Segment } from '../model/folder-rows.js'
-import { foldPage, isTerminalListingError, type ListingError } from '../model/folder-pages.js'
+import { isTerminalListingError, type ListingError } from '../model/folder-pages.js'
 import { needleOf } from '../../shared/contract/selection-rule.js'
 import { useFolderExpansion } from './useFolderExpansion.js'
 import type { ShareFileRow } from '../types/types.js'
 import type { ShareFolderListing } from '../../shared/contract/responses.js'
 
-const TYPE = 'share:list-folder'
-export const FOLDER_PAGE_SIZE = 100
-const COALESCE_MS = 750
+export { FOLDER_PAGE_SIZE }
 const NO_SEGMENTS: Segment[] = []
 
 /** A row of the list, resolved against what has been read: a file not read yet has no entry. */
@@ -32,22 +34,12 @@ export function useFolderListing(spaceId: string, ownerKey: string, shareId: str
   const ready = Boolean(spaceId && shareId && ownerKey)
   const scopes = useMemo(() => [{ kind: 'share-files' as const, spaceId, shareId }], [spaceId, shareId])
   const argsOf = useCallback(
-    (dir: string, offset: number, term: string, limit = FOLDER_PAGE_SIZE) => ({ spaceId, ownerKey, shareId, dir, filter: term, offset, limit }),
+    (dir: string, offset: number, term: string, limit = FOLDER_PAGE_SIZE): PageArgs => ({ spaceId, ownerKey, shareId, dir, filter: term, offset, limit }),
     [spaceId, ownerKey, shareId],
   )
-  // The last answer worth showing per page, and the raw answer it was folded from: see foldPage.
-  const kept = useRef(new Map<string, { raw: ShareFolderListing | null, page: ShareFolderListing }>())
   const version = useRef(0)
-  const read = useCallback((dir: string, offset: number, term: string, limit = FOLDER_PAGE_SIZE): ShareFolderListing | null => {
-    const key = keyOf(TYPE, argsOf(dir, offset, term, limit))
-    const held = kept.current.get(key)
-    const raw = peek<ShareFolderListing>(key).data ?? null
-    if (held && held.raw === raw) return held.page
-    const page = foldPage(held?.page ?? null, raw)
-    if (page) kept.current.set(key, { raw, page })
-    return page
-  }, [argsOf])
-
+  const held = useHeldPages(argsOf)
+  const { kept, read } = held
   // The term on screen is the last one whose top folder has been read: a new term keeps the old
   // list up until its own first answer, instead of blanking the pane on every keystroke.
   const [shown, setShown] = useState(wanted)
@@ -90,17 +82,10 @@ export function useFolderListing(spaceId: string, ownerKey: string, shareId: str
   }, [ready, pages.sig])
   useSyncExternalStore(subscribe, () => version.current, () => version.current)
 
-  // Only a page that has just come into view is read here: one already subscribed is kept fresh by
-  // the store, and reading it again on every scroll would re-read the whole view per frame.
-  const fetched = useRef(new Set<string>())
-  useEffect(() => {
-    if (!ready) return
-    const now = new Set(pagesRef.current.byKey.keys())
-    for (const [key, args] of pagesRef.current.byKey) {
-      if (!fetched.current.has(key)) readQuery(TYPE, args, scopes, { coalesceMs: COALESCE_MS })
-    }
-    fetched.current = now
-  }, [ready, pages.sig, scopes])
+  const [, redraw] = useState(0)
+  const share = useMemo(() => ({ spaceId, ownerKey, shareId }), [spaceId, ownerKey, shareId])
+  const onAnswer = useCallback(() => { version.current += 1; redraw((n) => n + 1) }, [])
+  useListingFollow({ ready, share, term: shown, scopes, pages: pagesRef, held, onAnswer })
 
   // A folder's pages are view state: a term that left the screen, and a folder that was left, drop
   // theirs from the store, which would otherwise keep every page ever scrolled past.
