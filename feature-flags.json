@@ -1,4 +1,5 @@
 {
   "membershipControlBinding": true,
-  "topicRefs": true
+  "topicRefs": true,
+  "keyFilesInStore": true
 }

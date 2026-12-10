@@ -57,7 +57,7 @@ test('a store first started with keyFilesInStore keeps its key files inside it a
 test('without the switch a store keeps its key files beside it, as before', { timeout: scaled(120000) }, async (t) => {
   const bootstrap = await localTestnet(t)
   const storage = mkStoreDir(t)
-  const P = await launchPeer(t, { bootstrap, displayName: 'Plain', storage, downloads: mkTmpDir(t), flags: { identityKEK: kekHex() } })
+  const P = await launchPeer(t, { bootstrap, displayName: 'Plain', storage, downloads: mkTmpDir(t), flags: { identityKEK: kekHex(), keyFilesInStore: false } })
   await P.request('space:create', { name: 'Solo' })
   await stop(P)
 
