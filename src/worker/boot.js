@@ -9,7 +9,7 @@
 // the process, which is exactly what lets a test call them twice.
 import { createLifecycle } from '../shared/core/subsystem.js'
 import { Supervisor } from '../shared/core/supervisor.js'
-import { getPeerPresenceDwellMs, getRelayAuditDwellMs, getRelayConfig } from '../shared/core/runtime-config.js'
+import { getPeerPresenceDwellMs, getRelayAuditDwellMs, getRelayConfig, isKeyFilesInStore } from '../shared/core/runtime-config.js'
 import { getNewSpaceDownloadDir, hydrateDownloadRoots, listDownloadRoots, setLandedFolders } from '../shared/core/paths.js'
 import { IntentsBee, getIntentsBee } from '../shared/core/intents.js'
 import { createIntentLog } from '../shared/core/intents.js'
@@ -109,7 +109,7 @@ export async function bootDurable(bootstrap, { ipc, log, masterSecret = undefine
   onTier?.(durable)
   const store = await durable.start(new Store('store', { path: bootstrap.storage }))
   setMasterSecret(provider
-    ? await resolveMasterSecret({ store: getStore(), storagePath: bootstrap.storage, provider })
+    ? await resolveMasterSecret({ store: getStore(), storagePath: bootstrap.storage, provider, keyFilesInStore: isKeyFilesInStore() })
     : masterSecret)
   await loadRestoreHold(bootstrap.storage)
   const durableMigrations = await runMigrations('durable', { log })

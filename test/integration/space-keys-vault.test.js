@@ -119,14 +119,52 @@ function writeV2Envelope(file, plainObj, aad = 'mirall-space-keys|2') {
   fs.writeFileSync(file, JSON.stringify({ v: 2, nonce: b4a.toString(nonce, 'base64'), ciphertext: b4a.toString(ciphertext, 'base64') }))
 }
 
-test('a v2 outer envelope opens, and the next write is still v1', async (t) => {
+const envelopeVersion = (file) => JSON.parse(b4a.toString(fs.readFileSync(file))).v
+
+test('a v2 outer envelope opens, and the next write keeps it v2 and readable', async (t) => {
   const file = await bootStore(t, 'outer-v2')
   writeV2Envelope(file, { v: 1, entries: { [SPACE]: 'aa'.repeat(32) } })
   await initSpaceKeys()
   t.alike(getContentKeyForEpoch(SPACE, 0), K('aa'))
 
   await putContentKey('feedface00000000', K('cc'))
-  t.is(JSON.parse(b4a.toString(fs.readFileSync(file))).v, 1, 'every build that shares the store reads what is written')
+  t.is(envelopeVersion(file), 2, 'a file is rewritten in the envelope it has')
+  await initSpaceKeys()
+  t.alike(getContentKeyForEpoch(SPACE, 0), K('aa'))
+  t.alike(getContentKeyForEpoch('feedface00000000', 0), K('cc'))
+})
+
+test('a v1 envelope stays v1 on every write, wherever it is', async (t) => {
+  const beside = await bootStore(t, 'stays-v1')
+  const inside = path.join(path.dirname(beside), 'app-storage', 'space-keys.enc')
+  writeEnvelope(inside, { v: 1, entries: { [SPACE]: 'aa'.repeat(32) } })
+  await initSpaceKeys()
+  await putContentKey(SPACE, K('bb'))
+  t.is(envelopeVersion(inside), 1, 'a restored vault sits inside the store in v1 and is left in v1')
+  t.absent(fs.existsSync(beside))
+})
+
+test('a new vault follows the store\'s identity: inside and v2 when the identity is inside', async (t) => {
+  const beside = await bootStore(t, 'new-inside')
+  const storagePath = path.join(path.dirname(beside), 'app-storage')
+  fs.writeFileSync(path.join(storagePath, 'identity.enc'), '{}')
+  await putContentKey(SPACE, K('aa'))
+  const inside = path.join(storagePath, 'space-keys.enc')
+  t.is(envelopeVersion(inside), 2)
+  t.absent(fs.existsSync(beside), 'nothing is written beside the store')
+
+  await putContentKey('feedface00000000', K('cc'))
+  await initSpaceKeys()
+  t.alike(getContentKeyForEpoch(SPACE, 0), K('aa'), 'it reads back after a restart')
+  t.alike(getContentKeyForEpoch('feedface00000000', 0), K('cc'))
+  t.is(envelopeVersion(inside), 2)
+})
+
+test('a new vault beside a store whose identity is beside it is v1', async (t) => {
+  const beside = await bootStore(t, 'new-beside')
+  await putContentKey(SPACE, K('aa'))
+  t.is(envelopeVersion(beside), 1, 'what every build that shares the store reads')
+  t.absent(fs.existsSync(path.join(path.dirname(beside), 'app-storage', 'space-keys.enc')))
 })
 
 test('a v2 outer envelope under another header does not open', async (t) => {

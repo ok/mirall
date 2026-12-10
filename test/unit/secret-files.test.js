@@ -1,6 +1,6 @@
 import test from 'brittle'
 import path from 'path'
-import { SECRET_FILE, resolveSecretFile } from '../../src/shared/contract/secret-files.js'
+import { SECRET_FILE, resolveSecretFile, placeSecretFile } from '../../src/shared/contract/secret-files.js'
 
 const STORAGE = path.join('/data', 'mirall', 'app-storage')
 
@@ -36,4 +36,25 @@ test('the file names are fixed', (t) => {
     MANAGED: 'managed.enc',
     INSTANCE: 'instance-key.json',
   })
+})
+
+const BESIDE = (name) => path.join('/data', 'mirall', name)
+const INSIDE = (name) => path.join(STORAGE, name)
+
+test('a file that exists is written where it is, whichever place the identity is in', (t) => {
+  for (const name of [SECRET_FILE.SPACE_KEYS, SECRET_FILE.RELAY_TICKET]) {
+    t.alike(placeSecretFile(STORAGE, name, resolver([BESIDE(name), INSIDE(SECRET_FILE.IDENTITY)])),
+      { file: BESIDE(name), exists: true, inStore: false }, `${name} beside a store whose identity is inside`)
+    t.alike(placeSecretFile(STORAGE, name, resolver([INSIDE(name), BESIDE(SECRET_FILE.IDENTITY)])),
+      { file: INSIDE(name), exists: true, inStore: true }, `${name} inside a store whose identity is beside`)
+    t.is(placeSecretFile(STORAGE, name, resolver([INSIDE(name), BESIDE(name)])).file, INSIDE(name), 'inside wins, as for a reader')
+  }
+})
+
+test('a new file follows the store\'s identity', (t) => {
+  for (const name of [SECRET_FILE.SPACE_KEYS, SECRET_FILE.RELAY_TICKET]) {
+    t.alike(placeSecretFile(STORAGE, name, resolver([INSIDE(SECRET_FILE.IDENTITY)])), { file: INSIDE(name), exists: false, inStore: true })
+    t.alike(placeSecretFile(STORAGE, name, resolver([BESIDE(SECRET_FILE.IDENTITY)])), { file: BESIDE(name), exists: false, inStore: false })
+    t.alike(placeSecretFile(STORAGE, name, resolver([])), { file: BESIDE(name), exists: false, inStore: false }, 'no identity yet: beside')
+  }
 })

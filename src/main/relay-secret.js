@@ -1,18 +1,20 @@
 const electron = require('electron')
 const fs = require('fs')
 const path = require('path')
-const { SECRET_FILE, resolveSecretFile } = require('../shared/contract/secret-files.js')
+const { SECRET_FILE, resolveSecretFile, placeSecretFile } = require('../shared/contract/secret-files.js')
 const sodium = require('sodium-native')
 
 // The member seed behind a private-relay ticket, at rest. It is a bearer credential — whoever holds
 // it can present that member identity at that relay — so it does not go in config.json, which is
 // plain text, lands in backups, and is the file a user copies when they move machines. It is
-// written under Electron safeStorage, mode 0600, in relay-ticket.enc (where: contract/secret-files.js).
+// written mode 0600 in relay-ticket.enc, in one of two forms: under Electron safeStorage, or sealed,
+// {v: 2, nonce, ciphertext}, XChaCha20-Poly1305 under a subkey of the identity KEK, which a runtime
+// without Electron can open and builds read since 1.12.0.
 //
-// A sealed vault is also read: {v: 2, nonce, ciphertext}, XChaCha20-Poly1305 under a subkey of the
-// identity KEK, which a runtime without Electron can open. The writer stays on safeStorage until a
-// release that reads the sealed form has shipped, because an installed build (and a dev build
-// sharing its store) that cannot read the vault silently loses the private relay.
+// A vault that exists is rewritten where it is and in the form it has. A new one follows the store's
+// identity (contract/secret-files.js): sealed and inside the store when the identity is there,
+// under safeStorage beside it otherwise, because an older build sharing the store that cannot read
+// the vault silently loses the private relay.
 const HEX_32 = /^[0-9a-f]{64}$/
 const SEALED_VERSION = 2
 const AAD = Buffer.from('mirall/relay-ticket/v2')
@@ -30,14 +32,29 @@ function sealingKey(kekHex) {
   return key
 }
 
-// The sealed envelope, or null for a safeStorage blob (binary, never a JSON object with a version).
-// A sealed envelope of a version this build does not know is an error, not a safeStorage blob.
-function parseSealed(raw) {
+// A sealed envelope of any version, or null for a safeStorage blob (binary, never a JSON object with
+// a version).
+function parseEnvelope(raw) {
   let env
   try { env = JSON.parse(raw.toString('utf-8')) } catch { return null }
-  if (typeof env?.v !== 'number') return null
-  if (env.v !== SEALED_VERSION) throw new Error(`unsupported sealed relay seed version ${env.v}`)
+  return typeof env?.v === 'number' ? env : null
+}
+
+// A sealed envelope of a version this build does not know is an error, not a safeStorage blob.
+function parseSealed(raw) {
+  const env = parseEnvelope(raw)
+  if (env && env.v !== SEALED_VERSION) throw new Error(`unsupported sealed relay seed version ${env.v}`)
   return env
+}
+
+function seal(seedHex, kekHex) {
+  const key = sealingKey(kekHex)
+  const nonce = Buffer.alloc(NONCE_BYTES)
+  sodium.randombytes_buf(nonce)
+  const seed = Buffer.from(seedHex, 'hex')
+  const ciphertext = Buffer.alloc(seed.length + TAG_BYTES)
+  sodium.crypto_aead_xchacha20poly1305_ietf_encrypt(ciphertext, seed, AAD, null, nonce, key)
+  return Buffer.from(JSON.stringify({ v: SEALED_VERSION, nonce: nonce.toString('base64'), ciphertext: ciphertext.toString('base64') }))
 }
 
 // Throws on a wrong key or a tampered file: the AEAD tag covers the ciphertext and the AAD.
@@ -66,13 +83,18 @@ function readRelaySeedHex(storagePath, kekHex, { safeStorage = electron.safeStor
   }
 }
 
-function writeRelaySeedHex(storagePath, seedHex, { safeStorage = electron.safeStorage } = {}) {
+// `kekHex` is needed only for the sealed form; without it that write throws and the caller reports
+// the seed as not saved.
+function writeRelaySeedHex(storagePath, seedHex, { kekHex = null, safeStorage = electron.safeStorage } = {}) {
   if (!HEX_32.test(seedHex)) throw new Error('relay seed must be 32 hex-encoded bytes')
-  const file = seedFile(storagePath)
+  const place = placeSecretFile(storagePath, SECRET_FILE.RELAY_TICKET, { join: path.join, dirname: path.dirname, exists: fs.existsSync })
+  const sealed = place.exists ? parseEnvelope(fs.readFileSync(place.file)) !== null : place.inStore
+  const bytes = sealed ? seal(seedHex, kekHex) : safeStorage.encryptString(seedHex)
+  const file = place.file
   const tmp = file + '.tmp'
   const fd = fs.openSync(tmp, 'w', 0o600)
   try {
-    fs.writeSync(fd, safeStorage.encryptString(seedHex))
+    fs.writeSync(fd, bytes)
     fs.fsyncSync(fd)
   } finally {
     fs.closeSync(fd)
@@ -89,15 +111,5 @@ function clearRelaySeed(storagePath) {
   fs.rmSync(seedFile(storagePath), { force: true })
 }
 
-// test seam: seals a seed in the form readRelaySeedHex opens, which no production writer emits yet.
-function _sealForTests(seedHex, kekHex) {
-  const nonce = Buffer.alloc(NONCE_BYTES)
-  sodium.randombytes_buf(nonce)
-  const seed = Buffer.from(seedHex, 'hex')
-  const ciphertext = Buffer.alloc(seed.length + TAG_BYTES)
-  sodium.crypto_aead_xchacha20poly1305_ietf_encrypt(ciphertext, seed, AAD, null, nonce, sealingKey(kekHex))
-  return Buffer.from(JSON.stringify({ v: SEALED_VERSION, nonce: nonce.toString('base64'), ciphertext: ciphertext.toString('base64') }))
-}
-
 // test seam: seedFile and _sealForTests are exported for tests only.
-module.exports = { readRelaySeedHex, writeRelaySeedHex, clearRelaySeed, seedFile, _sealForTests }
+module.exports = { readRelaySeedHex, writeRelaySeedHex, clearRelaySeed, seedFile, _sealForTests: seal }

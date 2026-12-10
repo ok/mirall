@@ -7,16 +7,20 @@ import { setRuntimeConfig, getRuntimeConfig, getBandwidthLimits, getRelayConfig,
 const deps = { sanitizeRelay, recentLimit: 3 }
 
 test('the two security flags map on by default and only false turns one off', (t) => {
-  t.alike(flagsToRuntimeConfig({}), { membershipControlBindingEnforced: true, topicRefsEnforced: true },
-    'a missing or unreadable flags file loads as {} and enforces both')
-  t.alike(flagsToRuntimeConfig({ membershipControlBinding: 0, topicRefs: 'no' }),
-    { membershipControlBindingEnforced: true, topicRefsEnforced: true }, 'a falsy non-boolean is not false')
+  const on = { membershipControlBindingEnforced: true, topicRefsEnforced: true, keyFilesInStore: false }
+  t.alike(flagsToRuntimeConfig({}), on, 'a missing or unreadable flags file loads as {} and enforces both')
+  t.alike(flagsToRuntimeConfig({ membershipControlBinding: 0, topicRefs: 'no' }), on, 'a falsy non-boolean is not false')
   t.alike(flagsToRuntimeConfig({ membershipControlBinding: false, topicRefs: false }),
-    { membershipControlBindingEnforced: false, topicRefsEnforced: false })
+    { ...on, membershipControlBindingEnforced: false, topicRefsEnforced: false })
   t.alike(flagsToRuntimeConfig({ membershipControlBinding: false }),
-    { membershipControlBindingEnforced: false, topicRefsEnforced: true }, 'each flag switches only its own enforcement')
-  t.alike(Object.keys(flagsToRuntimeConfig({ retired: true })), ['membershipControlBindingEnforced', 'topicRefsEnforced'],
-    'an unknown flag key maps to nothing')
+    { ...on, membershipControlBindingEnforced: false }, 'each flag switches only its own enforcement')
+  t.alike(Object.keys(flagsToRuntimeConfig({ retired: true })), Object.keys(on), 'an unknown flag key maps to nothing')
+})
+
+test('key files go inside the store only when the flags file says true', (t) => {
+  t.is(flagsToRuntimeConfig({}).keyFilesInStore, false, 'a missing or unreadable flags file keeps them beside it')
+  t.is(flagsToRuntimeConfig({ keyFilesInStore: 1 }).keyFilesInStore, false, 'a truthy non-boolean is not true')
+  t.is(flagsToRuntimeConfig({ keyFilesInStore: true }).keyFilesInStore, true)
 })
 
 test('precedence: bootstrap over settings over flags over the schema default', (t) => {

@@ -1182,12 +1182,14 @@ to end over the relayed stream.
 - **Identity.** A ticket's seed derives the DHT `defaultKeyPair`, which is the key the relay roster
   matches. `swarm.js` builds the `hyperdht` node itself because hyperswarm cannot set that key. Open
   relays use a random per-boot key. Peer identity is unaffected.
-- **Seed at rest.** The seed is stored in `relay-ticket.enc` under `safeStorage`, mode `0600`
-  (`src/main/relay-secret.js`). The reader also opens a sealed form (`{ v: 2 }`, XChaCha20-Poly1305
-  under a `crypto_kdf` subkey of the identity KEK) that a runtime without Electron can read. Nothing
-  writes it yet: the writer moves only after a release that reads it has shipped, because a build
-  sharing the store that cannot read the vault loses the private relay, and a read never rewrites
-  the file. It is a bearer credential: it stays out of `config.json`, is never
+- **Seed at rest.** The seed is stored in `relay-ticket.enc`, mode `0600`
+  (`src/main/relay-secret.js`), in one of two forms: under `safeStorage`, or sealed (`{ v: 2 }`,
+  XChaCha20-Poly1305 under a `crypto_kdf` subkey of the identity KEK), which a runtime without
+  Electron can read. A new vault is sealed, inside the store, when the store's identity is inside it
+  (*Where they are written*, below); otherwise it is written under `safeStorage` beside the store,
+  because an older build sharing the store that cannot read the vault loses the private relay. A
+  vault that exists keeps its place and form, and a read never rewrites the file. It is a bearer
+  credential: it stays out of `config.json`, is never
   returned to the renderer, and reaches the worker only in the `identity:unlock` request main sends after each spawn. `relay:set`
   (`src/main/relay-slot.js`) is the single writer of vault and slot. A crash between the two writes
   must leave the *visible* failure, a config naming a missing seed. Today the vault is written first
@@ -2208,13 +2210,24 @@ fails with `IDENTITY_PROVIDER_MISMATCH` under another; a wrong KEK fails with `I
 `os-keychain` is the only provider.
 
 **Where the envelopes live** (`src/shared/contract/secret-files.js`): readers look for `identity.enc`,
-`kek.enc`, `space-keys.enc` and `relay-ticket.enc` inside `app-storage/` first, then beside it; writers
-still create them beside it, because a build that finds no `identity.enc` where it looks mints a
-different identity over the existing data. The writers move only once every build sharing a store
-reads the inside location, and then only after `CORESTORE` exists — on a fresh store hypercore-storage
-sweeps unknown files in its directory into `db/`. Likewise `identity.enc` and `space-keys.enc` are
-read as v1 (secretbox) or v2 (XChaCha20-Poly1305 whose associated data authenticates the header,
-`mirall-identity|v|provider` and `mirall-space-keys|2`) and still written as v1. On Windows, main sets
+`kek.enc`, `space-keys.enc` and `relay-ticket.enc` inside `app-storage/` first, then beside it (read
+there since 1.12.0). `identity.enc` and `space-keys.enc` are read as v1 (secretbox) or v2
+(XChaCha20-Poly1305 whose associated data authenticates the header, `mirall-identity|v|provider` and
+`mirall-space-keys|2`).
+
+**Where they are written** is decided once per store, when its identity is first created. With the
+`keyFilesInStore` flag (`feature-flags.json`; off unless the file says `true`) a fresh install's
+`identity.enc` goes inside `app-storage/` in v2; without it, beside the store in v1. The space keys
+and the relay seed follow the identity (`placeSecretFile`): a new file goes inside, in its v2 form,
+when `identity.enc` is inside. A file that exists is rewritten where it is and in the format it has,
+so the flag never moves a store: a build that finds no `identity.enc` where it looks mints a
+different identity over the existing data, and a 1.11 build reads neither the inside location nor
+v2. For the same reason the files are never split by flag alone, which would put new space keys
+inside a store whose identity an older build still opens. The identity is written only after the
+store is open, because hypercore-storage sweeps unknown files out of a store directory that has no
+`CORESTORE` yet. Not covered: an identity adopted from a recovery key or restored from a backup is
+placed before the store exists and stays beside it in v1, as does a store written before envelopes
+existed; `kek.enc` stays beside the store. On Windows, main sets
 an owner-and-SYSTEM ACL on the user data folder (`src/main/storage-perms.js`); on POSIX,
 `app-storage/` is mode 0700.
 

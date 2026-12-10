@@ -202,3 +202,53 @@ test('a vault inside the store directory is read before the one beside it', (t) 
   t.is(seedFile(storage), path.join(storage, 'relay-ticket.enc'))
   t.is(readRelaySeedHex(storage, KEK, { safeStorage }), other)
 })
+
+// Where and in what form the vault is written follows the store's identity (contract/secret-files.js).
+const noWrite = { encryptString: () => { throw new Error('safeStorage must not be written') } }
+const isSealed = (file) => JSON.parse(fs.readFileSync(file, 'utf-8')).v === 2
+
+function storeWithIdentityInside() {
+  const storage = tmpStorage()
+  fs.mkdirSync(storage)
+  fs.writeFileSync(path.join(storage, 'identity.enc'), '{}')
+  return storage
+}
+
+test('a new vault is sealed inside the store when the store\'s identity is there', (t) => {
+  const storage = storeWithIdentityInside()
+  writeRelaySeedHex(storage, SEED, { kekHex: KEK, safeStorage: noWrite })
+  const inside = path.join(storage, 'relay-ticket.enc')
+  t.ok(isSealed(inside), 'sealed under the identity key, without safeStorage')
+  t.absent(fs.existsSync(path.join(path.dirname(storage), 'relay-ticket.enc')), 'nothing beside the store')
+  t.absent(fs.existsSync(inside + '.tmp'))
+  if (process.platform !== 'win32') t.is(fs.statSync(inside).mode & 0o777, 0o600)
+  t.is(readRelaySeedHex(storage, KEK, { safeStorage: noSafeStorage }), SEED)
+
+  clearRelaySeed(storage)
+  writeRelaySeedHex(storage, SEED, { kekHex: KEK, safeStorage: noWrite })
+  t.ok(isSealed(inside), 'a vault written after a clear follows the identity again')
+})
+
+test('a sealed vault cannot be written without the identity key', (t) => {
+  const storage = storeWithIdentityInside()
+  t.exception(() => writeRelaySeedHex(storage, SEED, { safeStorage: noWrite }), /needs the identity key/)
+  t.absent(fs.existsSync(path.join(storage, 'relay-ticket.enc')), 'and nothing is left behind')
+  t.absent(fs.existsSync(path.join(storage, 'relay-ticket.enc.tmp')))
+})
+
+test('a vault that exists is rewritten where it is and in the form it has', (t) => {
+  const moved = storeWithIdentityInside()
+  const safeStorage = fakeSafeStorage()
+  const beside = path.join(path.dirname(moved), 'relay-ticket.enc')
+  fs.writeFileSync(beside, safeStorage.encryptString(SEED), { mode: 0o600 })
+  const other = 'f50ded0ad862192ce2c8e2e977a471fa773352ae07c3ce9fe2ea28b648a16210'
+  writeRelaySeedHex(moved, other, { kekHex: KEK, safeStorage })
+  t.absent(fs.existsSync(path.join(moved, 'relay-ticket.enc')), 'a safeStorage vault beside the store stays there')
+  t.is(safeStorage.decryptString(fs.readFileSync(beside)), other, 'and under safeStorage')
+
+  const old = tmpStorage()
+  writeSealed(old, SEED, KEK)
+  writeRelaySeedHex(old, other, { kekHex: KEK, safeStorage: noWrite })
+  t.ok(isSealed(seedFile(old)), 'a sealed vault beside the store stays sealed')
+  t.is(readRelaySeedHex(old, KEK, { safeStorage: noSafeStorage }), other)
+})

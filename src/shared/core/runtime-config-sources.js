@@ -13,6 +13,9 @@ export function flagsToRuntimeConfig(flags) {
     // Off, a space named by its bearer topic is still read, which is what a peer on a release that
     // cannot read a topic reference sends.
     topicRefsEnforced: flags.topicRefs !== false,
+    // On only when the file says `true`: a new store's key files then go inside the store directory
+    // in the v2 formats (identity.js). A missing or unreadable file keeps them beside it.
+    keyFilesInStore: flags.keyFilesInStore === true,
   }
 }
 

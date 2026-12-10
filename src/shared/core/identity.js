@@ -2,7 +2,7 @@ import fs from 'bare-fs'
 import path from 'bare-path'
 import crypto from 'hypercore-crypto'
 import b4a from 'b4a'
-import { wrap, unwrap, open } from './identity-envelope.js'
+import { wrap, unwrap, open, seal } from './identity-envelope.js'
 import { deriveKeyPair } from './identity-keys.js'
 import { writeFileAtomic } from './atomic-file.js'
 import { openStore, hasKeyPairCore } from './store.js'
@@ -40,14 +40,25 @@ function unsealMasterSecret(sealed, kek) {
   throw unreadable(`unsupported envelope version ${sealed.v}`)
 }
 
-function envelopeBytes(masterSecret, kek, providerName) {
-  const { nonce, ciphertext } = wrap(masterSecret, kek)
+// v1 is what every build since the envelope exists reads; v2 is read since 1.12.0.
+function envelopeBytes(masterSecret, kek, providerName, v = 1) {
+  const header = { v, provider: providerName }
+  const { nonce, ciphertext } = v === 2 ? seal(masterSecret, kek, identityAad(header)) : wrap(masterSecret, kek)
   return b4a.from(JSON.stringify({
-    v: 1,
-    provider: providerName,
+    ...header,
     nonce: b4a.toString(nonce, 'base64'),
     ciphertext: b4a.toString(ciphertext, 'base64'),
   }))
+}
+
+// The format a rewrite keeps: the one the envelope in place has. One that cannot be read is replaced
+// in the format every build reads.
+function versionInPlace(file) {
+  try {
+    return readEnvelope(file).v === 2 ? 2 : 1
+  } catch {
+    return 1
+  }
 }
 
 // Resolves the master secret M, wrapped on disk in identity.enc (see contract/secret-files.js for where).
@@ -68,7 +79,13 @@ function envelopeBytes(masterSecret, kek, providerName) {
 // the Corestore constructor auto-readies and persists a random seed for fresh installs.)
 // The envelope is wrapped + fsynced BEFORE any destructive seed mutation so a crash
 // never loses identity.
-export async function resolveMasterSecret({ store, storagePath, provider }) {
+//
+// `keyFilesInStore` decides where a fresh install's envelope goes, once: inside the store directory
+// and in the v2 format, which is what puts the store's other key files there too (secret-files.js).
+// The store is open by then, so its CORESTORE file exists: hypercore-storage moves unknown files out
+// of a store directory that has none. A migrating install keeps the place and format older builds
+// that share the store read.
+export async function resolveMasterSecret({ store, storagePath, provider, keyFilesInStore = false }) {
   await store.ready()
   const file = encFile(storagePath)
   // The provider is checked before it is asked for a key: one that must wait for input would
@@ -88,7 +105,8 @@ export async function resolveMasterSecret({ store, storagePath, provider }) {
 
   const migrating = await hasExistingCores(store)
   const M = migrating ? b4a.from(store.primaryKey) : crypto.randomBytes(32)
-  await writeFileAtomic(file, envelopeBytes(M, kek, provider.name))
+  if (keyFilesInStore && !migrating) await writeFileAtomic(path.join(storagePath, SECRET_FILE.IDENTITY), envelopeBytes(M, kek, provider.name, 2))
+  else await writeFileAtomic(file, envelopeBytes(M, kek, provider.name))
 
   if (migrating) {
     await store.storage.setSeed(crypto.randomBytes(32), { overwrite: true })
@@ -116,9 +134,11 @@ async function dropOldSeedBlocks(store) {
 }
 
 // Replaces the envelope with M sealed under this machine's key: how a recovery key's identity is
-// adopted. Atomic, so a crash leaves the old envelope or the new one, never neither.
+// adopted. It stays where it is and in the format it has. Atomic, so a crash leaves the old envelope
+// or the new one, never neither.
 export async function sealMasterSecret({ storagePath, provider, masterSecret }) {
-  await sealInto(encFile(storagePath), provider, masterSecret)
+  const file = encFile(storagePath)
+  await sealInto(file, provider, masterSecret, versionInPlace(file))
 }
 
 // The same envelope, for a key adopted while the store is open: the next worker moves it into place
@@ -127,10 +147,10 @@ export async function sealPendingAdoption({ storagePath, provider, masterSecret 
   await sealInto(path.join(path.dirname(storagePath), ADOPT_FILE), provider, masterSecret)
 }
 
-async function sealInto(file, provider, masterSecret) {
+async function sealInto(file, provider, masterSecret, v = 1) {
   const kek = await provider.getKEK()
   if (!kek) throw new AppError(CODES.IDENTITY_NO_KEK, 'identity: no unlock key available')
-  await writeFileAtomic(file, envelopeBytes(masterSecret, kek, provider.name))
+  await writeFileAtomic(file, envelopeBytes(masterSecret, kek, provider.name, v))
 }
 
 // Whether a store already holds data, and whether that data is M's: the profile core is derived from
