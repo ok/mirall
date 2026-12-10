@@ -82,6 +82,9 @@ changes do not appear here.
   to you through one space no longer receives the file lists of your other
   spaces, and a removed member stops receiving the space's file lists at
   once, even while another space keeps the connection open.
+- **A member can no longer put someone else out of a space.** Mirall took a
+  space off when any member said its user had been removed. It now does so
+  only when the owners' own records show the removal.
 
 ## v1.14.1
 
