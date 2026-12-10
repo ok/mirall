@@ -138,12 +138,14 @@ export async function ensureRolesCap() {
 // whether its author was an owner when it was written. A grant names the joining it is for; taking
 // the role away carries the cut that ends the member's owner statements. A grant to someone who
 // stepped down names that statement (`over`) and where their owner statements count again (`resume`).
-/** @param {string} spaceId @param {string} memberKeyHex @param {'owner' | 'member'} role @param {{ joining?: string | null, cut?: { length: number, fork: number | null } | null, over?: number | null, resume?: { length: number, fork: number | null } | null }} [opts] */
-export async function markOwnerRole(spaceId, memberKeyHex, role, { joining = null, cut = null, over = null, resume = null } = {}) {
+// The record replaces this owner's earlier word on the member, so it carries the stretches of the
+// member's log in which they held no role (`gaps`, from `gapsToCarry`).
+/** @param {string} spaceId @param {string} memberKeyHex @param {'owner' | 'member'} role @param {{ joining?: string | null, cut?: { length: number, fork: number | null } | null, over?: number | null, resume?: { length: number, fork: number | null } | null, gaps?: import('./membership/roles.js').Gap[] }} [opts] */
+export async function markOwnerRole(spaceId, memberKeyHex, role, { joining = null, cut = null, over = null, resume = null, gaps = [] } = {}) {
   await ensureMembershipManifestCap()
   await ensureRolesCap()
   const lift = over !== null && resume ? { over, resume } : {}
-  await profileBee.put('owner/' + spaceId + '/' + memberKeyHex, { role, ts: Date.now(), ...joiningField(joining), ...(cut ? { cut } : {}), ...lift })
+  await profileBee.put('owner/' + spaceId + '/' + memberKeyHex, { role, ts: Date.now(), ...joiningField(joining), ...(cut ? { cut } : {}), ...lift, ...(gaps.length ? { gaps } : {}) })
 }
 
 // The cut is the member's log as this owner saw it: nothing they write past it counts.

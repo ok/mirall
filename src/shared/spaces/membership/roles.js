@@ -30,6 +30,13 @@
 // that person, so it does not keep a more junior owner from making them an owner again. Whoever is
 // made an owner again ranks by that grant, the creator included.
 //
+// A WORD ON A ROLE STANDS ALONE. An owner keeps one statement per member, and a later one replaces
+// the earlier, so each carries the stretches of the member's log in which they held no role: from a
+// stepping down or a demotion's cut to the place a later grant resumed from. What the member did as
+// an owner outside those stretches stands whatever the word says of them now, and what they wrote
+// inside one never counts. A grant that names a stepping down and carries no stretch starting there
+// says that one stretch itself.
+//
 // A CUT is the target's log length and fork as the author saw them. A removal's cut ends everything
 // the removed member writes; a demotion's cut ends their owner statements only. A record read at a
 // different fork than the cut names rewrote the log the cut was measured on and counts for nothing.
@@ -46,10 +53,13 @@
 // the readmission, whether or not the removal it answered is still in its author's log.
 
 /** @typedef {{ length: number, fork: number | null }} Cut */
-/** @typedef {{ role: 'owner' | 'member', seq: number | null, cut: Cut | null, joining: string | null, over?: number | null, resume?: Cut | null }} RoleStatement `over` and `resume` are a grant's: the stepping down it lifts, and where the member's owner statements count again */
+/** @typedef {{ role: 'owner' | 'member', seq: number | null, cut: Cut | null, joining: string | null, over?: number | null, resume?: Cut | null, gaps?: Gap[] }} RoleStatement `over` and `resume` are a grant's: the stepping down it lifts, and where the member's owner statements count again; `gaps` the stretches the member held no role in */
 /** @typedef {{ seq: number | null, cut: Cut }} RemovalStatement */
 /** @typedef {{ seq: number | null, lifts: { by: string, seq: number, cut?: Cut | null, resume?: Cut | null }[], resume: Cut }} ReadmissionStatement a lift without its own resume resumes where the readmission does */
-/** @typedef {{ cut: Cut, resume: Cut }} Gap a stretch of a readmitted member's log that never counts */
+/** @typedef {{ cut: Cut, resume: Cut }} Gap a stretch of a member's log that never counts: while removed, or while holding no role */
+/** @typedef {{ gaps: Gap[], cut: Cut | null }} OutOfRole what the word that stands says: the stretches without the role, and the cut of a demotion */
+
+export const MAX_ROLE_GAPS = 16
 
 /**
  * @param {unknown} cut
@@ -98,20 +108,40 @@ function liftsStepDown(rec, author, word) {
   return word?.role === 'owner' && Number.isInteger(word.over) && own?.seq === word.over && !!word.resume && forkMatches(rec, word.resume)
 }
 
+// Where the author said they are a member, as a position in their own log.
+function stepDownSeq(rec, author) {
+  const own = rec.roles.get(author)
+  return own?.role === 'member' && own.seq !== null ? own.seq : Infinity
+}
+
+// The stretches of a member's log in which the word about them says they held no role.
+function gapsOf(word) {
+  const gaps = word?.gaps || []
+  const says = word?.role === 'owner' && Number.isInteger(word.over) && !!word.resume && !gaps.some((gap) => gap.cut.length === word.over)
+  return says ? [...gaps, { cut: { length: word.over, fork: word.resume.fork }, resume: word.resume }] : gaps
+}
+
+// Whether the author's stepping down was answered: by the grant that stands, or, once the role was
+// taken away again, by a stretch the demotion carries that starts there.
+function stepDownAnswered(rec, author, word) {
+  if (word?.role === 'owner') return liftsStepDown(rec, author, word)
+  return gapsOf(word).some((gap) => gap.cut.length === stepDownSeq(rec, author))
+}
+
 // The positions in an author's log at which an owner statement counts. Absent positions skip the
-// comparison, as a vouch without one does. Past a stepping down nothing counts, until the position a
-// grant that lifts it resumes from.
-function ownerWindow(author, rec, word, removal, gaps) {
+// comparison, as a vouch without one does. Past a stepping down nothing counts unless it was
+// answered, and nothing counts in a stretch without the role or while removed. `passed` are the
+// stretches of grants a later stepping down answered.
+function ownerWindow(author, rec, word, removal, gaps, passed) {
   const cuts = [removal?.cut, word?.role === 'member' ? word.cut : null]
   if (!cuts.every((cut) => forkMatches(rec, cut))) return () => false
-  if (gaps && !gaps.every((gap) => forkMatches(rec, gap.resume))) return () => false
-  let end = Infinity
+  const measured = [...(word?.gaps || []), ...(gaps || [])]
+  if (!measured.every((gap) => forkMatches(rec, gap.resume))) return () => false
+  let end = stepDownAnswered(rec, author, word) ? Infinity : stepDownSeq(rec, author)
   for (const cut of cuts) if (cut) end = Math.min(end, cut.length)
   if (!rec.active && rec.memberSeq !== null) end = Math.min(end, rec.memberSeq)
-  const own = rec.roles.get(author)
-  const down = own?.role === 'member' && own.seq !== null ? own.seq : Infinity
-  const back = liftsStepDown(rec, author, word) ? word.resume.length : Infinity
-  return (seq) => seq === null || (seq < end && (seq < down || seq >= back) && !inGap(gaps, seq))
+  const out = passed ? [...gapsOf(word), ...passed] : gapsOf(word)
+  return (seq) => seq === null || (seq < end && !inGap(out, seq) && !inGap(gaps, seq))
 }
 
 /** @param {Gap[] | null | undefined} gaps @param {number} seq */
@@ -133,15 +163,18 @@ function standsAsOwner(author, rec, word, removal, creatorKey) {
 // Records the author's word on each role nobody more senior has spoken about, and returns the
 // targets whose own owner statements are read next. A demotion with a cut says the target was an
 // owner until then, so what they did before it stands.
-function sayRoles(rec, author, counts, said, { protectedKey, records, authors }) {
+function sayRoles(rec, author, counts, said, { protectedKey, records, authors, passed }) {
   const next = []
   for (const [target, stmt] of rec.roles) {
     if (target === author || target === protectedKey || said.has(target) || !counts(stmt.seq)) continue
     // A grant from before the target stepped down has been answered by the stepping down: it says
-    // nothing about them now, but what they did as an owner until then is still read.
+    // nothing about them now, but what they did as an owner until then is still read, outside the
+    // stretches that grant says they held no role in.
     const theirs = records.get(target)
     if (stmt.role === 'owner' && theirs && steppedDown(theirs, target) && !liftsStepDown(theirs, target, stmt)) {
-      if (!authors.has(target)) next.push(target)
+      if (authors.has(target)) continue
+      passed.set(target, [...(passed.get(target) || []), ...gapsOf(stmt)])
+      next.push(target)
       continue
     }
     said.set(target, { ...stmt, by: author })
@@ -206,14 +239,15 @@ function stepDownsOf(records) {
  * @param {string} creatorKey
  * @param {Map<string, number> | null} [standIns] the members of a space without an owner, each with
  *   its distance from the creator along approvals
- * @returns {{ owners: Set<string>, removed: Map<string, { cut: Cut, by: string, standing: { by: string, seq: number | null, cut: Cut }[] }>, cuts: Map<string, { all?: Cut, owner?: Cut }>, gaps: Map<string, Gap[]>, authors: Set<string>, roleBy: Map<string, string> }}
+ * @returns {{ owners: Set<string>, removed: Map<string, { cut: Cut, by: string, standing: { by: string, seq: number | null, cut: Cut }[] }>, cuts: Map<string, { all?: Cut, owner?: Cut }>, gaps: Map<string, Gap[]>, authors: Set<string>, roleBy: Map<string, string>, outOfRole: Map<string, OutOfRole> }}
  *   `owners` hold the role now; `authors` is everyone whose owner statements were read, so a caller
  *   that fetches records knows whose it needs; `cuts` is where each cut member's log stops counting;
  *   `gaps` the stretches of a readmitted member's log that never count. A removed member's
  *   `standing` lists every removal a readmission has to name. `authors` is in seniority order, and
  *   `roleBy` names whose word on each member's role stands: what decides whether an owner's next
  *   statement about someone would count. `steppedDown` gives, per member who ever stepped down, the
- *   position of that statement: what a grant has to name to lift it.
+ *   position of that statement: what a grant has to name to lift it. `outOfRole` gives, per member,
+ *   what the next statement about their role has to carry (`gapsToCarry`).
  */
 export function foldRoles(records, creatorKey, standIns = null) {
   const said = new Map()
@@ -223,6 +257,7 @@ export function foldRoles(records, creatorKey, standIns = null) {
   const pending = new Map()
   const lifts = new Map()
   const gaps = new Map()
+  const passed = new Map()
   if (creatorKey) pending.set(creatorKey, 0)
   // Nobody speaks about a creator who has not stepped down.
   const creatorRec = records.get(creatorKey)
@@ -230,20 +265,24 @@ export function foldRoles(records, creatorKey, standIns = null) {
 
   // Reads one author's statements, everyone more senior being settled, and returns whom they named.
   // An owner who stepped down can be heard twice: first for what they said until then, and again
-  // once an owner made them an owner, for what they said since, at that grant's rank.
+  // once an owner made them an owner, for what they said since, at that grant's rank. One who lost
+  // the role again since is heard for that stretch too, and keeps the place they were first heard at.
   const hear = (author) => {
     const again = authors.has(author)
     const rec = records.get(author)
     const word = said.get(author)
     const stands = !!rec && standsAsOwner(author, rec, word, removed.get(author), creatorKey)
-    if (again && !stands) return []
-    authors.delete(author)
-    authors.add(author)
+    if (again && !stands && word?.role !== 'member') return []
+    if (!again || stands) {
+      authors.delete(author)
+      authors.add(author)
+    }
     if (!rec) return []
-    const inWindow = ownerWindow(author, rec, word, removed.get(author), gaps.get(author))
-    const counts = again ? (seq) => seq !== null && seq >= word.resume.length && inWindow(seq) : inWindow
+    const inWindow = ownerWindow(author, rec, word, removed.get(author), gaps.get(author), passed.get(author))
+    const since = stepDownSeq(rec, author)
+    const counts = again ? (seq) => seq !== null && seq >= since && inWindow(seq) : inWindow
     if (stands) owners.add(author)
-    const named = sayRoles(rec, author, counts, said, { protectedKey, records, authors })
+    const named = sayRoles(rec, author, counts, said, { protectedKey, records, authors, passed })
     sayReadmissions(rec, counts, { removed, lifts, gaps })
     sayRemovals(rec, author, counts, { removed, owners, protectedKey, lifts, gaps })
     return named
@@ -275,5 +314,37 @@ export function foldRoles(records, creatorKey, standIns = null) {
   }
   const roleBy = new Map()
   for (const [key, word] of said) if (word.by) roleBy.set(key, word.by)
-  return { owners, removed, cuts, gaps, authors, roleBy, lifts, steppedDown: stepDownsOf(records) }
+  return { owners, removed, cuts, gaps, authors, roleBy, outOfRole: outOfRoleOf(said, passed), lifts, steppedDown: stepDownsOf(records) }
+}
+
+// What the word about each member says of the stretches they held no role in: the word that
+// stands, or, for a member nobody has spoken about since they stepped down, the grants before it.
+function outOfRoleOf(said, passed) {
+  const out = new Map()
+  for (const [key, held] of passed) if (held.length && !said.has(key)) out.set(key, { gaps: held, cut: null })
+  for (const [key, word] of said) {
+    const held = { gaps: gapsOf(word), cut: word.role === 'member' ? word.cut : null }
+    if (held.gaps.length || held.cut) out.set(key, held)
+  }
+  return out
+}
+
+/**
+ * The stretches the next statement about a member's role carries, so that it stands alone once it
+ * replaces the word that stands. A demotion carries what that word says. A grant adds the stretch
+ * it ends: from the cut of the demotion it answers, and from a stepping down nothing answered yet.
+ * Past the most a statement holds, the oldest stretch is dropped, never the one that answers the
+ * stepping down that stands: only that a statement written inside it does not count is forgotten.
+ *
+ * @param {OutOfRole | null | undefined} standing the fold's `outOfRole` for the member
+ * @param {{ down?: number | null, resume?: Cut | null }} [now] where the member's stepping down
+ *   stands, and for a grant where their log stands
+ * @returns {Gap[]}
+ */
+export function gapsToCarry(standing, { down = null, resume = null } = {}) {
+  const gaps = [...(standing?.gaps || [])]
+  if (resume && standing?.cut) gaps.push({ cut: standing.cut, resume })
+  if (resume && down !== null && !gaps.some((gap) => gap.cut.length === down)) gaps.push({ cut: { length: down, fork: resume.fork }, resume })
+  while (gaps.length > MAX_ROLE_GAPS) gaps.splice(Math.max(0, gaps.findIndex((gap) => gap.cut.length !== down)), 1)
+  return gaps
 }

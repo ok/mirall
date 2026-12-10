@@ -160,3 +160,33 @@ test('a creator who comes back keeps what the members who stood in as owners did
   await B.until('space:member-roles', { spaceId }, kept, { ms: 90000 })
   t.pass('and so does Bob')
 })
+
+// REGRESSION (FIX-794: demoting an owner who once stepped down dropped what they did as an owner since)
+test('a removal by an owner who came back after stepping down stands when the role is taken and given again', { timeout: scaled(300000) }, async (t) => {
+  const { A, B, spaceId, bKey, cKey } = await trio(t)
+  const bobIs = (role) => (r) => roleOf(r, bKey) === role
+  const setBob = (peer, owner) => peer.request('space:set-member-role', { spaceId, publicKey: bKey, owner })
+
+  await setBob(A, true)
+  await B.until('space:member-roles', { spaceId }, (r) => r?.viewerIsOwner, { ms: 60000 })
+  await setBob(B, false)
+  await A.until('space:member-roles', { spaceId }, bobIs('member'), { ms: 60000 })
+  await setBob(A, true)
+  await B.until('space:member-roles', { spaceId }, (r) => r?.viewerIsOwner, { ms: 60000 })
+  t.pass('Bob stepped down and the creator made him an owner again')
+
+  await B.request('space:remove-member', { spaceId, publicKey: cKey })
+  for (const peer of [A, B]) await peer.until('space:member-roles', { spaceId }, (r) => r && !entryOf(r, cKey), { ms: 60000 })
+  t.pass('Bob removed Carol')
+
+  await setBob(A, false)
+  for (const peer of [B, A]) {
+    const roles = await peer.until('space:member-roles', { spaceId }, bobIs('member'), { ms: 60000 })
+    t.absent(entryOf(roles, cKey), 'Carol stays removed when Bob is made a member')
+  }
+  await setBob(A, true)
+  for (const peer of [B, A]) {
+    const roles = await peer.until('space:member-roles', { spaceId }, bobIs('owner'), { ms: 60000 })
+    t.absent(entryOf(roles, cKey), 'and when he is made an owner once more')
+  }
+})

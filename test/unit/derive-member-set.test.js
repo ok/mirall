@@ -202,6 +202,16 @@ test('viewSignature changes when only unread changes (healed deficit still re-em
   t.is(viewSignature(base), viewSignature({ ...base, unread: new Set([B]) }), 'stable when unchanged')
 })
 
+test('viewSignature changes when the stretches a member held no role in do', (t) => {
+  const at = (length) => ({ length, fork: 0 })
+  const base = { members: new Set([A, B]), owners: new Set([A]), roleBy: new Map([[B, A]]) }
+  const demoted = { ...base, outOfRole: new Map([[B, { gaps: [], cut: at(9) }]]) }
+  const carried = { ...base, outOfRole: new Map([[B, { gaps: [{ cut: at(4), resume: at(5) }], cut: at(9) }]]) }
+  t.not(viewSignature(demoted), viewSignature(base), 'the next word about them carries something else')
+  t.not(viewSignature(carried), viewSignature(demoted))
+  t.is(viewSignature(carried), viewSignature({ ...base, outOfRole: new Map(carried.outOfRole) }), 'stable when unchanged')
+})
+
 test('approvalPath finds the shortest chain of standing vouches from the creator', async (t) => {
   const db = new Map([
     [C, { active: true, approvals: [A, B] }],
