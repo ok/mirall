@@ -58,6 +58,31 @@ One run per system, on a physical machine, with the service installed on the app
 6. **Both at login.** Turn on "Launch at login" in Mirall, sign out and in: note which of the two
    gets the data folder, and what the app shows.
 
-Known before any run on Windows: `schtasks /End` ends the process without asking it to shut down,
-so check 4 there also shows whether the back end's data survives that, and whether the task is
-started again afterwards.
+## What the runs showed
+
+Run on 2026-12-10 at `d20b6324`, with the service on a data folder of its own (`--storage`) and the
+app started on the same folder. Checks 1 and 6 need a sign-out and are not run yet; macOS is not run
+at all.
+
+| Check | Linux (systemd) | Windows (Task Scheduler) |
+|---|---|---|
+| 2. The app uses it | yes | yes |
+| 3. A crash is recovered | yes, after 5 s; the app works again | **no**: not started again within 75 s |
+| 4. A stop stays stopped | yes | **no**: the back end keeps running |
+| 5. Quitting the app leaves it running | yes | yes (the app was ended by force) |
+
+What is wrong on Windows:
+
+- **A kill is not followed by a restart.** The task returns to "Ready" and stays there, although its
+  definition asks for a restart after a minute. The open app starts a back end of its own instead.
+- **`schtasks /End` ends only the wrapper script.** The back end it started keeps running and keeps
+  the data folder, so the stop does nothing, and a later start ends at once as "already running".
+- **Installing over SSH fails.** The account name is built from `USERDOMAIN`, which is the workgroup
+  in an SSH session, not the computer name, and the task cannot be created.
+
+Seen on both:
+
+- **When the service's back end goes away, the open app starts its own.** A service start that comes
+  later finds the folder taken and ends, as the restart rule intends.
+- **On Linux, a stop while the app is attached is not clean.** It uses up the whole shutdown budget
+  and closes with sessions still open; without the app attached it closes in under two seconds.
