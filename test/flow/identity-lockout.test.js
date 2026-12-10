@@ -10,11 +10,15 @@ import { scaled } from '../helpers/timing.js'
 const kekHex = () => crypto.randomBytes(32).toString('hex')
 const PASS = 'a long enough passphrase'
 
-// A peer in its own <root>/app-storage, like production, so identity.enc sits in a directory no
-// other peer shares.
+// A peer in its own <root>/app-storage, like production, so its key files sit where no other peer's do.
 function peerHome(t) {
   const root = mkTmpDir(t)
   return { root, storage: path.join(root, 'app-storage'), downloads: mkTmpDir(t) }
+}
+
+// The envelope sits inside the store on an install made with the key-files switch on, else beside it.
+function envelopeOf(home) {
+  return [home.storage, home.root].map((dir) => path.join(dir, 'identity.enc')).find((file) => fs.existsSync(file))
 }
 
 async function stop(peer) {
@@ -127,7 +131,7 @@ test('another identity\'s backup does not unlock the locked data; restoring it s
 
   const locked = await launchLocked(t, bootstrap, home)
   t.alike(await locked.request('identity:unlock-from-backup', { folder: bob.backupFolder, passphrase: PASS }), { unlocked: false })
-  t.ok(fs.existsSync(path.join(home.root, 'identity.enc')), 'the envelope is untouched')
+  t.ok(envelopeOf(home), 'the envelope is untouched')
   t.is((await locked.request('identity:status')).code, 'IDENTITY_UNLOCK_FAILED', 'and the worker is still locked')
   const { snapshots } = await locked.request('backup:inspect', { folder: bob.backupFolder, passphrase: PASS })
   t.is(snapshots[0].name, bob.lastSnapshot)
