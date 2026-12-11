@@ -222,6 +222,15 @@ interface ScanPreviewEntry {
   conflict?: boolean
 }
 
+// What a folder holds that its share does not, by reason: links (never followed), special files
+// (sockets, pipes, devices), files that cannot be read, and names no share can carry.
+export interface LeftOut {
+  links: number
+  special: number
+  unreadable: number
+  names: number
+}
+
 type ScanPreviewFlow = 'add-owned-folder' | 'mount-foreign-folder' | 'move-foreign-folder'
 
 export interface ScanPreview {
@@ -239,6 +248,8 @@ export interface ScanPreview {
   totalFiles?: number
   fileLimit?: number
   overFileLimit?: boolean
+  // What the folder holds that sharing it leaves out. Null for a mirror, which leaves nothing out.
+  leftOut: LeftOut | null
   // False when the mirror's read of the owner's catalog could not finish, or the owner's share record
   // could not be read: the counts cover part of the folder. Owner presence is not consulted, as for
   // FolderInfo. Always true for a local disk walk.

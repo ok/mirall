@@ -11,6 +11,7 @@ import { RELAY_MODES } from '../../shared/contract/relay-apply.js'
 import { RELAY_KINDS } from '../../shared/contract/relay-key.js'
 import { shownSubject } from '../../shared/contract/audit-subject.js'
 import { foldSearchText } from '../../shared/contract/text-fold.js'
+import { leftOutOfSubject, leftOutSplit } from './left-out.js'
 /** @import { AuditEntry, AuditFilters } from '../types/types.js' */
 
 /** @typedef {{ key: string | null, name: string | null }} ActorLabel */
@@ -255,6 +256,17 @@ function relayedMeta(subject, shown) {
   return [...plane, { key: 'activityLog.relay.providedBy', values: { name: shown.relayProvider ?? '' } }]
 }
 
+// What sharing a folder left out: the total, then each reason that has a number.
+/** @param {NonNullable<AuditEntry['subject']>} subject @param {string} [locale] @returns {MetaPart[]} */
+function leftOutMeta(subject, locale) {
+  const { total, reasons } = leftOutSplit(leftOutOfSubject(subject))
+  if (total === 0) return []
+  return [
+    { key: 'activityLog.metaLeftOut', values: { formatted: formatCount(total, locale) ?? String(total) } },
+    ...reasons.map((reason) => ({ key: reason.key, values: { count: reason.count } })),
+  ]
+}
+
 /** @param {NonNullable<AuditEntry['subject']>} subject @returns {MetaPart[]} */
 function relayedForMeta(subject) {
   const relayedMs = finiteNumber(subject.relayedMs)
@@ -328,6 +340,7 @@ export function metaParts(entry, locale) {
       parts.push({ key: 'activityLog.metaFiles', values: { count: fileCount, formatted: files } })
     }
   }
+  parts.push(...leftOutMeta(subject, locale))
   const bytes = finiteNumber(subject.bytes)
   if (bytes !== null) {
     const size = formatBytes(bytes, locale)

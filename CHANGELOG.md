@@ -17,6 +17,10 @@ changes do not appear here.
   space owns it; the member list shows each role, and an owner can step
   down once there is another. A removed member gets nothing new from the
   space but keeps the files already downloaded.
+- **A shared folder says what it leaves out.** Before you share a folder,
+  the preview counts the links, special files and files it cannot read or
+  name, and the Activity Log entry carries the same numbers. Links are
+  never followed, so nothing outside the folder is shared.
 - **You are told when a role in a space changes.** The person made an
   owner or a member again, and the space's other owners, get a notice
   naming who did it, also for a change made while Mirall was closed. It

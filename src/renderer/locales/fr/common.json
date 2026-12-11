@@ -134,6 +134,16 @@
     "filterEmptyHint_one": "Essayez moins de caractères, ou effacez le filtre pour voir le {{count}} fichier de cet espace.",
     "filterEmptyHint_other": "Essayez moins de caractères, ou effacez le filtre pour voir les {{count}} fichiers."
   },
+  "leftOut": {
+    "links_one": "{{count}} lien",
+    "links_other": "{{count}} liens",
+    "special_one": "{{count}} fichier spécial",
+    "special_other": "{{count}} fichiers spéciaux",
+    "unreadable_one": "{{count}} illisible",
+    "unreadable_other": "{{count}} illisibles",
+    "names_one": "{{count}} dont le nom ne peut pas être partagé",
+    "names_other": "{{count}} dont le nom ne peut pas être partagé"
+  },
   "scanPreview": {
     "computing": "Calcul de l'aperçu…",
     "scanning": "{{scanned}} sur {{total}} fichiers · {{size}}",
@@ -152,6 +162,9 @@
     "noConflicts": "Aucun conflit",
     "noConflictDetail": "La destination est propre.",
     "noConflictDetailOwned": "Rien ne sera écrasé.",
+    "leftOut_one": "{{count}} élément sera ignoré",
+    "leftOut_other": "{{count}} éléments seront ignorés",
+    "leftOutDetail": "{{split}}. Les liens ne sont pas suivis.",
     "existingAtDestination_one": "{{count}} fichier déjà présent à destination",
     "existingAtDestination_other": "{{count}} fichiers déjà présents à destination",
     "existingAtDestinationDetail": "Tout ce qui se trouve déjà dans ce dossier est laissé en place.",
@@ -1423,6 +1436,7 @@
     },
     "metaFiles_one": "{{formatted}} fichier",
     "metaFiles_other": "{{formatted}} fichiers",
+    "metaLeftOut": "{{formatted}} ignorés",
     "startedAt": "depuis {{time}}",
     "wasOfflineFor": "Hors ligne pendant {{duration}}",
     "took": "a pris {{duration}}",

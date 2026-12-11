@@ -134,6 +134,16 @@
     "filterEmptyHint_one": "Prueba con menos caracteres o borra el filtro para ver el {{count}} archivo de este espacio.",
     "filterEmptyHint_other": "Prueba con menos caracteres o borra el filtro para ver los {{count}} archivos."
   },
+  "leftOut": {
+    "links_one": "{{count}} enlace",
+    "links_other": "{{count}} enlaces",
+    "special_one": "{{count}} archivo especial",
+    "special_other": "{{count}} archivos especiales",
+    "unreadable_one": "{{count}} ilegible",
+    "unreadable_other": "{{count}} ilegibles",
+    "names_one": "{{count}} cuyo nombre no se puede compartir",
+    "names_other": "{{count}} cuyo nombre no se puede compartir"
+  },
   "scanPreview": {
     "computing": "Calculando vista previa…",
     "scanning": "{{scanned}} de {{total}} archivos · {{size}}",
@@ -152,6 +162,9 @@
     "noConflicts": "Sin conflictos",
     "noConflictDetail": "El destino está limpio.",
     "noConflictDetailOwned": "No se sobrescribirá nada.",
+    "leftOut_one": "{{count}} elemento se omitirá",
+    "leftOut_other": "{{count}} elementos se omitirán",
+    "leftOutDetail": "{{split}}. Los enlaces no se siguen.",
     "existingAtDestination_one": "{{count}} archivo ya está en el destino",
     "existingAtDestination_other": "{{count}} archivos ya están en el destino",
     "existingAtDestinationDetail": "Lo que ya esté en esta carpeta se deja como está.",
@@ -1423,6 +1436,7 @@
     },
     "metaFiles_one": "{{formatted}} archivo",
     "metaFiles_other": "{{formatted}} archivos",
+    "metaLeftOut": "{{formatted}} omitidos",
     "startedAt": "desde las {{time}}",
     "wasOfflineFor": "Sin conexión durante {{duration}}",
     "took": "tardó {{duration}}",

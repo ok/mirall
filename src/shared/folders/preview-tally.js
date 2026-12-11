@@ -31,6 +31,8 @@ export function createPreviewTally() {
         perFile: detailed ? candidates : [],
         perFileOmitted: !detailed,
         complete: true,
+        // Only a folder being shared leaves anything out; a mirror takes what the owner's list holds.
+        leftOut: null,
         ...extra,
       }
     },
