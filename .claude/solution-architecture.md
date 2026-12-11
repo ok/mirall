@@ -2117,6 +2117,12 @@ not await async listeners.
 
 ## 14. Known Limitations & Future Work
 
+- **"On your device" counts follow the records, not the disk.** A folder's count and a selection's
+  "already on your device" are read from this device's download records, so a folder of 50,000
+  files opens without a look at each file. A file deleted outside Mirall keeps its record until its
+  row is drawn, which checks the disk and drops the record. Until then the counts include it and
+  the offer names too few files. The download checks the disk for every file and fetches all that
+  are missing, so nothing is skipped.
 - **Invite links gate reading, not knocking.** Anyone holding an unexpired, unrevoked code can join
   the topic and send join requests. Read access still requires approval (the SCK grant, §16).
 - **A connected socket learns how many spaces we are in.** Each identity frame names its space by an
