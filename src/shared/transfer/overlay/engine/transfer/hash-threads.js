@@ -15,7 +15,7 @@ import { TIERS } from '../chunker.js'
 import { codedError } from '../local-faults.js'
 
 // The thread entry beside this module, as the file URL bare-thread bundles it from.
-const ENTRY = import.meta.url.slice(0, import.meta.url.lastIndexOf('/') + 1) + 'hash-thread.js'
+export const HASH_THREAD_ENTRY = import.meta.url.slice(0, import.meta.url.lastIndexOf('/') + 1) + 'hash-thread.js'
 // Room for the uncut remainder of the previous block: always less than the largest chunk.
 export const SLOT_RESERVE = Math.max(...TIERS.map((t) => t.maxSize))
 // One slot being cut, one being read ahead, and the rest in flight to the threads. A host that
@@ -25,7 +25,7 @@ const SLOTS_SMALL_BLOCK = 3
 const SMALL_BLOCK_BYTES = 4 * 1024 * 1024
 // A stopped thread is replaced this many times in a worker's life; after that every pass runs on
 // the worker thread.
-const MAX_STARTS = 3
+export const MAX_STARTS = 3
 
 // How often a pass waiting for its turn reads its cancel signal, which is a plain boolean, and
 // whether the pass ahead has advanced.
@@ -36,7 +36,7 @@ const cancelled = () => codedError('publish aborted', 'ECANCELLED')
 /** The threads went away during a pass; the pass is repeated on the worker thread. */
 export class HashThreadsStopped extends Error {}
 
-function openThread(role, bundle, mount, shared) {
+export function openThread(role, bundle, mount, shared) {
   const channel = new Channel()
   const thread = new Thread(bundle, { mount, data: { handle: channel.handle, role, ...shared } })
   const link = { thread, port: channel.connect(), onMessage: null, stopped: null }
@@ -57,7 +57,7 @@ function openThread(role, bundle, mount, shared) {
 
 // Referenced first: the close is awaited, and an unreferenced channel does not keep the event
 // loop running until it completes.
-async function closeLink(link) {
+export async function closeLink(link) {
   try {
     link.port.ref()
     await link.port.close()
@@ -92,7 +92,7 @@ function startThreads(entry, blockSize, advanced) {
 
 // opts.blockSize is the largest block a pass reads. opts.onUnavailable({ reason, retry }) hears
 // each time the threads could not be started or stopped during a pass.
-export function createHashThreads({ blockSize, onUnavailable = null, entry = ENTRY }) {
+export function createHashThreads({ blockSize, onUnavailable = null, entry = HASH_THREAD_ENTRY }) {
   let threads = null
   let starts = 0
   let closed = false

@@ -14,9 +14,10 @@ const ENTRIES = new Map([
   ['overlay-v2.js', [`${WRAPPER}/overlay-instance.js`]],
   ['content-path.js', [`${WRAPPER}/overlay-instance.js`]],
   ['chunker.js', [`${WRAPPER}/overlay-hash.js`, 'scripts/bench-prepare.mjs']],
-  ['store/file-index.js', [`${WRAPPER}/migrate-overlay-index-encrypt.js`, 'scripts/bench-prepare.mjs', 'scripts/bench-prepare-threads.mjs']],
+  ['store/file-index.js', [`${WRAPPER}/migrate-overlay-index-encrypt.js`, 'scripts/bench-prepare.mjs', 'scripts/bench-prepare-threads.mjs', 'scripts/bench-receive-thread.mjs']],
   ['transfer/journal.js', [`${WRAPPER}/overlay-journals.js`]],
   ['transfer/prepare.js', ['scripts/bench-prepare.mjs', 'scripts/bench-prepare-threads.mjs']],
+  ['transfer/transfer-manager.js', ['scripts/bench-receive-thread.mjs']],
   ['transfer/hash-threads.js', ['scripts/bench-prepare-threads.mjs']],
 ])
 

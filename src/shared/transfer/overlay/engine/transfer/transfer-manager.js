@@ -16,6 +16,7 @@ import { openSyncTracked, closeSyncTracked } from './fd-accounting.js'
 import { openChunkSource, readChunkAt, closeChunkSource } from './serve-reads.js'
 import { prepareForServe, hostReadBlock } from './prepare.js'
 import { createHashThreads } from './hash-threads.js'
+import { createReceiveThread, ARENA_BYTES_DEFAULT } from './receive-thread.js'
 import { advanceHash, settleHash, recoverPartial, hashedFraction } from './receive-hash.js'
 import { JOURNAL_FLUSH_EVERY, journalPathFor, bitmapOf, loadJournal, flushJournal, flushJournalSync, cleanupOrphanedJournals } from './journal.js'
 
@@ -26,6 +27,9 @@ export const PARTIAL_SUFFIX = '.overlay-partial'
 // A bounded stash of just-received verified chunks per transfer, so the hash pump feeds from
 // memory instead of reading the bytes back off disk.
 const MEM_STASH_BYTES_DEFAULT = 16 * 1024 * 1024
+// The share of the receive thread's arena that verified chunks may occupy while they wait for the
+// content hash; the rest stays free for chunks that are still to be checked.
+const HELD_SHARE = 0.75
 // The hash backlog at finalize worth showing as verifying: below it the catch-up takes a few
 // milliseconds, and a verifying phase would only flicker.
 const VERIFY_REPORT_MIN_BYTES = 32 * 1024 * 1024
@@ -62,11 +66,20 @@ export class TransferManager {
     this._hashThreads = opts.hashThreads === false
       ? null
       : createHashThreads({ blockSize: hostReadBlock(), onUnavailable: opts.onHashThreadsUnavailable || null })
+    // opts.receiveThread turns on the receive's own hash thread, for files of at least one read
+    // block: below that the hand-over costs about what the hashing saves. It too starts with first use.
+    this._receiveThread = opts.receiveThread
+      ? createReceiveThread({ onUnavailable: opts.onReceiveThreadUnavailable || null, entry: opts.receiveThreadEntry })
+      : null
+    this._receiveThreadMinBytes = hostReadBlock()
   }
 
   prepareFile(filePath, opts) { return prepareForServe(this._fileIndex, filePath, { ...opts, hashThreads: this._hashThreads }) }
   // Ends the hash threads. Receives in flight are the caller's to pause or cancel first.
-  async close() { if (this._hashThreads) await this._hashThreads.close() }
+  async close() {
+    if (this._hashThreads) await this._hashThreads.close()
+    if (this._receiveThread) await this._receiveThread.close()
+  }
   openChunkSource(filePath) { return openChunkSource(filePath) }
   readChunkAt(fd, offset, length) { return readChunkAt(fd, offset, length) }
   closeChunkSource(fd) { return closeChunkSource(fd) }
@@ -118,6 +131,10 @@ export class TransferManager {
       // Never load-bearing: bytes hit disk first, and a miss falls back to read-back.
       memChunks: new Map(),
       memBytes: 0,
+      // With the receive thread: the verified chunks still in its arena, waiting for the content
+      // hash, which the thread then advances from there.
+      thread: this._receiveThread && meta.size >= this._receiveThreadMinBytes ? this._receiveThread : null,
+      held: new Map(),
       // writeMs and hashMs are time this receive spent on the worker thread, per chunk verified
       // and written: both calls are synchronous, so they are time the socket was not read.
       stats: { readbacks: 0, stashHits: 0, writeMs: 0, hashMs: 0 },
@@ -136,17 +153,40 @@ export class TransferManager {
   // local I/O failure returns its code, which the scheduler treats as fatal unless transient. A
   // short write is retried for the remainder: libuv swallows an error after partial progress and
   // returns short, and the retry surfaces the real coded error instead of a silent hole.
-  writeChunk(targetPath, index, data) {
+  //
+  // With the receive thread the chunk is hashed there and the result is a promise: nothing is
+  // written, counted or journalled before the hash has matched. opts.stillAwaited() is asked once
+  // the hash is back; a chunk nobody waits for any more is dropped ({ dropped: true }) unwritten.
+  writeChunk(targetPath, index, data, opts = {}) {
     const state = this._active.get(targetPath)
     if (!state) return { ok: false, error: 'no active transfer' }
     if (index < 0 || index >= state.chunks.length) return { ok: false, error: 'index out of range' }
     // A chunk that landed after close: codeless, so the scheduler re-assigns instead of failing.
     if (state.fd == null) return { ok: false, error: 'transfer closed' }
+    const region = state.thread ? state.thread.hold(data) : null
+    if (region) return this._verifyOnThread(state, index, region, opts.stillAwaited)
+    return this._commitChunk(state, index, data, hashOnWorkerThread(state, data), null)
+  }
+
+  async _verifyOnThread(state, index, region, stillAwaited) {
+    let actual
+    try {
+      actual = await state.thread.hash(region)
+    } catch {
+      // The thread is gone: the chunk is still in the arena and is hashed here instead.
+      actual = hashOnWorkerThread(state, region.view)
+    }
+    let result
+    if (state.fd == null) result = { ok: false, error: 'transfer closed' }
+    else if (stillAwaited && !stillAwaited()) result = { ok: false, dropped: true }
+    else result = this._commitChunk(state, index, region.view, actual, region)
+    if (!region.kept) state.thread.release(region)
+    return result
+  }
+
+  _commitChunk(state, index, data, actual, region) {
     const expected = state.chunks[index]
-    const hashStart = Date.now()
-    const actual = hashChunk(data)
     const writeStart = Date.now()
-    state.stats.hashMs += writeStart - hashStart
     if (actual !== expected.hash) {
       return { ok: false, error: `hash mismatch at index ${index}: expected ${expected.hash.slice(0, 16)}... got ${actual.slice(0, 16)}...` }
     }
@@ -166,7 +206,8 @@ export class TransferManager {
     state.stats.writeMs += Date.now() - writeStart
     state.received.add(index)
     state.bitmap[index >> 3] |= 1 << (index & 7)
-    this._stash(state, index, data)
+    if (region) this._hold(state, index, region)
+    else this._stash(state, index, data)
     advanceHash(state)
     if (++state.sinceFlush >= JOURNAL_FLUSH_EVERY) { state.sinceFlush = 0; flushJournal(state) }
     return { ok: true }
@@ -250,6 +291,16 @@ export class TransferManager {
     state.memBytes += data.length
   }
 
+  // The arena's counterpart of the stash: a verified chunk stays in its region until the content
+  // hash has taken it, under the same rules. Room is always left for the chunks still to be checked,
+  // which matter more: a chunk given up here is read back from the file.
+  _hold(state, index, region) {
+    if (!state.hasher || state.held.has(index) || state.thread.heldBytes > Math.min(this._memStashBytes, ARENA_BYTES_DEFAULT) * HELD_SHARE) return
+    if (!(index > state.hashFrontier || (index === state.hashFrontier && !state.draining))) return
+    region.kept = true
+    state.held.set(index, region)
+  }
+
   _discard(targetPath, state) {
     unlinkQuietly(state.partialPath)
     unlinkQuietly(state.journalPath)
@@ -264,7 +315,17 @@ export class TransferManager {
     }
     state.memChunks.clear()
     state.memBytes = 0
+    for (const region of state.held.values()) state.thread.release(region)
+    state.held.clear()
   }
+}
+
+// The chunk check where it has always been. hashMs is hashing time on the worker thread only.
+function hashOnWorkerThread(state, data) {
+  const start = Date.now()
+  const actual = hashChunk(data)
+  state.stats.hashMs += Date.now() - start
+  return actual
 }
 
 // Only a regular file of the right size is a partial to resume: lstat, because a link at the

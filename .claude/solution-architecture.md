@@ -1759,6 +1759,27 @@ pass `prepare-threaded.js`). Preparing a file is bound by hashing, not by the dr
 of at least one read block the worker thread only reads and finds the chunk boundaries; one thread
 (`mirall-content`) computes the content hash and one (`mirall-chunks`) the chunk hashes.
 
+**A received file is checked on a thread of its own** (`transfer/receive-thread.js`, the `receive`
+role of `hash-thread.js`), for files of at least one read block, on the platforms in
+`RECEIVE_THREAD_PLATFORMS` (`overlay-instance.js`).
+- **What moves is the hashing only.** The chunk hash and the content hash are computed on the
+  thread; comparing the result with the expected hash and length, the write, the received set, the
+  journal and all scheduling stay on the worker thread. A chunk is written and counted only after
+  its hash has matched, and until then it stays in flight to the holder that sent it.
+- **The thread keeps no state.** The content hash travels to it as a snapshot and comes back
+  advanced, so the worker thread always holds a hash it can continue alone and the journal's format
+  is unchanged. If the thread cannot start or stops, the chunks waiting in shared memory are hashed
+  on the worker thread and the receive goes on; it never fails or refetches because of the thread.
+- **Memory is a fixed 16 MB arena.** A chunk is copied into it once; a chunk that finds no room is
+  checked on the worker thread and never waits. At most three quarters hold verified chunks for the
+  content hash, so room is left for chunks still to be checked.
+- **One request is in the channel at a time, content-hash steps first.** A channel closes only once
+  everything written to it was read, so nothing may queue behind a thread that stopped reading;
+  and a content-hash step frees the room the waiting chunks need.
+- **A platform joins the set on its own evidence:** `test/integration/receive-thread.test.js`
+  passing there, and `scripts/bench-receive-thread.mjs` showing less worker-thread time per
+  gigabyte there.
+
 - **Two threads, no setting.** The content hash has to pass over the file in order and so fills one
   thread; a second chunk-hash thread measured no gain. Going faster needs a hash that can be
   computed in pieces, which would change every file's identity.

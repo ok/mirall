@@ -48,6 +48,10 @@ async function drainHash(state) {
   try {
     let sinceYield = 0
     while (state.fd != null && state.hashFrontier < state.chunks.length && state.received.has(state.hashFrontier)) {
+      if (state.held.has(state.hashFrontier)) {
+        await feedHeld(state)
+        continue
+      }
       // A stash hit is taken synchronously: only a read-back awaits.
       const buf = takeStashed(state, state.hashFrontier) ?? await readBack(state, state.hashFrontier)
       if (!buf) return
@@ -63,6 +67,22 @@ async function drainHash(state) {
   } finally {
     state.draining = false
   }
+}
+
+// The frontier chunk is still in the receive thread's arena: the thread advances the content hash
+// over it and hands the hash back. If the thread is gone, the same bytes are hashed here.
+async function feedHeld(state) {
+  const region = state.held.get(state.hashFrontier)
+  state.held.delete(state.hashFrontier)
+  try {
+    const advanced = await state.thread.feed(region, state.hasher.snapshot())
+    state.hasher = createStreamingHasher({ restore: advanced })
+  } catch {
+    state.hasher.update(region.view)
+  }
+  state.thread.release(region)
+  state.stats.stashHits++
+  state.hashFrontier++
 }
 
 function takeStashed(state, i) {
