@@ -95,3 +95,12 @@ test("a peer's share has no scan phase to report", (t) => {
   t.absent(deriveIndexSummary({ adding: 0 }, null).scanning)
   t.absent(deriveIndexSummary({ adding: 0 }, null).active)
 })
+
+test('files held back at the file limit are carried with the limit, and only when there is one', (t) => {
+  const grown = deriveIndexSummary({ adding: 0, waiting: 7, fileLimit: 50000 })
+  t.is(grown.waiting, 7)
+  t.is(grown.fileLimit, 50000)
+  t.absent(grown.active, 'waiting is not work: nothing is being added')
+  t.is(deriveIndexSummary({ waiting: 7, fileLimit: null }).waiting, 0, 'no limit, nothing can be waiting')
+  t.is(deriveIndexSummary({ adding: 2 }).waiting, 0, 'a status from before the field reads as none')
+})

@@ -258,6 +258,8 @@
     "offlineBanner": "{{owner}} ist offline – zeige zuletzt synchronisierte Dateien. Downloads werden fortgesetzt, sobald {{owner}} wieder online ist.",
     "sourceMissingBanner": "Quellordner verschoben oder nicht verfügbar. Andere sehen weiterhin den zuletzt synchronisierten Stand; Änderungen werden erst synchronisiert, wenn du ihn wiederfindest.",
     "overLimitListing": "Dieser Ordner enthält {{total}} Dateien und liegt damit über dem Limit von {{limit}} Dateien. Alle Dateien werden weiterhin synchronisiert, aufgelistet werden aber nur die ersten {{shown}}.",
+    "waitingOverLimit_one": "Dieser Ordner ist über das Limit von {{limit}} Dateien gewachsen. {{waiting}} neue Datei wartet und wird geteilt, sobald der Ordner wieder unter dem Limit liegt.",
+    "waitingOverLimit_other": "Dieser Ordner ist über das Limit von {{limit}} Dateien gewachsen. {{waiting}} neue Dateien warten und werden geteilt, sobald der Ordner wieder unter dem Limit liegt.",
     "emptyHintMissing": "Mirall findet den Quellordner auf der Festplatte nicht. Suche ihn, um die Synchronisierung fortzusetzen, oder entferne die Freigabe.",
     "mirroredByNames": "Gespiegelt von {{names}}",
     "mirrorStateSynced": "Synchronisiert",

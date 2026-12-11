@@ -561,6 +561,10 @@ export interface IndexStatus {
   failed: number
   totalOnDisk: number | null
   bytesQueued: number
+  // Files new to the folder that are held back because it is at its file limit, and that limit
+  // (null when there is none).
+  waiting: number
+  fileLimit: number | null
   adding: number
   order: string
   concurrency: number

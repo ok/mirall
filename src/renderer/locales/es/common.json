@@ -258,6 +258,8 @@
     "offlineBanner": "{{owner}} está sin conexión — mostrando los últimos archivos sincronizados. Las descargas se reanudarán cuando vuelva a estar en línea.",
     "sourceMissingBanner": "Carpeta de origen movida o no disponible. Los miembros siguen viendo la última versión sincronizada; los cambios no se sincronizarán hasta que la localices.",
     "overLimitListing": "Esta carpeta tiene {{total}} archivos, por encima del límite de {{limit}}. Todos los archivos se siguen sincronizando, pero solo se listan los primeros {{shown}}.",
+    "waitingOverLimit_one": "Esta carpeta ha superado el límite de {{limit}} archivos. {{waiting}} archivo nuevo está en espera y se compartirá cuando la carpeta vuelva a estar por debajo del límite.",
+    "waitingOverLimit_other": "Esta carpeta ha superado el límite de {{limit}} archivos. {{waiting}} archivos nuevos están en espera y se compartirán cuando la carpeta vuelva a estar por debajo del límite.",
     "emptyHintMissing": "Mirall no encuentra la carpeta de origen en el disco. Localízala para reanudar la sincronización o elimina el recurso compartido.",
     "mirroredByNames": "Replicado por {{names}}",
     "mirrorStateSynced": "Sincronizado",

@@ -19,6 +19,7 @@ import { OP, PRIORITY } from './work-item.js'
 import { mountRootAvailable, settleCatalog } from './publish-service.js'
 import { ownedKey, publishVerdict } from './owned-policy.js'
 import { loadShareForMount } from './owned-shares.js'
+import { roomFor, setRoom } from './owned-room.js'
 
 const log = createLogger('owned-folders')
 
@@ -173,11 +174,12 @@ async function diffAndEnqueue(spaceId, shareId, { mountPath, ignore, deep, defer
     await budget.cede()
     passLiveness.progress(key, pass)
   }
-  const { specs, unchanged, deferred } = await diffSides({ spaceId, shareId, deep, deferFresh }, walk, known, { budget, breathe, signal })
+  const { specs, unchanged, deferred, room, waiting } = await diffSides({ spaceId, shareId, deep, deferFresh }, walk, known, { budget, breathe, signal })
   // The point of no return. A pause or a stop sets the signal before it empties the queue, so the
   // check and the first enqueue share one synchronous step: an abort that landed while the diff was
   // ceded ends the pass here, and one that lands later finds everything this pass admitted.
   if (signal.aborted) return await bailIfAborted(spaceId, shareId, signal)
+  setRoom(spaceId, shareId, key, { room, waiting })
   scheduler().beginShare(spaceId, shareId, onDisk.size)
   if (!(await enqueueSpecs(spaceId, shareId, specs, { budget, breathe, signal }))) return await bailIfAborted(spaceId, shareId, signal)
   // A file the diff will not touch still gets the publish path's serve-map check: the catalog
@@ -201,7 +203,7 @@ async function diffAndEnqueue(spaceId, shareId, { mountPath, ignore, deep, defer
     }
   }
   await touchOwnedMountScan(spaceId, shareId)
-  return { enqueued: specs.length, deferred, totalOnDisk: onDisk.size, leftOut: walk.leftOut }
+  return { enqueued: specs.length, deferred, totalOnDisk: onDisk.size, leftOut: walk.leftOut, waiting }
 }
 
 // The diff itself: pure bookkeeping over both sides, no I/O, so it cedes on the loop budget and
@@ -212,10 +214,18 @@ async function diffSides({ spaceId, shareId, deep, deferFresh }, { onDisk, unrea
   const specs = []
   const unchanged = []
   let deferred = 0
+  // Past the file limit the share keeps what it holds and takes nothing new: a file it already
+  // shares is still updated, a file new to it waits, in the order the walk met them.
+  let room = roomFor(keptCount(onDisk, unreadable, known))
+  let waiting = 0
   for (const [relPath, info] of onDisk) {
     if (budget.spent()) await breathe()
     if (signal.aborted) break
     const prev = known.get(relPath)
+    if (!prev) {
+      if (room <= 0) { waiting += 1; continue }
+      room -= 1
+    }
     const verdict = publishVerdict(prev, info, { deep, deferFresh })
     if (verdict === 'defer') { deferred += 1; continue }
     if (verdict === 'unchanged') { unchanged.push([relPath, prev, info]); continue }
@@ -230,7 +240,15 @@ async function diffSides({ spaceId, shareId, deep, deferFresh }, { onDisk, unrea
     if (onDisk.has(relPath) || unreadable.has(relPath)) continue
     specs.push({ spaceId, shareId, relPath, op: OP.RETIRE, size: entry.size || 0, priority: PRIORITY.BULK })
   }
-  return { specs, unchanged, deferred }
+  return { specs, unchanged, deferred, room, waiting }
+}
+
+// The files the share holds that are still in the folder, an unreadable one included: it stays
+// shared, so it keeps its place.
+function keptCount(onDisk, unreadable, known) {
+  let kept = 0
+  for (const relPath of known.keys()) if (onDisk.has(relPath) || unreadable.has(relPath)) kept += 1
+  return kept
 }
 
 // Hands the diff to the publish lane. A diff that fits one slice is admitted in one call; a larger
@@ -274,7 +292,7 @@ export async function runPublishPass(spaceId, shareId, mountPath, ignore, opts =
   const faultCode = state.takeFault(spaceId, shareId)
   return {
     uploaded: t?.uploaded ?? 0, deleted: t?.deleted ?? 0, failed: t?.failed ?? 0,
-    totalOnDisk: r.totalOnDisk, deferred: r.deferred ?? 0, leftOut: r.leftOut,
+    totalOnDisk: r.totalOnDisk, deferred: r.deferred ?? 0, leftOut: r.leftOut, waiting: r.waiting ?? 0,
     ...(faultCode ? { faultCode } : {}),
     ...(t?.cancelled ? { cancelled: true } : {}),
   }

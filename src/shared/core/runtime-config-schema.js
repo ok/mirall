@@ -113,12 +113,12 @@ const DEFAULTED = {
   // rows were withheld (`truncated`). No screen reads a folder this way: share:list-folder pages,
   // so this cap is NOT the folder ceiling and does not move with it. 0 / Infinity disables.
   listFilesCap: ruled(LIST_FILES_CAP, capOrInfinity),
-  // Max files in a folder a user may SHARE — an admission gate enforced at add-folder time
-  // (and in the worker), NOT a runtime ceiling: an already-shared folder that GROWS past this
-  // keeps publishing, because silently refusing to publish would leave the folder incomplete on
-  // every peer. The gate never fires on remount/relocate/reconcile. The default is the tested
-  // ceiling; raising it means measuring the passes that cover every file first. 0 / Infinity
-  // disables it.
+  // Max files a shared folder publishes. A folder over it is refused when it is added (and in
+  // the worker). One that GROWS past it afterwards keeps every file it shares and holds the new
+  // ones back, with a count the owner sees (folders/owned-room.js): never silently, because a
+  // folder that is incomplete on every peer without a word is the worse failure. The default is
+  // the tested ceiling; raising it means measuring the passes that cover every file first.
+  // 0 / Infinity disables it.
   maxFilesPerShare: ruled(SHARE_FILE_CEILING, capOrInfinity),
   // The Storage screen offers "Free up" only past this many reclaimable bytes: below it the
   // automatic passes are enough, and a button for a few megabytes is noise. 0 always offers it.

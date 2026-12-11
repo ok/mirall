@@ -288,6 +288,8 @@
     "offlineBanner": "{{owner}} is offline — showing last synced files. Downloads will resume when they're back online.",
     "sourceMissingBanner": "Source folder moved or unavailable. Members still see the last synced version; changes won't sync until you locate it.",
     "overLimitListing": "This folder has {{total}} files, above the {{limit}}-file limit. All files are still syncing, but only the first {{shown}} are listed.",
+    "waitingOverLimit_one": "This folder has grown past the {{limit}}-file limit. {{waiting}} new file is waiting and will be shared once the folder is back under the limit.",
+    "waitingOverLimit_other": "This folder has grown past the {{limit}}-file limit. {{waiting}} new files are waiting and will be shared once the folder is back under the limit.",
     "emptyHintMissing": "Mirall can't find this folder's source on disk. Locate it to resume syncing, or delete the share.",
     "mirroredByNames": "Mirrored by {{names}}",
     "mirrorStateSynced": "Synced",
