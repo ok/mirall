@@ -50,9 +50,9 @@ export async function startManagedConsole({ name = 'Acme Test GmbH', supportEmai
       MIRALL_MANAGED_HTTPS_POLL_MS: '2000',
       MIRALL_MANAGED_REPORT_DELAY_MS: '0',
     },
-    serve(settings) {
+    serve(settings, { consoleUrl } = {}) {
       issuedAt += 1
-      state = { status: 200, bundles: [sealBundle({ signer: key, driveKey: org.driveKey, recipients: [org.bundlePublicKey], organization: details, apiUrl, settings, issuedAt })] }
+      state = { status: 200, bundles: [sealBundle({ signer: key, driveKey: org.driveKey, recipients: [org.bundlePublicKey], organization: details, apiUrl, consoleUrl, settings, issuedAt })] }
     },
     fail(status = 503) { state = { status, bundles: [] } },
     revoke() { revoked = true },

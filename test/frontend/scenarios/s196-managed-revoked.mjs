@@ -4,12 +4,13 @@ import { makeReport, assert, waitFor } from '../assert.mjs'
 import { startManagedConsole } from '../managed-console.mjs'
 
 // A license the organization revoked: the Organization page says so and the settings stay locked;
-// Leave no longer promises to tell the organization, and still leaves.
+// the way to the Console stays, since an administrator may be there to sort out the license; Leave
+// no longer promises to tell the organization, and still leaves.
 export default async function s196({ runDir, bootstrap }) {
   mkdirSync(runDir, { recursive: true })
   const r = makeReport()
   const fixture = await startManagedConsole()
-  fixture.serve({ 'audit.enabled': true })
+  fixture.serve({ 'audit.enabled': true }, { consoleUrl: 'https://console.acme.example' })
   fixture.revoke()
   const A = new Instance({ name: 'Alice', bootstrap, slot: 0, total: 1, env: fixture.env })
   try {
@@ -25,6 +26,7 @@ export default async function s196({ runDir, bootstrap }) {
       await A.click({ role: 'button', name: 'Organization' })
       await A.waitText('Acme Test GmbH has revoked this computer’s license', 10000)
       assert(await A.hasText('Managed by Acme Test GmbH'), 'still managed')
+      assert(await A.hasText('For administrators of Acme Test GmbH · console.acme.example'), 'the Console row stays')
       await A.shot('s196-revoked', runDir)
     })
 

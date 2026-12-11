@@ -138,6 +138,7 @@ export function useAppCommands({ nav, spaces, canGoBack, openDialog }: AppComman
     ...spaces.filter((space) => !space.favorite).map((space) => spaceOpenCommand(space, undefined, nav)),
   ], [spaces])
   useOrganizationCommand(nav)
+  useConsoleCommand()
   useUpdateCommands(nav)
   useBackupCommand(nav)
   useMouseBackButton(runCommand)
@@ -219,4 +220,18 @@ function useOrganizationCommand(nav: AppNavigation): void {
     when: () => org !== null,
     run: () => nav.setCurrentScreen('organization'),
   }, [org])
+}
+
+// Offered only while the organization's configuration names its Console. The native menu's item
+// runs this command too, so the address is opened in one place.
+function useConsoleCommand(): void {
+  const consoleUrl = useManaged()?.consoleUrl ?? null
+  useRegisterCommand({
+    id: 'organization.console',
+    labelKey: 'shortcuts.openConsole',
+    keywordsKey: 'shortcuts.keywords.console',
+    group: 'navigation',
+    when: () => consoleUrl !== null,
+    run: () => { if (consoleUrl) window.open(consoleUrl, '_blank', 'noopener') },
+  }, [consoleUrl])
 }

@@ -13,7 +13,7 @@ const { buildAppMenuTemplate } = require('./menu.js')
 
 const trayLabels = { show: 'Show Mirall', settings: 'Settings…', quit: 'Quit Mirall', tooltip: 'Mirall' }
 let tray = null
-let menuCtx = { inSpace: false, spaces: [] }
+let menuCtx = { inSpace: false, spaces: [], organization: null }
 
 let revealWindow = null
 let targetWindow = null
@@ -93,6 +93,7 @@ function buildAppMenu() {
     isDev,
     inSpace: menuCtx.inSpace,
     spaces: menuCtx.spaces,
+    organization: menuCtx.organization,
     appName,
     handlers: {
       openAbout: send('about.open'),
@@ -113,6 +114,8 @@ function buildAppMenu() {
       whatsNew: send('help.whatsNew'),
       sendFeedback: send('help.feedback'),
       openDocs: send('help.docs'),
+      openOrganization: send('organization.open'),
+      openConsole: send('organization.console'),
       zoomIn: () => zoomByDirection('in'),
       zoomOut: () => zoomByDirection('out'),
       zoomReset: () => zoomByDirection('reset'),
@@ -138,8 +141,13 @@ function registerMenus() {
     const spaces = Array.isArray(ctx && ctx.spaces) ? ctx.spaces : []
     const sameSpaces = spaces.length === menuCtx.spaces.length &&
       spaces.every((s, i) => s.id === menuCtx.spaces[i].id && s.name === menuCtx.spaces[i].name)
-    if (inSpace === menuCtx.inSpace && sameSpaces) return
-    menuCtx = { inSpace, spaces }
+    const organization = typeof ctx?.organization?.name === 'string'
+      ? { name: ctx.organization.name, hasConsole: ctx.organization.hasConsole === true }
+      : null
+    const sameOrganization = organization?.name === menuCtx.organization?.name &&
+      organization?.hasConsole === menuCtx.organization?.hasConsole
+    if (inSpace === menuCtx.inSpace && sameSpaces && sameOrganization) return
+    menuCtx = { inSpace, spaces, organization }
     refreshAppMenu()
   })
 

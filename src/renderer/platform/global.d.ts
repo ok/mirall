@@ -88,6 +88,8 @@ export interface TrayLabels {
 export interface MenuContext {
   inSpace: boolean
   spaces: Array<{ id: string; name: string }>
+  /** The managing organization, for the menu's Organization item; null on an unmanaged install. */
+  organization: { name: string; hasConsole: boolean } | null
 }
 
 export interface FirstHideNoticePayload {
