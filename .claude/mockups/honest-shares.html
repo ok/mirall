@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- Mockup scaffold. Copy this file to .claude/mockups/<name>.html and replace the title, the
+     intro and the example state. The token block, tailwind.config and radii mirror
+     src/renderer/styles/tailwind.css and tailwind.config.js: when those change, change this file. -->
+<title>Honest shares — mockup</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        colors: {
+          'accent': 'var(--color-accent)',
+          'icon-tile': 'var(--color-icon-tile)',
+          'on-icon-tile': 'var(--color-on-icon-tile)',
+          'success': 'var(--color-success)',
+          'on-success': 'var(--color-on-success)',
+          'info': 'var(--color-info)',
+          'on-info': 'var(--color-on-info)',
+          'online': 'var(--color-online)',
+          'offline': 'var(--color-offline)',
+          'primary': 'var(--color-primary)',
+          'on-primary': 'var(--color-on-primary)',
+          'secondary': 'var(--color-secondary)',
+          'secondary-container': 'var(--color-secondary-container)',
+          'on-secondary': 'var(--color-on-secondary)',
+          'on-secondary-container': 'var(--color-on-secondary-container)',
+          'surface': 'var(--color-surface)',
+          'surface-container': 'var(--color-surface-container)',
+          'surface-container-low': 'var(--color-surface-container-low)',
+          'surface-container-high': 'var(--color-surface-container-high)',
+          'surface-container-highest': 'var(--color-surface-container-highest)',
+          'surface-container-lowest': 'var(--color-surface-container-lowest)',
+          'progress-track': 'var(--color-progress-track)',
+          'on-surface': 'var(--color-on-surface)',
+          'on-surface-variant': 'var(--color-on-surface-variant)',
+          'on-background': 'var(--color-on-background)',
+          'background': 'var(--color-background)',
+          'outline': 'var(--color-outline)',
+          'outline-variant': 'var(--color-outline-variant)',
+          'error': 'var(--color-error)',
+          'error-container': 'var(--color-error-container)',
+          'error-container-hover': 'var(--color-error-container-hover)',
+          'on-error-container': 'var(--color-on-error-container)',
+          'warning': 'var(--color-warning)',
+          'on-warning': 'var(--color-on-warning)',
+          'primary-hover': 'var(--color-primary-hover)',
+          'surface-control': 'var(--color-surface-control)',
+          'surface-control-hover': 'var(--color-surface-control-hover)',
+          'warning-container': 'var(--color-warning-container)',
+          'on-warning-container': 'var(--color-on-warning-container)',
+        },
+        fontFamily: {
+          headline: ['Plus Jakarta Sans', 'sans-serif'],
+          body: ['Manrope', 'sans-serif'],
+          label: ['Manrope', 'sans-serif'],
+        },
+        borderRadius: {
+          DEFAULT: '0.25rem',
+          lg: '0.5rem',
+          xl: '0.75rem',
+          '2xl': '1.5rem',
+          '3xl': '2rem',
+          full: '9999px',
+        },
+      },
+    },
+  }
+</script>
+
+<style>
+  :root {
+    --color-icon-tile: #fec78a;
+    --color-on-icon-tile: #0a4742;
+    --color-success: #c1ecc4;
+    --color-on-success: #0c4d20;
+    --color-info: #d6e6f5;
+    --color-on-info: #1f4a78;
+    --color-online: #0d8b80;
+    --color-offline: #a0a4ac;
+    --color-accent: #33253b;
+    --color-primary: #42304a;
+    --color-primary-hover: #52405b;
+    --color-on-primary: #ffffff;
+    --color-secondary: #904d00;
+    --color-secondary-container: #fd9c42;
+    --color-on-secondary: #ffffff;
+    --color-on-secondary-container: #6b3800;
+    --color-surface: #fbf9f5;
+    --color-surface-container: #efeeea;
+    --color-surface-container-low: #f5f3ef;
+    --color-surface-container-high: #eae8e4;
+    --color-surface-control: #eae8e4;
+    --color-surface-control-hover: #dcdad6;
+    --color-surface-container-highest: #e4e2de;
+    --color-surface-container-lowest: #ffffff;
+    --color-progress-track: #d0cec9;
+    --avatar-recess: rgb(0 0 0 / 0.36);
+    --color-on-surface: #1b1c1a;
+    --color-on-surface-variant: #4a454b;
+    --color-on-background: #1b1c1a;
+    --color-background: #fbf9f5;
+    --color-outline: #7c757c;
+    --color-outline-variant: #ccc4cc;
+    --color-error: #ba1a1a;
+    --color-error-container: #f6c8c4;
+    --color-error-container-hover: #e8bab6;
+    --color-on-error-container: #93000a;
+    --color-warning: #fcd34d;
+    --color-on-warning: #1b1c1a;
+    --color-warning-container: #fdefc6;
+    --color-on-warning-container: #6d4c00;
+  }
+  .dark {
+    --color-icon-tile: #fec78a;
+    --color-on-icon-tile: #0a4742;
+    --color-success: #20492a;
+    --color-on-success: #8fd99b;
+    --color-info: #1f3a52;
+    --color-on-info: #9bc6e8;
+    --color-online: #5cc4b8;
+    --color-offline: #5b6270;
+    --color-accent: #fce8d2;
+    --color-primary: #fd9c42;
+    --color-primary-hover: #dd8837;
+    --color-on-primary: #282c34;
+    --color-secondary: #e4bf7a;
+    --color-secondary-container: #4a3e28;
+    --color-on-secondary: #282c34;
+    --color-on-secondary-container: #ecd09a;
+    --color-surface: #282c34;
+    --color-surface-container: #2e323a;
+    --color-surface-container-low: #2e3239;
+    --color-surface-container-high: #5c6068;
+    --color-surface-control: #434955;
+    --color-surface-control-hover: #4f5561;
+    --color-surface-container-highest: #393f4a;
+    --color-surface-container-lowest: #21252b;
+    --color-progress-track: #4a5160;
+    --avatar-recess: rgb(0 0 0 / 0.62);
+    --color-on-surface: #fefaf3;
+    --color-on-surface-variant: #ebe2d2;
+    --color-on-background: #fefaf3;
+    --color-background: #282c34;
+    --color-outline: #5b6270;
+    --color-outline-variant: #393f4a;
+    --color-error: #ec9199;
+    --color-error-container: #6f3338;
+    --color-error-container-hover: #7c3f43;
+    --color-on-error-container: #ffd2cf;
+    --color-warning: #fbbf24;
+    --color-on-warning: #1b1c1a;
+    --color-warning-container: #4e4229;
+    --color-on-warning-container: #fbe3a4;
+  }
+
+  /* App rules from tailwind.css that the CDN build cannot express. */
+  .font-headline { font-family: 'Plus Jakarta Sans', sans-serif; }
+  .focus-ring:focus { outline: none; }
+  .focus-ring:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-secondary) 30%, transparent); }
+  .glass-modal { background: var(--color-surface-container-lowest); }
+  .avatar-recess { position: relative; }
+  .avatar-recess::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; box-shadow: inset 0 1px 2px var(--avatar-recess); pointer-events: none; }
+
+  /* Mockup canvas (not app UI). */
+  body { font-family: 'Manrope', sans-serif; background: #d8d4cc; }
+  .dark body, body.dark { background: #15171c; }
+
+  /* Mirall window frame. The title bar is hidden (titleBarStyle 'hiddenInset'), so the macOS
+     traffic lights sit over the top-left of the app's own header. */
+  .device-frame {
+    position: relative;
+    background: var(--color-background);
+    border-radius: 16px;
+    box-shadow: 0 30px 80px rgba(15, 12, 20, 0.18), 0 8px 24px rgba(15, 12, 20, 0.12);
+    overflow: hidden;
+  }
+  .traffic-lights { position: absolute; top: 20px; left: 20px; z-index: 60; display: inline-flex; gap: 8px; }
+  .traffic-lights span { width: 12px; height: 12px; border-radius: 9999px; display: inline-block; }
+  .traffic-lights .r { background: #ff5f57; }
+  .traffic-lights .y { background: #febc2e; }
+  .traffic-lights .g { background: #28c840; }
+
+  /* Header glass: bg-surface-container-lowest/70 backdrop-blur-xl plus the ambient shadow, which
+     both headers drop in dark mode (dark:shadow-none). The CDN build cannot apply an opacity
+     modifier to a var() colour, hence the color-mix. */
+  .nav-glass {
+    background: color-mix(in srgb, var(--color-surface-container-lowest) 70%, transparent);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    box-shadow: 0 12px 40px rgba(74, 59, 82, 0.06);
+  }
+  .dark .nav-glass { box-shadow: none; }
+
+  /* Modal backdrop (CrystalBackdrop approximation). */
+  .modal-scrim { background: rgba(51, 37, 59, 0.30); }
+  .dark .modal-scrim { background: rgba(20, 22, 28, 0.55); }
+
+  /* Annotation chrome (not app UI, so literal colours are fine here). */
+  .badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 9999px; padding: 3px 10px; font-size: 11px; font-weight: 800; letter-spacing: .01em; }
+  .badge-real { background: #d6e6f5; color: #1f4a78; }
+  .badge-proposed { background: #fce8d2; color: #6b3800; }
+  .badge-a11y { background: #ccebe6; color: #0d4d49; }
+  .anno-h { color: #33253b; }
+  .dark .anno-h { color: #f2ebe0; }
+  .anno { color: #4a454b; }
+  .anno code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: rgba(0,0,0,.05); padding: 1px 6px; border-radius: 6px; color: #4a454b; }
+  .dark .anno { color: #cfc8be; }
+  .dark .anno code { background: rgba(255,255,255,.08); color: #cfc8be; }
+</style>
+</head>
+
+<body class="min-h-screen pb-24">
+
+<!-- Title and theme toggle -->
+<div class="max-w-[1040px] mx-auto px-6 pt-10 pb-2 flex items-start justify-between gap-6">
+  <div class="anno">
+    <h1 class="anno-h font-headline font-extrabold text-2xl tracking-tight">Honest shares — mockup</h1>
+    <p class="text-sm mt-1 max-w-2xl">A shared folder says what it leaves out, with one number in two places: the share preview and the Activity Log. Extends <code>ScanPreviewModal.tsx</code> and <code>ActivityFeed.tsx</code>. Baseline: <code>origin/main @ 3c338a83</code>.</p>
+  </div>
+  <button id="theme-toggle" type="button" aria-pressed="false"
+    class="shrink-0 rounded-xl border border-black/10 px-3 py-2 text-sm font-bold bg-white shadow-sm hover:shadow"
+    style="color:#33253b">Toggle dark</button>
+</div>
+
+<!-- Legend -->
+<div class="max-w-[1040px] mx-auto px-6 pt-4">
+  <div class="anno rounded-2xl p-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm" style="background:var(--color-surface-container-lowest)">
+    <span class="flex items-center gap-2"><span class="badge badge-real">Recreated from code</span> reproduced from the shipped <code>.tsx</code></span>
+    <span class="flex items-center gap-2"><span class="badge badge-proposed">Proposed new</span> built from existing primitives and <code>design.md</code> tokens</span>
+    <span class="flex items-center gap-2"><span class="badge badge-a11y">a11y</span> name / role / state intent</span>
+  </div>
+</div>
+
+<section class="max-w-[1040px] mx-auto px-6 pt-12">
+  <h2 class="anno-h font-headline font-extrabold text-xl">1 · Today — the preview counts only what it shares</h2>
+  <div class="anno flex flex-wrap items-center gap-2 mt-2 mb-3 text-sm"><span class="badge badge-real">Recreated from code</span> <code>ScanPreviewModal.tsx</code><span>— links, special files and unreadable files are dropped without a word.</span></div>
+  <div class="device-frame max-w-[860px] mx-auto">
+    <span class="traffic-lights" aria-hidden="true"><span class="r"></span><span class="y"></span><span class="g"></span></span>
+
+    <div class="bg-surface font-body" style=" overflow:hidden"><div class="p-6 flex items-center justify-center" style="background:rgba(0,0,0,.28)">
+<div role="dialog" aria-modal="true" aria-label="Add Folder" class="glass-modal w-full max-w-xl rounded-3xl shadow-2xl shadow-black/30 overflow-hidden relative">
+  <div class="px-10 pt-10 pb-6">
+    <div class="flex justify-between items-start mb-2 gap-3">
+      <h1 class="font-headline text-2xl font-extrabold text-accent tracking-tight">Add Folder</h1>
+      <button type="button" aria-label="Close" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full hover:bg-surface-container-high active:scale-95 transition-all focus-ring"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 -960 960 960" fill="currentColor" class="text-secondary" aria-hidden="true"><path d="m249-207-42-42 231-231-231-231 42-42 231 231 231-231 42 42-231 231 231 231-42 42-231-231-231 231Z"/></svg></button>
+    </div>
+    <p class="text-on-surface-variant font-medium">Files in this folder will be visible to all members of Studio.</p>
+  </div>
+  <div class="px-10 pb-10 space-y-4">
+    <div class="flex items-center gap-4 p-4 bg-surface-container rounded-xl">
+  <div class="w-10 h-10 rounded-full bg-info flex items-center justify-center shrink-0"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 -960 960 960" fill="currentColor" class="text-on-info" aria-hidden="true"><path d="M480-313 287-506l43-43 120 120v-371h60v371l120-120 43 43-193 193ZM220-160q-24 0-42-18t-18-42v-143h60v143h520v-143h60v143q0 24-18 42t-42 18H220Z"/></svg></div>
+  <div class="flex-grow min-w-0"><p class="font-bold text-accent text-sm">Upload 1,204 files</p><p class="text-xs text-on-surface-variant mt-0.5">38.2 GB will be added to the space.</p></div>
+</div><div class="flex items-center gap-4 p-4 bg-surface-container rounded-xl">
+  <div class="w-10 h-10 rounded-full bg-success flex items-center justify-center shrink-0"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 -960 960 960" fill="currentColor" class="text-on-success" aria-hidden="true"><path d="m421-298 283-283-46-45-237 237-120-120-45 45 165 166Zm59 218q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-156t86-127Q252-817 325-848.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 82-31.5 155T763-197.5q-54 54.5-127 86T480-80Zm0-60q142 0 241-99.5T820-480q0-142-99-241t-241-99q-141 0-240.5 99T140-480q0 141 99.5 240.5T480-140Zm0-340Z"/></svg></div>
+  <div class="flex-grow min-w-0"><p class="font-bold text-accent text-sm">No conflicts</p><p class="text-xs text-on-surface-variant mt-0.5">Nothing will be overwritten.</p></div>
+</div>
+    <div class="pt-2 flex gap-4 [&>*]:flex-1"><button type="button" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 focus:outline-none focus-visible:ring-2 disabled:opacity-50 disabled:cursor-not-allowed bg-surface-control text-on-surface-variant hover:bg-surface-control-hover focus-visible:ring-secondary h-14 px-5 text-lg">Cancel</button><button type="button" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 focus:outline-none focus-visible:ring-2 disabled:opacity-50 disabled:cursor-not-allowed bg-primary text-on-primary shadow-lg shadow-primary/10 hover:bg-primary-hover focus-visible:ring-secondary h-14 px-5 text-lg">Add Folder</button></div>
+  </div>
+</div></div></div>
+  </div>
+  <p class="anno text-sm mt-3"><span class="badge badge-a11y">a11y</span> Unchanged.</p>
+</section>
+<section class="max-w-[1040px] mx-auto px-6 pt-12">
+  <h2 class="anno-h font-headline font-extrabold text-xl">2 · Proposed — the preview says what is left out</h2>
+  <div class="anno flex flex-wrap items-center gap-2 mt-2 mb-3 text-sm"><span class="badge badge-proposed">Proposed</span> <code>ScanPreviewModal.tsx</code><span>— a third summary card with the number and the split by reason. Shown only when something is left out. Which entries is not listed.</span></div>
+  <div class="device-frame max-w-[860px] mx-auto">
+    <span class="traffic-lights" aria-hidden="true"><span class="r"></span><span class="y"></span><span class="g"></span></span>
+
+    <div class="bg-surface font-body" style=" overflow:hidden"><div class="p-6 flex items-center justify-center" style="background:rgba(0,0,0,.28)">
+<div role="dialog" aria-modal="true" aria-label="Add Folder" class="glass-modal w-full max-w-xl rounded-3xl shadow-2xl shadow-black/30 overflow-hidden relative">
+  <div class="px-10 pt-10 pb-6">
+    <div class="flex justify-between items-start mb-2 gap-3">
+      <h1 class="font-headline text-2xl font-extrabold text-accent tracking-tight">Add Folder</h1>
+      <button type="button" aria-label="Close" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full hover:bg-surface-container-high active:scale-95 transition-all focus-ring"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 -960 960 960" fill="currentColor" class="text-secondary" aria-hidden="true"><path d="m249-207-42-42 231-231-231-231 42-42 231 231 231-231 42 42-231 231 231 231-42 42-231-231-231 231Z"/></svg></button>
+    </div>
+    <p class="text-on-surface-variant font-medium">Files in this folder will be visible to all members of Studio.</p>
+  </div>
+  <div class="px-10 pb-10 space-y-4">
+    <div class="flex items-center gap-4 p-4 bg-surface-container rounded-xl">
+  <div class="w-10 h-10 rounded-full bg-info flex items-center justify-center shrink-0"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 -960 960 960" fill="currentColor" class="text-on-info" aria-hidden="true"><path d="M480-313 287-506l43-43 120 120v-371h60v371l120-120 43 43-193 193ZM220-160q-24 0-42-18t-18-42v-143h60v143h520v-143h60v143q0 24-18 42t-42 18H220Z"/></svg></div>
+  <div class="flex-grow min-w-0"><p class="font-bold text-accent text-sm">Upload 1,204 files</p><p class="text-xs text-on-surface-variant mt-0.5">38.2 GB will be added to the space.</p></div>
+</div><div class="flex items-center gap-4 p-4 bg-surface-container rounded-xl">
+  <div class="w-10 h-10 rounded-full bg-success flex items-center justify-center shrink-0"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 -960 960 960" fill="currentColor" class="text-on-success" aria-hidden="true"><path d="m421-298 283-283-46-45-237 237-120-120-45 45 165 166Zm59 218q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-156t86-127Q252-817 325-848.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 82-31.5 155T763-197.5q-54 54.5-127 86T480-80Zm0-60q142 0 241-99.5T820-480q0-142-99-241t-241-99q-141 0-240.5 99T140-480q0 141 99.5 240.5T480-140Zm0-340Z"/></svg></div>
+  <div class="flex-grow min-w-0"><p class="font-bold text-accent text-sm">No conflicts</p><p class="text-xs text-on-surface-variant mt-0.5">Nothing will be overwritten.</p></div>
+</div><div class="flex items-center gap-4 p-4 bg-surface-container rounded-xl">
+  <div class="w-10 h-10 rounded-full bg-warning flex items-center justify-center shrink-0"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 -960 960 960" fill="currentColor" class="text-on-warning" aria-hidden="true"><path d="m40-120 440-760 440 760H40Zm104-60h672L480-760 144-180Zm361.5-65.68q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68ZM454-348h60v-224h-60v224Zm26-122Z"/></svg></div>
+  <div class="flex-grow min-w-0"><p class="font-bold text-accent text-sm">6 entries will be left out</p><p class="text-xs text-on-surface-variant mt-0.5">3 links · 1 special file · 1 that cannot be read · 1 whose name cannot be shared. Links are not followed.</p></div>
+</div>
+    <div class="pt-2 flex gap-4 [&>*]:flex-1"><button type="button" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 focus:outline-none focus-visible:ring-2 disabled:opacity-50 disabled:cursor-not-allowed bg-surface-control text-on-surface-variant hover:bg-surface-control-hover focus-visible:ring-secondary h-14 px-5 text-lg">Cancel</button><button type="button" class="flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-headline font-bold transition-all active:scale-95 focus:outline-none focus-visible:ring-2 disabled:opacity-50 disabled:cursor-not-allowed bg-primary text-on-primary shadow-lg shadow-primary/10 hover:bg-primary-hover focus-visible:ring-secondary h-14 px-5 text-lg">Add Folder</button></div>
+  </div>
+</div></div></div>
+  </div>
+  <p class="anno text-sm mt-3"><span class="badge badge-a11y">a11y</span> The card is plain text in the dialog body, read in order with the other cards. The reasons are words, never colour alone.</p>
+</section>
+<section class="max-w-[1040px] mx-auto px-6 pt-12">
+  <h2 class="anno-h font-headline font-extrabold text-xl">3 · Today — the Activity Log entry</h2>
+  <div class="anno flex flex-wrap items-center gap-2 mt-2 mb-3 text-sm"><span class="badge badge-real">Recreated from code</span> <code>ActivityFeed.tsx · audit-row.js</code><span>— the entry for a shared folder carries the file count only.</span></div>
+  <div class="device-frame max-w-[860px] mx-auto">
+    <span class="traffic-lights" aria-hidden="true"><span class="r"></span><span class="y"></span><span class="g"></span></span>
+
+    <div class="bg-surface font-body" style=" overflow:hidden"><main><div class="p-8"><div class="bg-surface-container-low row-group"><ul>
+<li class="px-6 py-4 flex items-start gap-4 hover:bg-surface-container-high/50 transition-colors">
+  <span class="w-8 h-8 rounded-full bg-progress-track text-accent flex items-center justify-center text-xs font-headline font-bold shrink-0 avatar-recess" aria-hidden="true">AB</span>
+  <div class="flex-1 min-w-0"><div class="flex items-center gap-2"><p class="text-sm text-on-surface-variant min-w-0">You shared the folder <span class="font-semibold text-accent">Plates</span></p></div>
+  <p class="text-xs text-on-surface-variant mt-0.5 truncate">Studio · 1,204 files · /Volumes/Work/Plates</p></div>
+  <span class="text-xs text-on-surface-variant tabular-nums shrink-0 pt-0.5">14:32</span>
+</li></ul></div></div></main></div>
+  </div>
+  <p class="anno text-sm mt-3"><span class="badge badge-a11y">a11y</span> Unchanged.</p>
+</section>
+<section class="max-w-[1040px] mx-auto px-6 pt-12">
+  <h2 class="anno-h font-headline font-extrabold text-xl">4 · Proposed — the Activity Log entry</h2>
+  <div class="anno flex flex-wrap items-center gap-2 mt-2 mb-3 text-sm"><span class="badge badge-proposed">Proposed</span> <code>audit-row.js</code><span>— the same number and split, after the file count. Absent when nothing was left out.</span></div>
+  <div class="device-frame max-w-[860px] mx-auto">
+    <span class="traffic-lights" aria-hidden="true"><span class="r"></span><span class="y"></span><span class="g"></span></span>
+
+    <div class="bg-surface font-body" style=" overflow:hidden"><main><div class="p-8"><div class="bg-surface-container-low row-group"><ul>
+<li class="px-6 py-4 flex items-start gap-4 hover:bg-surface-container-high/50 transition-colors">
+  <span class="w-8 h-8 rounded-full bg-progress-track text-accent flex items-center justify-center text-xs font-headline font-bold shrink-0 avatar-recess" aria-hidden="true">AB</span>
+  <div class="flex-1 min-w-0"><div class="flex items-center gap-2"><p class="text-sm text-on-surface-variant min-w-0">You shared the folder <span class="font-semibold text-accent">Plates</span></p></div>
+  <p class="text-xs text-on-surface-variant mt-0.5 truncate">Studio · 1,204 files · 6 left out · 3 links · 1 special file · 1 that cannot be read · 1 whose name cannot be shared · /Volumes/Work/Plates</p></div>
+  <span class="text-xs text-on-surface-variant tabular-nums shrink-0 pt-0.5">14:32</span>
+</li></ul></div></div></main></div>
+  </div>
+  <p class="anno text-sm mt-3"><span class="badge badge-a11y">a11y</span> Part of the row’s second line, read after the sentence. No new control.</p>
+</section>
+<section class="max-w-[1040px] mx-auto px-6 pt-12">
+  <h2 class="anno-h font-headline font-extrabold text-xl">Not proposed</h2>
+  <ul class="anno text-sm mt-2 list-disc pl-5 space-y-1">
+    <li><b>Anything on the folder screen.</b> A strip makes the screen busy for a fact that rarely changes. If it is needed later it goes into the More menu.</li>
+    <li><b>A list of which entries are left out.</b> Numbers only for now.</li>
+    <li><b>Counting ignored entries</b> (<code>.DS_Store</code>, <code>Thumbs.db</code>, partial downloads). They are left out by a rule the app sets for every folder and would put a number on nearly every share.</li>
+    <li><b>A badge on each file row.</b> Entries that are left out are not in the listing, so there is no row to badge.</li>
+  </ul>
+</section>
+<script>
+  const toggle = document.getElementById('theme-toggle')
+  toggle.addEventListener('click', () => {
+    const dark = document.documentElement.classList.toggle('dark')
+    document.body.classList.toggle('dark', dark)
+    toggle.setAttribute('aria-pressed', String(dark))
+  })
+</script>
+
+</body>
+</html>

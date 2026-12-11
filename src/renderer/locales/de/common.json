@@ -134,6 +134,16 @@
     "filterEmptyHint_one": "Versuche weniger Zeichen oder leere den Filter, um die {{count}} Datei in diesem Space zu sehen.",
     "filterEmptyHint_other": "Versuche weniger Zeichen oder leere den Filter, um alle {{count}} Dateien zu sehen."
   },
+  "leftOut": {
+    "links_one": "{{count}} Verknüpfung",
+    "links_other": "{{count}} Verknüpfungen",
+    "special_one": "{{count}} Spezialdatei",
+    "special_other": "{{count}} Spezialdateien",
+    "unreadable_one": "{{count}} nicht lesbar",
+    "unreadable_other": "{{count}} nicht lesbar",
+    "names_one": "{{count}} mit nicht teilbarem Namen",
+    "names_other": "{{count}} mit nicht teilbarem Namen"
+  },
   "scanPreview": {
     "computing": "Vorschau wird berechnet…",
     "scanning": "{{scanned}} von {{total}} Dateien · {{size}}",
@@ -152,6 +162,9 @@
     "noConflicts": "Keine Konflikte",
     "noConflictDetail": "Der Zielort ist sauber.",
     "noConflictDetailOwned": "Es wird nichts überschrieben.",
+    "leftOut_one": "{{count}} Eintrag wird ausgelassen",
+    "leftOut_other": "{{count}} Einträge werden ausgelassen",
+    "leftOutDetail": "{{split}}. Verknüpfungen wird nicht gefolgt.",
     "existingAtDestination_one": "{{count}} Datei bereits am Zielort",
     "existingAtDestination_other": "{{count}} Dateien bereits am Zielort",
     "existingAtDestinationDetail": "Vorhandene Inhalte in diesem Ordner bleiben unverändert.",
@@ -1423,6 +1436,7 @@
     },
     "metaFiles_one": "{{formatted}} Datei",
     "metaFiles_other": "{{formatted}} Dateien",
+    "metaLeftOut": "{{formatted}} ausgelassen",
     "startedAt": "seit {{time}}",
     "wasOfflineFor": "Offline für {{duration}}",
     "took": "dauerte {{duration}}",

@@ -15,7 +15,6 @@ import { listOwnShare } from '../shares/own-catalog.js'
 import { ensureServable } from '../transfer/overlay/serve-registration.js'
 import { pathFromMount } from './path-guard.js'
 import { walkDisk } from './walk-disk.js'
-import { relKeyEscapes } from './path-keys.js'
 import { OP, PRIORITY } from './work-item.js'
 import { mountRootAvailable, settleCatalog } from './publish-service.js'
 import { ownedKey, publishVerdict } from './owned-policy.js'
@@ -202,7 +201,7 @@ async function diffAndEnqueue(spaceId, shareId, { mountPath, ignore, deep, defer
     }
   }
   await touchOwnedMountScan(spaceId, shareId)
-  return { enqueued: specs.length, deferred, totalOnDisk: onDisk.size }
+  return { enqueued: specs.length, deferred, totalOnDisk: onDisk.size, leftOut: walk.leftOut }
 }
 
 // The diff itself: pure bookkeeping over both sides, no I/O, so it cedes on the loop budget and
@@ -216,9 +215,6 @@ async function diffSides({ spaceId, shareId, deep, deferFresh }, { onDisk, unrea
   for (const [relPath, info] of onDisk) {
     if (budget.spent()) await breathe()
     if (signal.aborted) break
-    // A name no catalog key can carry (a '\' in a POSIX file name) is skipped, never a reason to
-    // abort the whole diff.
-    if (relKeyEscapes(relPath)) { log.warn('skipping file whose name cannot be a share key:', relPath); continue }
     const prev = known.get(relPath)
     const verdict = publishVerdict(prev, info, { deep, deferFresh })
     if (verdict === 'defer') { deferred += 1; continue }
@@ -278,7 +274,7 @@ export async function runPublishPass(spaceId, shareId, mountPath, ignore, opts =
   const faultCode = state.takeFault(spaceId, shareId)
   return {
     uploaded: t?.uploaded ?? 0, deleted: t?.deleted ?? 0, failed: t?.failed ?? 0,
-    totalOnDisk: r.totalOnDisk, deferred: r.deferred ?? 0,
+    totalOnDisk: r.totalOnDisk, deferred: r.deferred ?? 0, leftOut: r.leftOut,
     ...(faultCode ? { faultCode } : {}),
     ...(t?.cancelled ? { cancelled: true } : {}),
   }

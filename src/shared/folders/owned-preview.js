@@ -33,7 +33,7 @@ export async function previewInitialPublishScan(spaceId, shareId, mountPath, ign
     for await (const entry of listOwnShare(spaceId, shareId)) onCatalog.set(entry.relPath, entry)
   }
 
-  const { onDisk } = await walkDisk(mountPath, ignore, { onProgress: opts.onProgress, signal: opts.signal })
+  const { onDisk, leftOut } = await walkDisk(mountPath, ignore, { onProgress: opts.onProgress, signal: opts.signal })
 
   const tally = createPreviewTally()
   for (const [relPath, info] of onDisk) {
@@ -65,5 +65,6 @@ export async function previewInitialPublishScan(spaceId, shareId, mountPath, ign
     totalFiles,
     fileLimit: getMaxFilesPerShare(),
     overFileLimit: exceedsShareFileLimit(totalFiles),
+    leftOut,
   })
 }

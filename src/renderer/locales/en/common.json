@@ -164,6 +164,16 @@
     "filterEmptyHint_one": "Try fewer characters, or clear the filter to see the {{count}} file in this space.",
     "filterEmptyHint_other": "Try fewer characters, or clear the filter to see all {{count}} files."
   },
+  "leftOut": {
+    "links_one": "{{count}} link",
+    "links_other": "{{count}} links",
+    "special_one": "{{count}} special file",
+    "special_other": "{{count}} special files",
+    "unreadable_one": "{{count}} that cannot be read",
+    "unreadable_other": "{{count}} that cannot be read",
+    "names_one": "{{count}} whose name cannot be shared",
+    "names_other": "{{count}} whose name cannot be shared"
+  },
   "scanPreview": {
     "computing": "Computing preview…",
     "scanning": "Scanning {{scanned}} of {{total}} files · {{size}}",
@@ -182,6 +192,9 @@
     "noConflicts": "No conflicts",
     "noConflictDetail": "The destination is clean.",
     "noConflictDetailOwned": "Nothing will be overwritten.",
+    "leftOut_one": "{{count}} entry will be left out",
+    "leftOut_other": "{{count}} entries will be left out",
+    "leftOutDetail": "{{split}}. Links are not followed.",
     "existingAtDestination_one": "{{count}} file already at the destination",
     "existingAtDestination_other": "{{count}} files already at the destination",
     "existingAtDestinationDetail": "Anything already in this folder is left in place.",
@@ -1423,6 +1436,7 @@
     },
     "metaFiles_one": "{{formatted}} file",
     "metaFiles_other": "{{formatted}} files",
+    "metaLeftOut": "{{formatted}} left out",
     "startedAt": "started {{time}}",
     "wasOfflineFor": "Offline for {{duration}}",
     "took": "took {{duration}}",

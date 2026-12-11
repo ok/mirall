@@ -19,9 +19,19 @@ import { record } from '../shared/audit/audit-log.js'
 import { selfActor, targetRef } from '../shared/audit/audit-record.js'
 import { spaceRefOf } from './audit-refs.js'
 import { shareLabel } from '../shared/shares/share-label.js'
+// What the first scan left out, as the flat numbers an Activity Log entry carries. An entry for a
+// folder that is shared whole carries none of them.
+/** @param {LeftOut | undefined} leftOut */
+function leftOutSubject(leftOut) {
+  if (!leftOut) return {}
+  const total = leftOut.links + leftOut.special + leftOut.unreadable + leftOut.names
+  if (total === 0) return {}
+  return { leftOut: total, leftOutLinks: leftOut.links, leftOutSpecial: leftOut.special, leftOutUnreadable: leftOut.unreadable, leftOutNames: leftOut.names }
+}
+
 /** @import { WorkerIpc } from '../shared/core/ipc.js' */
 /** @import { MountsRuntime } from './mounts-runtime.js' */
-/** @import { Share, MountValidationResult, OwnedMountResult } from '../shared/contract/responses.js' */
+/** @import { LeftOut, Share, MountValidationResult, OwnedMountResult } from '../shared/contract/responses.js' */
 
 /** @typedef {ReturnType<typeof createOwnedMounter>} OwnedMounter */
 
@@ -72,7 +82,7 @@ export function createOwnedMounter({ ipc, mounts }) {
           actor: selfActor(),
           space: spaceRefOf(await getSpace(spaceId)),
           target: targetRef(TARGET_KIND.SHARE, shareId, shareLabel(share)),
-          subject: { fileCount: result?.totalOnDisk ?? null, uploaded: result?.uploaded ?? null, mountPath },
+          subject: { fileCount: result?.totalOnDisk ?? null, uploaded: result?.uploaded ?? null, mountPath, ...leftOutSubject(result?.leftOut) },
         })
         mounts.schedulePeriodicReconcile(spaceId, shareId, mountPath, ignore)
       })

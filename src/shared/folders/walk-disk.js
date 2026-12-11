@@ -2,7 +2,7 @@
 // ready for catalog comparison (Windows long-path prefixes stripped, ignores applied).
 import fs from 'bare-fs'
 import path from 'bare-path'
-import { relToDriveKey, isAbsoluteDriveKey, shouldIgnore, shouldPruneDir, stripLongPathPrefix } from './path-keys.js'
+import { relToDriveKey, isAbsoluteDriveKey, relKeyEscapes, shouldIgnore, shouldPruneDir, stripLongPathPrefix } from './path-keys.js'
 import { createLogger } from '../core/logger.js'
 import { createLoopBudget } from '../core/loop-budget.js'
 
@@ -79,6 +79,7 @@ function dirIsPruned(abs, cleanRoot, ignore) {
 // tree cedes inside it; the abort is still honoured per directory.
 async function enumerateFiles(root, cleanRoot, ignore, { onProgress, signal, budget }) {
   const files = []
+  const leftOut = noneLeftOut()
   const dirs = [root]
   for (let i = 0; i < dirs.length; i++) {
     if (signal?.aborted) throw new AbortError(signal.reason)
@@ -89,13 +90,22 @@ async function enumerateFiles(root, cleanRoot, ignore, { onProgress, signal, bud
       if (entry.isDirectory()) {
         if (!dirIsPruned(abs, cleanRoot, ignore)) dirs.push(abs)
       } else if (entry.isFile()) files.push({ name: entry.name, parentPath: dir })
+      else if (entryKey({ name: entry.name, parentPath: dir }, root, cleanRoot, ignore)) leftOut[entry.isSymbolicLink() ? 'links' : 'special'] += 1
     }
     onProgress?.({ phase: 'enumerating', scanned: 0, total: files.length, bytes: 0 })
   }
-  return files
+  return { files, leftOut }
 }
 
-// Returns { onDisk: Map<relKey, { size, mtime }>, unreadable: Set<relKey> }.
+// What a folder holds that its share does not, by reason. A link is never followed, to a file or
+// to a folder: its target can lie outside the shared folder, and what lies behind a link to a
+// folder is not counted. Entries the ignore rules withhold are not left out, they are not asked
+// about. Each reason is counted where the walk meets it, so the numbers are of one pass.
+export function noneLeftOut() {
+  return { links: 0, special: 0, unreadable: 0, names: 0 }
+}
+
+// Returns { onDisk: Map<relKey, { size, mtime }>, unreadable: Set<relKey>, leftOut }.
 // Stat-only — reads no file contents. `unreadable` holds paths that exist but
 // couldn't be stat'd; they are skipped, never reported as absent — callers must
 // not treat them as "absent" either, or the reconcile diff would see them as
@@ -111,7 +121,7 @@ export async function walkDisk(root, ignore, { onProgress = null, signal = null,
   // parentPath while `root` has none; normalising both sides keeps path.relative
   // from emitting the absolute target verbatim as a key.
   const cleanRoot = stripLongPathPrefix(root)
-  const files = await enumerateFiles(root, cleanRoot, ignore, { onProgress, signal, budget })
+  const { files, leftOut } = await enumerateFiles(root, cleanRoot, ignore, { onProgress, signal, budget })
   const total = files.length
   let scanned = 0
   let bytes = 0
@@ -123,13 +133,16 @@ export async function walkDisk(root, ignore, { onProgress = null, signal = null,
     const key = entryKey(entry, root, cleanRoot, ignore)
     if (!key) continue
     const { abs, rel } = key
+    // A name no catalog key can carry (a '\' in a POSIX file name) is left out here, so the count
+    // of files on disk is the count that can be shared.
+    if (relKeyEscapes(rel)) { leftOut.names += 1; continue }
     let stat
-    try { stat = fs.statSync(abs) } catch { unreadable.add(rel); continue }
+    try { stat = fs.statSync(abs) } catch { unreadable.add(rel); leftOut.unreadable += 1; continue }
     const info = { size: stat.size, mtime: stat.mtimeMs }
     onDisk.set(rel, info)
     scanned += 1
     bytes += stat.size
     onProgress?.({ phase: 'scanning', scanned, total, bytes })
   }
-  return { onDisk, unreadable }
+  return { onDisk, unreadable, leftOut }
 }

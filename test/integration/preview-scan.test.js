@@ -281,3 +281,20 @@ test('both previews return the same fields', async (t) => {
   const mirror = await previewMaterializeScan(ctx.spaceId, ctx.share.owner, ctx.share.id, ctx.mirrorPath)
   t.alike(Object.keys(owned).sort(), Object.keys(mirror).sort())
 })
+
+test('owned preview and the publish pass report the same left-out numbers', async (t) => {
+  const { spaceId, share, mountPath } = await setupOwnedShare(t)
+  fs.writeFileSync(path.join(mountPath, 'kept.txt'), 'k')
+  try { fs.symlinkSync(path.join(mountPath, 'kept.txt'), path.join(mountPath, 'alias'), 'file') } catch (err) {
+    t.comment('no link on this system: ' + err.code)
+    return
+  }
+  const preview = await previewInitialPublishScan(spaceId, null, mountPath, [])
+  t.alike(preview.leftOut, { links: 1, special: 0, unreadable: 0, names: 0 })
+  t.is(preview.toUpload, 1, 'the link is not an upload')
+  t.is(preview.totalFiles, 1, 'nor a file of the folder')
+
+  const pass = await runPublishPass(spaceId, share.id, mountPath, [])
+  t.alike(pass.leftOut, preview.leftOut, 'the pass that publishes counts what the preview promised')
+  t.is(pass.uploaded, 1)
+})

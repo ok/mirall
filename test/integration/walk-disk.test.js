@@ -351,3 +351,48 @@ test('one directory holding the whole tree is enumerated with the loop ceded ins
   t.is(onDisk.size, 60)
   t.ok(cedesWhileEnumerating >= 60, `the flat directory's entries are a yield point each (${cedesWhileEnumerating})`)
 })
+
+// A link is counted for itself and never followed: what it points at can lie outside the folder.
+// Windows needs a privilege to make a link, so the link cases run where one can be made.
+function linkOrSkip(t, target, at, type) {
+  try { fs.symlinkSync(target, at, type); return true } catch (err) { t.comment('no link on this system: ' + err.code); return false }
+}
+
+test('a link to a file and a link to a folder are left out, counted and not followed', async (t) => {
+  const outside = tmp()
+  fs.writeFileSync(path.join(outside, 'secret.txt'), 'outside the share')
+  fs.mkdirSync(path.join(outside, 'tree'))
+  fs.writeFileSync(path.join(outside, 'tree', 'deep.txt'), 'x')
+  const root = tmp()
+  fs.writeFileSync(path.join(root, 'kept.txt'), 'k')
+  if (!linkOrSkip(t, path.join(outside, 'secret.txt'), path.join(root, 'to-file'), 'file')) return
+  if (!linkOrSkip(t, path.join(outside, 'tree'), path.join(root, 'to-folder'), 'dir')) return
+
+  const { onDisk, leftOut } = await walkDisk(root, [])
+  t.alike([...onDisk.keys()], ['kept.txt'], 'only the regular file is on the share\'s side')
+  t.alike(leftOut, { links: 2, special: 0, unreadable: 0, names: 0 }, 'each link counts once, whatever lies behind it')
+})
+
+test('a link the ignore rules withhold is not counted as left out', async (t) => {
+  const root = tmp()
+  fs.writeFileSync(path.join(root, 'kept.txt'), 'k')
+  if (!linkOrSkip(t, path.join(root, 'kept.txt'), path.join(root, 'skip.lnk'), 'file')) return
+  const { leftOut } = await walkDisk(root, ['*.lnk'])
+  t.is(leftOut.links, 0)
+})
+
+test('a name no share can carry is left out and counted, not walked as a file', { skip: path.sep === '\\' }, async (t) => {
+  const root = tmp()
+  fs.writeFileSync(path.join(root, 'fine.txt'), 'f')
+  fs.writeFileSync(path.join(root, 'back\\slash.txt'), 'b')
+  const { onDisk, leftOut } = await walkDisk(root, [])
+  t.alike([...onDisk.keys()], ['fine.txt'])
+  t.alike(leftOut, { links: 0, special: 0, unreadable: 0, names: 1 })
+})
+
+test('a folder shared whole leaves nothing out', async (t) => {
+  const root = tmp()
+  fs.writeFileSync(path.join(root, 'a.txt'), 'a')
+  const { leftOut } = await walkDisk(root, DEFAULT_IGNORE)
+  t.alike(leftOut, { links: 0, special: 0, unreadable: 0, names: 0 })
+})

@@ -6,7 +6,7 @@ test('an empty tally is a well-formed result for either direction', (t) => {
   const up = createPreviewTally().result('add-owned-folder', 'upload')
   t.alike(
     { ...up, perFile: up.perFile.length },
-    { flow: 'add-owned-folder', toUpload: 0, toDownload: 0, conflicts: 0, totalBytes: 0, perFile: 0, perFileOmitted: false, complete: true },
+    { flow: 'add-owned-folder', toUpload: 0, toDownload: 0, conflicts: 0, totalBytes: 0, perFile: 0, perFileOmitted: false, complete: true, leftOut: null },
   )
   const down = createPreviewTally().result('mount-foreign-folder', 'download')
   t.is(down.toDownload, 0)

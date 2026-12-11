@@ -145,6 +145,7 @@ One row per file in `scenarios/`; the id is the `run.mjs` argument (`node test/f
 | s79 | `s79-folder-source-missing.mjs` | The "source missing" banner appears and clears while the owner's FolderView stays open. |
 | s103 | `s103-folder-tree.mjs` | Collapsible folder tree: top-level folders open by default, folder rows are AX-targetable buttons, expand / collapse-all / expand-all reveal and hide leaves. |
 | s104 | `s104-add-folder-over-limit.mjs` | A folder over the share file limit is refused in the preview step, naming count and limit, with the confirm disabled. |
+| s214 | `s214-add-folder-left-out.mjs` | A folder with a link in it: the Add Folder preview counts the files, says one entry is left out and why, and the Activity Log entry for sharing it carries the same number. |
 | s119 | `s119-folder-indexing-labels.mjs` | Dropped files are indexed, not transferred: the owner reads "Adding", the member "Preparing…", neither says downloading; both settle once indexed. |
 | s120 | `s120-folder-index-summary.mjs` | A batch dropped in is announced on both screens including the files still queued; the notice clears when the scan drains; an owner that quits takes its notice with it. |
 | s121 | `s121-index-pause-resume.mjs` | The index notice offers Pause; a paused folder says so and offers Resume; the pause is durable across a restart. |

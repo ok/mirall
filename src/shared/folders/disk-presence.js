@@ -57,6 +57,17 @@ export function fileStatPresent(absPath) {
   }
 }
 
+// Whether a path is something a folder's share leaves out: a link, or a special file. Asked of
+// the entry itself, never of what a link points at, which is the folder walk's rule too. A path
+// that is gone is not left out; its event is what retires it.
+export function isLinkOrSpecial(absPath) {
+  try {
+    return !fs.lstatSync(absPath).isFile()
+  } catch {
+    return false
+  }
+}
+
 // The enqueue-time facts of a path: size feeds the ordering, size+mtime the fold/supersede test.
 export function statFacts(absPath) {
   try {

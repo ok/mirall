@@ -134,6 +134,16 @@
     "filterEmptyHint_one": "Prova con meno caratteri, oppure cancella il filtro per vedere il {{count}} file in questo spazio.",
     "filterEmptyHint_other": "Prova con meno caratteri, oppure cancella il filtro per vedere tutti i {{count}} file."
   },
+  "leftOut": {
+    "links_one": "{{count}} collegamento",
+    "links_other": "{{count}} collegamenti",
+    "special_one": "{{count}} file speciale",
+    "special_other": "{{count}} file speciali",
+    "unreadable_one": "{{count}} illeggibile",
+    "unreadable_other": "{{count}} illeggibili",
+    "names_one": "{{count}} con un nome non condivisibile",
+    "names_other": "{{count}} con un nome non condivisibile"
+  },
   "scanPreview": {
     "computing": "Calcolo dell'anteprima…",
     "scanning": "{{scanned}} di {{total}} file · {{size}}",
@@ -152,6 +162,9 @@
     "noConflicts": "Nessun conflitto",
     "noConflictDetail": "La destinazione è pulita.",
     "noConflictDetailOwned": "Non verrà sovrascritto nulla.",
+    "leftOut_one": "{{count}} elemento verrà escluso",
+    "leftOut_other": "{{count}} elementi verranno esclusi",
+    "leftOutDetail": "{{split}}. I collegamenti non vengono seguiti.",
     "existingAtDestination_one": "{{count}} file già presente nella destinazione",
     "existingAtDestination_other": "{{count}} file già presenti nella destinazione",
     "existingAtDestinationDetail": "Tutto ciò che è già in questa cartella viene lasciato invariato.",
@@ -1423,6 +1436,7 @@
     },
     "metaFiles_one": "{{formatted}} file",
     "metaFiles_other": "{{formatted}} file",
+    "metaLeftOut": "{{formatted}} esclusi",
     "startedAt": "dalle {{time}}",
     "wasOfflineFor": "Offline per {{duration}}",
     "took": "ha richiesto {{duration}}",

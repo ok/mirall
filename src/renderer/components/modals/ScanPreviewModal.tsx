@@ -12,6 +12,7 @@ import ProgressBar from '../primitives/ProgressBar.js'
 import FilePath from '../path/FilePath.js'
 import { formatSize } from '../../format/utils.js'
 import { formatNumber } from '../../format/status-values.js'
+import { leftOutSplit } from '../../model/left-out.js'
 import type { ScanPreview, PreviewProgress } from '../../types/types.js'
 
 interface ScanPreviewModalProps {
@@ -145,6 +146,22 @@ function ConflictCard({ conflicts, flow }: { conflicts: number, flow: ScanPrevie
   )
 }
 
+// What the folder holds that sharing it leaves out. Shown only when there is something to say:
+// most folders are shared whole, and a card that says "nothing left out" on each of them is noise.
+function LeftOutCard({ leftOut }: { leftOut: ScanPreview['leftOut'] }) {
+  const { t } = useTranslation()
+  const { total, reasons } = leftOutSplit(leftOut)
+  if (total === 0) return null
+  const split = reasons.map((reason) => t(reason.key, { count: reason.count })).join(' · ')
+  return (
+    <SummaryCard
+      tone="warning"
+      title={t('scanPreview.leftOut', { count: total })}
+      detail={t('scanPreview.leftOutDetail', { split })}
+    />
+  )
+}
+
 function ScanPreviewBody({ preview, loading, progress, readOnlyWarning }: ScanPreviewBodyProps) {
   const { t } = useTranslation()
 
@@ -171,6 +188,7 @@ function ScanPreviewBody({ preview, loading, progress, readOnlyWarning }: ScanPr
         />
       )}
       <ConflictCard conflicts={preview.conflicts} flow={preview.flow} />
+      <LeftOutCard leftOut={preview.leftOut} />
 
       {preview.flow !== 'add-owned-folder' && preview.conflicts === 0 && preview.existingAtDestination > 0 && (
         <SummaryCard
