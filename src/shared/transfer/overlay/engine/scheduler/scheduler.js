@@ -60,6 +60,7 @@ export class ChunkScheduler {
     this._chunks = null            // [{ hash, offset, length }]
     this._needed = new Set()       // indices not yet written
     this._inflight = new Map()     // index → peer (one peer per chunk)
+    this._checking = new Set()     // chunks that arrived and are being verified off this thread
     this._peerInflight = new Map() // peer → count
     this._peerCursor = 0
     // True only while the download cap holds us back AND the limiter has our retry registered.
@@ -153,8 +154,16 @@ export class ChunkScheduler {
   }
 
   async onChunkData(peer, index, data) {
-    if (!this.awaitsChunk(peer, index)) return
-    const res = this._transfer.writeChunk(this.destPath, index, data)
+    if (!this.awaitsChunk(peer, index) || this._checking.has(index)) return
+    let res = this._transfer.writeChunk(this.destPath, index, data, { stillAwaited: () => this.awaitsChunk(peer, index) })
+    if (typeof res.then === 'function') {
+      // Checked on the receive thread: until the answer the chunk stays in flight to this holder,
+      // so the per-holder cap keeps counting it, and a second copy of it is not taken.
+      this._checking.add(index)
+      try { res = await res } finally { this._checking.delete(index) }
+      // The holder went, the chunk was handed to another, or the fetch ended while it was checked.
+      if (res.dropped || !this.awaitsChunk(peer, index)) return
+    }
     // The inflight slot is freed either way: a bad chunk is re-fetched.
     this._inflight.delete(index)
     this._peerInflight.set(peer, Math.max(0, (this._peerInflight.get(peer) || 1) - 1))

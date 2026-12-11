@@ -48,7 +48,8 @@ export class HyperOverlayV2 extends ReadyResource {
   // per-holder in-flight cap) and memStashBytes replace the engine's own sizing when given;
   // deferDrain makes a serve continue after a drain on a later turn of the event loop.
   // hashThreads: false keeps the prepare pass on this thread; onHashThreadsUnavailable hears when
-  // the threads could not be used.
+  // the threads could not be used. receiveThread: true checks received chunks on a thread of their
+  // own; onReceiveThreadUnavailable hears when it could not be used.
   constructor(corestore, opts = {}) {
     super()
     if (typeof opts.serveAuthorizer !== 'function') throw new TypeError('serveAuthorizer is required')
@@ -108,6 +109,8 @@ export class HyperOverlayV2 extends ReadyResource {
       memStashBytes: o.memStashBytes,
       hashThreads: o.hashThreads,
       onHashThreadsUnavailable: o.onHashThreadsUnavailable || null,
+      receiveThread: o.receiveThread === true,
+      onReceiveThreadUnavailable: o.onReceiveThreadUnavailable || null,
     })
     const protocol = new OverlayProtocolV2(transfer, {
       fileIndex: index,

@@ -784,6 +784,16 @@ re-diffable against upstream while it was tracked. Categories:
     `onProgress` does not report again), and while the pass waits for its turn on the threads,
     each time the pass ahead advances. `hashThreads.run` takes it as a third argument. Covered by
     `test/integration/prepare-hash-threads.test.js`.
+32. **Receive checks on a thread (`transfer/transfer-manager.js` + `transfer/receive-hash.js` +
+    `transfer/hash-thread.js` + `transfer/hash-threads.js` + `scheduler/scheduler.js` +
+    `overlay-v2.js`; new `transfer/receive-thread.js`).** With `opts.receiveThread`,
+    `writeChunk` copies a chunk of a file of at least one read block into the receive thread's
+    arena and returns a promise; the thread computes the chunk hash and advances the content hash
+    from a snapshot. Compare, write, received set and journal stay on the calling thread and are
+    unchanged, as are the errors. `writeChunk` takes `opts.stillAwaited()` and answers
+    `{ dropped: true }` for a chunk nobody waits for once its hash is back; the scheduler keeps
+    such a chunk in flight until then. `hash-threads.js` exports its thread start-up for reuse.
+    Covered by `test/integration/receive-thread.test.js`.
 
 ## Re-diffing against the snapshot (archaeology only)
 
