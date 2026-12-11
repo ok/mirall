@@ -239,7 +239,7 @@
     "indexingSummaryPeer_other": "{{owner}} ajoute {{count}} fichiers à ce dossier",
     "indexingAnnouncePeer": "{{owner}} ajoute des fichiers à ce dossier",
     "indexingQueuedSize": "{{size}} à lire",
-    "indexScanning": "Recherche de fichiers à ajouter…",
+    "indexScanning": "Recherche de nouveaux fichiers dans ce dossier…",
     "indexPause": "Suspendre",
     "indexResume": "Reprendre",
     "indexPausedBanner": "L'ajout de fichiers est suspendu. Reprenez pour terminer l'ajout de ce dossier.",

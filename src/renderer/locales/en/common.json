@@ -269,7 +269,7 @@
     "indexingSummaryPeer_other": "{{owner}} is adding {{count}} files to this folder",
     "indexingAnnouncePeer": "{{owner}} is adding files to this folder",
     "indexingQueuedSize": "{{size}} to read",
-    "indexScanning": "Looking for files to add…",
+    "indexScanning": "Checking this folder for new files…",
     "indexPause": "Pause",
     "indexResume": "Resume",
     "indexPausedBanner": "Adding files is paused. Resume to finish adding this folder.",

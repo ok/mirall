@@ -239,7 +239,7 @@
     "indexingSummaryPeer_other": "{{owner}} está añadiendo {{count}} archivos a esta carpeta",
     "indexingAnnouncePeer": "{{owner}} está añadiendo archivos a esta carpeta",
     "indexingQueuedSize": "{{size}} por leer",
-    "indexScanning": "Buscando archivos para añadir…",
+    "indexScanning": "Buscando archivos nuevos en esta carpeta…",
     "indexPause": "Pausar",
     "indexResume": "Reanudar",
     "indexPausedBanner": "La adición de archivos está en pausa. Reanúdala para terminar de añadir esta carpeta.",
