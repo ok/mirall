@@ -64,6 +64,12 @@ export function getContentKeyForEpoch(spaceId, epoch) {
   return keyForEpoch(map.get(spaceId), epoch)
 }
 
+// The highest epoch a key is held for, or null with none. A key offered for a later epoch is new;
+// one for this epoch or an earlier one would replace what the vault was already told.
+export function heldEpoch(spaceId) {
+  return map.get(spaceId)?.epoch ?? null
+}
+
 // Every SCK we hold, history included, for the leftover scan: a core encrypted under one of them
 // reads as garbage without it, and a leave keeps the vault entry — which is exactly when its
 // leftovers show up.

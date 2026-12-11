@@ -1308,7 +1308,8 @@ and listing decision reads the verified roster. The first settled fold after the
 confirms the inviter (the flag clears) or drops them. Re-pasting a link into a space already held
 adds no one. While pending, a `membership:grant` is honoured from the `o` inviter, the `c` creator,
 or a key that the member set rooted at `c` holds. Any other granter is refused before the root
-reconcile.
+reconcile. A grant to someone who is already a member can only hand over the key of a later epoch
+(§ Space content key).
 
 ### 5.2 Deep-link delivery
 
@@ -2369,6 +2370,12 @@ makes approval a cryptographic gate.
   key and the grant frame. A missing field reads as 0.
 - Only epoch 0 can be re-derived, and only by the creator. After a rotation, even the creator holds
   the key only in the vault. No code path mints an epoch above 0 yet.
+- A member takes the key of a later epoch from a `membership:grant` too, but only from an **owner**
+  of the space and only for an epoch above every one it holds (`onNextEpochKey` in
+  `src/worker/ipc/membership.js`). Whoever sets the key decides who reads on, which is what a
+  removal is for, so a plain member's key is refused, and a key in hand is never replaced. The key
+  is kept beside the earlier ones; the member's own epoch stays, because its own file lists are
+  encrypted under that epoch's key and would be opened under the wrong one if the record moved.
 
 ### Principals: org, person, device
 

@@ -131,6 +131,13 @@ export async function materializeSpace(spaceId, sck, { epoch = 0 } = {}) {
   return approved
 }
 
+// A member keeps the key of a later epoch beside the ones it holds, so it can read what is published
+// under it. Its own epoch stays: its own cores are encrypted under the key of that epoch, and stay
+// readable only as long as the record names it.
+export async function keepNextEpochKey(spaceId, sck, epoch) {
+  await putContentKey(spaceId, sck, { epoch })
+}
+
 // The approval names the joining the request was for: the one heard from the joiner itself, else
 // the one our receipt of it holds. With neither it names none and stands for any. A caller that
 // holds the request passes what it says, which may be that it names no joining.
