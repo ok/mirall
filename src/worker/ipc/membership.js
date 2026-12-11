@@ -34,12 +34,13 @@ import { captureJoinerMembership, getIdentitySigner, getLocalPublicKeyHex, requi
 import { getSpace, getSpaceContentKey, mutateSpace, spaceEpoch } from '../../shared/spaces/space.js'
 import { claimJoinRequestAudit, clearJoinRequest, firstSightOfJoinRequest, forgetJoinRequestAudit, hasApprovedVerdict, listJoinRequests, listPendingRequests, recordJoinRequest, releaseJoinRequestAudit, rememberApprovedVerdict } from '../../shared/spaces/join-requests.js'
 import { clearCreatorDivergence, markCreatorDivergence, pinCreatorKey } from '../../shared/spaces/creator-pin.js'
-import { materializeSpace, recordApproval } from '../../shared/spaces/space-lifecycle.js'
+import { keepNextEpochKey, materializeSpace, recordApproval } from '../../shared/spaces/space-lifecycle.js'
 import { purgeSpace } from '../../shared/spaces/leave-records.js'
 import { makeKeyedCoalescer } from '../../shared/core/coalesce.js'
 import { forgetUnreferencedPeerCores } from '../../shared/storage/leftover.js'
 import { MAX_ROSTER_PATH, checkControlSender, checkGrantAssertion, clampDisplayName, frameEpoch, rosterPathOf } from '../../shared/network/handshake-guard.js'
 import { openSealedSck } from '../../shared/spaces/sck-seal.js'
+import { heldEpoch } from '../../shared/spaces/space-keys.js'
 import { broadcastProfileUpdate } from '../../shared/network/identity-frames.js'
 import { disconnectPeersFromSpace, leaveSpaceTopic } from '../../shared/network/space-topics.js'
 import { getAdmissionGates, resolveInvite } from '../../shared/network/handshake-apply.js'
@@ -312,7 +313,8 @@ async function onGrant(msg, ctx = {}) {
   const { spaceId } = ctx
   if (!spaceId) return
   const space = await getSpace(spaceId)
-  if (!space || space.status !== 'pending') return
+  if (!space) return
+  if (space.status !== 'pending') return onNextEpochKey(msg, ctx, space)
 
   // Authenticate the member-set root assertion before trusting it. The granter is, by the read
   // gate, an authorized member; verifying its identity binding (the signature tying its profile
@@ -338,14 +340,8 @@ async function onGrant(msg, ctx = {}) {
   const { blocked, decision } = await reconcileGrantCreator(spaceId, space, verdict.creator)
   if (blocked) return
 
-  // The SCK arrives sealed to our bound signer key; a plaintext sck field is refused as a
-  // downgrade. A sealed 32-byte SCK is exactly 80 bytes (32 + crypto_box_SEALBYTES) = 160 hex
-  // chars; bound the length so a peer can't trigger a large allocation with a multi-megabyte
-  // sckSealed.
-  const signer = getIdentitySigner()
-  if (typeof msg.sckSealed !== 'string' || !/^[0-9a-f]{160}$/i.test(msg.sckSealed) || !signer) return
-  const sckBuf = openSealedSck(b4a.from(msg.sckSealed, 'hex'), signer)
-  if (!sckBuf || sckBuf.length !== 32) return
+  const sckBuf = grantedKey(msg)
+  if (!sckBuf) return
 
   await materializeSpace(spaceId, sckBuf, { epoch })
   // Kept before the member view opens: a member that has not read our readmission yet will still
@@ -365,6 +361,44 @@ async function onGrant(msg, ctx = {}) {
   // way, so the kind's tier B describes the enforced case.
   await recordGrantReceived(spaceId, verdict.granterKey)
   ipc.emit('event:membership-granted', { spaceId })
+}
+
+// The SCK arrives sealed to our bound signer key; a plaintext sck field is refused as a
+// downgrade. A sealed 32-byte SCK is exactly 80 bytes (32 + crypto_box_SEALBYTES) = 160 hex
+// chars; bound the length so a peer can't trigger a large allocation with a multi-megabyte
+// sckSealed.
+/** @param {PeerFrame} msg */
+function grantedKey(msg) {
+  const signer = getIdentitySigner()
+  if (typeof msg.sckSealed !== 'string' || !/^[0-9a-f]{160}$/i.test(msg.sckSealed) || !signer) return null
+  const sckBuf = openSealedSck(b4a.from(msg.sckSealed, 'hex'), signer)
+  return sckBuf?.length === 32 ? sckBuf : null
+}
+
+// A grant to someone who is already a member hands over the key of a later epoch. Only an owner's
+// counts: whoever sets the key decides who can read on, which is what a removal is for, so a
+// plain member must not be able to put a key of their own in its place. The epoch has to be past
+// every one held, so a key in hand is never replaced. The key is kept; the member's own epoch and
+// cores are untouched.
+/** @param {PeerFrame} msg @param {Partial<PeerFrameContext>} ctx @param {StoredSpace} space */
+async function onNextEpochKey(msg, ctx, space) {
+  const spaceId = /** @type {string} */ (ctx.spaceId)
+  const verdict = checkGrantAssertion(ctx.peerInfo, msg)
+  if (!verdict.ok) {
+    log.warn('rejected membership:grant —', verdict.reason)
+    return
+  }
+  const epoch = frameEpoch(msg.epoch)
+  if (epoch === null || epoch <= Math.max(spaceEpoch(space), heldEpoch(spaceId) ?? 0)) return
+  if (!roleStanding(spaceId)?.owners.has(verdict.granterKey)) {
+    log.warn('rejected membership:grant — a key for a later epoch from someone who is not an owner:', verdict.granterKey.slice(0, 12))
+    return
+  }
+  const sckBuf = grantedKey(msg)
+  if (!sckBuf) return
+  await keepNextEpochKey(spaceId, sckBuf, epoch)
+  log.info('holding the key of epoch', epoch, 'for space', spaceId.slice(0, 12))
+  ipc.emit('event:files-updated', { spaceId })
 }
 
 /** @param {object | undefined} socket @param {string} spaceId @param {StoredSpace} space @param {string | null} granterKey */
