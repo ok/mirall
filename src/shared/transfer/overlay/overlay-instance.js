@@ -40,7 +40,7 @@ const HASH_THREAD_PLATFORMS = new Set(['darwin', 'win32', 'linux'])
 // Where a received file is checked on a thread of its own, under the same rule: the same accepted
 // and refused chunks, partial file and journal as on the worker thread, and less of the worker
 // thread per gigabyte received, shown on that platform.
-const RECEIVE_THREAD_PLATFORMS = new Set(['darwin'])
+const RECEIVE_THREAD_PLATFORMS = new Set(['darwin', 'win32', 'linux'])
 
 // Encrypt only when M is available. Insecure/headless mode (no KEK ⇒ no M) stays
 // on the plaintext generation with no key — never key a core we can't reopen.

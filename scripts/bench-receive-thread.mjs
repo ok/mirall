@@ -43,11 +43,14 @@ function ensureFixture() {
 }
 
 async function chunkMap() {
-  const index = new FileIndex(new Corestore(path.join(workDir, 'store')))
+  const store = new Corestore(path.join(workDir, 'store'))
+  const index = new FileIndex(store)
   await index.ready()
   const maker = new TransferManager(index, {})
   const file = await maker.prepareFile(filePath)
   await maker.close()
+  await index.close()
+  await store.close()
   return { size: sizeBytes, chunks: file.chunks, contentHash: file.contentHash }
 }
 
@@ -92,3 +95,4 @@ for (let rep = 0; rep < reps; rep++) {
 }
 fs.closeSync(source)
 fs.rmSync(workDir, { recursive: true, force: true })
+Bare.exit(0)
