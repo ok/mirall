@@ -9,6 +9,7 @@ const view = (patch) => ({
   backupFolder: null,
   values: { relayMode: null, retentionDays: null },
   revoked: false,
+  consoleUrl: null,
   ...patch,
 })
 

@@ -1,12 +1,14 @@
 // The signed document's rules (the Console's packages/core/publication/document.ts): the
 // organization and the endpoints are required, and any invalid field makes the whole document
-// malformed. The hash covers the bytes as received, so nothing here re-serializes.
+// malformed, except the optional Console address, which is dropped when invalid. The hash covers
+// the bytes as received, so nothing here re-serializes.
 import b4a from 'b4a'
 import { apiUrlOk } from './activation-link.js'
 
 const NAME_MAX = 80
 const SUPPORT_URL_MAX = 300
 const SUPPORT_EMAIL_MAX = 254
+const CONSOLE_URL_MAX = 300
 
 const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
 
@@ -32,6 +34,22 @@ export function checkOrganization(input) {
   return { name, supportUrl: url ?? null, supportEmail: email ?? null }
 }
 
+// The Console's address, which the app opens in the person's browser: https, no credentials, query
+// or fragment, and written as a browser writes it, so what is opened is what was signed. A path is
+// allowed. Behind the test lever, http on 127.0.0.1 or localhost, where a local dev server listens.
+export function consoleUrlOk(input, { allowHttp = false } = {}) {
+  if (typeof input !== 'string' || input.length > CONSOLE_URL_MAX || /[?#]/.test(input)) return false
+  let url
+  try {
+    url = new URL(input)
+  } catch {
+    return false
+  }
+  if (url.username || url.password || (url.href !== input && url.href !== `${input}/`)) return false
+  const localDevServer = allowHttp && url.protocol === 'http:' && (url.hostname === '127.0.0.1' || url.hostname === 'localhost')
+  return url.protocol === 'https:' || localDevServer
+}
+
 export function parseDocument(plaintext, { allowHttp = false } = {}) {
   // Invalid UTF-8 is refused, not repaired: a replacement character would not re-encode to the bytes
   // the hash covered.
@@ -48,7 +66,8 @@ export function parseDocument(plaintext, { allowHttp = false } = {}) {
     if (!isRecord(value) || !('value' in value)) return null
   }
   const organization = checkOrganization(parsed.organization)
-  const apiUrl = isRecord(parsed.endpoints) ? parsed.endpoints.apiUrl : undefined
+  const { apiUrl, consoleUrl } = isRecord(parsed.endpoints) ? parsed.endpoints : {}
   if (!organization || !apiUrlOk(apiUrl, { allowHttp })) return null
-  return { organization, endpoints: { apiUrl }, settings: parsed.settings }
+  const endpoints = consoleUrlOk(consoleUrl, { allowHttp }) ? { apiUrl, consoleUrl } : { apiUrl }
+  return { organization, endpoints, settings: parsed.settings }
 }

@@ -37,8 +37,8 @@ async function setup(t) {
   wire(peer)
   const api = await startManagedConsole(t)
   const org = organization({ apiUrl: api.apiUrl })
-  const serve = (settings, { issuedAt, organization: o = ACME } = {}) => api.set({
-    bundles: [{ profileId: 'p1', bytes: sealBundle({ signer: SIGNER, driveKey: org.driveKey, recipients: [org.bundlePublicKey], organization: o, apiUrl: api.apiUrl, settings, issuedAt }) }],
+  const serve = (settings, { issuedAt, organization: o = ACME, consoleUrl } = {}) => api.set({
+    bundles: [{ profileId: 'p1', bytes: sealBundle({ signer: SIGNER, driveKey: org.driveKey, recipients: [org.bundlePublicKey], organization: o, apiUrl: api.apiUrl, consoleUrl, settings, issuedAt }) }],
   })
   const dataDir = path.dirname(peer.storage)
   const exists = (name) => fs.existsSync(path.join(dataDir, name))
@@ -102,6 +102,30 @@ test('connect applies the locked values on top of the person\'s own, which stay 
   t.ok(reconciles.includes('managed'))
   t.ok(p.fake.emitted('event:audit-updated').length > 0)
   t.is((await p.fake.call('managed:preview', { code: p.org.code })).alreadyConnected, true)
+})
+
+test('the view carries the Console address a configuration names, and null when it names none', async (t) => {
+  const p = await setup(t)
+  const now = Math.floor(Date.now() / 1000)
+  p.serve(LOCKS, { issuedAt: now })
+  t.is((await p.fake.call('managed:accept', { code: p.org.code })).consoleUrl, null, 'none named')
+  p.serve(LOCKS, { issuedAt: now + 1, consoleUrl: 'https://console.acme.example/mirall/' })
+  await waitFor(async () => (await p.fake.call('managed:get', {})).consoleUrl !== null, 8000, { label: 'the re-signed configuration' })
+  const view = await p.fake.call('managed:get', {})
+  t.is(view.consoleUrl, 'https://console.acme.example/mirall/', 'a re-signed configuration brings it to a connected install')
+  t.alike([...view.locked].sort(), Object.keys(LOCKS).sort(), 'and nothing else changes')
+})
+
+test('a Console address that breaks the rule is dropped and the configuration still applies', async (t) => {
+  const p = await setup(t)
+  for (const consoleUrl of ['http://console.acme.example', 'https://admin:secret@console.acme.example', 'https://console.acme.example/?next=x', 'https://Console.Acme.example', 'javascript:alert(1)']) {
+    p.serve(LOCKS, { consoleUrl })
+    const preview = await p.fake.call('managed:preview', { code: p.org.code })
+    t.is(preview.kind, 'ready', consoleUrl)
+  }
+  const view = await p.fake.call('managed:accept', { code: p.org.code })
+  t.is(view.consoleUrl, null)
+  t.alike(view.values, { relayMode: 'always', retentionDays: 90 })
 })
 
 test('a locked setter refuses a change and accepts the effective value', async (t) => {
