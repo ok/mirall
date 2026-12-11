@@ -171,7 +171,7 @@ export const swallowedRejectionExemptions = Object.freeze({
   'src/renderer/hooks/useIndexProgress.ts': {
     why: 'A seed read for the indexing notice; progress frames arrive by push and replace it.',
     sites: [
-      'useIndexProgress > useEffect: request(\'owned-folder:index-status\', { spaceId, shareId }) // Narrowed to the tw',
+      'useIndexProgress > useEffect: request(\'owned-folder:index-status\', { spaceId, shareId }) .then((s) => { if (al',
     ],
   },
   'src/renderer/hooks/usePeerDownloadDetail.ts': {

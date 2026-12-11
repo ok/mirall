@@ -160,3 +160,22 @@ test('REGRESSION (A.4-D1): a missing source outranks a pause, as a fault already
   t.alike(ids(deriveStrips({ ...paused, fault: { status: 'paused-error', code: 'EACCES' } })), ['fault'],
     'and a fault still outranks it too')
 })
+
+test('an owner whose folder grew past the limit is told how many files are waiting', (t) => {
+  const grown = { ...OWNER, indexing: { ...IDLE_INDEX, waiting: 1204, fileLimit: 50000 } }
+  const [strip] = deriveStrips(grown)
+  t.is(strip.id, 'waiting')
+  t.is(strip.tone, 'warning', 'it holds until the owner makes room')
+  t.is(strip.live, 'status')
+  t.is(strip.action, null, 'the remedy is in the folder, so the strip carries no verb')
+  t.alike(strip.data, { waiting: 1204, limit: 50000 })
+})
+
+test('the waiting strip sits below the work strips and is the owner\'s alone', (t) => {
+  const scanning = { ...OWNER, indexing: { ...IDLE_INDEX, active: true, scanning: true, waiting: 3, fileLimit: 10 } }
+  t.alike(ids(deriveStrips(scanning)), ['working', 'waiting'])
+  const paused = { ...OWNER, indexing: { ...IDLE_INDEX, paused: true, waiting: 3, fileLimit: 10 } }
+  t.alike(ids(deriveStrips(paused)), ['paused', 'waiting'], 'a pause does not say files are held back')
+  t.alike(ids(deriveStrips({ ...MIRROR, indexing: { ...IDLE_INDEX, waiting: 3, fileLimit: 10 } })), [], 'a member is not shown the owner\'s number')
+  t.alike(ids(deriveStrips({ ...OWNER, indexing: { ...IDLE_INDEX, waiting: 0, fileLimit: 10 } })), [], 'nothing waiting, no strip')
+})

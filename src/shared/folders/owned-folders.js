@@ -21,6 +21,7 @@ import { initOwnedWatcher, stopWatcher, forgetCatchup, drainCatchups } from './o
 // Imported for its registration side effect: the publish service dispatches on a channel that has
 // to exist before the first item is enqueued.
 import { initOwnedChannel } from './owned-channel.js'
+import { forgetRoom, resetRooms, roomStatus, setRoomListener } from './owned-room.js'
 
 const log = createLogger('owned-folders')
 
@@ -47,10 +48,12 @@ export function initOwnedFolders(ipc, { settleScan = null, broadcastIndex = null
     timers: () => timers,
     emit,
     broadcast: (spaceId, payload) => broadcastIndex?.(spaceId, payload),
-    statusFor: (spaceId, shareId) => scheduler?.statusFor(spaceId, shareId),
+    statusFor: indexStatus,
     announceMs: indexAnnounceMs,
   })
 
+  // A pass that changes how many files are waiting says so at once, queue change or not.
+  setRoomListener((spaceId, shareId) => progress?.poke(spaceId, shareId))
   initOwnedPass({ state, scheduler: sched })
   initOwnedWatcher({
     timers: () => timers,
@@ -86,8 +89,15 @@ export async function countFolderFiles(mountPath, ignore) {
   return await countDiskFiles(mountPath, ignore)
 }
 
+// The queue's numbers and the folder's room, as one status: both the request and the progress
+// event read it here, so neither can carry a field the other lacks.
+function indexStatus(spaceId, shareId) {
+  const status = scheduler?.statusFor(spaceId, shareId)
+  return status ? { ...status, ...roomStatus(ownedKey(spaceId, shareId)) } : status
+}
+
 export function getIndexStatus(spaceId, shareId) {
-  return sched().statusFor(spaceId, shareId)
+  return indexStatus(spaceId, shareId)
 }
 
 export function cancelIndex(spaceId, shareId) {
@@ -101,6 +111,7 @@ export function stopOwnedFolder(spaceId, shareId) {
   // An unmounted share is not an unhealthy one: the row has to go, or the supervisor reports a
   // folder that is no longer there for the life of the process.
   state.forget(key)
+  forgetRoom(key)
   clearShareGuards(shareId)
   // Tolerant on purpose: this is a cleanup path (leave, unmount, a test teardown) and can legally
   // run after the lane has stopped. The enqueue paths above still fail loudly.
@@ -132,6 +143,8 @@ export class OwnedFolders extends Subsystem {
     // going first is what makes those pokes silent.
     progress?.reset()
     progress = null
+    setRoomListener(null)
+    resetRooms()
     resetPasses()
     state.reset()
     timers = null

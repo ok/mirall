@@ -6,13 +6,11 @@ import { launchPeer, connectInSpace } from '../helpers/peer.js'
 import { mkTmpDir, waitForFile } from '../helpers/fixtures.js'
 import { scaled } from '../helpers/timing.js'
 
-// FIX-360 (flow) — the share file limit is an ADMISSION gate, not a runtime ceiling. A folder
-// admitted at exactly the limit that then GROWS past it must keep syncing every file to a mirroring
-// peer. The alternative — silently refusing to publish past the limit — would leave the folder
-// incomplete on every peer, which is a far worse failure than a truncated list: the owner sees a
-// folder they believe is shared, and the member is quietly missing files. This proves the publish
-// path (watcher add) never consults the limit, end to end across two real peers.
-test('a folder that grows past the file limit still syncs every file to a mirror', { timeout: scaled(150000) }, async (t) => {
+// A folder admitted at exactly the limit that then GROWS past it keeps what it shares and holds the
+// new files back, and says so: the owner's status carries the number waiting, so the folder is not
+// quietly incomplete on a member's side. When files leave the folder, the waiting ones are
+// published and reach the mirror. End to end across two real peers, through the watcher's path.
+test('a folder that grows past the file limit holds the new files back, then syncs them once it has room', { timeout: scaled(240000) }, async (t) => {
   const bootstrap = await localTestnet(t)
   // Alice is admitted at exactly the limit (4 files), then grows to 6.
   const A = await launchPeer(t, { bootstrap, displayName: 'Alice', flags: { maxFilesPerShare: 4 } })
@@ -36,18 +34,24 @@ test('a folder that grows past the file limit still syncs every file to a mirror
   await active
   await waitForFile(path.join(mirrorDir, 'f0.txt'), { present: true })
 
-  // Grow the folder PAST the limit. Every one of these must still publish and reach the mirror.
-  for (let i = 4; i < 6; i++) {
+  // Grow the folder PAST the limit. The pass that follows the events counts both files as waiting.
+  const grow = async (action, i) => {
     const abs = path.join(folder, 'f' + i + '.txt')
-    fs.writeFileSync(abs, 'grown-' + i)
-    await A.request('event:owned-folder-fs-event', { shareId: share.id, action: 'add', relPath: 'f' + i + '.txt', absPath: abs })
+    if (action === 'add') fs.writeFileSync(abs, 'grown-' + i)
+    else fs.unlinkSync(abs)
+    await A.request('event:owned-folder-fs-event', { shareId: share.id, action, relPath: 'f' + i + '.txt', absPath: abs })
   }
+  for (let i = 4; i < 6; i++) await grow('add', i)
+  const held = await A.until('owned-folder:index-status', { spaceId, shareId: share.id }, (s) => s?.waiting === 2, { ms: 60000 })
+  t.is(held.fileLimit, 4, 'the owner is told the limit with the number waiting')
+  for (let i = 4; i < 6; i++) t.absent(fs.existsSync(path.join(mirrorDir, 'f' + i + '.txt')), 'f' + i + '.txt is held back')
+  for (let i = 0; i < 4; i++) t.ok(fs.existsSync(path.join(mirrorDir, 'f' + i + '.txt')), 'f' + i + '.txt stays on the mirror')
 
+  // Two files leave the folder, so it has room for the two that wait.
+  for (let i = 0; i < 2; i++) await grow('unlink', i)
   await waitForFile(path.join(mirrorDir, 'f4.txt'), { present: true, ms: 120000 })
   await waitForFile(path.join(mirrorDir, 'f5.txt'), { present: true, ms: 120000 })
-
-  for (let i = 0; i < 6; i++) {
-    t.ok(fs.existsSync(path.join(mirrorDir, 'f' + i + '.txt')), 'f' + i + '.txt reached the mirror')
-  }
-  t.is(fs.readFileSync(path.join(mirrorDir, 'f5.txt'), 'utf8'), 'grown-5', 'the file published past the limit is byte-exact')
+  t.is(fs.readFileSync(path.join(mirrorDir, 'f5.txt'), 'utf8'), 'grown-5', 'a file that waited arrives byte-exact')
+  await A.until('owned-folder:index-status', { spaceId, shareId: share.id }, (s) => s?.waiting === 0, { ms: 60000 })
+  t.pass('and nothing is waiting any more')
 })

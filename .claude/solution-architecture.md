@@ -2212,6 +2212,13 @@ not await async listeners.
     pages: the store would then read every page in view on every change again.
   - **Rows out of view are not in the document,** so each row carries its level, its place among
     its siblings and their number for assistive technology.
+- **A shared folder that grows past the file limit keeps what it shares and holds the new files
+  back.** The publish pass admits files new to the share only while it has room under
+  `maxFilesPerShare`, and the watcher draws on the same room between passes
+  (`folders/owned-room.js`); a file already shared is still updated, and nothing is retired to make
+  room. The number waiting travels with the index status and shows as a strip on the owner's
+  folder screen. It is held in memory and set again by the pass at start. Before 1.15 a grown
+  folder published everything; holding back is acceptable only because it is said.
 - **Departed members can linger.** Leave convergence rides the leaver's own `member/<S>` record. A
   peer that was offline at leave time keeps the member in its roster until that record replicates,
   and there is no third-party witness path.

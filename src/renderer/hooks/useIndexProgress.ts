@@ -19,6 +19,13 @@ interface IndexProgressEvent extends IndexStatus {
   ownerKey?: string
 }
 
+// The fields the folder screen reads, so both sources hold the same shape and a later reader cannot
+// come to depend on a field only one of them carries. A peer's frame has no waiting count: how
+// many files an owner holds back is the owner's to see.
+function narrow(s: IndexStatus | null | undefined): IndexStatus {
+  return { adding: s?.adding, bytesQueued: s?.bytesQueued, waiting: s?.waiting, fileLimit: s?.fileLimit }
+}
+
 interface IndexProgressSource {
   /** Our own share: report locally and read the backstop. */
   own: boolean
@@ -59,9 +66,7 @@ export function useIndexProgress(spaceId: string, shareId: string, source: Index
     let sawFrame = false
     if (own) {
       request('owned-folder:index-status', { spaceId, shareId })
-        // Narrowed to the two fields the notice reads, so both sources hold the same shape and a
-        // later reader cannot come to depend on a field only one of them carries.
-        .then((s) => { if (alive && !sawFrame) setStatus({ adding: (s as IndexStatus)?.adding, bytesQueued: (s as IndexStatus)?.bytesQueued }) })
+        .then((s) => { if (alive && !sawFrame) setStatus(narrow(s as IndexStatus)) })
         .catch(() => {})
     }
     const event = own ? 'event:owned-folder-index-progress' : 'event:share-index-progress'
@@ -70,7 +75,7 @@ export function useIndexProgress(spaceId: string, shareId: string, source: Index
       // A peer frame describes someone else's share unless it came from that share's owner.
       if (!own && msg.ownerKey !== ownerKey) return
       sawFrame = true
-      setStatus({ adding: msg.adding, bytesQueued: msg.bytesQueued })
+      setStatus(narrow(msg))
     })
     return () => { alive = false; unsub() }
   }, [spaceId, shareId, own, ownerKey, live])

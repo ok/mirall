@@ -18,9 +18,11 @@
  * @property {number} [failed]
  * @property {number | null} [totalOnDisk]
  * @property {number} [bytesQueued]
+ * @property {number} [waiting]
+ * @property {number | null} [fileLimit]
  */
 
-/** @typedef {{ active: boolean, scanning: boolean, paused: boolean, files: number, bytesQueued: number }} IndexSummary */
+/** @typedef {{ active: boolean, scanning: boolean, paused: boolean, files: number, bytesQueued: number, waiting: number, fileLimit: number }} IndexSummary */
 
 /** @param {number | null | undefined} n */
 const count = (n) => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0)
@@ -48,5 +50,8 @@ export function deriveIndexSummary(status, mount) {
     // Already publish-only and already dropped when an item starts, so this is what is still
     // WAITING to be read; the running file's own bytes are on its row's bar.
     bytesQueued: files > 0 ? count(status?.bytesQueued) : 0,
+    // Files held back because the folder is at its file limit. Nothing waits without a limit.
+    waiting: count(status?.fileLimit) > 0 ? count(status?.waiting) : 0,
+    fileLimit: count(status?.fileLimit),
   }
 }

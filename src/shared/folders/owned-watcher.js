@@ -9,6 +9,8 @@ import { relToDriveKey as relToKey, isAbsoluteDriveKey } from './path-keys.js'
 import { isLinkOrSpecial, statFacts } from './disk-presence.js'
 import { OP, PRIORITY } from './work-item.js'
 import { ownedKey } from './owned-policy.js'
+import { takeRoom } from './owned-room.js'
+import { getOwnEntry } from '../shares/own-catalog.js'
 
 const log = createLogger('owned-folders')
 
@@ -109,6 +111,9 @@ export async function onFsEvent(spaceId, shareId, action, relPath, absPath) {
 
   // The watcher reports a link as a file. Publishing it would follow it, which the walk never does.
   if (action !== 'unlink' && isLinkOrSpecial(absPath)) return
+
+  // A file new to a share that is at its file limit waits for the catch-up pass, which counts it.
+  if (action !== 'unlink' && !(await getOwnEntry(spaceId, shareId, driveRel)) && !takeRoom(ownedKey(spaceId, shareId))) return
 
   const { size, mtime } = statFacts(absPath)
   const { settled } = scheduler().enqueue({

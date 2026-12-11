@@ -52,6 +52,10 @@ changes do not appear here.
   before.** Image sequences, plates and code repositories now fit in one
   folder. A larger one is still refused when you add it, and Mirall says
   how many files it has and what the limit is.
+- **A shared folder that grows past the limit keeps working.** The files
+  it already shares stay shared and up to date; new files wait, and the
+  folder screen says how many. They are shared once the folder is back
+  under the limit.
 - **A folder opens at once, however many files it holds.** The folder
   screen reads and shows only the files in view. Filtering, Expand all and
   selecting work as before, and ticking a folder takes everything in it.

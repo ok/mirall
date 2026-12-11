@@ -12,7 +12,7 @@
 /** @import { IndexSummary } from './index-summary.js' */
 /** @import { MirrorSyncSummary } from './mirror-sync.js' */
 
-/** @typedef {'source-missing' | 'fault' | 'paused' | 'working' | 'peer-indexing' | 'owner-offline' | 'over-limit'} StripId */
+/** @typedef {'source-missing' | 'fault' | 'paused' | 'working' | 'peer-indexing' | 'owner-offline' | 'waiting' | 'over-limit'} StripId */
 /** @typedef {'error' | 'warning' | 'info' | 'neutral'} StripTone */
 /** @typedef {'locate' | 'resume' | 'pause' | null} StripAction */
 
@@ -29,6 +29,7 @@
  * @property {number} [shown]
  * @property {number} [total]
  * @property {number} [limit]
+ * @property {number} [waiting]
  */
 
 /** @typedef {{ id: StripId, tone: StripTone, icon: IconName, live: 'status' | 'alert' | null, action: StripAction, data: StripData | null }} FolderStrip */
@@ -143,6 +144,17 @@ function ownerOfflineStrip(input) {
   return { id: 'owner-offline', tone: 'neutral', icon: 'cloud', live: 'status', action: null, data: null }
 }
 
+// The owner's folder grew past the file limit after it was shared: what it shares stays shared, the
+// new files wait. Amber, because it holds until the owner makes room, and without a verb, because
+// the remedy is in the folder and not in the app. It shows beside a pause or a scan: neither says
+// that files are being held back.
+/** @type {StripBuilder} */
+function waitingStrip(input) {
+  const waiting = input.isYou ? input.indexing?.waiting ?? 0 : 0
+  if (waiting <= 0) return null
+  return { id: 'waiting', tone: 'warning', icon: 'warning', live: 'status', action: null, data: { waiting, limit: input.indexing?.fileLimit ?? 0 } }
+}
+
 /** @type {StripBuilder} */
 function overLimitStrip(input) {
   const listing = input.listing
@@ -159,7 +171,7 @@ function overLimitStrip(input) {
 
 // Precedence, top to bottom. A folder can be in several of these at once — offline AND over the
 // cap is ordinary — so this is a filter over builders, not a switch.
-const BUILDERS = [sourceMissingStrip, faultStrip, pausedStrip, workingStrip, peerIndexingStrip, ownerOfflineStrip, overLimitStrip]
+const BUILDERS = [sourceMissingStrip, faultStrip, pausedStrip, workingStrip, peerIndexingStrip, ownerOfflineStrip, waitingStrip, overLimitStrip]
 
 // A failed listing does not clear a durable local fault, and those are the ones the user can act on
 // from this screen: a paused mirror still needs its Resume, a missing source still needs its

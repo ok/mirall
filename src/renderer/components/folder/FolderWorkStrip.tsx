@@ -6,6 +6,7 @@ import Icon from '../primitives/Icon.js'
 import Button from '../primitives/Button.js'
 import DownloadProgressLane from '../primitives/DownloadProgressLane.js'
 import { formatSize } from '../../format/utils.js'
+import { formatNumber } from '../../format/status-values.js'
 import { mountFaultReasonKey } from '../../errors/error-messages.js'
 import type { FolderStrip, StripAction, StripData, StripTone } from '../../model/folder-strips.js'
 
@@ -64,6 +65,12 @@ function workSentence(t: Translate, data: StripData, ownerName: string): string 
   return head + ' · ' + t(sizeKey, { size: formatSize(data.bytes) })
 }
 
+// The count drives the plural; the numbers are shown grouped, as the limit is everywhere else.
+function waitingSentence(t: Translate, data: StripData): string {
+  const waiting = data.waiting ?? 0
+  return t('folder.waitingOverLimit', { count: waiting, waiting: formatNumber(waiting), limit: formatNumber(data.limit ?? 0) })
+}
+
 function sentenceFor(t: Translate, tErr: Translate, strip: FolderStrip, ownerName: string): string {
   const data = strip.data
   switch (strip.id) {
@@ -71,6 +78,8 @@ function sentenceFor(t: Translate, tErr: Translate, strip: FolderStrip, ownerNam
       return t('folder.sourceMissingBanner')
     case 'owner-offline':
       return t('folder.offlineBanner', { owner: ownerName })
+    case 'waiting':
+      return waitingSentence(t, data ?? {})
     case 'over-limit':
       return t('folder.overLimitListing', { shown: data?.shown ?? 0, total: data?.total ?? 0, limit: data?.limit ?? 0 })
     case 'paused':
