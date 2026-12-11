@@ -6,7 +6,7 @@ import { createLogger } from '../core/logger.js'
 import { ignorePathsFor } from './echo-guard.js'
 import { getOwnedMount, findOwnedMountByShareId } from './mount-store.js'
 import { relToDriveKey as relToKey, isAbsoluteDriveKey } from './path-keys.js'
-import { statFacts } from './disk-presence.js'
+import { isLinkOrSpecial, statFacts } from './disk-presence.js'
 import { OP, PRIORITY } from './work-item.js'
 import { ownedKey } from './owned-policy.js'
 
@@ -106,6 +106,9 @@ export async function onFsEvent(spaceId, shareId, action, relPath, absPath) {
     guard.delete(absPath)
     return
   }
+
+  // The watcher reports a link as a file. Publishing it would follow it, which the walk never does.
+  if (action !== 'unlink' && isLinkOrSpecial(absPath)) return
 
   const { size, mtime } = statFacts(absPath)
   const { settled } = scheduler().enqueue({

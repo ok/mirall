@@ -43,3 +43,22 @@ test('REGRESSION (E5): unlink for a path still present on disk does not delete',
 
   t.ok((await listRelPaths(share, spaceId)).includes('doc.md'), 'entry preserved (file still on disk)')
 })
+
+// The watcher reports a link as a file. Publishing it would read what it points at, which can lie
+// outside the shared folder; the walk leaves a link out, so the watcher must too.
+test('a link that appears in a shared folder is not published through the watcher', async (t) => {
+  const { spaceId, share, mountPath } = await setupOwnedShare(t)
+  fs.writeFileSync(path.join(mountPath, 'kept.txt'), 'k')
+  await runPublishPass(spaceId, share.id, mountPath, [])
+  const outside = path.join(mountPath, '..', 'outside-' + share.id + '.txt')
+  fs.writeFileSync(outside, 'not in the share')
+  t.teardown(() => { try { fs.unlinkSync(outside) } catch {} })
+  const link = path.join(mountPath, 'alias.txt')
+  try { fs.symlinkSync(outside, link, 'file') } catch (err) {
+    t.comment('no link on this system: ' + err.code)
+    return
+  }
+
+  await onFsEvent(spaceId, share.id, 'add', 'alias.txt', link)
+  t.alike(await listRelPaths(share, spaceId), ['kept.txt'], 'the link was not published')
+})
