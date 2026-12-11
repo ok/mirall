@@ -55,6 +55,10 @@ changes do not appear here.
 - **A folder opens at once, however many files it holds.** The folder
   screen reads and shows only the files in view. Filtering, Expand all and
   selecting work as before, and ticking a folder takes everything in it.
+- **"On your device" counts what Mirall downloaded, not what is on the
+  disk.** After you delete downloaded files outside Mirall, a folder still
+  counts them until you scroll past them. Downloading the folder again
+  fetches every file that is missing.
 - **Transfers lists the folders you mirror.** A mirrored folder with files
   still to fetch is a row in its space, with its progress and Pause, Resume
   or Try again. The page no longer says that nothing is moving while a
