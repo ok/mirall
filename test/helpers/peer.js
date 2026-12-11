@@ -145,8 +145,8 @@ function installExitBackstop() {
 // `bootSettleMs` holds the boot window open past profile:set, so a test can make an edge the
 // worker consumes right after boot land inside the window on any machine. `unlock: false` returns
 // the peer while its worker still waits for its key, for a test that hands one over itself.
-// `keyOnBootstrap` puts the key and relay seed on the spawn frame instead, which only the test of
-// the one-release seam does.
+// `keyOnBootstrap` puts the key and relay seed on the spawn frame instead and sends no unlock, which
+// only the test that the worker ignores them there does.
 export async function launchPeer(t, {
   bootstrap, displayName = 'Peer', debug = false, storage, downloads, flags = {}, bootSettleMs = 0, setProfile = true,
   transport = DEFAULT_TRANSPORT, unlock = true, keyOnBootstrap = false,

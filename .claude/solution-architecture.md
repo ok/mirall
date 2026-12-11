@@ -96,8 +96,7 @@ attached client again with `event:worker-ready`, and only then answers. A key th
 identity is refused with its lock code and the worker **locks**: `identity:status` reports that code,
 the key is held, and the locked identity's recoveries are served (below); another `identity:unlock`
 replaces the held key. Attempts and recoveries are serialized, and once the identity is open every
-further unlock is refused. A key on the spawn frame is still honoured through 1.14, as the first
-attempt, although the desktop app no longer sends one (see "Worker spawn"). A headless worker is stopped by a `shutdown` request or by SIGTERM/SIGINT
+further unlock is refused. A key on the spawn frame is dropped unread (see "Worker spawn"). A headless worker is stopped by a `shutdown` request or by SIGTERM/SIGINT
 (Ctrl+C/Ctrl+Break on Windows), each running `safeShutdown` with exit 0; no client's departure
 stops it. It prints the `socket:listening` frame a host would have been sent as one JSON line on
 stdout, and its log lines open with an ISO time unless `JOURNAL_STREAM` says a journal stamps them.
@@ -169,12 +168,10 @@ An MSIX-packaged install has its AppData redirected by Windows; that path is not
   start rejects, so the next start spawns afresh.
   The key travels over the socket rather than the pipe so that the pipe carries nothing a process
   that reads it could use to open the identity, and so that a desktop-spawned worker and a
-  headless one are unlocked by the same request. The worker still accepts a key on the bootstrap
-  through 1.14: if a launch turns out unable to unlock this way, the way back is to flip
-  `KEY_ON_SPAWN_FRAME` in `src/main/worker-host.js` to `true` in an app-only release: the key and seed
-  then ride the bootstrap, no unlock is sent at spawn, and "Try again" still sends one. Unit tests cover
-  both values and `bootstrap-allowlist.test.js` pins the shipped one to `false`. The acceptance is
-  removed in 1.15.
+  headless one are unlocked by the same request. It is the only way: main cannot put the key on the
+  bootstrap, and the worker deletes `identityKEK` and `relaySeed` from a frame that carries them
+  before anything reads it (`bootstrap-allowlist.test.js`), so a back end started by anything else
+  is never opened by what its starter wrote to the pipe.
 - **Window connections.** `src/main/window-connections.js`. `pear:startWorker` uses a running back
   end or spawns the worker (below), waits for its `socket:listening` main-request (main never
   derives the path) and for the key to be handed over (above), checks that

@@ -44,13 +44,15 @@ test('no key a moved settings group projects onto rides the bootstrap', (t) => {
   for (const group of MOVED_GROUPS) t.absent(source.includes("config().get('" + group), 'main no longer reads ' + group)
 })
 
-// The way back to a key on the spawn frame is one source constant, off, and read nowhere else: not an
-// environment variable, a setting or a message. Its value is a release decision.
-test('the key rides the spawn frame only through a source constant that is false', (t) => {
-  t.ok(/^const KEY_ON_SPAWN_FRAME = false$/m.test(source), 'shipped off')
-  t.is(source.match(/KEY_ON_SPAWN_FRAME/g).length, 3, 'declared and used only as the default of the injected flag')
-  t.absent(/process\.env[^\n]*KEY_ON_SPAWN|config\(\)[^\n]*KEY_ON_SPAWN/.test(source), 'no lever sets it')
+// The key reaches the worker in identity:unlock over its socket, never on the pipe: main has no
+// way to put it on the spawn frame, and the worker drops one it finds there before anything reads it.
+test('no secret rides the spawn frame, and the worker drops one it is sent', (t) => {
   const start = source.indexOf('const bootstrap = {')
   const literal = source.slice(start, source.indexOf('\n  }\n', start))
-  t.absent(/identityKEK|relaySeed|\bkek\b/.test(literal), 'the literal names no secret even when the constant is true')
+  t.absent(/identityKEK|relaySeed|\bkek\b/.test(literal), 'the bootstrap literal names no secret')
+  t.absent(/Object\.assign\(bootstrap|bootstrap\.(identityKEK|relaySeed)\s*=/.test(source), 'and nothing adds one to it')
+  const worker = readFileSync(path.join(here, '..', '..', 'src', 'worker', 'main.js'), 'utf8')
+  const drop = worker.indexOf('delete bootstrap.identityKEK\ndelete bootstrap.relaySeed\n')
+  t.ok(drop > 0, 'the worker deletes both from the frame')
+  t.ok(drop < worker.indexOf('setRuntimeConfig('), 'before the runtime config or the key wait can read them')
 })
