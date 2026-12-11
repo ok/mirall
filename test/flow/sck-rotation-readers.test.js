@@ -23,6 +23,8 @@ import { openSealedSck, sealSck } from '../../src/shared/spaces/sck-seal.js'
 const idStore = (t) => path.join(mkTmpDir(t), 'app-storage')
 const launch = (t, bootstrap, at) => launchPeer(t, { bootstrap, displayName: 'Alice', ...at })
 
+const spaceOf = async (peer, spaceId) => (await peer.request('spaces:list')).find((s) => s.spaceId === spaceId)
+
 const lists = (name) => (files) => files.some((f) => f.path === '/' + name)
 const listsNot = (name) => (files) => !lists(name)(files)
 
@@ -72,10 +74,16 @@ async function rotatingMember(t, bootstrap, A, spaceId) {
     granterKey: me.key,
     ...me.binding,
   })
-  return { store, me, peer, topic, grant, sck0, announce, handKey }
+  // The file list the worker itself is at, as its latest announcement on this connection or a
+  // later one names it. `from` skips the frames already seen.
+  const announcedBy = async (from = 0) => {
+    const frame = await peer.waitFrame((m) => peer.frames.indexOf(m) >= from && m.type === 'handshake' && m.profileKey === aKey && typeof m.looseCatalogKeyEnc === 'string', scaled(30000))
+    return { key: frame.looseCatalogKeyEnc, epoch: frame.looseCatalogEpoch ?? 0 }
+  }
+  return { store, me, peer, topic, grant, sck0, announce, handKey, announcedBy }
 }
 
-test('a member reads a file list under the next key epoch, handed over by an owner', { timeout: scaled(600000) }, async (t) => {
+test('REGRESSION (FIX-808: a member dropped every key after its first): a member reads a file list under the next key epoch, handed over by an owner', { timeout: scaled(600000) }, async (t) => {
   const bootstrap = await localTestnet(t)
   const at = { storage: idStore(t), downloads: mkTmpDir(t), flags: { identityKEK: crypto.randomBytes(32).toString('hex') } }
   let A = await launch(t, bootstrap, at)
@@ -91,6 +99,8 @@ test('a member reads a file list under the next key epoch, handed over by an own
   await joined
   await A.untilFiles(spaceId, lists('before.txt'), { ms: 60000 })
   t.pass('control: the worker reads the member\'s file list at epoch 0')
+  const ownList = await olga.announcedBy()
+  t.is(ownList.epoch, 0, 'control: the worker\'s own file list is at epoch 0')
 
   // A plain member hands over a key of its own. Its announce follows on the same socket, so once
   // the worker has left the epoch-0 list it has seen the key too.
@@ -115,6 +125,7 @@ test('a member reads a file list under the next key epoch, handed over by an own
   olga.announce(list0, 0)
   await A.untilFiles(spaceId, lists('before.txt'), { ms: 60000 })
   t.pass('and still reads a list at epoch 0')
+  t.is((await spaceOf(A, spaceId)).epoch, 0, 'the worker\'s own epoch stays where it was')
 
   // A second key for an epoch already held replaces nothing: the restart below reads the epoch-1
   // list from the vault, which it could not under this one.
@@ -122,12 +133,15 @@ test('a member reads a file list under the next key epoch, handed over by an own
   await new Promise((resolve) => setTimeout(resolve, scaled(2000)))
 
   // Both keys outlast a restart. The member's node names the space and itself on the new socket.
+  const seen = olga.peer.frames.length
   A.kill()
   A = await launch(t, bootstrap, at)
   await olga.peer.waitConnections(1)
+  t.is((await spaceOf(A, spaceId)).epoch, 0, 'after a restart the worker is still at its own epoch')
   const again = (catalogKey, epoch) => { olga.peer.nameSpace(olga.topic); olga.announce(catalogKey, epoch) }
   await A.untilFiles(spaceId, (rows) => { again(list1, 1); return lists('after.txt')(rows) }, { ms: 60000, every: 2000 })
   t.pass('after a restart the worker reads the list at epoch 1')
   await A.untilFiles(spaceId, (rows) => { again(list0, 0); return lists('before.txt')(rows) }, { ms: 60000, every: 2000 })
   t.pass('and the list at epoch 0')
+  t.alike(await olga.announcedBy(seen), ownList, 'and it announces the file list it had, under the key it had')
 })
