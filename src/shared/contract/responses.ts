@@ -668,6 +668,8 @@ export interface ManagedView {
   values: { relayMode: RelayMode | null, retentionDays: number | null }
   /** The Console answered that this computer's license is revoked; its configuration stays applied. */
   revoked: boolean
+  /** Where the organization's administrators manage it, or null when its configuration names no address. */
+  consoleUrl: string | null
 }
 
 export type ManagedPreview =

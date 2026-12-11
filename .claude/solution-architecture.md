@@ -2622,6 +2622,19 @@ organization's drive key and an API base, and is trusted for nothing: main check
   `backup-state.json`, beside its own `setupAt` and `lastSuccessAt`. Setting it up or turning it off
   never touches the person's own record, and a success counts for the folder it was written to. The
   share's base must exist, and only the device's folders below it are made.
+- **The way to the Console.** The signed document may name the Console's address
+  (`endpoints.consoleUrl`), and that is the only place the app learns it: a self-hosted Console sits
+  on any host, so an address derived from the API base would be wrong there, and the activation
+  link is unsigned. `consoleUrlOk` in `managed/document.js` holds the Console's rule (https, no
+  credentials, query or fragment, written as a browser writes it), pinned by `bundle-v1.json`; an
+  address that breaks it is dropped and the configuration still applies. Without an address there
+  is no entry point at all, never a disabled one. With one, the Organization page has an
+  Administration row, the palette a command (`organization.console`), and the native menu an
+  Organization item beside Preferences (the application menu on macOS, File elsewhere) whose
+  Console entry runs that same command, so the address is opened in one place. The app cannot tell
+  whether the person has a Console account, so every entry point is shown on every managed install
+  and names its audience in its own text; a menu item has no description, hence the long label. A
+  revoked license keeps them: an administrator may be at the computer to sort it out.
 - **Instance reports.** `InstanceReporter` (`worker/managed/instance-reporter.js`) tells the
   organization what its fleet view needs: the app version, channel, platform, OS release, the short
   computer name, the applied profile version, the refused and ignored keys, and the backup's

@@ -106,6 +106,7 @@ export class ManagedConfig extends Subsystem {
       backupFolder: getManagedOverlay()?.backup?.folder ?? null,
       values: { relayMode: applied.settings['network.relayMode'] ?? null, retentionDays: applied.settings['audit.retentionDays'] ?? null },
       revoked: this.reporter.revoked,
+      consoleUrl: applied.endpoints.consoleUrl ?? null,
     }
   }
 

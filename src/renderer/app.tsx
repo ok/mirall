@@ -9,6 +9,7 @@ import { useIdentityStatus, type IdentityStatusView } from './hooks/useIdentityS
 import { restoreHoldView } from './model/restore-hold-view.js'
 import { useUpdates, useInstallUpdate } from './hooks/useUpdates.js'
 import { useSpaces } from './hooks/useSpaces.js'
+import { useManaged } from './hooks/useManaged.js'
 import { useAppNavigation, type AppNavigation } from './hooks/useAppNavigation.js'
 import { useAppShellEffects } from './hooks/useAppShellEffects.js'
 import { useAppCommands } from './hooks/useAppCommands.js'
@@ -105,6 +106,9 @@ function AppShell({ nav, profile, onSaveProfile, deepLinks, identity }: AppShell
   const { t } = useTranslation()
   const hold = restoreHoldView(identity.restore)
   const { spaces, loading: spacesLoading, createSpace, joinSpace, toggleFavorite } = useSpaces()
+  const managed = useManaged()
+  const organizationName = managed?.organization.name ?? null
+  const hasConsole = managed?.consoleUrl != null
   const { banner, dismissed, dismiss } = useUpdates()
   const installFromBanner = useInstallUpdate(() => nav.setCurrentScreen('about'))
   const [dialog, setDialog] = useState<AppDialog | null>(null)
@@ -145,8 +149,9 @@ function AppShell({ nav, profile, onSaveProfile, deepLinks, identity }: AppShell
     window.bridge.menuContextChanged({
       inSpace: nav.currentScreen === 'space-view' || nav.currentScreen === 'folder-view',
       spaces: shortcutOrder(spaces).slice(0, 9).map((s) => ({ id: s.spaceId, name: s.name })),
+      organization: organizationName === null ? null : { name: organizationName, hasConsole },
     }).catch((err) => console.error('menuContextChanged failed:', err))
-  }, [nav.currentScreen, spaces])
+  }, [nav.currentScreen, spaces, organizationName, hasConsole])
 
   return (
     <>

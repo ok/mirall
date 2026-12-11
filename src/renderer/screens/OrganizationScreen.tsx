@@ -95,6 +95,15 @@ export default function OrganizationScreen({ onBack, onOpenPage }: OrganizationS
             </section>
           )}
 
+          {managed.consoleUrl && (
+            <section>
+              <SectionHeading>{t('managed.page.adminHeading')}</SectionHeading>
+              <div className={ROW_GROUP}>
+                <LinkRow icon="tune" label={t('managed.page.console')} desc={t('managed.page.consoleDesc', { org: org.name, host: new URL(managed.consoleUrl).host })} href={managed.consoleUrl} />
+              </div>
+            </section>
+          )}
+
           <section>
             <SectionHeading>{t('managed.page.leaveHeading')}</SectionHeading>
             <div className="bg-surface-container-low rounded-xl p-6 flex items-center justify-between gap-4">

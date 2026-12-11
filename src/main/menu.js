@@ -1,8 +1,21 @@
 // Native application menu template — a pure function of platform + UI context
-// (inSpace gates the space-scoped items) so it is testable without Electron.
+// (inSpace gates the space-scoped items, organization adds its item) so it is testable without
+// Electron.
 // Menu items don't act directly: their handlers dispatch keyboard-command ids
 // that main forwards to the renderer (see sendKeyboardCommand in main.js).
-function buildAppMenuTemplate({ platform, isDev, inSpace, spaces = [], appName, handlers }) {
+// Windows menus read a lone '&' as a mnemonic marker; '&&' renders one.
+const menuLabel = (name) => String(name ?? '').replace(/&/g, '&&')
+
+// Only while an organization manages this install, beside Preferences on every platform. A menu
+// item has no description, so the labels name the organization and who the Console is for.
+function organizationItems(organization, handlers) {
+  if (!organization) return []
+  const submenu = [{ label: `Managed by ${menuLabel(organization.name)}…`, click: handlers.openOrganization }]
+  if (organization.hasConsole) submenu.push({ label: 'Mirall Console for Administrators', click: handlers.openConsole })
+  return [{ label: 'Organization', submenu }]
+}
+
+function buildAppMenuTemplate({ platform, isDev, inSpace, spaces = [], organization = null, appName, handlers }) {
   const isMac = platform === 'darwin'
   const template = []
 
@@ -13,6 +26,7 @@ function buildAppMenuTemplate({ platform, isDev, inSpace, spaces = [], appName, 
         { label: `About ${appName}`, click: handlers.openAbout },
         { type: 'separator' },
         { label: 'Preferences…', accelerator: 'Cmd+,', click: handlers.openSettings },
+        ...organizationItems(organization, handlers),
         { type: 'separator' },
         { role: 'services' },
         { type: 'separator' },
@@ -37,6 +51,7 @@ function buildAppMenuTemplate({ platform, isDev, inSpace, spaces = [], appName, 
     fileSubmenu.push(
       { type: 'separator' },
       { label: 'Preferences…', accelerator: 'CmdOrCtrl+,', click: handlers.openSettings },
+      ...organizationItems(organization, handlers),
     )
   }
   fileSubmenu.push(
@@ -64,8 +79,7 @@ function buildAppMenuTemplate({ platform, isDev, inSpace, spaces = [], appName, 
     viewSubmenu.push({
       label: 'Go to Favorite',
       submenu: spaces.slice(0, 9).map((space, i) => ({
-        // Windows menus read a lone '&' as a mnemonic marker; '&&' renders one.
-        label: String(space.name ?? '').replace(/&/g, '&&'),
+        label: menuLabel(space.name),
         accelerator: `CmdOrCtrl+${i + 1}`,
         click: () => handlers.openSpace(space.id),
       })),

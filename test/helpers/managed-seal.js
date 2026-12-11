@@ -71,11 +71,11 @@ function encodeBundle(b) {
 }
 
 // A sealed bundle for the given recipients. `settings` maps a key to its plain value, locked.
-export function sealBundle({ signer: s, driveKey, recipients, organization: org, apiUrl, settings, issuedAt = Math.floor(Date.now() / 1000), profileVersionId = random(16) }) {
+export function sealBundle({ signer: s, driveKey, recipients, organization: org, apiUrl, consoleUrl, settings, issuedAt = Math.floor(Date.now() / 1000), profileVersionId = random(16) }) {
   const doc = b4a.from(JSON.stringify({
     catalogVersion: 1,
     organization: org,
-    endpoints: { apiUrl },
+    endpoints: { apiUrl, consoleUrl },
     settings: Object.fromEntries(Object.entries(settings).map(([k, value]) => [k, { value, locked: true }])),
   }))
   const docHash = b4a.alloc(32)

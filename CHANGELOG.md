@@ -40,6 +40,10 @@ changes do not appear here.
 
 ### Changed
 
+- **Administrators can open the Mirall Console from a managed computer.**
+  The Organization page has a link to it, and so do the command palette
+  and a new Organization item in the menu, next to Preferences. It appears
+  once the organization's configuration names its Console.
 - **A shared folder can hold up to 50,000 files, ten times as many as
   before.** Image sequences, plates and code repositories now fit in one
   folder. A larger one is still refused when you add it, and Mirall says

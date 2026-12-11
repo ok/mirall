@@ -21,6 +21,8 @@ const allHandlers = {
   whatsNew: noop,
   sendFeedback: noop,
   openDocs: noop,
+  openOrganization: noop,
+  openConsole: noop,
   zoomIn: noop,
   zoomOut: noop,
   zoomReset: noop,
@@ -262,4 +264,40 @@ test('appName flows into About item and app submenu label', (t) => {
   const winLinux = buildAppMenuTemplate({ ...baseOpts, platform: 'win32', appName: 'Acme' })
   const help = find(winLinux, 'help').submenu
   t.ok(findInSubmenu(help, 'About Acme'), 'About in Help uses appName')
+})
+
+const organizationSubmenu = (tpl, parent) => findInSubmenu(find(tpl, parent).submenu, 'Organization')?.submenu.map((item) => item.label)
+
+test('an unmanaged install has no Organization item on any platform', (t) => {
+  for (const platform of ['darwin', 'win32', 'linux']) {
+    const tpl = buildAppMenuTemplate({ ...baseOpts, platform })
+    for (const top of tpl) t.absent((top.submenu ?? []).some?.((item) => item.label === 'Organization'), `${platform}: ${top.label ?? top.role}`)
+  }
+})
+
+test('a managed install has Organization directly after Preferences: app menu on macOS, File elsewhere', (t) => {
+  const organization = { name: 'Acme GmbH', hasConsole: true }
+  for (const [platform, parent] of [['darwin', 'Mirall'], ['win32', 'File'], ['linux', 'File']]) {
+    const tpl = buildAppMenuTemplate({ ...baseOpts, platform, organization })
+    const labels = find(tpl, parent).submenu.map((item) => item.label)
+    t.is(labels.indexOf('Organization'), labels.indexOf('Preferences…') + 1, `${platform}: beside Preferences`)
+    t.alike(organizationSubmenu(tpl, parent), ['Managed by Acme GmbH…', 'Mirall Console for Administrators'], `${platform}: the page, then the Console`)
+  }
+  const mac = buildAppMenuTemplate({ ...baseOpts, platform: 'darwin', organization })
+  t.absent(findInSubmenu(find(mac, 'File').submenu, 'Organization'), 'not repeated in File on macOS')
+})
+
+test('the Console item is absent when the organization names no Console address', (t) => {
+  const tpl = buildAppMenuTemplate({ ...baseOpts, platform: 'darwin', organization: { name: 'Acme GmbH', hasConsole: false } })
+  t.alike(organizationSubmenu(tpl, 'Mirall'), ['Managed by Acme GmbH…'])
+})
+
+test('the Organization items run their handlers, and an ampersand in the name is not a mnemonic', (t) => {
+  const ran = []
+  const handlers = { ...allHandlers, openOrganization: () => ran.push('page'), openConsole: () => ran.push('console') }
+  const tpl = buildAppMenuTemplate({ ...baseOpts, handlers, platform: 'win32', organization: { name: 'R&D', hasConsole: true } })
+  const submenu = findInSubmenu(find(tpl, 'File').submenu, 'Organization').submenu
+  t.is(submenu[0].label, 'Managed by R&&D…')
+  for (const item of submenu) item.click()
+  t.alike(ran, ['page', 'console'])
 })
