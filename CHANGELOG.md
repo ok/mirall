@@ -9,14 +9,20 @@ build-pipeline tweaks, and dependency bumps that don't change how the app
 behaves are intentionally omitted. Releases that contained only such
 changes do not appear here.
 
-## Unreleased
+## v1.15.0
+
+### 2026-12-12
+
+Spaces now have an owner who can remove other space members. A shared
+folder holds up to 50,000 files and opens at once, and Mirall says what
+a share leaves out. A space's file lists now go only to its members.
 
 ### Added
 
 - **Owners can remove a member and make others owners.** Whoever creates a
-  space owns it; the member list shows each role, and an owner can step
-  down once there is another. A removed member gets nothing new from the
-  space but keeps the files already downloaded.
+  space owns it, and the member list shows each role. A removed member
+  keeps the files already downloaded and gets nothing new from members
+  on Mirall 1.15 or later.
 - **A shared folder says what it leaves out.** Before you share a folder,
   the preview counts the links, special files and files it cannot read or
   name, and the Activity Log entry carries the same numbers. Links are
@@ -87,9 +93,6 @@ changes do not appear here.
 - **Mirall finds a new version when it checks for updates.** A check made
   just as Mirall connected could miss the new version and say Mirall was up
   to date, so the update could arrive much later or only after a restart.
-- **Activity an organization has sent to it is no longer lost.** A network
-  filter refusing the upload could discard it, and so could deleting the
-  Activity Log, which is now locked while the organization has it sent.
 - **Cancel All stops the whole download.** On a large selection it stopped
   only the files that had already begun, and the rest went on downloading.
   A screen reader now hears that the download was cancelled, not finished.
