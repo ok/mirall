@@ -11,7 +11,7 @@ changes do not appear here.
 
 ## v1.15.0
 
-### 2026-12-12
+### 2026-12-13
 
 Spaces now have an owner who can remove other space members. A shared
 folder holds up to 50,000 files and opens at once, and Mirall says what
