@@ -48,7 +48,8 @@ export function createOwnedMounter({ ipc, mounts }) {
 
     // The admission gate. This is the CREATE path (the renderer's add-folder wizard is its only
     // caller) — relocate, the periodic reconcile and the watcher's publishAdd are deliberately NOT
-    // gated, so a share that grows past the limit keeps publishing instead of breaking on restart.
+    // gated, so a share that grows past the limit does not break on restart: it keeps the files it
+    // shares up to date and holds new ones back until it is under the limit again (owned-room.js).
     // The modal blocks first; this is the authoritative check.
     const fileCount = await countFolderFiles(mountPath, ignore)
     if (exceedsShareFileLimit(fileCount)) {

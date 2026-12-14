@@ -942,7 +942,10 @@ two-tier rule in §2), `transition-colors`, **no border, no shadow**:
   member faces (the space card, the folded Members card): online owners, everyone else online,
   offline owners, everyone else offline; by name inside a group. The viewer has no place of their
   own and can fall into the "+N". The order follows presence live; on the spaces list the faces
-  hold still with the cards while the pointer or the focus is in the list.
+  hold still with the cards while the pointer or the focus is in the list. Two members with the
+  same name and picture are two rows, each as they named themselves: no device label, no grouping
+  or merging by name, because a name is the user's choice and proves nothing, so nothing may link
+  rows by it.
 - **RemovedSpaceHero** (`components/space/RemovedSpaceHero.tsx`) — what a space shows to the
   person removed from it: `PendingSpaceHero`'s layout (the remover's `Avatar` `xl`, heading and one
   paragraph in a `role="status"` region), with no header actions and no button. In the spaces list

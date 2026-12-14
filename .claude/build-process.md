@@ -99,6 +99,11 @@ copy of a real data folder does not work: a store refuses to open as a copy. The
 ready" or "spaces list showing" is slower by more than twice the larger interquartile range or 5%,
 whichever is larger.
 
+**Measuring an installed build.** Launch, preparation and receiving on the installed build are
+measured by the release benchmark in the private `mirall-beta-rig` repo, one committed record per
+release; a transfer over a WAN is not covered. Micro-benchmarks of one mechanism
+(`scripts/bench-*.mjs`) stay in this repo.
+
 `.github/workflows/pr-base-guard.yml` guards the release branches: a PR based on `release/**` fails
 unless its head is `backport/*`, `hotfix/*` or `release-prep/*`. It is an allowlist, so an
 unfamiliar branch prefix fails closed. A deliberate exception is unblocked with the `base:release`
