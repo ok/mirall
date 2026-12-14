@@ -71,9 +71,13 @@ function createUpdateModeControl({ running, config, status, getUpdater, prestage
       return true
     },
 
-    // The updater finished staging a version.
+    // The updater finished staging a version. A version staged now has not been put in place, even
+    // when the one before it was: pear-runtime-updater 3.5.0 sets `applied` once and never clears
+    // it, so without this a second update in one run would be reported ready and never applied
+    // (https://github.com/holepunchto/pear-runtime-updater/issues/48).
     staged() {
       passTarget = null
+      getUpdater().applied = false
       announceStaged(getUpdater())
     },
 
