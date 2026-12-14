@@ -11,6 +11,12 @@ changes do not appear here.
 
 ## Unreleased
 
+### Fixed
+
+- **On Windows and Linux, a second update in one session installs too.**
+  When a newer version arrived before Mirall was restarted, it showed as
+  ready but was never installed, and was downloaded again on the next start.
+
 ### Security
 
 - **An organization's relay no longer learns the key of your private relay.**
