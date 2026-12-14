@@ -11,14 +11,14 @@
 import DHT from 'hyperdht'
 import Hyperswarm from 'hyperswarm'
 import b4a from 'b4a'
-import { getRuntimeConfig, getConnectionCaps } from '../core/runtime-config.js'
+import { getRuntimeConfig, getConnectionCaps, getRelayConfig } from '../core/runtime-config.js'
 import { createLogger } from '../core/logger.js'
 import { Subsystem } from '../core/subsystem.js'
 import { clearListDeficits } from '../transfer/list-deficits.js'
 import { resetNetworkWatch } from '../audit/network-watch.js'
 import { settleCompaction } from '../storage/compaction.js'
 import { initPeerProfileWatch, resetPeerProfileWatch } from '../spaces/peer-profile-watch.js'
-import { relayIdentityKeyPair } from './relay.js'
+import { memberSeedFor, relayIdentityKeyPair } from './relay.js'
 import { initRelayInstall, pinRelayIdentity, resetRelayInstall } from './relay-install.js'
 import { connectedPeers, resetRegistries } from './swarm-registries.js'
 import { resetPresenceLeases, presence } from './presence-leases.js'
@@ -160,8 +160,9 @@ export class Swarm extends Subsystem {
     revokeServesForSpaceHook = (spaceId, profileKey) => this.deps.overlayBackend.revokeServesForSpace(spaceId, profileKey)
 
     wireCollaborators()
-    // Not in require(): a null seed is the normal case — no relay, or an open one.
-    swarm = buildSwarm(this.deps.relaySeedHex ?? null)
+    // Not in require(): a null seed is the normal case — no relay, or an open one. The relay in force
+    // includes an organization's lock, which ManagedConfig has published before this runs.
+    swarm = buildSwarm(memberSeedFor(this.deps.relaySeedHex ?? null, getRelayConfig().relay))
     // The matched lane's cap follows the topics we joined (read per take, so joins and leaves
     // need no re-plumbing) — see createDualRateLimiter.
     createFrameLimiters()

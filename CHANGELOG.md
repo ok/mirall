@@ -9,6 +9,14 @@ build-pipeline tweaks, and dependency bumps that don't change how the app
 behaves are intentionally omitted. Releases that contained only such
 changes do not appear here.
 
+## Unreleased
+
+### Security
+
+- **An organization's relay no longer learns the key of your private relay.**
+  With a private relay of your own, in an organization that sets an open
+  relay, Mirall now uses a fresh key with the organization's relay.
+
 ## v1.15.0
 
 ### 2026-12-13

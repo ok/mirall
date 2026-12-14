@@ -1,7 +1,7 @@
 import test from 'brittle'
 import b4a from 'b4a'
 import idEncoding from 'hypercore-id-encoding'
-import { decodeRelayKey, enabledRelayKeys, installableRelay, relayFunctionFor, relayIdentityKeyPair } from '../../src/shared/network/relay.js'
+import { decodeRelayKey, enabledRelayKeys, installableRelay, memberSeedFor, relayFunctionFor, relayIdentityKeyPair } from '../../src/shared/network/relay.js'
 import { isValidRelayKey, normalizeRelayMode, sanitizeRelay, MAX_LABEL_LENGTH } from '../../src/shared/network/relay-slot.js'
 
 const KEY_A = idEncoding.encode(b4a.alloc(32, 1))
@@ -183,4 +183,12 @@ test('REGRESSION (FIX-RELAY-REMOVE-2: an open relay was dialled under a member i
   t.is(installableRelay(openSlot, true, true), null, 'held back until the restart')
   t.is(installableRelay(openSlot, false, true), openSlot, 'nothing pending: the identity is the slot\'s own')
   t.is(installableRelay(openSlot, true, false), openSlot, 'an unpinned node presents no member identity')
+})
+
+test('the member seed keys the node only under a private relay', (t) => {
+  const seed = 'ab'.repeat(32)
+  t.is(memberSeedFor(seed, { publicKey: 'k', kind: 'private', enabled: true }), seed)
+  t.is(memberSeedFor(seed, { publicKey: 'k', kind: 'open', enabled: true }), null, 'an open relay, an organization\'s included, never sees it')
+  t.is(memberSeedFor(seed, null), null, 'no relay: nothing to present it to')
+  t.is(memberSeedFor(null, { publicKey: 'k', kind: 'private', enabled: true }), null, 'no seed stays no seed')
 })

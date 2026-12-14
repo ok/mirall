@@ -7,7 +7,9 @@ import { setRuntimeConfig, setRelayConfig } from '../../src/shared/core/runtime-
 import crypto from 'hypercore-crypto'
 import { Swarm } from '../../src/shared/network/swarm.js'
 import { getSwarmStatus } from '../../src/shared/network/network-status.js'
-import { installConfiguredRelay, setRelayThrough, testRelayReachable } from '../../src/shared/network/relay-install.js'
+import { installConfiguredRelay, isRelayIdentityPinned, setRelayThrough, testRelayReachable } from '../../src/shared/network/relay-install.js'
+import { setManagedOverlay, resetManagedOverlay } from '../../src/shared/core/managed-overlay.js'
+import DHT from 'hyperdht'
 import { ContentSwarm, getContentSwarm } from '../../src/shared/network/content-swarm.js'
 import { createFakeIpc } from '../helpers/fake-ipc.js'
 import { stubOverlayBackend } from '../helpers/overlay-stub.js'
@@ -246,7 +248,11 @@ test('a pinned relay identity does not touch either peer-facing key', async (t) 
 test('a private relay is never offered on the announce path', async (t) => {
   // Needs a live identity: without one the slot is refused outright (see FIX-6 below), which
   // would pass this test for the wrong reason.
-  await bootSwarms(t, { relaySeedHex: '9d73b3a76df0938ff055a76e4c096c54cc245b35d4db31b582faba9dde94ae4e' })
+  await bootSwarms(t, {
+    relaySeedHex: '9d73b3a76df0938ff055a76e4c096c54cc245b35d4db31b582faba9dde94ae4e',
+    relayMode: 'auto',
+    relay: { publicKey: KEY_A, kind: 'private', enabled: true },
+  })
   setRelayThrough({ publicKey: KEY_A, kind: 'private', enabled: true }, 'auto')
   const fn = getContentSwarm().relayThrough
   t.is(fn(), null, 'a stranger who adopted this key could only ever be refused')
@@ -254,6 +260,37 @@ test('a private relay is never offered on the announce path', async (t) => {
 
   setRelayThrough({ publicKey: KEY_A, kind: 'open', enabled: true }, 'auto')
   t.not(getContentSwarm().relayThrough(), null, 'an open relay is still offered')
+})
+
+// REGRESSION (FIX-ORG-RELAY-KEY: the DHT node was keyed from the member seed whatever relay was in
+// force, so an organization's locked open relay was dialed with the person's private-relay member
+// key: a durable name it could link sessions by and match against the private relay's roster.)
+test('REGRESSION (FIX-ORG-RELAY-KEY: an organization\'s open relay saw the member key of a private relay): under a locked open relay the node presents a fresh key', async (t) => {
+  const seedHex = '9d73b3a76df0938ff055a76e4c096c54cc245b35d4db31b582faba9dde94ae4e'
+  const memberKey = crypto.keyPair(b4a.from(seedHex, 'hex')).publicKey
+  setManagedOverlay({ organization: { name: 'Studio' }, settings: { 'network.relayKey': KEY_B } })
+  t.teardown(resetManagedOverlay)
+  const { swarm, bootstrap } = await bootSwarms(t, {
+    relaySeedHex: seedHex,
+    relayMode: 'auto',
+    relay: { publicKey: KEY_A, kind: 'private', enabled: true },
+  })
+  t.absent(isRelayIdentityPinned(), 'no member identity is live')
+
+  // A relay connection is a bare dht.connect(relayKey): what this server sees is what the
+  // organization's relay would see.
+  const relayNode = new DHT({ bootstrap })
+  t.teardown(() => relayNode.destroy())
+  const seen = new Promise((resolve) => {
+    const server = relayNode.createServer((socket) => { resolve(socket.remotePublicKey); socket.on('error', () => {}) })
+    server.listen().then(() => {
+      const dial = swarm.dht.connect(server.publicKey)
+      dial.on('error', () => {})
+      t.teardown(() => dial.destroy())
+    })
+  })
+  const presented = await seen
+  t.absent(b4a.equals(presented, memberKey), 'the open relay never sees the member key')
 })
 
 // hyperswarm.destroy() destroys this.dht whether it built the node or was handed one, so
