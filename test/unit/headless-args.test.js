@@ -42,9 +42,9 @@ test('the test levers need --dev', (t) => {
   t.is(run(['--runtime-config', '{}']).refusal, 'test levers need --dev')
 
   const { bootstrap } = run(['--dev', '--dht-bootstrap', '127.0.0.1:1, 127.0.0.1:2',
-    '--feature-flags', '{"topicRefs":true}', '--runtime-config', '{"downloadFolder":"/d","peerReadTimeoutMs":5}'])
+    '--feature-flags', '{"keyFilesInStore":true}', '--runtime-config', '{"downloadFolder":"/d","peerReadTimeoutMs":5}'])
   t.alike(bootstrap.dhtBootstrap, ['127.0.0.1:1', '127.0.0.1:2'])
-  t.alike(bootstrap.featureFlags, { topicRefs: true })
+  t.alike(bootstrap.featureFlags, { keyFilesInStore: true })
   t.is(bootstrap.downloadFolder, '/d')
   t.is(bootstrap.peerReadTimeoutMs, 5)
 })

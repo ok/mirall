@@ -11,7 +11,7 @@ const hex = (n = 32) => b4a.toString(crypto.randomBytes(n), 'hex')
 
 function boundSender() {
   const sender = boundIdentity()
-  return { ...sender, msg: { spaceTopic: hex(), ...sender.fields } }
+  return { ...sender, msg: { topicRef: hex(), ...sender.fields } }
 }
 
 test('clampDisplayName truncates to 80 and coerces empties/non-strings', (t) => {
@@ -22,14 +22,13 @@ test('clampDisplayName truncates to 80 and coerces empties/non-strings', (t) => 
   t.is(clampDisplayName(12345), 'Unknown')
 })
 
-test('validSenderFrame requires HEX64 profileKey + topicRef or spaceTopic; driveKey optional but hex', (t) => {
+test('validSenderFrame requires HEX64 profileKey + topicRef; driveKey optional but hex', (t) => {
   t.ok(validSenderFrame({ topicRef: hex(), profileKey: hex() }), 'a space named by reference')
   t.absent(validSenderFrame({ topicRef: 'zz', profileKey: hex() }), 'a malformed reference names nothing')
-  t.ok(validSenderFrame({ spaceTopic: hex(), profileKey: hex(), driveKey: hex() }))
-  t.ok(validSenderFrame({ spaceTopic: hex(), profileKey: hex() }))
-  t.absent(validSenderFrame({ spaceTopic: hex(), profileKey: 'not-hex' }))
-  t.absent(validSenderFrame({ spaceTopic: 'short', profileKey: hex() }))
-  t.absent(validSenderFrame({ spaceTopic: hex(), profileKey: hex(), driveKey: 'zz' }))
+  t.absent(validSenderFrame({ spaceTopic: hex(), profileKey: hex() }), 'REGRESSION (MIR-42): a space named by its bearer topic names nothing')
+  t.ok(validSenderFrame({ topicRef: hex(), profileKey: hex(), driveKey: hex() }))
+  t.absent(validSenderFrame({ topicRef: hex(), profileKey: 'not-hex' }))
+  t.absent(validSenderFrame({ topicRef: hex(), profileKey: hex(), driveKey: 'zz' }))
   t.absent(validSenderFrame({ profileKey: hex() }))
   t.absent(validSenderFrame({}))
 })
@@ -45,7 +44,7 @@ test('REGRESSION (MIR-32): the driveKey is covered by the binding (V2), no-drive
   const driveB = crypto.randomBytes(32)
   const peerInfo = { publicKey: noise.publicKey }
   const bound = {
-    spaceTopic: hex(),
+    topicRef: hex(),
     profileKey,
     driveKey: b4a.toString(driveA, 'hex'),
     sig: signNoiseBinding(noise.publicKey, signer.secretKey, driveA),
@@ -64,7 +63,7 @@ test('accept-both: a V1 signature with a driveKey in the frame still verifies (r
   // upgraded verifier must fall back from V2 to V1 so it does not reject the old peer.
   const { signer, namespace, noise, profileKey } = boundSender()
   const msg = {
-    spaceTopic: hex(),
+    topicRef: hex(),
     profileKey,
     driveKey: b4a.toString(crypto.randomBytes(32), 'hex'),
     sig: signNoiseBinding(noise.publicKey, signer.secretKey),   // V1 sig: no driveKeyBuf
@@ -101,14 +100,14 @@ test('verifyIdentityBinding rejects malformed / missing binding fields', (t) => 
 })
 
 test('checkInboundSender: a malformed frame is rejected', (t) => {
-  const bad = { profileKey: 'nope', spaceTopic: hex() }
+  const bad = { profileKey: 'nope', topicRef: hex() }
   t.is(checkInboundSender({ publicKey: crypto.randomBytes(32) }, bad).reason, 'malformed')
 })
 
 test('checkInboundSender: a bound sender is admitted, an unbound one never is', (t) => {
   const { noise, msg } = boundSender()
   const peerInfo = { publicKey: noise.publicKey }
-  const unsigned = { spaceTopic: msg.spaceTopic, profileKey: msg.profileKey }
+  const unsigned = { topicRef: msg.topicRef, profileKey: msg.profileKey }
   const forged = { ...msg, signerKey: b4a.toString(crypto.keyPair().publicKey, 'hex'), sig: hex(64) }
 
   const admitted = checkInboundSender(peerInfo, msg)
@@ -125,13 +124,12 @@ test('checkInboundSender: null peerInfo is a trusted internal replay, never boun
   t.is(replay.bound, false)
 })
 
-// A leave frame carries no spaceTopic — only the sender's identity binding. leaveFrameBound is the
+// A leave frame is checked by the sender's identity binding alone. leaveFrameBound is the
 // robust accept path (FIX-240) that lets a co-member honor a leave even after the per-socket auth
 // index was torn down, without ever letting a third party evict a member.
 function boundLeave() {
   const { noise, msg } = boundSender()
-  const { spaceTopic, ...leave } = msg   // a real leave frame has spaceId, not spaceTopic
-  return { noise, msg: { type: 'leave', spaceId: hex().slice(0, 16), ...leave } }
+  return { noise, msg: { type: 'leave', ...msg } }
 }
 
 test('leaveFrameBound accepts a correctly bound leaver', (t) => {
@@ -160,7 +158,7 @@ test('leaveFrameBound rejects malformed / missing binding fields', (t) => {
 })
 
 test('validSenderFrame never refuses a handshake over its loose-catalog epoch: the epoch is a hint, like the key', (t) => {
-  const base = { spaceTopic: hex(), profileKey: hex() }
+  const base = { topicRef: hex(), profileKey: hex() }
   t.ok(validSenderFrame(base), 'a handshake from a sender that predates the field')
   t.ok(validSenderFrame({ ...base, looseCatalogEpoch: 7 }))
   t.ok(validSenderFrame({ ...base, looseCatalogEpoch: '0' }), 'a malformed epoch degrades the hint, never the peer')

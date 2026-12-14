@@ -8,12 +8,12 @@
 import b4a from 'b4a'
 import { createLogger } from '../core/logger.js'
 import { PEER_FRAME, IDENTITY_ASSERTING, MEMBERSHIP_CONTROL_FRAMES } from '../contract/peer-frames.js'
-import { getPeerFrameMaxBytes, getPeerFrameLimits, getHandshakeRateLimit, getConnectionCaps, getIdentityFrameDropWindow, isTopicRefsEnforced, getConvergenceConfig } from '../core/runtime-config.js'
+import { getPeerFrameMaxBytes, getPeerFrameLimits, getHandshakeRateLimit, getConnectionCaps, getIdentityFrameDropWindow, getConvergenceConfig } from '../core/runtime-config.js'
 import { checkInboundSender, createDualRateLimiter, createRateLimiter, validFrameShape } from './handshake-guard.js'
 import { handlePresenceFrame, handleShareIndexProgressFrame, handleSharePrepareProgressFrame } from './presence-broadcast.js'
 import { handleLeaveFrame, handleLeaveAckFrame, handleMembershipCancelAck, sendPendingCancelFrames, sendPendingLeaveFrames } from './leave-protocol.js'
 import { sendSingleHandshake } from './identity-frames.js'
-import { frameSpace, noteLegacyTopic, rememberUnheldTopic, noteSpaceProven } from './topic-refs.js'
+import { frameSpace, noteSpaceProven } from './topic-refs.js'
 import { handleShareWaitFrame } from './share-wait.js'
 import { handleShareReceivedFrame, resetShareReceived } from './share-received.js'
 import { spaceTopics, boundSignerKeys, parkPendingRequester } from './swarm-registries.js'
@@ -98,8 +98,6 @@ export function receiveFrame(conn, str) {
   }
 
   const named = frameSpace(msg, socket)
-  if (named?.legacy && noteLegacyTopic(socket, named.spaceId)) answerInBearerForm(conn, named.spaceId)
-  if (!named) rememberUnheldTopic(socket, msg)
   const spaceId = named?.spaceId ?? null
 
   // A frame asserting the SENDER's profileKey (handshake, membership:request) must be
@@ -122,16 +120,16 @@ export function receiveFrame(conn, str) {
 }
 
 // A frame that names a space by reference, and passed the identity gate if it asserts an identity,
-// proves the sender holds the topic. With topic refs enforced the first proof on a socket is answered
-// with what an unproven socket is not sent. A space-ref asks for our identity frame: the first is
+// proves the sender holds the topic. The first proof on a socket is answered with what an unproven
+// socket is not sent. A space-ref asks for our identity frame: the first is
 // answered at once, since its sender never matched what we sent before it held the space, and a
 // repeat once per floor window.
 function answerSpaceNamed(conn, msg, named) {
-  if (!named || named.legacy) return
+  if (!named) return
   const { spaceId } = named
   const first = noteSpaceProven(conn.socket, spaceId)
   const asked = msg.type === PEER_FRAME.SPACE_REF && spaceRefAnswerDue(conn.socket, spaceId)
-  if (first && isTopicRefsEnforced()) answerProvenSpace(conn, spaceId)
+  if (first) answerProvenSpace(conn, spaceId)
   else if (asked) sendSingleHandshake(conn.socket, conn.msgHandler, spaceId).catch((err) => log.debug('space-ref answer failed:', err?.message || err))
 }
 
@@ -150,13 +148,6 @@ function answerProvenSpace({ socket, msgHandler }, spaceId) {
   sendSingleHandshake(socket, msgHandler, spaceId).catch((err) => log.debug('proven-space handshake failed:', err?.message || err))
   sendPendingLeaveFrames(socket, msgHandler, { onlySpaceId: spaceId })
   sendPendingCancelFrames(socket, msgHandler, { onlySpaceId: spaceId })
-}
-
-// A peer that names a space by its bearer topic cannot read a topicRef, so what we sent it for that
-// space is sent again in its form, now that it has shown it holds the topic.
-function answerInBearerForm({ socket, msgHandler }, spaceId) {
-  sendSingleHandshake(socket, msgHandler, spaceId).catch((err) => log.debug('bearer-form handshake failed:', err?.message || err))
-  sendPendingCancelFrames(socket, msgHandler, { onlySpaceId: spaceId, resend: true })
 }
 
 // Gate for frames that assert the sender's profileKey (handshake, membership:request).

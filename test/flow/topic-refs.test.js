@@ -16,50 +16,11 @@ const kekHex = () => crypto.randomBytes(32).toString('hex')
 const hex = () => crypto.randomBytes(32).toString('hex')
 const idStore = (t) => path.join(mkTmpDir(t), 'app-storage')
 const bindFlags = () => ({ identityKEK: kekHex() })
-// A peer that still reads the bearer topic, whatever feature-flags.json ships.
-const unenforced = () => ({ ...bindFlags(), topicRefsEnforced: false })
 
 async function topicOf(peer, spaceId) {
   return decodeInvite(await peer.request('space:invite', { spaceId })).topic
 }
 
-test('REGRESSION (MIR-42: a socket that knows one topic receives no other space topic)', { timeout: scaled(180000) }, async (t) => {
-  const bootstrap = await localTestnet(t)
-  const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage: idStore(t), downloads: mkTmpDir(t), flags: unenforced() })
-  const known = await A.request('space:create', { name: 'Known' })
-  const hidden = await A.request('space:create', { name: 'Hidden' })
-  const knownTopic = await topicOf(A, known.spaceId)
-  const hiddenTopic = await topicOf(A, hidden.spaceId)
-
-  const atk = await rawPeer(t, { bootstrap, topicHex: knownTopic })
-  await atk.waitConnected()
-  await waitFor(() => atk.frames.filter((m) => m.type === 'handshake').length >= 2, 20000, { label: 'one handshake per space' })
-  const carrying = (topic) => atk.frames.filter((m) => JSON.stringify(m).includes(topic))
-  t.comment(`received ${atk.frames.length} frame(s): ${atk.frames.map((m) => m.type + (m.spaceTopic ? ' spaceTopic' : '') + (m.topicRef ? ' topicRef' : '')).join(', ')}`)
-
-  t.alike(carrying(hiddenTopic), [], 'no frame carries the hidden space topic')
-  t.alike(carrying(knownTopic), [], 'nor the known one, which this socket never sent')
-  const ref = (topic) => deriveTopicRef(topic, atk.remotePublicKey())
-  t.ok(atk.frames.some((m) => m.topicRef === ref(knownTopic)), 'the known space is named by the sender-bound ref')
-
-  atk.send({ type: 'handshake', profileKey: hex(), displayName: 'Old', spaceTopic: knownTopic })
-  await atk.waitFrame((m) => m.type === 'handshake' && m.spaceTopic === knownTopic, scaled(20000))
-  t.alike(carrying(hiddenTopic), [], 'answering a bearer-form peer in its form discloses no other topic')
-})
-
-test('a peer on the bearer-topic wire and one on refs admit each other both ways', { timeout: scaled(300000) }, async (t) => {
-  const bootstrap = await localTestnet(t)
-  const fresh = await launchPeer(t, { bootstrap, displayName: 'New', storage: idStore(t), downloads: mkTmpDir(t), flags: { topicRefsEnforced: false } })
-  // The re-announce tick is off on the old side, so the second leg can only converge through the
-  // unheld-topic memory: its handshake for the new space reaches `fresh` before `fresh` holds it.
-  const old = await launchPeer(t, { bootstrap, displayName: 'Old', storage: idStore(t), downloads: mkTmpDir(t), flags: { topicRefsEnforced: false, testLegacyTopicWire: true, convergenceTickMs: 0 } })
-
-  const byNew = await connectInSpaceWithApproval(t, fresh, old, 'Created by new')
-  const byOld = await connectInSpaceWithApproval(t, old, fresh, 'Created by old')
-  t.ok(byNew && byOld, 'both spaces admitted across the wire versions')
-})
-
-const enforced = () => ({ ...bindFlags(), topicRefsEnforced: true })
 const settle = () => new Promise((r) => setTimeout(r, scaled(3000)))
 
 async function memberKeys(peer, spaceId) {
@@ -78,9 +39,9 @@ async function boundRawPeer(t, bootstrap, topicHex) {
   return { atk, me, ref }
 }
 
-test('REGRESSION (MIR-42: an enforced node answered the bearer form)', { timeout: scaled(180000) }, async (t) => {
+test('REGRESSION (MIR-42: a node answered the bearer form)', { timeout: scaled(180000) }, async (t) => {
   const bootstrap = await localTestnet(t)
-  const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage: idStore(t), downloads: mkTmpDir(t), flags: enforced() })
+  const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage: idStore(t), downloads: mkTmpDir(t), flags: bindFlags() })
   const { spaceId } = await A.request('space:create', { name: 'Enforced' })
   const topic = await topicOf(A, spaceId)
   const { atk, me, ref } = await boundRawPeer(t, bootstrap, topic)
@@ -101,7 +62,7 @@ test('REGRESSION (MIR-42: an enforced node answered the bearer form)', { timeout
 
 test('REGRESSION (MIR-42: a socket that knows one space was sent every space\'s identity)', { timeout: scaled(180000) }, async (t) => {
   const bootstrap = await localTestnet(t)
-  const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage: idStore(t), downloads: mkTmpDir(t), flags: enforced() })
+  const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage: idStore(t), downloads: mkTmpDir(t), flags: bindFlags() })
   const known = await A.request('space:create', { name: 'Known' })
   const hidden = await A.request('space:create', { name: 'Hidden' })
   const knownTopic = await topicOf(A, known.spaceId)
@@ -113,6 +74,9 @@ test('REGRESSION (MIR-42: a socket that knows one space was sent every space\'s 
   const ours = (topic) => deriveTopicRef(topic, atk.remotePublicKey())
   const payload = (m) => 'driveKey' in m || 'looseCatalogKey' in m || 'looseCatalogKeyEnc' in m || 'creator' in m
   t.comment(`before proof: ${atk.frames.map((m) => m.type).join(', ')}`)
+  const carrying = (topic) => atk.frames.filter((m) => JSON.stringify(m).includes(topic))
+  t.alike(carrying(hiddenTopic), [], 'no frame carries the hidden space topic')
+  t.alike(carrying(knownTopic), [], 'nor the known one, which this socket never sent')
   t.absent(atk.frames.some((m) => m.type === 'handshake'), 'no identity frame before the socket names a space')
   t.absent(atk.frames.some(payload), 'no participation id, catalog key or creator root')
   t.is(atk.frames.filter((m) => m.type === 'space-ref').length, 2, 'one space-ref per space instead')
@@ -129,56 +93,36 @@ test('REGRESSION (MIR-42: a socket that knows one space was sent every space\'s 
   t.absent(atk.frames.some((m) => m.type === 'leave'), 'leaving the unproven space tells this socket nothing')
 })
 
-test('two enforced peers admit each other both ways, including a space joined on the open socket', { timeout: scaled(300000) }, async (t) => {
+test('two peers admit each other both ways, including a space joined on the open socket', { timeout: scaled(300000) }, async (t) => {
   const bootstrap = await localTestnet(t)
-  const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage: idStore(t), downloads: mkTmpDir(t), flags: enforced() })
-  const B = await launchPeer(t, { bootstrap, displayName: 'Bob', storage: idStore(t), downloads: mkTmpDir(t), flags: enforced() })
+  const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage: idStore(t), downloads: mkTmpDir(t), flags: bindFlags() })
+  const B = await launchPeer(t, { bootstrap, displayName: 'Bob', storage: idStore(t), downloads: mkTmpDir(t), flags: bindFlags() })
   const byA = await connectInSpaceWithApproval(t, A, B, 'By A')
   const byB = await connectInSpaceWithApproval(t, B, A, 'By B')
   t.ok(byA && byB, 'both spaces admitted')
 })
 
-test('an enforced peer and a flag-off peer admit each other both ways', { timeout: scaled(300000) }, async (t) => {
+test('a leave by reference drops the leaver on a co-member', { timeout: scaled(300000) }, async (t) => {
   const bootstrap = await localTestnet(t)
-  const on = await launchPeer(t, { bootstrap, displayName: 'On', storage: idStore(t), downloads: mkTmpDir(t), flags: enforced() })
-  const off = await launchPeer(t, { bootstrap, displayName: 'Off', storage: idStore(t), downloads: mkTmpDir(t), flags: unenforced() })
-  const byOn = await connectInSpaceWithApproval(t, on, off, 'By on')
-  const byOff = await connectInSpaceWithApproval(t, off, on, 'By off')
-  t.ok(byOn && byOff, 'both spaces admitted across the flag')
-})
-
-test('a leave by reference drops the leaver on a flag-off co-member', { timeout: scaled(300000) }, async (t) => {
-  const bootstrap = await localTestnet(t)
-  const on = await launchPeer(t, { bootstrap, displayName: 'On', storage: idStore(t), downloads: mkTmpDir(t), flags: enforced() })
-  const off = await launchPeer(t, { bootstrap, displayName: 'Off', storage: idStore(t), downloads: mkTmpDir(t), flags: unenforced() })
+  const on = await launchPeer(t, { bootstrap, displayName: 'On', storage: idStore(t), downloads: mkTmpDir(t), flags: bindFlags() })
+  const off = await launchPeer(t, { bootstrap, displayName: 'Off', storage: idStore(t), downloads: mkTmpDir(t), flags: bindFlags() })
   const spaceId = await connectInSpaceWithApproval(t, off, on, 'Left by on')
   const onKey = (await on.request('profile:get')).personKey
 
   await on.request('space:leave', { spaceId })
   // member.left is written only where a leave frame is applied, never on a disconnect.
   await off.until('audit:list', { limit: 200 }, (p) => p.entries.some((e) => e.kind === 'member.left'), { ms: 30000 })
-  t.pass('the flag-off member applied the leave named by reference')
+  t.pass('the co-member applied the leave named by reference')
   await waitFor(async () => !(await memberKeys(off, spaceId)).has(onKey), 20000, { label: 'the leaver drops off the roster' })
   t.pass('and dropped the leaver')
-})
-
-test('an enforced peer and a bearer-wire peer do not admit each other', { timeout: scaled(180000) }, async (t) => {
-  const bootstrap = await localTestnet(t)
-  const on = await launchPeer(t, { bootstrap, displayName: 'On', storage: idStore(t), downloads: mkTmpDir(t), flags: enforced() })
-  const old = await launchPeer(t, { bootstrap, displayName: 'Old', storage: idStore(t), downloads: mkTmpDir(t), flags: { topicRefsEnforced: false, testLegacyTopicWire: true } })
-  const space = await on.request('space:create', { name: 'Cut off' })
-  const inviteCode = await on.request('space:invite', { spaceId: space.spaceId })
-  const knock = on.waitFor('event:member-join-request', (m) => m.spaceId === space.spaceId, 20000)
-  await old.request('space:join', { inviteCode })
-  await t.exception(knock, 'the bearer-wire joiner never reaches the enforced member')
 })
 
 // A 1.11.2 node names its spaces by reference and reads a reference, but has no space-ref: it drops
 // the frame unread, and names a space only in its own handshake and knock. It reads a leave only by
 // spaceId.
-test('an enforcing node admits a peer that names spaces by reference but ignores space-ref, and names its leave only by reference', { timeout: scaled(240000) }, async (t) => {
+test('a node admits a peer that names spaces by reference but ignores space-ref, and names its leave only by reference', { timeout: scaled(240000) }, async (t) => {
   const bootstrap = await localTestnet(t)
-  const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage: idStore(t), downloads: mkTmpDir(t), flags: enforced() })
+  const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage: idStore(t), downloads: mkTmpDir(t), flags: bindFlags() })
   const { spaceId } = await A.request('space:create', { name: 'Older member' })
   const topic = await topicOf(A, spaceId)
   const { atk, me, ref } = await boundRawPeer(t, bootstrap, topic)

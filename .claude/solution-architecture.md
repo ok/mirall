@@ -950,27 +950,22 @@ nothing tells the gate that the index grew.
 `membership:grant/deny/cancel/removed` go to `handleMembershipControl` (`src/worker/ipc/membership.js`) with
 the space already resolved. The swarm answers `membership:cancel-ack` itself.
 
-**Naming a space.** No frame carries a space's topic by default. A frame that names a space carries
+**Naming a space.** No frame carries a space's topic. A frame that names a space carries
 `topicRef = hash('mirall/topic-ref/v1' ‖ sender Noise key ‖ topic)`
 (`src/shared/network/topic-refs.js`), and the receiver matches it against its own topics under the
 socket's remote Noise key. The reference is useless without the topic, is never the DHT key, and
-differs per sender, so two members' frames for one space cannot be linked. A socket that names a
-space by its bearer `spaceTopic` (a peer on an older release) is answered in that form for that
-space only, and a bearer topic a socket named before we joined it is remembered so the first frame
-after the join reaches it. Every socket is still sent one identity frame per space we hold: it learns
-how many, not which. A leave names the space by `spaceId`, or by `topicRef` from a node enforcing
-topic refs, and its ack answers in the same form.
+differs per sender, so two members' frames for one space cannot be linked. A frame that names a
+space by its bearer topic (`spaceTopic`, what releases before 1.12 send) or a leave that names it by
+`spaceId` names nothing, so those releases are cut off.
 
-**Topic refs enforced** (`topicRefsEnforced`, from `feature-flags.json` `topicRefs`; on unless the
-file says `false`, so a missing or unreadable file enforces it, and `false` is the way back for one
-more release before the bearer branch is deleted). A bearer-form frame names nothing, so a peer that can only
-send `spaceTopic` is cut off. A socket that has not yet named a space in a form we matched is sent
-only `space-ref` for it; the first frame in which it names the space is answered with our identity
-frame and any pending leave or cancel for it, and `leave` and a member's `membership:cancel` go only
-to sockets that named the space, by reference. Every node reads `space-ref` and ref-named leaves
-whatever the flag, and answers a `space-ref` with its identity frame. A 1.11.2 node names its spaces
-by reference but reads neither: its own handshake or knock names the space, so it is still admitted
-and answered, but it does not apply a leave we send it.
+**Proof before identity.** A socket that has not yet named a space by reference is sent only
+`space-ref` for it: it learns how many spaces we hold, never a participation id, catalog key or
+creator root. The first frame in which it names the space is answered with our identity frame and
+any pending leave or cancel for it, and `leave` and a member's `membership:cancel` go only to sockets
+that named the space, by reference; the ack answers by reference too. Every node answers a
+`space-ref` with its identity frame. A 1.11.2 node names its spaces by reference but reads neither
+`space-ref` nor a ref-named leave: its own handshake or knock names the space, so it is still
+admitted and answered, but it does not apply a leave we send it.
 
 **Binding.** `handshake` and `membership:request` must carry a signature by a key that
 manifest-hashes to `profileKey`, made over this socket's Noise key. The handshake form also covers
@@ -982,16 +977,13 @@ in the Noise-only form, and a frame whose binding does not prove the key it name
 cancel is applied (tombstone, banner cleared, ack) only when its sender is the joiner withdrawing its
 own request, or a verified member of the space clearing the banner after its own deny. A pending
 joiner always applies a deny from the invite's inviter or the creator it names. A deny for a space
-we are not pending in does nothing. Everything else waits on `membershipControlBindingEnforced`
-(`feature-flags.json` `membershipControlBinding`, on unless the file says `false`, the same way):
-
-- **On:** a frame that names no sender is dropped. A 1.11 node names none, so its cancel leaves its
-  request listed on the member until a member decides it, and its deny leaves the joiner pending.
-  Another member's deny counts only when the fold rooted at the creator holds that member, walked
-  like a granter's over the approval chain the denier lends with the deny and names in `rosterPath`
-  (each roster core it reads is attached to the denier's socket, never our own); a deny replayed to
-  a reconnecting joiner lends it too. With no creator named, only the inviter counts.
-- **Off:** any other deny is honoured unvetted and logged, including a frame that names no sender.
+we are not pending in does nothing. A frame that names no sender is dropped: a 1.11 node names none,
+so its cancel leaves its request listed on the member until a member decides it, and its deny leaves
+the joiner pending. Another member's deny counts only when the fold rooted at the creator holds that
+member, walked like a granter's over the approval chain the denier lends with the deny and names in
+`rosterPath` (each roster core it reads is attached to the denier's socket, never our own); a deny
+replayed to a reconnecting joiner lends it too. With no creator named, only the inviter counts
+(`cancelVerdict`, `denierVerdict`, `src/shared/spaces/knock-policy.js`).
 
 **Budgets** (defaults in `src/shared/core/runtime-config-schema.js`). Every frame first passes a 64
 KiB size cap and a per-socket budget **before** `JSON.parse`, because parsing is the work being
@@ -2429,9 +2421,8 @@ a member or evict one.
   membership:grant is accepted only from a granter whose binding verifies; there is no flag to turn
   it off. A locally replayed frame (no peer) is trusted and never bound.
 - Leave frames are always checked.
-- A membership deny or cancel that names no sender is dropped while
-  `membershipControlBindingEnforced` is on, as the shipped flags set it; one that names a sender
-  always has its binding checked (§4.2).
+- A membership deny or cancel that names no sender is dropped; one that names a sender always has
+  its binding checked (§4.2).
 - The V2 participation-id binding is best-effort: a V1 signature over the Noise key alone still
   verifies during rolling upgrades.
 - The binding does not cover the space reference; the reference is itself derived from the sender's
@@ -2442,8 +2433,7 @@ a member or evict one.
 Joining is request → approval. A **membership grant** carries the sealed SCK and asserts the space's
 member-set root (the creator), authenticated by the granter's binding. **A plaintext SCK is refused
 as a downgrade**, and the sealed field is length-bounded. Rosters fold as an **OR-Set** with
-tombstones. The root is pinned to the creator and adopted only from an authenticated assertion,
-which requires enforcement to be on. A root taken from a bearer invite hint stays *provisional*
+tombstones. The root is pinned to the creator and adopted only from an authenticated assertion. A root taken from a bearer invite hint stays *provisional*
 (`creatorUnverified`) until confirmed.
 
 ### Serve authorization

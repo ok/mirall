@@ -33,16 +33,11 @@ function isRuled(row) {
 // check, already validated where the file is read.
 const NULLABLE = ['storage', 'appVersion', 'downloadFolder', 'defaultDownloadFolder', 'dhtBootstrap', 'upgradeKey', 'backupFolder', 'backupRepoId', 'managedTestSigningKey', 'testRunName', 'transferLevers']
 
-// Dev toggles and the two security enforcements. A config that names none of them has them off; the
-// worker's config always names the two enforcements, on unless a feature flag says otherwise
-// (runtime-config-sources.js). membershipControlBindingEnforced on
-// refuses a membership:cancel or membership:deny that names no sender. topicRefsEnforced on ignores a
-// space named by its bearer topic, and sends a space's identity, leave and cancel frames only to a
-// socket that named that space first. logTimestamps puts the time on each log line, for a worker
+// Dev toggles. A config that names none of them has them off. logTimestamps puts the time on each log line, for a worker
 // whose output nobody else stamps. transferTrace records what the transport, the transfer engine and
 // the host do each second of a transfer; only the test run file turns it on. keyFilesInStore puts a
 // new store's key files inside the store directory.
-const BOOLEAN = ['dev', 'verbose', 'membershipControlBindingEnforced', 'topicRefsEnforced', 'keyFilesInStore', 'identityWeak', 'managedAllowHttpLoopback', 'logTimestamps', 'transferTrace']
+const BOOLEAN = ['dev', 'verbose', 'keyFilesInStore', 'identityWeak', 'managedAllowHttpLoopback', 'logTimestamps', 'transferTrace']
 
 // Keys production never sets, each defaulting to "off"; tests set them for a deterministic
 // reproduction.
@@ -62,9 +57,6 @@ const TEST_LEVERS = {
   // How long a peer must be unreachable before the audit log records the absence. 0 = use
   // presence-episodes.js's own default (production).
   peerPresenceDwellMs: 0,
-  // Speak only the bearer-topic wire (send spaceTopic, ignore topicRef), so a flow test can stand in
-  // for a peer on a release that predates topic references. false = off.
-  testLegacyTopicWire: false,
   // Leave a space as its last owner, so a flow test can stand in for a creator on a release that
   // predates owners. false = off.
   testLegacyOwnerLeave: false,

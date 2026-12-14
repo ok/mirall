@@ -60,7 +60,7 @@ test('REGRESSION (MIR-47: a former member stops replicating our cores when it le
   await waitFor(() => mirror.length > before, 20000, { label: 'the admitted mirror follows a new profile block' })
   t.pass('control: it follows her profile as it grows')
 
-  atk.send({ type: 'leave', spaceId, profileKey: me.key, ts: Date.now(), ...me.binding })
+  atk.send({ type: 'leave', topicRef, profileKey: me.key, ts: Date.now(), ...me.binding })
   await atk.waitFrame((m) => m.type === 'leave-ack', scaled(20000))
   await waitFor(() => atk.openSockets() === 0, 30000, { label: 'Alice ends the leaver\'s socket' })
   t.pass('the socket that carried only the leaver is closed')

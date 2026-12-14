@@ -8,7 +8,7 @@ import b4a from 'b4a'
 import { getProfileKey, getProfile, getIdentitySigner, getLocalPublicKeyHex } from '../spaces/profile.js'
 import { getSpace } from '../spaces/space.js'
 import { getOwnParticipationId, joiningOf } from '../spaces/participation.js'
-import { getPeerFrameMaxBytes, joinRequestAvatarMaxBytes, isTopicRefsEnforced } from '../core/runtime-config.js'
+import { getPeerFrameMaxBytes, joinRequestAvatarMaxBytes } from '../core/runtime-config.js'
 import { catalogKeyField } from '../shares/catalog-keys.js'
 import { ownLooseCatalogPublish } from '../shares/own-catalog.js'
 import { sanitizeAvatar } from '../contract/identity-limits.js'
@@ -86,7 +86,7 @@ async function sendIdentityFrame(socket, msgHandler, spaceId, profile) {
   const kind = driveKeyHex ? 'handshake' : space?.status === 'pending' ? 'request' : null
   if (!kind) return
   // Recorded as the frame it stands in for, so the convergence tick retries and settles it the same way.
-  if (isTopicRefsEnforced() && !hasProvenSpace(socket, spaceId)) {
+  if (!hasProvenSpace(socket, spaceId)) {
     sendFrame(msgHandler, { type: PEER_FRAME.SPACE_REF, ...topic })
     announceLedger.recordSend(socket, spaceId, kind, Date.now())
     return

@@ -32,16 +32,20 @@ function wire(t) {
   return emitted
 }
 
-// A leave from `peer` over a fresh connection, bound the way getLocalBinding binds our own.
-function boundLeave(peer, spaceId) {
+// A leave from `peer` over a fresh connection, bound the way getLocalBinding binds our own, and
+// naming the space by reference on a socket that carries our Noise key and the leaver's. The frame
+// intake resolves the ref; `spaceId` is what it hands handleLeaveFrame.
+async function boundLeave(peer, spaceId) {
   const noise = crypto.keyPair()
   const core = peer.bee.core
   const sent = []
-  const socket = {}
+  const topic = (await getSpace(spaceId)).topic
+  spaceTopics.set(spaceId, topic)
+  const socket = { publicKey: crypto.keyPair().publicKey, remotePublicKey: noise.publicKey }
   socketMsgHandlers.set(socket, { send: (s) => sent.push(JSON.parse(s)) })
   const msg = {
     type: PEER_FRAME.LEAVE,
-    spaceId,
+    topicRef: deriveTopicRef(topic, noise.publicKey),
     profileKey: peer.key,
     ts: Date.now(),
     sig: signNoiseBinding(noise.publicKey, core.keyPair.secretKey),
@@ -49,7 +53,7 @@ function boundLeave(peer, spaceId) {
     signerNs: b4a.toString(core.manifest.signers[0].namespace, 'hex'),
   }
   const acked = () => sent.some((f) => f.type === PEER_FRAME.LEAVE_ACK)
-  return { socket, peerInfo: { publicKey: noise.publicKey }, msg, acked }
+  return { socket, peerInfo: { publicKey: noise.publicKey }, msg, acked, sent, spaceId, topic }
 }
 
 function withMemberCap(t, cap) {
@@ -84,9 +88,9 @@ test('REGRESSION (MIR-43: a bound non-member leave adopts, tombstones and acks n
   await openMemberView(spaceId)
   t.teardown(() => closeMemberView(spaceId))
 
-  const leave = boundLeave(atk, spaceId)
+  const leave = await boundLeave(atk, spaceId)
   t.ok(leaveFrameBound(leave.peerInfo, leave.msg), 'precondition: the stranger\'s key binding is valid on this connection')
-  await handleLeaveFrame(leave.socket, leave.peerInfo, leave.msg)
+  await handleLeaveFrame(leave.socket, leave.peerInfo, leave.msg, leave.spaceId)
 
   t.absent(await hasOwnApproval(spaceId, X.key), 'no approval authored for the stranger\'s vouchee')
   t.absent(isApprovedJoiner(spaceId, X.key), 'the fold does not approve the vouchee either')
@@ -111,8 +115,8 @@ test('REGRESSION (MIR-44: an unverified invite seed\'s leave frame was applied)'
   replicate(getStore(), atk.store, t)
   await mutateMembers(spaceId, () => [{ publicKey: atk.key, displayName: 'Mallory', avatar: null, unverified: true }])
 
-  const leave = boundLeave(atk, spaceId)
-  await handleLeaveFrame(leave.socket, leave.peerInfo, leave.msg)
+  const leave = await boundLeave(atk, spaceId)
+  await handleLeaveFrame(leave.socket, leave.peerInfo, leave.msg, leave.spaceId)
 
   const adopted = await hasOwnApproval(spaceId, X.key)
   t.comment('observed: adopted=' + adopted + ' acked=' + leave.acked())
@@ -133,8 +137,8 @@ test('REGRESSION (MIR-43: a member\'s leave still adopts its vouchees, revokes, 
   t.teardown(() => closeMemberView(spaceId))
   t.ok(await waitFor(() => isApprovedJoiner(spaceId, C.key), 8000), 'precondition: the fold authorizes C through B')
 
-  const leave = boundLeave(B, spaceId)
-  await handleLeaveFrame(leave.socket, leave.peerInfo, leave.msg)
+  const leave = await boundLeave(B, spaceId)
+  await handleLeaveFrame(leave.socket, leave.peerInfo, leave.msg, leave.spaceId)
 
   t.ok(await hasOwnApproval(spaceId, C.key), 'B\'s vouchee is adopted')
   t.absent(await hasOwnApproval(spaceId, B.key), 'our vouch for B is revoked')
@@ -142,8 +146,8 @@ test('REGRESSION (MIR-43: a member\'s leave still adopts its vouchees, revokes, 
   t.ok(leave.acked(), 'B is acked')
   t.ok(emitted.some((e) => e.name === 'event:member-left' && e.payload.publicKey === B.key), 'member-left is announced')
 
-  const replay = boundLeave(B, spaceId)
-  await handleLeaveFrame(replay.socket, replay.peerInfo, replay.msg)
+  const replay = await boundLeave(B, spaceId)
+  await handleLeaveFrame(replay.socket, replay.peerInfo, replay.msg, replay.spaceId)
   t.ok(replay.acked(), 'a replayed leave from a tombstoned leaver is acked again')
 })
 
@@ -161,8 +165,8 @@ test('REGRESSION (MIR-43: the durable tombstone cap clears only tombstones the f
   t.teardown(() => closeMemberView(spaceId))
   t.ok(await waitFor(() => isApprovedJoiner(spaceId, held), 8000), 'precondition: the fold authorizes `held`')
 
-  const leave = boundLeave(B, spaceId)
-  await handleLeaveFrame(leave.socket, leave.peerInfo, leave.msg)
+  const leave = await boundLeave(B, spaceId)
+  await handleLeaveFrame(leave.socket, leave.peerInfo, leave.msg, leave.spaceId)
 
   const rows = await loadLeftTombstones(spaceId)
   t.ok(rows.has(B.key), 'the new leave is tombstoned')
@@ -186,8 +190,8 @@ test('REGRESSION (MIR-43: a cap full of authorized tombstones refuses the durabl
   t.teardown(() => closeMemberView(spaceId))
   t.ok(await waitFor(() => isApprovedJoiner(spaceId, heldA) && isApprovedJoiner(spaceId, heldB), 8000), 'precondition: the fold authorizes both tombstoned keys')
 
-  const leave = boundLeave(B, spaceId)
-  await handleLeaveFrame(leave.socket, leave.peerInfo, leave.msg)
+  const leave = await boundLeave(B, spaceId)
+  await handleLeaveFrame(leave.socket, leave.peerInfo, leave.msg, leave.spaceId)
 
   const rows = await loadLeftTombstones(spaceId)
   t.absent(rows.has(B.key), 'no durable row past the cap')
@@ -213,9 +217,9 @@ test('REGRESSION (MIR-47: a leave that strips a socket of its last admitted peer
   // Records a membership read never touches, so only a whole-core capture holds them.
   for (let i = 0; i < 24; i++) await B.bee.put('filler/' + i, { i })
 
-  const leave = boundLeave(B, spaceId)
+  const leave = await boundLeave(B, spaceId)
   const destroyed = admitOnSocket(leave, B, [spaceId])
-  await handleLeaveFrame(leave.socket, leave.peerInfo, leave.msg)
+  await handleLeaveFrame(leave.socket, leave.peerInfo, leave.msg, leave.spaceId)
 
   t.ok(leave.acked(), 'precondition: the leave was applied')
   t.is(destroyed(), 1, 'the socket is ended')
@@ -232,44 +236,26 @@ test('a leaver still admitted elsewhere on the socket keeps it', async (t) => {
   wire(t)
   const { spaceId, B } = await spaceWithMember(t, 'MIR47-shared')
 
-  const inOtherSpace = boundLeave(B, spaceId)
+  const inOtherSpace = await boundLeave(B, spaceId)
   const destroyedA = admitOnSocket(inOtherSpace, B, [spaceId, hex()])
-  await handleLeaveFrame(inOtherSpace.socket, inOtherSpace.peerInfo, inOtherSpace.msg)
+  await handleLeaveFrame(inOtherSpace.socket, inOtherSpace.peerInfo, inOtherSpace.msg, inOtherSpace.spaceId)
   t.ok(inOtherSpace.acked(), 'precondition: the leave was applied')
   t.is(destroyedA(), 0, 'a peer that still shares a space with us keeps its socket')
   resetRegistries()
 
   const { spaceId: second, B: C } = await spaceWithMember(t, 'MIR47-cohabited')
-  const withNeighbour = boundLeave(C, second)
+  const withNeighbour = await boundLeave(C, second)
   const destroyedB = admitOnSocket(withNeighbour, C, [second], [hex()])
-  await handleLeaveFrame(withNeighbour.socket, withNeighbour.peerInfo, withNeighbour.msg)
+  await handleLeaveFrame(withNeighbour.socket, withNeighbour.peerInfo, withNeighbour.msg, withNeighbour.spaceId)
   t.ok(withNeighbour.acked(), 'precondition: the second leave was applied')
   t.is(destroyedB(), 0, 'a socket that still carries another admitted identity stays up')
 })
-
-function enforceTopicRefs(t) {
-  const prev = { ...getRuntimeConfig() }
-  setRuntimeConfig({ ...prev, topicRefsEnforced: true })
-  t.teardown(() => setRuntimeConfig(prev))
-}
-
-// The leave named by reference, on a socket that carries our Noise key and the leaver's.
-async function refLeave(peer, spaceId) {
-  const leave = boundLeave(peer, spaceId)
-  const topic = (await getSpace(spaceId)).topic
-  spaceTopics.set(spaceId, topic)
-  leave.socket.publicKey = crypto.keyPair().publicKey
-  leave.socket.remotePublicKey = leave.peerInfo.publicKey
-  const { spaceId: _named, ...rest } = leave.msg
-  leave.msg = { ...rest, topicRef: deriveTopicRef(topic, leave.peerInfo.publicKey) }
-  return { ...leave, topic }
-}
 
 test('a leave named by reference is applied and acked by reference', async (t) => {
   await freshPeer(t)
   const emitted = wire(t)
   const { spaceId, B } = await spaceWithMember(t, 'ref-leave')
-  const leave = await refLeave(B, spaceId)
+  const leave = await boundLeave(B, spaceId)
   const acks = []
   socketMsgHandlers.set(leave.socket, { send: (str) => acks.push(JSON.parse(str)) })
   await handleLeaveFrame(leave.socket, leave.peerInfo, leave.msg, spaceId)
@@ -285,7 +271,7 @@ test('a leave by reference that names none of our spaces is ignored', async (t) 
   await freshPeer(t)
   const emitted = wire(t)
   const { spaceId, B } = await spaceWithMember(t, 'ref-leave-unknown')
-  const leave = await refLeave(B, spaceId)
+  const leave = await boundLeave(B, spaceId)
   await handleLeaveFrame(leave.socket, leave.peerInfo, leave.msg, null)
 
   t.absent(isLeft(spaceId, B.key), 'nothing applied')
@@ -293,24 +279,21 @@ test('a leave by reference that names none of our spaces is ignored', async (t) 
   t.absent(emitted.some((e) => e.name === 'event:member-left'))
 })
 
-test('a leave by spaceId is still applied and acked by spaceId with topic refs enforced', async (t) => {
+test('REGRESSION (MIR-42 R3: a leave named by spaceId was applied and acked by spaceId): a leave by spaceId names nothing', async (t) => {
   await freshPeer(t)
   wire(t)
-  enforceTopicRefs(t)
-  const { spaceId, B } = await spaceWithMember(t, 'id-leave-enforced')
-  const leave = boundLeave(B, spaceId)
-  const acks = []
-  socketMsgHandlers.set(leave.socket, { send: (str) => acks.push(JSON.parse(str)) })
-  await handleLeaveFrame(leave.socket, leave.peerInfo, leave.msg, null)
+  const { spaceId, B } = await spaceWithMember(t, 'id-leave')
+  const leave = await boundLeave(B, spaceId)
+  const { topicRef: _ref, ...rest } = leave.msg
+  await handleLeaveFrame(leave.socket, leave.peerInfo, { ...rest, spaceId }, null)
 
-  t.ok(isLeft(spaceId, B.key), 'applied')
-  t.is(acks.find((f) => f.type === PEER_FRAME.LEAVE_ACK)?.spaceId, spaceId, 'acked by spaceId')
+  t.absent(isLeft(spaceId, B.key), 'nothing applied')
+  t.absent(leave.acked(), 'no ack')
 })
 
-test('with topic refs enforced a pending leave goes by reference, and only to a socket that named the space', async (t) => {
+test('a pending leave goes by reference, and only to a socket that named the space', async (t) => {
   await freshPeer(t)
   wire(t)
-  enforceTopicRefs(t)
   const topic = hex()
   const spaceId = topic.slice(0, 16)
   registerPendingLeave(spaceId, topic, 1000)

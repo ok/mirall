@@ -23,8 +23,7 @@
 //                           answers with its own identity frame.
 //
 // A frame that names a space by its topic carries `topicRef`, never the topic itself
-// (network/topic-refs.js). leave and leave-ack name it by `topicRef`, or by spaceId on the
-// bearer-compatible wire.
+// (network/topic-refs.js).
 //
 // The content plane runs its own channel with one frame, content-hello (content-swarm.js), which is
 // deliberately not in this vocabulary — a different socket, a different authorization question.

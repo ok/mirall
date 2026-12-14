@@ -116,14 +116,6 @@ export function getPublishOrder() {
   return config.publishOrder
 }
 
-export function isMembershipControlBindingEnforced() {
-  return config.membershipControlBindingEnforced
-}
-
-export function isTopicRefsEnforced() {
-  return config.topicRefsEnforced
-}
-
 export function isKeyFilesInStore() {
   return config.keyFilesInStore
 }
@@ -288,10 +280,6 @@ export function getBandwidthLimits() {
 
 export function getNetImpair() {
   return read('netImpair')
-}
-
-export function isLegacyTopicWireForced() {
-  return read('testLegacyTopicWire') === true
 }
 
 export function isLegacyOwnerLeaveForced() {

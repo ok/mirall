@@ -10,7 +10,6 @@ import { getProfileKey } from '../spaces/profile.js'
 import { socketMsgHandlers, channelForPeer } from './swarm-registries.js'
 import { sendFrame, getLocalBinding, controlSenderFields } from './identity-frames.js'
 import { topicField, hasProvenSpace } from './topic-refs.js'
-import { isTopicRefsEnforced } from '../core/runtime-config.js'
 import { isGated, lendPeerCores, replicateOn } from './replication-gate.js'
 import { peerReadTimeoutMs } from '../core/with-timeout.js'
 
@@ -53,7 +52,7 @@ export function sendMembershipGrant(profileKeyHex, spaceId, sckHex, creatorKeyHe
 export function broadcastMembershipCancel(spaceId, joinerKey) {
   const sender = controlSenderFields()
   for (const [socket, handler] of socketMsgHandlers) {
-    if (isTopicRefsEnforced() && !hasProvenSpace(socket, spaceId)) continue
+    if (!hasProvenSpace(socket, spaceId)) continue
     const topic = topicField(socket, spaceId)
     if (!topic) continue
     try { handler.send(JSON.stringify({ type: PEER_FRAME.MEMBERSHIP_CANCEL, ...topic, joinerKey, ...sender })) } catch {}

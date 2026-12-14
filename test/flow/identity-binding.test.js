@@ -62,7 +62,7 @@ test('REGRESSION (MIR-03): spoofed handshake cannot impersonate or evict a membe
   // Claim Bob's key with no valid binding (the attacker can't sign Bob's Noise key),
   // then try to leave on Bob's behalf.
   atk.send({ type: 'handshake', profileKey: bKey, driveKey: b4a.toString(hcrypto.randomBytes(32), 'hex'), displayName: 'Bob', topicRef: deriveTopicRef(topic, atk.keyPair.publicKey) })
-  atk.send({ type: 'leave', spaceId, profileKey: bKey })
+  atk.send({ type: 'leave', topicRef: deriveTopicRef(topic, atk.keyPair.publicKey), profileKey: bKey })
 
   await new Promise((r) => setTimeout(r, 3000))
   t.ok((await memberKeys(A, spaceId)).has(bKey), 'victim B remains a member after the spoof')
@@ -126,7 +126,7 @@ test('REGRESSION (MIR-43: a bound stranger\'s leave frame cannot get a key of it
 
   const peer = await rawPeer(t, { bootstrap, topicHex: topic, keyPair: noise, store })
   await peer.waitConnected()
-  peer.send({ type: 'leave', spaceId, profileKey: atk.key, ts: Date.now(), ...atk.binding })
+  peer.send({ type: 'leave', topicRef: deriveTopicRef(topic, noise.publicKey), profileKey: atk.key, ts: Date.now(), ...atk.binding })
   await t.exception(peer.waitFrame((m) => m.type === 'leave-ack', scaled(8000)), /no matching frame/, 'a stranger\'s leave is not acked')
 
   const knocked = A.waitFor('event:member-join-request', (m) => m.publicKey === X.key)

@@ -6,7 +6,7 @@ import { signNoiseBinding, verifyIdentityBinding } from '../../src/shared/networ
 
 // The content plane authenticates each connection with a mirall/content-hello frame that binds
 // the profileKey to THIS connection's Noise key, reusing signNoiseBinding / verifyIdentityBinding.
-// A content-hello carries no spaceTopic and no driveKey, so it rides the V1 binding
+// A content-hello carries no topicRef and no driveKey, so it rides the V1 binding
 // (context || noiseKey). These assert the exact frame content-swarm builds and its anti-replay.
 function contentHello() {
   const signer = crypto.keyPair()

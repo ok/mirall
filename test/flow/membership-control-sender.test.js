@@ -17,9 +17,8 @@ import { sealSck } from '../../src/shared/spaces/sck-seal.js'
 
 const hex = () => crypto.randomBytes(32).toString('hex')
 const idStore = (t) => path.join(mkTmpDir(t), 'app-storage')
-const enforcedFlags = () => ({ identityKEK: hex(), membershipControlBindingEnforced: true })
-const unenforcedFlags = () => ({ identityKEK: hex(), membershipControlBindingEnforced: false })
-const peer = (t, bootstrap, displayName, flags = enforcedFlags()) =>
+const bindFlags = () => ({ identityKEK: hex() })
+const peer = (t, bootstrap, displayName, flags = bindFlags()) =>
   launchPeer(t, { bootstrap, displayName, storage: idStore(t), downloads: mkTmpDir(t), flags })
 
 const lists = async (p, spaceId, key) => (await p.request('space:pending-requests', { spaceId })).some((r) => r.publicKey === key)
@@ -95,7 +94,7 @@ test('REGRESSION (MIR-48: vetting a stranger\'s deny served the joiner\'s own pr
   t.teardown(() => store.close())
   const topic = hex()
   const creator = await stalledRoster(store, topic.slice(0, 16))
-  const { B, atk, spaceId, stranger, deny, joinerKey } = await pendingJoiner(t, enforcedFlags(), { topic, creator, store })
+  const { B, atk, spaceId, stranger, deny, joinerKey } = await pendingJoiner(t, bindFlags(), { topic, creator, store })
 
   const own = store.get({ key: b4a.from(joinerKey, 'hex') })
   await own.ready()
@@ -112,7 +111,7 @@ test('REGRESSION (FIX-553: vetting a stranger\'s grant served the joiner\'s own 
   t.teardown(() => store.close())
   const topic = hex()
   const creator = await stalledRoster(store, topic.slice(0, 16))
-  const { B, atk, spaceId, stranger, grant, joinerKey } = await pendingJoiner(t, enforcedFlags(), { topic, creator, store })
+  const { B, atk, spaceId, stranger, grant, joinerKey } = await pendingJoiner(t, bindFlags(), { topic, creator, store })
 
   const own = store.get({ key: b4a.from(joinerKey, 'hex') })
   await own.ready()
@@ -128,7 +127,7 @@ test('REGRESSION (FIX-553: vetting a stranger\'s grant served the joiner\'s own 
 })
 
 test('REGRESSION (MIR-48: a stranger\'s deny discarded a pending joiner)', { timeout: scaled(180000) }, async (t) => {
-  const { B, spaceId, owner, stranger, deny } = await pendingJoiner(t, enforcedFlags())
+  const { B, spaceId, owner, stranger, deny } = await pendingJoiner(t, bindFlags())
   const discarded = B.waitFor('event:membership-denied', (m) => m.spaceId === spaceId, 90000)
   let denied = false
   discarded.then(() => { denied = true }, () => {})
@@ -145,21 +144,13 @@ test('REGRESSION (MIR-48: a stranger\'s deny discarded a pending joiner)', { tim
   t.absent(await spaceOf(B, spaceId), 'the inviter\'s deny discards the pending space')
 })
 
-test('a deny that names no sender is still honoured while enforcement is off', { timeout: scaled(180000) }, async (t) => {
-  const { B, spaceId, deny } = await pendingJoiner(t, unenforcedFlags())
-  const discarded = B.waitFor('event:membership-denied', (m) => m.spaceId === spaceId, 30000)
-  deny({})
-  await discarded
-  t.absent(await spaceOf(B, spaceId), 'an older member\'s deny still reaches the joiner')
-})
-
 // Alice, the inviter and creator, is offline when Carol denies, so the only deny Bob can act on is
 // Carol's.
-async function coMemberDeny(t, flags) {
+test('REGRESSION (MIR-48: a co-member\'s deny was refused once senders were vetted)', { timeout: scaled(300000) }, async (t) => {
   const bootstrap = await localTestnet(t)
-  const A = await peer(t, bootstrap, 'Alice', flags())
-  const C = await peer(t, bootstrap, 'Carol', flags())
-  const B = await peer(t, bootstrap, 'Bob', flags())
+  const A = await peer(t, bootstrap, 'Alice')
+  const C = await peer(t, bootstrap, 'Carol')
+  const B = await peer(t, bootstrap, 'Bob')
   const spaceId = await connectInSpaceWithApproval(t, A, C)
   const bKey = (await B.request('profile:get')).personKey
 
@@ -176,23 +167,15 @@ async function coMemberDeny(t, flags) {
   t.alike(await C.request('space:deny-member', { spaceId, publicKey: bKey }), { outcome: 'denied' }, 'Carol denies')
   await discarded
   t.pass('Bob accepted a deny from a member that is neither the inviter nor the creator')
-}
-
-test('a co-member\'s deny discards the joiner while enforcement is off', { timeout: scaled(300000) }, async (t) => {
-  await coMemberDeny(t, unenforcedFlags)
-})
-
-test('REGRESSION (MIR-48: a co-member\'s deny was refused under enforcement)', { timeout: scaled(300000) }, async (t) => {
-  await coMemberDeny(t, enforcedFlags)
 })
 
 // Carol denies Bob while he is offline, and Alice, the inviter and creator, is gone before he
 // reconnects, so the only deny he can act on is the one Carol replays to his knock.
-test('REGRESSION (MIR-48: a co-member\'s replayed deny was refused under enforcement)', { timeout: scaled(360000) }, async (t) => {
+test('REGRESSION (MIR-48: a co-member\'s replayed deny was refused once senders were vetted)', { timeout: scaled(360000) }, async (t) => {
   const bootstrap = await localTestnet(t)
   const A = await peer(t, bootstrap, 'Alice')
   const C = await peer(t, bootstrap, 'Carol')
-  const bOpts = { bootstrap, displayName: 'Bob', storage: idStore(t), downloads: mkTmpDir(t), flags: enforcedFlags() }
+  const bOpts = { bootstrap, displayName: 'Bob', storage: idStore(t), downloads: mkTmpDir(t), flags: bindFlags() }
   let B = await launchPeer(t, bOpts)
   const spaceId = await connectInSpaceWithApproval(t, A, C)
   const bKey = (await B.request('profile:get')).personKey
@@ -240,10 +223,10 @@ test('REGRESSION (MIR-49: a knock under a non-canonical key is never listed)', {
   t.absent(await lists(A, spaceId, upper), 'the uppercase knock before it is not')
 })
 
-// A joiner on 1.11 withdraws its request with a cancel that names no sender. Under enforcement the
-// member drops it, so that joiner's request stays listed until a member denies or approves it.
-async function unnamedCancel(t, bootstrap, flags) {
-  const A = await peer(t, bootstrap, 'Alice', flags)
+// A joiner on 1.11 withdraws its request with a cancel that names no sender. The member drops it, so
+// that joiner's request stays listed until a member denies or approves it.
+async function unnamedCancel(t, bootstrap) {
+  const A = await peer(t, bootstrap, 'Alice')
   const { spaceId } = await A.request('space:create', { name: 'Older joiner' })
   const topic = decodeInvite(await A.request('space:invite', { spaceId })).topic
   const atk = await rawPeer(t, { bootstrap, topicHex: topic })
@@ -261,14 +244,10 @@ async function unnamedCancel(t, bootstrap, flags) {
   return { ack, listed }
 }
 
-test('under enforcement a joiner\'s cancel that names no sender is refused and its request stays listed', { timeout: scaled(240000) }, async (t) => {
+test('REGRESSION (MIR-48: a cancel that names no sender was honoured): a joiner\'s cancel that names no sender is refused and its request stays listed', { timeout: scaled(240000) }, async (t) => {
   const bootstrap = await localTestnet(t)
-  const enforced = await unnamedCancel(t, bootstrap, enforcedFlags())
-  t.comment('observed under enforcement: ack=' + JSON.stringify(enforced.ack))
-  t.is(enforced.ack, null, 'the enforcing member does not ack it')
-  t.ok(await enforced.listed(), 'and keeps the request listed')
-
-  const off = await unnamedCancel(t, bootstrap, unenforcedFlags())
-  t.is(off.ack?.applied, true, 'a member with enforcement off applies the same cancel')
-  t.ok(await until(async () => !(await off.listed()), 15000, { interval: 250 }), 'and clears the request')
+  const { ack, listed } = await unnamedCancel(t, bootstrap)
+  t.comment('observed: ack=' + JSON.stringify(ack))
+  t.is(ack, null, 'the member does not ack it')
+  t.ok(await listed(), 'and keeps the request listed')
 })
