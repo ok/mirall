@@ -17,6 +17,12 @@ changes do not appear here.
   When a newer version arrived before Mirall was restarted, it showed as
   ready but was never installed, and was downloaded again on the next start.
 
+### Security
+
+- **An organization's relay no longer learns the key of your private relay.**
+  With a private relay of your own, in an organization that sets an open
+  relay, Mirall now uses a fresh key with the organization's relay.
+
 ## v1.15.0
 
 ### 2026-12-13

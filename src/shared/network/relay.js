@@ -32,6 +32,14 @@ export function relayIdentityKeyPair(seedHex) {
   return crypto.keyPair(b4a.from(seedHex, 'hex'))
 }
 
+// The member seed keys the DHT node only while the relay in force is private. Every relay the node
+// dials sees that key, so under an open relay (an organization's locked one included) the seed is
+// set aside and the node gets the fresh per-start key above. Overlay locks in place at start are
+// read here; one that arrives or leaves while running takes effect at the next start.
+export function memberSeedFor(seedHex, relay) {
+  return relay?.kind === 'private' ? seedHex : null
+}
+
 // hyperswarm calls this per connection attempt (Hyperswarm._connect, passing
 // peerInfo.forceRelaying) and hyperdht calls it on the announce path with no arguments
 // (Server._addHandshake → selectRelay). The modes map onto its own semantics:
