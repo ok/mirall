@@ -58,6 +58,9 @@ One run per system, on a physical machine, with the service installed on the app
 6. **Both at login.** Turn on "Launch at login" in Mirall, sign out and in: note which of the two
    gets the data folder, and what the app shows.
 
+Checks 2-5 run in the beta rig on Windows and Linux; the login checks (1 and 6) and every check on
+macOS are run by hand.
+
 ## What the runs showed
 
 Run on 2026-12-10 at `d20b6324`, with the service on a data folder of its own (`--storage`) and the

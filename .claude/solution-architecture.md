@@ -682,6 +682,9 @@ Mechanics are in §4.5, §7.2 and §7.6; these are the data-model invariants.
   its real path; nothing is copied or chunked over IPC. Only admission (name,
   `MAX_LOOSE_FILES_PER_SPACE`, the `src:` row) holds the space lock, never the hash. A hashless
   placeholder entry goes out first, so peers render `preparing`.
+- **The loose-file limit stays at 100 per member and space** because each loose file is watched on
+  its own (`watchLoose`). Raising it needs its own measurement of those watchers; many files are
+  what a folder share is for.
 - **share-wait** `{ profileKey, spaceId, shareId, relPath, cancel? }` is unicast by a member whose
   fetch hits a null `contentHash`. The owner accepts it only from an authenticated sender connected
   in that space, and only for its own still-unhashed entry
@@ -1394,9 +1397,13 @@ about a peer whose leave nobody saw. Taking that away is safe only together with
 fresh approval from a peer that already holds the key.
 
 **Roles and removal** (`src/shared/spaces/membership/roles.js`) are statements owners keep in their
-own profiles, folded by the same function. Saying something about another person normally needs an
-ordered log to decide which of two concurrent statements came first; the fold avoids one with two
-rules:
+own profiles, folded by the same function. A role names a member, and a member is an installation
+(its profile key, `owner/<S>/<member>`), not a person. The roles are the space's own (owner,
+member), kept apart from any roles a folder may later get, and an owner's removal covers every
+folder in the space. Both are so because roles must fit the actor model that comes later: people
+and agents are actors with keys of their own, and a space's members are their installations
+(*Principals*). Saying something about another person normally needs an ordered log to decide
+which of two concurrent statements came first; the fold avoids one with two rules:
 
 - **Seniority settles every conflict:** the creator, then the distance from the creator along owner
   grants, then the key. Owners are worked through in that order. The most senior word on a role
@@ -1586,6 +1593,10 @@ and hands each item to the channel its share id selects: `folder`
 verify against it; it does not drive owner-side detection. `DEFAULT_IGNORE`
 (`src/shared/folders/path-keys.js`) excludes only OS litter and our own `*.mirall.part` files. The
 rest of the folder publishes, repository and dependency directories included.
+
+**Left-out entries are counted by the scan.** The entries a share leaves out (links, special
+files, files it cannot read or name) are counted by the disk walk (`walk-disk.js`) and reported by
+the pass (`owned-pass.js`), so their numbers change once per scan, never per file event.
 
 **The pass cedes the worker's thread on a time budget.** The admission count, the disk walk (whose
 `statSync` blocks), the diff and the hand-over to the lane are loops over every file. Each consults
@@ -1777,6 +1788,9 @@ role of `hash-thread.js`), for files of at least one read block, on the platform
 - **A platform joins the set on its own evidence:** `test/integration/receive-thread.test.js`
   passing there, and `scripts/bench-receive-thread.mjs` showing less worker-thread time per
   gigabyte there.
+- **Decryption stays on the worker thread.** It runs in `@hyperswarm/secret-stream`'s handler as
+  each frame arrives. Moving it off needs a hook upstream in that library; the app never patches,
+  forks or copies the stream to get one.
 
 - **Two threads, no setting.** The content hash has to pass over the file in order and so fills one
   thread; a second chunk-hash thread measured no gain. Going faster needs a hash that can be
@@ -1962,9 +1976,17 @@ they belong to.
 - `shutdown` is host-only and is answered before teardown begins.
 - `transfers:list` is built from the download engine's pending rows and the serve ledger, never
   from `event:decoration`: a mirrored folder's fetches ride the same decoration channel and are not
-  transfers the user asked for. A mirrored folder's rows, and a row still waiting for its owner to
-  hash the file, are left out. `transfers:pause-all` marks every download that is moving or would
-  start by itself, including one held by an offline owner; serves are never paused from here.
+  transfers the user asked for. A mirrored folder's per-file fetches, and a row still waiting for
+  its owner to hash the file, are left out; instead each mirrored folder that is not complete here
+  is one row, whose state is read from its mount record, its published sync state and its owner's
+  presence, never from a walk of its catalog, because the list is read on every screen. The
+  folder's numbers (files and bytes still to fetch) are not carried in `transfers:list`: the row
+  reads them itself, at most one read every two seconds, so screens that only count transfers pay
+  nothing for them. A finished transfer has no pending row and leaves the list; it is found in the
+  Activity Log. `transfers:pause-all` marks every download that is moving or would start by itself,
+  including one held by an offline owner, and pauses every mirrored folder that is syncing or
+  waiting; `transfers:resume-all` resumes interrupted downloads and paused folders. Serves are
+  never paused from here.
 - `transfers:rates { window }` returns the rate history for `5m`, `1h` or `today`. The history is
   kept in memory by the `TransferMeter` subsystem and starts empty with the app: nothing about
   transfer rates is written to disk.
@@ -2386,7 +2408,8 @@ makes approval a cryptographic gate.
 The contract (`src/shared/contract/principals.js`) names three tiers: `PersonKey`, `DeviceKey` and
 `OrgKey`. Today person and device both equal the profile key, which is the hex manifest hash of the
 profile core. `orgKey` is always null. `principalRef()` is the one place that equality is written
-down, so a future device roster changes one function.
+down, so a future device roster changes one function. A space role names the installation, not the
+person (§6, *Roles and removal*), so it stays correct when person and device part.
 
 A **Noise key is never an identity**: it identifies one socket, and a peer's control and content
 sockets have different ones. The **wire spelling doesn't follow the vocabulary**. Frames keep

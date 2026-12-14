@@ -151,3 +151,31 @@ test('a share already over the limit is kept whole by a re-scan, and takes nothi
   t.is(await catalogTotal(spaceId, share.id), 12, 'still whole after a re-scan')
   t.is(r.waiting, 1, 'the new file waits')
 })
+
+// Past the limit, only the files the share holds and keeps count against it. An entry the share
+// leaves out — a link, a file it cannot read — takes no room, and a file it already shares keeps
+// its place while it cannot be read.
+test('growth past the limit: left-out entries take no room, and a shared file that cannot be read keeps its place', async (t) => {
+  const { spaceId, share, mountPath } = await setupOwnedShare(t)
+  withLimit(t, 4)
+  const sub = path.join(mountPath, 'sub')
+  fs.mkdirSync(sub)
+  writeFiles(mountPath, 2)
+  fs.writeFileSync(path.join(sub, 'held.txt'), 'x')
+  await runPublishPass(spaceId, share.id, mountPath, [])
+  t.is(await catalogTotal(spaceId, share.id), 3)
+
+  fs.writeFileSync(path.join(sub, 'new.txt'), 'x')
+  fs.symlinkSync(path.join(mountPath, 'f000.txt'), path.join(mountPath, 'link.txt'))
+  // Listable but not searchable: the walk sees both names and can stat neither.
+  fs.chmodSync(sub, 0o444)
+  t.teardown(() => { try { fs.chmodSync(sub, 0o755) } catch {} }, { order: -1 })
+  writeFiles(mountPath, 2, 2)
+
+  const r = await runPublishPass(spaceId, share.id, mountPath, [])
+  t.is(r.leftOut.links, 1, 'the link is left out')
+  t.is(r.leftOut.unreadable, 2, 'and both files behind the locked folder')
+  t.is(r.deleted, 0, 'the shared file that cannot be read is not taken away')
+  t.is(r.waiting, 1, 'one room was left, so one of the two new files waits')
+  t.is(await catalogTotal(spaceId, share.id), 4, 'the other is shared, up to the limit')
+})

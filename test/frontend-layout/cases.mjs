@@ -99,6 +99,7 @@ export const CASES = [
   { name: "toastdedupe", title: "Mirall retry-toast dedupe harness" },
   { name: "toaststack", title: "Mirall sticky-toast eviction harness" },
   { name: "transferfaults", title: "Mirall transfer-fault burst harness" },
+  { name: "notifications", title: "Mirall notification dispatcher harness" },
   { name: "stickyheader", title: "Mirall space sticky-header harness" },
   { name: "truncation", title: "Mirall text-truncation harness" },
   { name: "updateprogress", title: "Mirall update-card download harness" },

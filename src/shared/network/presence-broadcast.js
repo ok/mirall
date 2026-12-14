@@ -103,8 +103,9 @@ export function broadcastSharePrepareProgress(spaceId, payload) {
   broadcastToSpace(spaceId, JSON.stringify({ type: PEER_FRAME.SHARE_PREPARE_PROGRESS, profileKey: profileKeyHex, spaceId, ...payload }))
 }
 
-// A share is admission-gated on its file count and a folder that grows past it keeps publishing, so this
-// is a display bound, not a limit — it only stops a peer-supplied count from rendering as nonsense.
+// A share is admission-gated on its file count, and a folder that grows past it keeps the files it
+// shares and holds new ones back, so the file limit says nothing about this count: this is a display
+// bound — it only stops a peer-supplied count from rendering as nonsense.
 const MAX_WIRE_COUNT = 1_000_000
 
 // Owner→members: how much of a share is still waiting to be indexed. Ephemeral like the per-file

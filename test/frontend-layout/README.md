@@ -47,6 +47,7 @@ components run unmodified. `harness-bootstrap.ts` gives every harness the query 
 | `test:layout:case -- previewclose` | `run-previewclose.mjs` | the real `<AddFolderShareModal>` walked to its preview, three times | Close and Escape close the dialog from the preview and keep the accessible name Close; Cancel steps back and leaves it open |
 | `test:layout:case -- toaststack` | `run-toaststack.mjs` | the real `<ToastProvider>` under a burst behind a sticky toast | a sticky toast is never evicted; the oldest auto-dismissing one makes room; stickies alone let the stack grow |
 | `test:layout:case -- transferfaults` | `run-transferfaults.mjs` | the real `<ToastProvider>` + `<WorkerToastBridge>` and the notification dispatcher under a burst of per-file transfer errors | one toast, mounted once; one OS notification re-shown once under the same id with the file count; another fault or space is its own toast |
+| `test:layout:case -- notifications` | `run-notifications.mjs` | the notification dispatcher with the OS notification captured | a finished download under a minute is its bare file name, at a minute or more it adds size, duration and speed; with join requests off no request, answer, role change or removal is shown, with it on each is |
 
 Append `--no-build` to any runner to reuse the existing bundle. Exit `0` = the invariant held; on
 failure each runner prints the measured metrics. **Local/dev-machine only** — they spawn a real
