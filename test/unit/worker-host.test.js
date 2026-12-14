@@ -110,10 +110,10 @@ test('a flag override rides the bootstrap as an object the worker merges over fe
   const plain = load()
   plain.host.getWorker(MAIN_WORKER_SPEC)
   t.absent('featureFlags' in frames(plain.worker)[1], 'absent when nothing overrides')
-  withEnv(t, { MIRALL_FEATURE_FLAGS: JSON.stringify({ topicRefs: true }) })
+  withEnv(t, { MIRALL_FEATURE_FLAGS: JSON.stringify({ keyFilesInStore: true }) })
   const on = load()
   on.host.getWorker(MAIN_WORKER_SPEC)
-  t.alike(frames(on.worker)[1].featureFlags, { topicRefs: true })
+  t.alike(frames(on.worker)[1].featureFlags, { keyFilesInStore: true })
 })
 
 test('the bootstrap carries host facts and levers, never a preference or a flag', (t) => {
@@ -121,14 +121,14 @@ test('the bootstrap carries host facts and levers, never a preference or a flag'
   host.getWorker(MAIN_WORKER_SPEC)
   const boot = frames(worker)[1]
   t.is(boot.defaultDownloadFolder, '/tmp/mirall-test-downloads', 'the OS downloads folder is a host fact')
-  for (const key of ['downloadFolder', 'downloadKBps', 'uploadKBps', 'relayMode', 'relay', 'downloadConcurrency', 'backupFolder', 'backupRepoId', 'membershipControlBindingEnforced', 'topicRefsEnforced']) {
+  for (const key of ['downloadFolder', 'downloadKBps', 'uploadKBps', 'relayMode', 'relay', 'downloadConcurrency', 'backupFolder', 'backupRepoId', 'keyFilesInStore']) {
     t.absent(key in boot, key + ' is the worker\'s own')
   }
 })
 
 test('REGRESSION (MIR-54: a packaged build took security flags from its environment): the MIRALL_* levers are ignored when packaged', (t) => {
   withEnv(t, {
-    MIRALL_FEATURE_FLAGS: JSON.stringify({ membershipControlBinding: true }),
+    MIRALL_FEATURE_FLAGS: JSON.stringify({ keyFilesInStore: true }),
     MIRALL_DHT_BOOTSTRAP: JSON.stringify([{ host: '127.0.0.1', port: 1 }]),
     MIRALL_LIST_FILES_CAP: '3',
     MIRALL_MAX_FILES_PER_SHARE: '3',
@@ -150,7 +150,7 @@ test('REGRESSION (MIR-54: a packaged build took security flags from its environm
   const dev = load()
   dev.host.getWorker(MAIN_WORKER_SPEC)
   const devBoot = frames(dev.worker)[1]
-  t.alike(devBoot.featureFlags, { membershipControlBinding: true }, 'an unpackaged run still honours the override')
+  t.alike(devBoot.featureFlags, { keyFilesInStore: true }, 'an unpackaged run still honours the override')
   t.is(devBoot.listFilesCap, 3, 'and the test levers')
   t.is(devBoot.downloadFolder, '/tmp/mirall-elsewhere')
 })

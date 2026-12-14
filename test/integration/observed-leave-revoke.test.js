@@ -118,7 +118,8 @@ function wireLeaveProtocol(t) {
   t.teardown(() => { resetLeaveProtocol(); resetRegistries() })
 }
 
-// The peer's leave frame over a fresh connection, bound the way a real one is.
+// The peer's leave frame over a fresh connection, bound the way a real one is. The frame intake has
+// already resolved the space it names by reference; spaceId is what it hands on.
 async function leaveByFrame(peer, spaceId, ts) {
   const noise = crypto.keyPair()
   const core = peer.bee.core
@@ -126,13 +127,12 @@ async function leaveByFrame(peer, spaceId, ts) {
   socketMsgHandlers.set(socket, { send() {} })
   await handleLeaveFrame(socket, { publicKey: noise.publicKey }, {
     type: PEER_FRAME.LEAVE,
-    spaceId,
     profileKey: peer.key,
     ts,
     sig: signNoiseBinding(noise.publicKey, core.keyPair.secretKey),
     signerKey: b4a.toString(core.keyPair.publicKey, 'hex'),
     signerNs: b4a.toString(core.manifest.signers[0].namespace, 'hex'),
-  })
+  }, spaceId)
 }
 
 // A space we created where we vouch for member B, B is live and the view holds it.

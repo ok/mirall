@@ -15,16 +15,16 @@ function withConfig(t, patch) {
 const hex = (n) => 'a'.repeat(n)
 const avatarOf = (bytes) => 'data:image/png;base64,' + 'A'.repeat(bytes - 'data:image/png;base64,'.length)
 
-// The membership:request frame swarm.js builds, at its worst case: the bearer-topic form (its field
-// name is the longer one), a NAME_MAX display name whose every character is multi-byte, hex64
-// profileKey/spaceTopic/inviteId/joining/signerKey/signerNs and the hex128 ed25519 binding signature.
+// The membership:request frame swarm.js builds, at its worst case: a NAME_MAX display name whose
+// every character is multi-byte, hex64
+// profileKey/topicRef/inviteId/joining/signerKey/signerNs and the hex128 ed25519 binding signature.
 function maximalRequestFrame(avatar) {
   return JSON.stringify({
     type: 'membership:request',
     profileKey: hex(64),
     displayName: 'ä'.repeat(NAME_MAX),
     avatar,
-    spaceTopic: hex(64),
+    topicRef: hex(64),
     inviteId: hex(64),
     joining: hex(64),
     sig: hex(128),
@@ -35,7 +35,7 @@ function maximalRequestFrame(avatar) {
 
 test('the reserved frame overhead really covers the non-avatar fields', (t) => {
   const bytes = b4a.byteLength(maximalRequestFrame(null))
-  t.is(bytes, 829, 'the measured worst case is unchanged')
+  t.is(bytes, 827, 'the measured worst case is unchanged')
   t.ok(bytes < JOIN_REQUEST_FRAME_OVERHEAD, 'and it fits inside the reserved overhead')
 })
 

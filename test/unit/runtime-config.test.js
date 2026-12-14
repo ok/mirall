@@ -1,7 +1,6 @@
 import {
   setRuntimeConfig, setDownloadFolder, setBandwidthLimits, getBandwidthLimits, getRuntimeConfig,
-  getConnectionCaps, getMembershipCaps, getDeriveDebounceMs, getHandshakeRateLimit, getConvergenceConfig, getIdentityFrameDropWindow, getServeChunkMapCacheBytes,
-  isMembershipControlBindingEnforced, isTopicRefsEnforced } from '../../src/shared/core/runtime-config.js'
+  getConnectionCaps, getMembershipCaps, getDeriveDebounceMs, getHandshakeRateLimit, getConvergenceConfig, getIdentityFrameDropWindow, getServeChunkMapCacheBytes } from '../../src/shared/core/runtime-config.js'
 import test from 'brittle'
 
 import { AVATAR_MAX_BYTES } from '../../src/shared/contract/identity-limits.js'
@@ -128,24 +127,6 @@ test('resource caps coerce overrides, including the 0 / Infinity escape hatches'
   t.is(getHandshakeRateLimit().matched.burst, 8, 'rate limit normalised back to default')
 })
 
-test('membership control binding is staged: off until a bootstrap turns it on', (t) => {
-  setRuntimeConfig({})
-  t.absent(isMembershipControlBindingEnforced(), 'an empty bootstrap still honours frames that name no sender')
-  setRuntimeConfig({ membershipControlBindingEnforced: true })
-  t.ok(isMembershipControlBindingEnforced(), 'the flag enforces')
-  setRuntimeConfig({})
-})
-
-test('topic-ref enforcement is staged: off until a bootstrap turns it on', (t) => {
-  setRuntimeConfig({})
-  t.absent(isTopicRefsEnforced(), 'an empty bootstrap still reads the bearer topic')
-  setRuntimeConfig({ topicRefsEnforced: undefined })
-  t.absent(isTopicRefsEnforced(), 'an absent flag stays off')
-  setRuntimeConfig({ topicRefsEnforced: true })
-  t.ok(isTopicRefsEnforced(), 'the flag enforces')
-  setRuntimeConfig({})
-})
-
 // The content flags are gone: a bootstrap frame that still carries them (an older main process, a
 // stale test helper) is ignored, never turned into a switch.
 test('overlayEnabled and inPlaceFilesEnabled are not runtime-config keys', (t) => {
@@ -153,6 +134,17 @@ test('overlayEnabled and inPlaceFilesEnabled are not runtime-config keys', (t) =
   const cfg = getRuntimeConfig()
   t.absent('overlayEnabled' in cfg, 'unknown key dropped')
   t.absent('inPlaceFilesEnabled' in cfg, 'unknown key dropped')
+  setRuntimeConfig({})
+})
+
+// The two security enforcements are no longer switches: a bootstrap that still carries one cannot
+// turn it off.
+test('membershipControlBindingEnforced and topicRefsEnforced are not runtime-config keys', (t) => {
+  setRuntimeConfig({ membershipControlBindingEnforced: false, topicRefsEnforced: false, testLegacyTopicWire: true })
+  const cfg = getRuntimeConfig()
+  t.absent('membershipControlBindingEnforced' in cfg, 'unknown key dropped')
+  t.absent('topicRefsEnforced' in cfg, 'unknown key dropped')
+  t.absent('testLegacyTopicWire' in cfg, 'unknown key dropped')
   setRuntimeConfig({})
 })
 

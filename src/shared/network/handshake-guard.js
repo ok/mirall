@@ -40,7 +40,7 @@ export const isHex64 = (value) => typeof value === 'string' && HEX64.test(value)
 // layer, so a garbage key can't poison the in-memory maps.
 /** @internal */
 export function validSenderFrame(msg) {
-  if (!isHex64(msg.topicRef) && !isHex64(msg.spaceTopic)) return false
+  if (!isHex64(msg.topicRef)) return false
   if (typeof msg.profileKey !== 'string' || !HEX64.test(msg.profileKey)) return false
   if (msg.driveKey != null && (typeof msg.driveKey !== 'string' || !HEX64.test(msg.driveKey))) return false
   // A handshake may carry the asserter's member-set (OR-Set) root for the creator-root

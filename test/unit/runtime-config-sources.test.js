@@ -2,19 +2,14 @@ import test from 'brittle'
 import { assembleRuntimeConfig, flagsToRuntimeConfig, testRunToRuntimeConfig } from '../../src/shared/core/runtime-config-sources.js'
 import { defaultSettings, coerceSettings } from '../../src/shared/core/settings-rules.js'
 import { sanitizeRelay } from '../../src/shared/network/relay-slot.js'
-import { setRuntimeConfig, getRuntimeConfig, getBandwidthLimits, getRelayConfig, isMembershipControlBindingEnforced, isTransferTraceOn, getTestRunName } from '../../src/shared/core/runtime-config.js'
+import { setRuntimeConfig, getRuntimeConfig, getBandwidthLimits, getRelayConfig, isKeyFilesInStore, isTransferTraceOn, getTestRunName } from '../../src/shared/core/runtime-config.js'
 
 const deps = { sanitizeRelay, recentLimit: 3 }
 
-test('the two security flags map on by default and only false turns one off', (t) => {
-  const on = { membershipControlBindingEnforced: true, topicRefsEnforced: true, keyFilesInStore: false }
-  t.alike(flagsToRuntimeConfig({}), on, 'a missing or unreadable flags file loads as {} and enforces both')
-  t.alike(flagsToRuntimeConfig({ membershipControlBinding: 0, topicRefs: 'no' }), on, 'a falsy non-boolean is not false')
-  t.alike(flagsToRuntimeConfig({ membershipControlBinding: false, topicRefs: false }),
-    { ...on, membershipControlBindingEnforced: false, topicRefsEnforced: false })
-  t.alike(flagsToRuntimeConfig({ membershipControlBinding: false }),
-    { ...on, membershipControlBindingEnforced: false }, 'each flag switches only its own enforcement')
-  t.alike(Object.keys(flagsToRuntimeConfig({ retired: true })), Object.keys(on), 'an unknown flag key maps to nothing')
+test('only keyFilesInStore maps from the flags file; a retired or unknown flag maps to nothing', (t) => {
+  t.alike(flagsToRuntimeConfig({}), { keyFilesInStore: false }, 'a missing or unreadable flags file loads as {}')
+  t.alike(flagsToRuntimeConfig({ membershipControlBinding: false, topicRefs: false, retired: true }), { keyFilesInStore: false },
+    'the retired security flags no longer switch anything off')
 })
 
 test('key files go inside the store only when the flags file says true', (t) => {
@@ -28,18 +23,18 @@ test('precedence: bootstrap over settings over flags over the schema default', (
   t.teardown(() => setRuntimeConfig(saved))
   const settings = coerceSettings({ network: { downloadKBps: 512, relayMode: 'auto' } }, deps)
 
-  setRuntimeConfig(assembleRuntimeConfig({ bootstrap: { storage: '/s' }, settings, flags: { membershipControlBinding: true } }))
+  setRuntimeConfig(assembleRuntimeConfig({ bootstrap: { storage: '/s' }, settings, flags: { keyFilesInStore: true } }))
   t.is(getBandwidthLimits().download, 512 * 1000, 'a setting beats the default')
   t.is(getRelayConfig().mode, 'auto')
-  t.ok(isMembershipControlBindingEnforced(), 'a flag reaches the config')
+  t.ok(isKeyFilesInStore(), 'a flag reaches the config')
 
   setRuntimeConfig(assembleRuntimeConfig({
-    bootstrap: { storage: '/s', downloadKBps: 64, membershipControlBindingEnforced: false },
+    bootstrap: { storage: '/s', downloadKBps: 64, keyFilesInStore: false },
     settings,
-    flags: { membershipControlBinding: true },
+    flags: { keyFilesInStore: true },
   }))
   t.is(getBandwidthLimits().download, 64 * 1000, 'the bootstrap beats a setting')
-  t.absent(isMembershipControlBindingEnforced(), 'and beats a flag')
+  t.absent(isKeyFilesInStore(), 'and beats a flag')
 
   setRuntimeConfig(assembleRuntimeConfig({ bootstrap: { storage: '/s', downloadKBps: undefined }, settings, flags: {} }))
   t.is(getBandwidthLimits().download, 512 * 1000, 'an undefined bootstrap key does not shadow a setting')

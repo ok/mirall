@@ -60,27 +60,26 @@ export function granterVerdict({ granterKey, inviteOwner, creatorKey }) {
 }
 
 // Who may withdraw a pending joiner's request: the joiner itself, or a member clearing the banner
-// after its own deny. A frame that names no sender is honoured only until enforcement is on.
+// after its own deny. A frame that names no sender is refused.
 /**
- * @param {{ senderKey: string | null, joinerKey: string, senderIsMember: boolean, enforce: boolean }} facts
- * @returns {'accept' | 'accept-unbound' | 'reject'}
+ * @param {{ senderKey: string | null, joinerKey: string, senderIsMember: boolean }} facts
+ * @returns {'accept' | 'reject'}
  */
-export function cancelVerdict({ senderKey, joinerKey, senderIsMember, enforce }) {
-  if (senderKey === null) return enforce ? 'reject' : 'accept-unbound'
+export function cancelVerdict({ senderKey, joinerKey, senderIsMember }) {
+  if (senderKey === null) return 'reject'
   return senderKey === joinerKey || senderIsMember ? 'accept' : 'reject'
 }
 
 // Who may turn down our pending request: the deciders granterVerdict recognises, except that with no
 // creator named nobody but the inviter counts. A wrong grant is harmless without the sealed key; a
-// wrong deny throws the request away. Until enforcement is on, any other deny is honoured unvetted:
-// a member on an older release names no sender and lends no approval chain to vet it against.
+// wrong deny throws the request away, so any other denier is vetted against the approval chain it
+// lends, and a deny that names no sender is refused.
 /**
- * @param {{ denierKey: string | null, inviteOwner: string | null, creatorKey: string | null, enforce: boolean }} facts
- * @returns {'accept' | 'accept-unvetted' | 'check-fold' | 'reject'}
+ * @param {{ denierKey: string | null, inviteOwner: string | null, creatorKey: string | null }} facts
+ * @returns {'accept' | 'check-fold' | 'reject'}
  */
-export function denierVerdict({ denierKey, inviteOwner, creatorKey, enforce }) {
+export function denierVerdict({ denierKey, inviteOwner, creatorKey }) {
   if (denierKey !== null && (denierKey === inviteOwner || denierKey === creatorKey)) return 'accept'
-  if (!enforce) return 'accept-unvetted'
   return denierKey !== null && creatorKey ? 'check-fold' : 'reject'
 }
 

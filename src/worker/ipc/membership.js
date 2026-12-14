@@ -18,7 +18,7 @@ import { CODES } from '../../shared/contract/errors.js'
 import { PEER_FRAME } from '../../shared/contract/peer-frames.js'
 import { isPersonKey } from '../../shared/contract/principals.js'
 import { AppError, errorMessage } from '../../shared/core/errors.js'
-import { getDeriveDebounceMs, getMembershipCaps, isMembershipControlBindingEnforced } from '../../shared/core/runtime-config.js'
+import { getDeriveDebounceMs, getMembershipCaps } from '../../shared/core/runtime-config.js'
 import { peerReadTimeoutMs } from '../../shared/core/with-timeout.js'
 import { sanitizeAvatar } from '../../shared/contract/identity-limits.js'
 import { reconcileAssertedRoot } from '../../shared/spaces/creator-root.js'
@@ -412,7 +412,7 @@ async function granterRecognized(socket, spaceId, space, granterKey) {
 // 'reject' is accepted as it stands.
 /**
  * @param {object | undefined} socket @param {string} spaceId @param {string | null} creatorKey @param {string | null} key
- * @param {'accept' | 'accept-unvetted' | 'check-fold' | 'reject'} verdict @param {FoldReadScope} opts
+ * @param {'accept' | 'check-fold' | 'reject'} verdict @param {FoldReadScope} opts
  */
 async function deciderHeld(socket, spaceId, creatorKey, key, verdict, opts) {
   if (verdict !== 'check-fold') return verdict !== 'reject'
@@ -486,11 +486,10 @@ async function cancelSenderAccepted(spaceId, joinerKey, msg, peerInfo) {
   }
   const { senderKey } = sender
   const senderIsMember = !!senderKey && senderKey !== joinerKey && isVerifiedMemberOf(await getSpace(spaceId), senderKey)
-  const verdict = cancelVerdict({ senderKey, joinerKey, senderIsMember, enforce: isMembershipControlBindingEnforced() })
+  const verdict = cancelVerdict({ senderKey, joinerKey, senderIsMember })
   // debug, not warn: a member's banner-clearing cancel reaches every socket holding the topic,
   // pending joiners that cannot place that member included.
   if (verdict === 'reject') log.debug('dropped membership:cancel — sender is neither the joiner nor a member:', spaceId)
-  if (verdict === 'accept-unbound') log.info('honouring a membership:cancel that names no sender:', spaceId)
   return verdict !== 'reject'
 }
 
@@ -519,11 +518,10 @@ async function denierRecognized(socket, peerInfo, space, msg) {
   const { spaceId } = space
   const denierKey = sender.senderKey
   const creatorKey = space.creatorKey ?? null
-  const verdict = denierVerdict({ denierKey, inviteOwner: space.inviteOwner ?? null, creatorKey, enforce: isMembershipControlBindingEnforced() })
+  const verdict = denierVerdict({ denierKey, inviteOwner: space.inviteOwner ?? null, creatorKey })
   const readable = new Set(rosterPathOf(msg, { creatorKey, denierKey }) ?? [])
   const accepted = await deciderHeld(socket, spaceId, creatorKey, denierKey, verdict, { readable })
   if (!accepted) log.warn('rejected membership:deny — sender is not the inviter, the creator or a member:', denierKey?.slice(0, 12) ?? 'unnamed')
-  else if (verdict === 'accept-unvetted') log.info('honouring an unvetted membership:deny from', denierKey?.slice(0, 12) ?? 'an unnamed sender', 'for', spaceId)
   return accepted
 }
 

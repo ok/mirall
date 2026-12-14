@@ -22,7 +22,7 @@ test('a binding from the real profile signer verifies against the real profileKe
   // Stand-in for the swarm's ephemeral Noise static key (the real one is per-process).
   const noise = crypto.keyPair()
   const msg = {
-    spaceTopic: hex(),
+    topicRef: hex(),
     profileKey: getLocalPublicKeyHex(),
     sig: signNoiseBinding(noise.publicKey, signer.secretKey),
     signerKey: b4a.toString(signer.publicKey, 'hex'),
@@ -38,7 +38,7 @@ test('a different signer cannot claim our profileKey', async (t) => {
   const noise = crypto.keyPair()
   const other = crypto.keyPair()
   const forged = {
-    spaceTopic: hex(),
+    topicRef: hex(),
     profileKey: getLocalPublicKeyHex(),                       // our identity…
     sig: signNoiseBinding(noise.publicKey, other.secretKey),  // …signed by a foreign key
     signerKey: b4a.toString(other.publicKey, 'hex'),

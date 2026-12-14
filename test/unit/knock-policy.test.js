@@ -79,29 +79,22 @@ test('REGRESSION (MIR-48: a cancel from anyone withdrew a pending joiner\'s requ
   const J = 'j'.repeat(64)
   const M = 'm'.repeat(64)
   const S = 's'.repeat(64)
-  for (const enforce of [false, true]) {
-    t.is(cancelVerdict({ senderKey: J, joinerKey: J, senderIsMember: false, enforce }), 'accept', 'the joiner withdraws its own request')
-    t.is(cancelVerdict({ senderKey: M, joinerKey: J, senderIsMember: true, enforce }), 'accept', 'a member clears the banner after its deny')
-    t.is(cancelVerdict({ senderKey: S, joinerKey: J, senderIsMember: false, enforce }), 'reject', 'a bound stranger names someone else')
-  }
-  t.is(cancelVerdict({ senderKey: null, joinerKey: J, senderIsMember: false, enforce: false }), 'accept-unbound', 'an older release is honoured until enforcement')
-  t.is(cancelVerdict({ senderKey: null, joinerKey: J, senderIsMember: false, enforce: true }), 'reject', 'and refused once it is on')
+  t.is(cancelVerdict({ senderKey: J, joinerKey: J, senderIsMember: false }), 'accept', 'the joiner withdraws its own request')
+  t.is(cancelVerdict({ senderKey: M, joinerKey: J, senderIsMember: true }), 'accept', 'a member clears the banner after its deny')
+  t.is(cancelVerdict({ senderKey: S, joinerKey: J, senderIsMember: false }), 'reject', 'a bound stranger names someone else')
+  t.is(cancelVerdict({ senderKey: null, joinerKey: J, senderIsMember: false }), 'reject', 'a cancel naming no sender is refused')
 })
 
 test('REGRESSION (MIR-48: a deny from anyone discarded our pending request)', (t) => {
   const O = 'o'.repeat(64)
   const C = 'c'.repeat(64)
   const X = 'x'.repeat(64)
-  for (const enforce of [false, true]) {
-    t.is(denierVerdict({ denierKey: O, inviteOwner: O, creatorKey: C, enforce }), 'accept', 'the inviter')
-    t.is(denierVerdict({ denierKey: C, inviteOwner: O, creatorKey: C, enforce }), 'accept', 'the named creator')
-    t.is(denierVerdict({ denierKey: O, inviteOwner: O, creatorKey: null, enforce }), 'accept', 'the inviter with no root named')
-  }
-  t.is(denierVerdict({ denierKey: X, inviteOwner: O, creatorKey: C, enforce: true }), 'check-fold', 'under enforcement anyone else only if the fold holds them')
-  t.is(denierVerdict({ denierKey: X, inviteOwner: O, creatorKey: null, enforce: true }), 'reject', 'with no root there is no member set to hold them')
-  t.is(denierVerdict({ denierKey: null, inviteOwner: O, creatorKey: C, enforce: true }), 'reject', 'and a deny naming no sender is refused')
-  t.is(denierVerdict({ denierKey: X, inviteOwner: O, creatorKey: C, enforce: false }), 'accept-unvetted', 'until then a co-member the joiner cannot vet is honoured')
-  t.is(denierVerdict({ denierKey: null, inviteOwner: O, creatorKey: C, enforce: false }), 'accept-unvetted', 'and so is an older member naming nobody')
+  t.is(denierVerdict({ denierKey: O, inviteOwner: O, creatorKey: C }), 'accept', 'the inviter')
+  t.is(denierVerdict({ denierKey: C, inviteOwner: O, creatorKey: C }), 'accept', 'the named creator')
+  t.is(denierVerdict({ denierKey: O, inviteOwner: O, creatorKey: null }), 'accept', 'the inviter with no root named')
+  t.is(denierVerdict({ denierKey: X, inviteOwner: O, creatorKey: C }), 'check-fold', 'anyone else only if the fold holds them')
+  t.is(denierVerdict({ denierKey: X, inviteOwner: O, creatorKey: null }), 'reject', 'with no root there is no member set to hold them')
+  t.is(denierVerdict({ denierKey: null, inviteOwner: O, creatorKey: C }), 'reject', 'and a deny naming no sender is refused')
 })
 
 test('no standing record lets a removed peer back in', (t) => {

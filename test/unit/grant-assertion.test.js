@@ -22,7 +22,7 @@ function boundGranter({ creator } = {}) {
   const granterKey = b4a.toString(Hypercore.key(manifest), 'hex')
   const msg = {
     type: 'membership:grant',
-    spaceTopic: hex(),
+    topicRef: hex(),
     sck: hex(),
     creator: creator ?? hex(),
     granterKey,
@@ -57,7 +57,7 @@ test('checkGrantAssertion rejects a malformed creator', (t) => {
 })
 
 test('checkGrantAssertion: a granter that asserts no granterKey is refused', (t) => {
-  const legacy = { type: 'membership:grant', spaceTopic: hex(), sck: hex(), creator: hex() }
+  const legacy = { type: 'membership:grant', topicRef: hex(), sck: hex(), creator: hex() }
   t.is(checkGrantAssertion(null, legacy).reason, 'no-granter')
 })
 

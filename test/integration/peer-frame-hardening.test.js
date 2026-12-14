@@ -112,7 +112,7 @@ test('a maximal join request is admitted by the intake that judges it', (t) => {
     profileKey: hex(64),
     displayName: 'ä'.repeat(NAME_MAX),
     avatar,
-    spaceTopic: hex(64),
+    topicRef: hex(64),
     inviteId: hex(64),
     sig: hex(128),
     signerKey: hex(64),

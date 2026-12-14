@@ -30,7 +30,6 @@ import { TARGET_KIND } from '../contract/audit-kinds.js'
 import { peerActor, spaceRef, targetRef } from '../audit/audit-record.js'
 import { controlSenderFields, getLocalBinding } from './identity-frames.js'
 import { topicField, frameSpace, hasProvenSpace } from './topic-refs.js'
-import { isTopicRefsEnforced } from '../core/runtime-config.js'
 import { presence } from './presence-leases.js'
 import { memberWaits } from './share-wait.js'
 import { clearWaitingFor } from '../transfer/serve-ledger.js'
@@ -154,11 +153,9 @@ const LEAVE_READ_ATTEMPTS = 3
 const LEAVE_READ_RETRY_MS = 1000
 let timers = createTimers()
 
-// A leave names its space by topicRef (resolved by the frame intake into namedSpaceId) or, from a
-// peer on the bearer-compatible wire, by spaceId.
+// A leave names its space by topicRef, resolved by the frame intake into namedSpaceId.
 export function handleLeaveFrame(socket, peerInfo, msg, namedSpaceId = null) {
-  const spaceId = typeof msg.topicRef === 'string' ? namedSpaceId : msg.spaceId
-  return receiveLeave(socket, peerInfo, msg, { spaceId, attempt: 1 })
+  return receiveLeave(socket, peerInfo, msg, { spaceId: namedSpaceId, attempt: 1 })
 }
 
 async function receiveLeave(socket, peerInfo, msg, { spaceId, attempt }) {
@@ -237,9 +234,8 @@ async function applyLeave(socket, space, msg, { spaceId, alreadyLeft }) {
   // Ack the leaver over its own socket so it can stop waiting (awaitLeaveAcks) — but ONLY once the
   // durable tombstone + revoke actually landed, since that is exactly what the ack attests. A
   // swallowed durable failure must not resolve the wait early; the leaver falls back to the cap.
-  // The ack names the space the way the leave did.
   const selfKey = getProfileKey()
-  const ackSpace = typeof msg.topicRef === 'string' ? topicField(socket, spaceId) : { spaceId }
+  const ackSpace = topicField(socket, spaceId)
   if (durablyApplied && selfKey && ackSpace) {
     try { socketMsgHandlers.get(socket)?.send(JSON.stringify({ type: PEER_FRAME.LEAVE_ACK, ...ackSpace, profileKey: b4a.toString(selfKey, 'hex') })) } catch {}
   }
@@ -344,11 +340,9 @@ export async function servePendingLeave(socket, spaceId, profileKey) {
   if (self) await holdPeerCore(socket, b4a.toString(self, 'hex'))
 }
 
-// How a leave names its space on socket. With topic refs enforced it goes by reference, and only to a
-// socket that named the space: frame-intake.js sends a pending leave on that proof. null: this socket
-// is not told.
+// How a leave names its space on socket: by reference, and only to a socket that named the space:
+// frame-intake.js sends a pending leave on that proof. null: this socket is not told.
 function leaveSpaceField(socket, spaceId, topicHex) {
-  if (!isTopicRefsEnforced()) return { spaceId }
   if (!hasProvenSpace(socket, spaceId)) return null
   return topicField(socket, spaceId, topicHex)
 }
@@ -441,7 +435,7 @@ export function takeLeaveAckedKeys(spaceId) {
 }
 
 export function handleLeaveAckFrame(socket, msg) {
-  const spaceId = typeof msg.topicRef === 'string' ? frameSpace(msg, socket, leaveAckTopics())?.spaceId : msg.spaceId
+  const spaceId = frameSpace(msg, socket, leaveAckTopics())?.spaceId
   const { profileKey } = msg
   if (!spaceId || !profileKey) return
   // A pending-leave replay ack arrives on a socket with no live handshake for the purged
@@ -487,21 +481,18 @@ export function hasPendingCancel(spaceId) { return pendingCancels.has(spaceId) }
 export function joinPendingCancelTopic(spaceId, topicHex) { joinPurgedSpaceTopic(spaceId, topicHex) }
 export async function leavePendingCancelTopic(spaceId) { await leavePurgedSpaceTopic(spaceId) }
 
-// A `resend` repeats, in a form the peer reads, a cancel already sent on this socket, so it does not
-// count as another attempt.
-export function sendPendingCancelFrames(socket, msgHandler, { onlySpaceId = null, resend = false } = {}) {
+export function sendPendingCancelFrames(socket, msgHandler, { onlySpaceId = null } = {}) {
   if (pendingCancels.size === 0) return
   let sent = pendingCancelFramesSent.get(socket)
   if (!sent) pendingCancelFramesSent.set(socket, (sent = new Set()))
   for (const [spaceId, pc] of pendingCancels) {
     if (onlySpaceId && spaceId !== onlySpaceId) continue
-    // With topic refs enforced a cancel waits for the socket to name the space (frame-intake.js).
-    if (isTopicRefsEnforced() && !hasProvenSpace(socket, spaceId)) continue
+    // A cancel waits for the socket to name the space (frame-intake.js).
+    if (!hasProvenSpace(socket, spaceId)) continue
     const topic = topicField(socket, spaceId, pc.topic)
     if (!topic) continue
     try { msgHandler.send(JSON.stringify({ type: PEER_FRAME.MEMBERSHIP_CANCEL, ...topic, joinerKey: pc.joinerKey, ...controlSenderFields() })) } catch { continue }
     sent.add(spaceId)
-    if (resend) continue
     if (++pc.attempts >= MAX_CANCEL_ATTEMPTS) {
       pendingCancels.delete(spaceId)
       leavePurgedSpaceTopic(spaceId).catch((err) => log.debug('pending-cancel give-up leave failed:', err.message))

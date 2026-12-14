@@ -6,13 +6,6 @@ import { settingsToRuntimeConfig } from './settings-rules.js'
 
 export function flagsToRuntimeConfig(flags) {
   return {
-    // Both are enforced unless feature-flags.json says `false`, so an install whose file is missing
-    // or unreadable enforces them too. Off, a membership:cancel or membership:deny that names no
-    // sender (a peer on an older release) is still honoured.
-    membershipControlBindingEnforced: flags.membershipControlBinding !== false,
-    // Off, a space named by its bearer topic is still read, which is what a peer on a release that
-    // cannot read a topic reference sends.
-    topicRefsEnforced: flags.topicRefs !== false,
     // On only when the file says `true`: a new store's key files then go inside the store directory
     // in the v2 formats (identity.js). A missing or unreadable file keeps them beside it.
     keyFilesInStore: flags.keyFilesInStore === true,

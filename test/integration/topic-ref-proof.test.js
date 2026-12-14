@@ -7,7 +7,6 @@ import { receiveFrame, resetFrameIntake } from '../../src/shared/network/frame-i
 import { spaceTopics, socketMsgHandlers, resetRegistries } from '../../src/shared/network/swarm-registries.js'
 import { hasProvenSpace } from '../../src/shared/network/topic-refs.js'
 import { deriveTopicRef } from '../../src/shared/network/handshake-guard.js'
-import { getRuntimeConfig, setRuntimeConfig } from '../../src/shared/core/runtime-config.js'
 import { boundSender } from '../helpers/identity-binding.js'
 import { scaled } from '../helpers/bare-timing.js'
 
@@ -17,13 +16,11 @@ import { scaled } from '../helpers/bare-timing.js'
 const hex = (n = 32) => b4a.toString(crypto.randomBytes(n), 'hex')
 const settle = () => new Promise((r) => setTimeout(r, scaled(300)))
 
-async function heldSpace(t, flags) {
+async function heldSpace(t) {
   await freshPeer(t)
-  const prev = { ...getRuntimeConfig() }
-  setRuntimeConfig({ ...prev, ...flags })
   const { spaceId, topic } = await createSpace('Proof')
   spaceTopics.set(spaceId, topic)
-  t.teardown(() => { resetRegistries(); resetFrameIntake(); setRuntimeConfig(prev) })
+  t.teardown(() => { resetRegistries(); resetFrameIntake() })
   return { spaceId, topic }
 }
 
@@ -36,8 +33,8 @@ function connFor(noise) {
   return { conn, sent }
 }
 
-test('with topic refs enforced, a frame the identity gate refuses proves nothing and is not answered', async (t) => {
-  const { spaceId, topic } = await heldSpace(t, { topicRefsEnforced: true })
+test('a frame the identity gate refuses proves nothing and is not answered', async (t) => {
+  const { spaceId, topic } = await heldSpace(t)
   const sender = boundSender()
   const { conn, sent } = connFor(sender.noise)
   const request = { type: 'membership:request', topicRef: deriveTopicRef(topic, sender.noise.publicKey), displayName: 'x' }
@@ -54,7 +51,7 @@ test('with topic refs enforced, a frame the identity gate refuses proves nothing
 })
 
 test('a burst of space-refs is answered with one identity frame', async (t) => {
-  const { topic } = await heldSpace(t, {})
+  const { topic } = await heldSpace(t)
   const noise = crypto.keyPair()
   const { conn, sent } = connFor(noise)
   const probe = JSON.stringify({ type: 'space-ref', topicRef: deriveTopicRef(topic, noise.publicKey) })

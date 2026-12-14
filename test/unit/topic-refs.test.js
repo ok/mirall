@@ -2,9 +2,8 @@ import test from 'brittle'
 import b4a from 'b4a'
 import crypto from 'hypercore-crypto'
 import { deriveTopicRef } from '../../src/shared/network/handshake-guard.js'
-import { topicField, frameSpace, noteLegacyTopic, rememberUnheldTopic, adoptUnheldTopics, noteSpaceProven, hasProvenSpace } from '../../src/shared/network/topic-refs.js'
-import { spaceTopics, socketMsgHandlers, resetRegistries } from '../../src/shared/network/swarm-registries.js'
-import { getRuntimeConfig, setRuntimeConfig } from '../../src/shared/core/runtime-config.js'
+import { topicField, frameSpace, noteSpaceProven, hasProvenSpace } from '../../src/shared/network/topic-refs.js'
+import { spaceTopics, resetRegistries } from '../../src/shared/network/swarm-registries.js'
 
 const hex = () => b4a.toString(crypto.randomBytes(32), 'hex')
 
@@ -39,36 +38,34 @@ test('a ref names its space only under the key of the sender that derived it', (
   const topic = heldSpace(t)
   const sender = crypto.keyPair().publicKey
   const ref = deriveTopicRef(topic, sender)
-  t.alike(frameSpace({ topicRef: ref }, socketFrom(sender)), { spaceId: 's1', legacy: false })
+  t.alike(frameSpace({ topicRef: ref }, socketFrom(sender)), { spaceId: 's1' })
   t.is(frameSpace({ topicRef: ref }, socketFrom()), null, 'replayed on another connection it names nothing')
   t.is(frameSpace({ topicRef: hex() }, socketFrom(sender)), null)
   t.is(frameSpace({ topicRef: 'zz' }, socketFrom(sender)), null)
   t.is(frameSpace({ topicRef: ref }, { remotePublicKey: null }), null, 'no remote key, no match')
 })
 
-test('a bearer topic names its space as legacy; a frame with a ref is matched by the ref alone', (t) => {
+test('REGRESSION (MIR-42: a node still read the bearer topic): a bearer topic names nothing, and a frame with a ref is matched by the ref alone', (t) => {
   const topic = heldSpace(t)
-  const socket = socketFrom()
-  t.alike(frameSpace({ spaceTopic: topic }, socket), { spaceId: 's1', legacy: true })
-  t.is(frameSpace({ topicRef: hex(), spaceTopic: topic }, socket), null)
-  t.is(frameSpace({ spaceTopic: 'short' }, socket), null)
+  const sender = crypto.keyPair().publicKey
+  const socket = socketFrom(sender)
+  t.is(frameSpace({ spaceTopic: topic }, socket), null, 'the bearer form names nothing')
+  t.is(frameSpace({ topicRef: hex(), spaceTopic: topic }, socket), null, 'a wrong ref is not rescued by the topic beside it')
+  t.alike(frameSpace({ topicRef: deriveTopicRef(topic, sender), spaceTopic: hex() }, socket), { spaceId: 's1' })
   t.is(frameSpace({}, socket), null)
 })
 
 test('frameSpace matches against the candidate topics it is given', (t) => {
   const topic = hex()
   const sender = crypto.keyPair().publicKey
-  t.alike(frameSpace({ topicRef: deriveTopicRef(topic, sender) }, socketFrom(sender), new Map([['gone', topic]])), { spaceId: 'gone', legacy: false })
+  t.alike(frameSpace({ topicRef: deriveTopicRef(topic, sender) }, socketFrom(sender), new Map([['gone', topic]])), { spaceId: 'gone' })
 })
 
-test('a socket gets our ref until it names the space by its bearer topic', (t) => {
+test('a socket gets our ref, derived under our own key on that socket', (t) => {
   const topic = heldSpace(t)
   const socket = socketFrom()
   const ours = socket.publicKey
   t.alike(topicField(socket, 's1'), { topicRef: deriveTopicRef(topic, ours) }, 'derived under our own key on that socket')
-  t.ok(noteLegacyTopic(socket, 's1'), 'first bearer-form sighting')
-  t.absent(noteLegacyTopic(socket, 's1'), 'noted once')
-  t.alike(topicField(socket, 's1'), { spaceTopic: topic })
   const other = socketFrom(undefined, ours)
   t.alike(topicField(other, 's1'), { topicRef: deriveTopicRef(topic, ours) }, 'per socket')
   t.is(topicField(socket, 'unknown'), null)
@@ -81,59 +78,6 @@ test('a new swarm key names the same space by a new ref', (t) => {
   const before = topicField(socketFrom(), 's1')
   const after = topicField(socketFrom(), 's1')
   t.not(before.topicRef, after.topicRef)
-})
-
-test('a topic named before we held it is answered in its form once we join', (t) => {
-  t.teardown(() => resetRegistries())
-  const topic = hex()
-  const socket = socketFrom()
-  const other = socketFrom()
-  socketMsgHandlers.set(socket, {})
-  socketMsgHandlers.set(other, {})
-  rememberUnheldTopic(socket, { spaceTopic: topic.toUpperCase() })
-  rememberUnheldTopic(other, { topicRef: hex(), spaceTopic: topic })
-  spaceTopics.set('s1', topic)
-  adoptUnheldTopics('s1', topic)
-  t.alike(topicField(socket, 's1'), { spaceTopic: topic })
-  t.ok('topicRef' in topicField(other, 's1'), 'a frame that carried a ref is not remembered as bearer-form')
-})
-
-test('the legacy-wire lever sends and reads only the bearer form', (t) => {
-  const topic = heldSpace(t)
-  const prev = getRuntimeConfig()
-  setRuntimeConfig({ ...prev, testLegacyTopicWire: true })
-  t.teardown(() => setRuntimeConfig(prev))
-  const sender = crypto.keyPair().publicKey
-  t.alike(topicField(socketFrom(), 's1'), { spaceTopic: topic })
-  t.is(frameSpace({ topicRef: deriveTopicRef(topic, sender) }, socketFrom(sender)), null)
-})
-
-function enforced(t) {
-  const prev = getRuntimeConfig()
-  setRuntimeConfig({ ...prev, topicRefsEnforced: true })
-  t.teardown(() => setRuntimeConfig(prev))
-}
-
-test('REGRESSION (MIR-42: enforcement still read the bearer topic): with enforcement on a bearer topic names nothing', (t) => {
-  const topic = heldSpace(t)
-  enforced(t)
-  const sender = crypto.keyPair().publicKey
-  t.is(frameSpace({ spaceTopic: topic }, socketFrom(sender)), null)
-  t.alike(frameSpace({ topicRef: deriveTopicRef(topic, sender) }, socketFrom(sender)), { spaceId: 's1', legacy: false }, 'a ref still resolves')
-})
-
-test('with enforcement on no socket is answered in the bearer form', (t) => {
-  const topic = heldSpace(t)
-  enforced(t)
-  const socket = socketFrom()
-  socketMsgHandlers.set(socket, {})
-  t.absent(noteLegacyTopic(socket, 's1'), 'a bearer sighting is not noted')
-  t.ok('topicRef' in topicField(socket, 's1'))
-  const other = socketFrom()
-  socketMsgHandlers.set(other, {})
-  rememberUnheldTopic(other, { spaceTopic: topic })
-  adoptUnheldTopics('s1', topic)
-  t.ok('topicRef' in topicField(other, 's1'), 'an unheld bearer topic is not remembered')
 })
 
 test('a socket proves a space once, and only for itself', (t) => {

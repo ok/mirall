@@ -19,8 +19,8 @@ function quiet() {
 
 test('the shipped file is read from the package root', (t) => {
   const { warnings, log } = quiet()
-  t.alike(loadFeatureFlags(root(t, JSON.stringify({ topicRefs: true, membershipControlBinding: false })), { log }),
-    { topicRefs: true, membershipControlBinding: false })
+  t.alike(loadFeatureFlags(root(t, JSON.stringify({ keyFilesInStore: true, other: false })), { log }),
+    { keyFilesInStore: true, other: false })
   t.alike(warnings, [])
 })
 
@@ -29,8 +29,8 @@ test('a missing or malformed file reverts to defaults, and says so', (t) => {
   const none = loadFeatureFlags(root(t), { log: missing.log })
   t.alike(none, {})
   t.is(missing.warnings.length, 1, 'a missing file is warned about')
-  t.alike(flagsToRuntimeConfig(none), { membershipControlBindingEnforced: true, topicRefsEnforced: true, keyFilesInStore: false },
-    'an install without the file enforces both and keeps its key files beside the store')
+  t.alike(flagsToRuntimeConfig(none), { keyFilesInStore: false },
+    'an install without the file keeps its key files beside the store')
   const broken = quiet()
   t.alike(loadFeatureFlags(root(t, '{not json'), { log: broken.log }), {})
   t.is(broken.warnings.length, 1)
@@ -41,20 +41,19 @@ test('a missing or malformed file reverts to defaults, and says so', (t) => {
 
 test('a host override merges over the file', (t) => {
   const { log } = quiet()
-  const dir = root(t, JSON.stringify({ topicRefs: false, membershipControlBinding: true }))
-  t.alike(loadFeatureFlags(dir, { override: { topicRefs: true }, log }), { topicRefs: true, membershipControlBinding: true })
-  t.alike(loadFeatureFlags(dir, { override: 'nope', log }), { topicRefs: false, membershipControlBinding: true }, 'a non-object override is ignored')
+  const dir = root(t, JSON.stringify({ keyFilesInStore: false, other: true }))
+  t.alike(loadFeatureFlags(dir, { override: { keyFilesInStore: true }, log }), { keyFilesInStore: true, other: true })
+  t.alike(loadFeatureFlags(dir, { override: 'nope', log }), { keyFilesInStore: false, other: true }, 'a non-object override is ignored')
 })
 
 test('the repo root is a package root the worker can read', (t) => {
   const flags = loadFeatureFlags(REPO, { log: quiet().log })
-  t.ok('topicRefs' in flags && 'membershipControlBinding' in flags, 'both staged flags are declared')
+  t.ok('keyFilesInStore' in flags, 'the shipped flag is declared')
 })
 
-// What a release ships. Turning a staged security flag on or off is a deliberate change to this
-// expectation, read the way the worker reads it.
-test('the shipped flags set each staged security enforcement', (t) => {
+// What a release ships, read the way the worker reads it. Changing a shipped flag is a deliberate
+// change to this expectation.
+test('the shipped flags put a new store\'s key files inside it', (t) => {
   const shipped = flagsToRuntimeConfig(loadFeatureFlags(REPO, { log: quiet().log }))
-  t.is(shipped.topicRefsEnforced, true, 'topic references are enforced')
-  t.is(shipped.membershipControlBindingEnforced, true, 'a cancel or deny that names no sender is refused')
+  t.is(shipped.keyFilesInStore, true)
 })
