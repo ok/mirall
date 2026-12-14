@@ -217,6 +217,22 @@ test('a newer version published while one is staged takes its place', { timeout:
   t.is(status.get().nextVersion, '3.0.0')
 })
 
+test('REGRESSION (FIX-UPDATE-SECOND-APPLY: a second update in one run was reported ready but never put in place): where updates are put in place early, a second one in the same run is put in place too', { timeout: scaled(60000) }, async (t) => {
+  const { inSync, publish, updater, status, pass, staged } = await setup(t, { remote: '2.0.0', mode: 'automatic', prestages: true })
+  const inPlace = (version) => fs.readFileSync(updater.app).subarray(PAYLOAD.length).toString() === version
+  await pass()
+  await staged('2.0.0')
+  await waitFor(() => inPlace('2.0.0'), 10000, { label: '2.0.0 in place' })
+
+  await publish('3.0.0')
+  await inSync()
+  await pass()
+  await staged('3.0.0')
+  t.is(status.get().state, 'ready')
+  await waitFor(() => inPlace('3.0.0'), 10000, { label: '3.0.0 in place' })
+  t.absent(fs.existsSync(updater.next), 'the staged copy was used and removed')
+})
+
 // Main starts a pass the moment the update drive gains a peer (`src/main/updater.js`), before that
 // peer has said how long the drive is.
 function passOnFirstPeer(updater) {

@@ -9,6 +9,14 @@ build-pipeline tweaks, and dependency bumps that don't change how the app
 behaves are intentionally omitted. Releases that contained only such
 changes do not appear here.
 
+## Unreleased
+
+### Fixed
+
+- **On Windows and Linux, a second update in one session installs too.**
+  When a newer version arrived before Mirall was restarted, it showed as
+  ready but was never installed, and was downloaded again on the next start.
+
 ## v1.15.0
 
 ### 2026-12-13
