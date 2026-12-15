@@ -249,6 +249,7 @@ export const REQUESTS = Object.freeze({
   'network:online-hint': { kind: 'command', args: { online: { type: ARG.boolean, optional: true } } },
   'network:probe-canary': { kind: 'command', args: { force: { type: ARG.boolean, optional: true } } },
   'network:reconnect': { kind: 'command', args: {} },
+  'network:relay-restart:get': { kind: 'query', args: {} },
   // A partial update of the stored slot: an omitted mode or relay keeps the stored one, a null relay
   // clears it, and lastTest patches the stored slot with a probe verdict.
   'network:set-relay': { kind: 'command', args: {

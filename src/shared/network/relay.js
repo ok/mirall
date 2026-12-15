@@ -15,10 +15,12 @@ export function enabledRelayKeys(relay) {
 // A private relay is installed only with the member identity it was minted for. While a new pinned
 // identity waits on a restart the node still presents the old one, so every dial through the new
 // relay would be refused instead of falling back to a direct connection. A node that booted with a
-// member identity presents it on every relay dial, so while its restart is pending it installs no
-// relay at all: an open relay must never see that identity.
+// member identity presents it on every relay dial, so it never installs an open relay, whether the
+// person chose it or an organization locked it: an open relay must never see that identity.
 export function installableRelay(relay, identityPending, identityPinned = false) {
-  return identityPending && (relay?.kind === 'private' || identityPinned) ? null : relay
+  const waitsOnIdentity = identityPending && relay?.kind === 'private'
+  const wouldShowIdentity = identityPinned && relay?.kind !== 'private'
+  return waitsOnIdentity || wouldShowIdentity ? null : relay
 }
 
 // The key the relay matches in its firewall, and the only thing derived from a ticket seed.
@@ -30,6 +32,15 @@ export function installableRelay(relay, identityPending, identityPinned = false)
 export function relayIdentityKeyPair(seedHex) {
   if (typeof seedHex !== 'string' || !/^[0-9a-f]{64}$/.test(seedHex)) return crypto.keyPair()
   return crypto.keyPair(b4a.from(seedHex, 'hex'))
+}
+
+// Whether the relay in force needs another identity than the one this node booted with, and a new
+// node would present it. A pinned node under an open relay owes a fresh key; an unpinned node whose
+// private relay is back owes the member identity, but only while the seed is held to derive it. A
+// person's own pending change owns its restart, which Settings offers.
+export function identityRestartOwed({ relay, pinned, seedHeld, identityPending }) {
+  if (identityPending || !relay) return false
+  return pinned ? relay.kind !== 'private' : relay.kind === 'private' && seedHeld
 }
 
 // The member seed keys the DHT node only while the relay in force is private. Every relay the node

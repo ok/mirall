@@ -78,7 +78,8 @@ function wireCollaborators() {
   initConnectivity({ getDroppedFrameCounters, getSwarm: () => swarm, getIpc: () => ipcRef })
 }
 
-function buildSwarm(relaySeedHex) {
+function buildSwarm(heldSeedHex) {
+  const relaySeedHex = memberSeedFor(heldSeedHex, getRelayConfig().relay)
   // Tests inject a local hyperdht/testnet bootstrap via runtime-config so the
   // swarm stays off the public DHT; unset in production → default bootstrap.
   const dhtBootstrap = getRuntimeConfig().dhtBootstrap
@@ -95,7 +96,7 @@ function buildSwarm(relaySeedHex) {
     ...(dhtBootstrap ? { bootstrap: dhtBootstrap } : {}),
     keyPair: relayIdentityKeyPair(relaySeedHex),
   })
-  pinRelayIdentity(relaySeedHex)
+  pinRelayIdentity(relaySeedHex, heldSeedHex)
   return new Hyperswarm({
     dht,
     maxServerConnections: caps.maxServerConnections || Infinity,
@@ -162,7 +163,7 @@ export class Swarm extends Subsystem {
     wireCollaborators()
     // Not in require(): a null seed is the normal case — no relay, or an open one. The relay in force
     // includes an organization's lock, which ManagedConfig has published before this runs.
-    swarm = buildSwarm(memberSeedFor(this.deps.relaySeedHex ?? null, getRelayConfig().relay))
+    swarm = buildSwarm(this.deps.relaySeedHex ?? null)
     // The matched lane's cap follows the topics we joined (read per take, so joins and leaves
     // need no re-plumbing) — see createDualRateLimiter.
     createFrameLimiters()
