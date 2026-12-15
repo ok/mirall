@@ -1185,9 +1185,14 @@ to end over the relayed stream.
   matches. `swarm.js` builds the `hyperdht` node itself because hyperswarm cannot set that key. Open
   relays use a random per-boot key. Peer identity is unaffected. The seed keys the node only when the
   relay in force at start is private (`memberSeedFor`, `src/shared/network/relay.js`), so an
-  organization's locked open relay never sees the member key either. A lock that arrives or leaves
-  while the app runs is not covered yet: the node keeps the key it started with until the next
-  start (#808).
+  organization's locked open relay never sees the member key either. The key is fixed for the life
+  of the worker, so a node presenting the member key never installs an open relay (`installableRelay`),
+  and a lock that arrives or leaves while the app runs owes a new worker (`relayRestartOwed`, read
+  through `network:relay-restart:get`). The renderer makes that restart itself, once no transfer is
+  moving, and then says so in a toast that stays until dismissed (`useRelayRestart.ts`): the person
+  did not cause the change, and the relay stays withheld until the restart, so asking first would
+  only leave them without a relay for as long as the question stood. A change the person makes in
+  Settings keeps its own notice and button.
 - **Seed at rest.** The seed is stored in `relay-ticket.enc`, mode `0600`
   (`src/main/relay-secret.js`), in one of two forms: under `safeStorage`, or sealed (`{ v: 2 }`,
   XChaCha20-Poly1305 under a `crypto_kdf` subkey of the identity KEK), which a runtime without

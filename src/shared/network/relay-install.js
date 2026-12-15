@@ -10,7 +10,7 @@ import crypto from 'hypercore-crypto'
 import { createLogger } from '../core/logger.js'
 import { getRelayConfig } from '../core/runtime-config.js'
 import { peerRelayed, peerUnrelayed, setRelayReach } from '../audit/network-watch.js'
-import { enabledRelayKeys, installableRelay, relayFunctionFor, decodeRelayKey } from './relay.js'
+import { enabledRelayKeys, identityRestartOwed, installableRelay, relayFunctionFor, decodeRelayKey } from './relay.js'
 import { getContentSwarm } from './content-swarm.js'
 import { installRelayObserver, resetRelayObserver } from './relay-observe.js'
 import { initRelayedConnections, resetRelayedConnections, describeConnection } from './relayed-connections.js'
@@ -53,6 +53,9 @@ let relaySelections = 0
 // relay is not proof: the vault can be missing (a machine move that copied config.json but not
 // relay-ticket.enc) or unreadable under a new keyring, and readRelaySeedHex degrades to null.
 let relayIdentityPinned = false
+// Whether this node was started with the member seed, pinned or not: an organization's open relay
+// sets the seed aside, and a new node needs it again once that relay is gone.
+let memberSeedHeld = false
 
 // BOTH swarms, always. The content plane carries every file byte, so configuring only
 // the control swarm produces a build whose handshakes connect and whose transfers stall.
@@ -133,8 +136,21 @@ export async function testRelayReachable(publicKey) {
 // derived from, because a config naming a private relay is not proof: the vault can be missing (a
 // machine move that copied config.json but not relay-ticket.enc) or unreadable under a new
 // keyring, and readRelaySeedHex degrades to null.
-export function pinRelayIdentity(relaySeedHex) {
-  relayIdentityPinned = typeof relaySeedHex === 'string' && relaySeedHex.length > 0
+export function pinRelayIdentity(relaySeedHex, heldSeedHex = relaySeedHex) {
+  relayIdentityPinned = isSeed(relaySeedHex)
+  memberSeedHeld = isSeed(heldSeedHex)
+}
+
+function isSeed(seedHex) {
+  return typeof seedHex === 'string' && seedHex.length > 0
+}
+
+// Whether the relay in force, an organization's lock included, needs a new node to present the
+// right identity. The relay waits uninstalled meanwhile (installableRelay), so this decides only
+// when connections through it resume.
+export function relayRestartOwed() {
+  const { relay, identityPending } = getRelayConfig()
+  return identityRestartOwed({ relay, identityPending, pinned: relayIdentityPinned, seedHeld: memberSeedHeld })
 }
 
 export function isRelayIdentityPinned() {
@@ -150,6 +166,7 @@ export function resetRelayInstall() {
   setRelayReach(null)
   relaySelections = 0
   relayIdentityPinned = false
+  memberSeedHeld = false
   resetRelayedConnections()
   resetRelayObserver()
 }

@@ -7,7 +7,7 @@ import { setRuntimeConfig, setRelayConfig } from '../../src/shared/core/runtime-
 import crypto from 'hypercore-crypto'
 import { Swarm } from '../../src/shared/network/swarm.js'
 import { getSwarmStatus } from '../../src/shared/network/network-status.js'
-import { installConfiguredRelay, isRelayIdentityPinned, setRelayThrough, testRelayReachable } from '../../src/shared/network/relay-install.js'
+import { installConfiguredRelay, isRelayIdentityPinned, relayRestartOwed, setRelayThrough, testRelayReachable } from '../../src/shared/network/relay-install.js'
 import { setManagedOverlay, resetManagedOverlay } from '../../src/shared/core/managed-overlay.js'
 import DHT from 'hyperdht'
 import { ContentSwarm, getContentSwarm } from '../../src/shared/network/content-swarm.js'
@@ -291,6 +291,47 @@ test('REGRESSION (FIX-ORG-RELAY-KEY: an organization\'s open relay saw the membe
   })
   const presented = await seen
   t.absent(b4a.equals(presented, memberKey), 'the open relay never sees the member key')
+})
+
+// REGRESSION (FIX-ORG-RELAY-RUNTIME: an organization's open relay locked while the app ran was
+// installed on a node that booted with the member identity, so the relay saw the member key until
+// the next start.) The lock now leaves the node direct until a new worker presents a fresh key.
+test('REGRESSION (FIX-ORG-RELAY-RUNTIME: an open relay locked at runtime was dialled under the member identity): it waits for a new worker', async (t) => {
+  const seedHex = '9d73b3a76df0938ff055a76e4c096c54cc245b35d4db31b582faba9dde94ae4e'
+  t.teardown(resetManagedOverlay)
+  await bootSwarms(t, { relaySeedHex: seedHex, relayMode: 'auto', relay: { publicKey: KEY_A, kind: 'private', enabled: true } })
+  t.ok(isRelayIdentityPinned(), 'precondition: booted with the member identity')
+  t.absent(relayRestartOwed(), 'nothing owed under the private relay')
+
+  setManagedOverlay({ organization: { name: 'Studio' }, settings: { 'network.relayKey': KEY_B } })
+  t.is(installConfiguredRelay().applied, 0, 'the locked open relay is not installed')
+  t.is(getContentSwarm().relayThrough, null, 'direct until the restart')
+  t.ok(relayRestartOwed(), 'a new worker is owed')
+
+  resetManagedOverlay()
+  t.is(installConfiguredRelay().applied, 1, 'the lock gone, the private relay is the identity\'s own again')
+  t.absent(relayRestartOwed(), 'and nothing is owed')
+})
+
+test('a lock that leaves a node started under it owes the member identity back, if the seed is held', async (t) => {
+  const seedHex = '9d73b3a76df0938ff055a76e4c096c54cc245b35d4db31b582faba9dde94ae4e'
+  setManagedOverlay({ organization: { name: 'Studio' }, settings: { 'network.relayKey': KEY_B } })
+  t.teardown(resetManagedOverlay)
+  await bootSwarms(t, { relaySeedHex: seedHex, relayMode: 'auto', relay: { publicKey: KEY_A, kind: 'private', enabled: true } })
+  t.absent(isRelayIdentityPinned(), 'precondition: the seed was set aside')
+  t.absent(relayRestartOwed(), 'nothing owed under the lock')
+
+  resetManagedOverlay()
+  t.is(installConfiguredRelay().reason, 'identity-missing', 'the private relay waits for its identity')
+  t.ok(relayRestartOwed(), 'a new worker is owed')
+})
+
+test('with no seed held, a lock leaving owes no restart', async (t) => {
+  setManagedOverlay({ organization: { name: 'Studio' }, settings: { 'network.relayKey': KEY_B } })
+  t.teardown(resetManagedOverlay)
+  await bootSwarms(t, { relaySeedHex: null, relayMode: 'auto', relay: { publicKey: KEY_A, kind: 'private', enabled: true } })
+  resetManagedOverlay()
+  t.absent(relayRestartOwed(), 'a new worker would not present the identity either')
 })
 
 // hyperswarm.destroy() destroys this.dht whether it built the node or was handed one, so

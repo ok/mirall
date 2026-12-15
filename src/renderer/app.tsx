@@ -40,6 +40,7 @@ import DownloadFolderToastBridge from './components/toast/bridges/DownloadFolder
 import DownloadToToastBridge from './components/toast/bridges/DownloadToToastBridge.js'
 import JoinRequestToastBridge from './components/toast/bridges/JoinRequestToastBridge.js'
 import BackupToastBridge from './components/toast/bridges/BackupToastBridge.js'
+import RelayRestartToastBridge from './components/toast/bridges/RelayRestartToastBridge.js'
 import { shortcutOrder } from './model/space-shortcut-order.js'
 import type { Profile } from './types/types.js'
 
@@ -162,6 +163,7 @@ function AppShell({ nav, profile, onSaveProfile, deepLinks, identity }: AppShell
       <JoinRequestToastBridge navigateToSpace={nav.navigateToSpace} selfKey={profile?.personKey ?? null} openSpaceId={viewingSpace} />
       <BackupToastBridge onOpen={() => nav.setCurrentScreen('backup-settings')} />
       <RestoreToastBridge active={hold.active} />
+      <RelayRestartToastBridge />
       <div className="min-h-screen bg-surface">
         <a
           href="#main-content"

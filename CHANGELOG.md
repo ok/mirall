@@ -21,7 +21,8 @@ changes do not appear here.
 
 - **An organization's relay no longer learns the key of your private relay.**
   With a private relay of your own, in an organization that sets an open
-  relay, Mirall now uses a fresh key with the organization's relay.
+  relay, Mirall now uses a fresh key with the organization's relay. When the
+  organization changes this while Mirall runs, Mirall reconnects by itself.
 
 ## v1.15.0
 

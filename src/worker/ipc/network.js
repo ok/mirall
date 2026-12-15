@@ -13,7 +13,8 @@ import { reconnectAll } from '../../shared/network/space-topics.js'
 import { probeCanary } from '../../shared/network/canary-probe.js'
 import { setBrowserOnlineHint } from '../../shared/network/connectivity.js'
 import { checkLivenessNow } from '../../shared/network/link-liveness.js'
-import { isRelayIdentityPinned, testRelayReachable } from '../../shared/network/relay-install.js'
+import { isRelayIdentityPinned, relayRestartOwed, testRelayReachable } from '../../shared/network/relay-install.js'
+import { transfersMoving } from '../../shared/transfer/transfer-activity.js'
 import { record } from '../../shared/audit/audit-log.js'
 import { relayConfigRow } from '../../shared/audit/relay-config-change.js'
 import { getSettings, updateSettings } from '../../shared/core/settings-store.js'
@@ -87,6 +88,14 @@ export function registerNetwork(ipc, { applyRelayConfig }) {
     ipc.emit('event:reconcile', { scope: Scope.settings() })
     const verdict = { ok: /** @type {const} */ (true), ...applied, identityChanged, network: settingsView().network }
     return { ...verdict, ...await followRelayConfig() }
+  })
+
+  // A change of relay that needs a new identity and that the person did not make here, such as an
+  // organization's lock arriving or leaving. The client restarts the worker once nothing is moving,
+  // since a restart drops every connection.
+  ipc.handle('network:relay-restart:get', async () => {
+    const owed = relayRestartOwed()
+    return { owed, transfersMoving: owed && await transfersMoving() }
   })
 
   ipc.handle('network:test-relay', async (msg) => await testRelayReachable(msg?.publicKey))

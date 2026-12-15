@@ -697,6 +697,10 @@ export type ReconnectResult =
   | { ok: false, throttled: true }
   | { ok: true, control: number, content: number }
 
+// Whether the relay in force needs a new worker to present the right identity, and whether a
+// transfer is moving, which the restart waits out.
+export interface RelayRestart { owed: boolean, transfersMoving: boolean }
+
 /** Narrower than the full Liveness shape: this handler reports no interfaceKind. */
 export interface LivenessCheck { failures: number, checkedAt: number }
 
@@ -926,6 +930,7 @@ interface Responses {
   'network:online-hint': Ack
   'network:probe-canary': CanaryResult
   'network:reconnect': ReconnectResult
+  'network:relay-restart:get': RelayRestart
   'network:set-relay': RelayApplyResult
   // The swarm snapshot is wide, still moving, and read by one screen that narrows it itself.
   // Naming it Record keeps this map honest rather than describing a shape that would drift.

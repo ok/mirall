@@ -1073,6 +1073,7 @@
       "kindFor": "Tipo de relay: {{kind}}",
       "privacyNote": "Quien gestiona este relay puede ver cuándo está en línea y con quién se conecta, nunca lo que envía.",
       "restartWarningRemove": "Quitarlo surtirá efecto cuando Mirall vuelva a conectarse.",
+      "organizationReconnected": "Su organización ha cambiado su relay. Mirall se ha vuelto a conectar para aplicarlo.",
       "kind": {
         "open": "Relay abierto",
         "private": "Relay privado"

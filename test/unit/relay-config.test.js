@@ -1,7 +1,7 @@
 import test from 'brittle'
 import b4a from 'b4a'
 import idEncoding from 'hypercore-id-encoding'
-import { decodeRelayKey, enabledRelayKeys, installableRelay, memberSeedFor, relayFunctionFor, relayIdentityKeyPair } from '../../src/shared/network/relay.js'
+import { decodeRelayKey, enabledRelayKeys, identityRestartOwed, installableRelay, memberSeedFor, relayFunctionFor, relayIdentityKeyPair } from '../../src/shared/network/relay.js'
 import { isValidRelayKey, normalizeRelayMode, sanitizeRelay, MAX_LABEL_LENGTH } from '../../src/shared/network/relay-slot.js'
 
 const KEY_A = idEncoding.encode(b4a.alloc(32, 1))
@@ -181,8 +181,30 @@ test('a private relay is not installed while its identity waits on a restart', (
 test('REGRESSION (FIX-RELAY-REMOVE-2: an open relay was dialled under a member identity before the restart)', (t) => {
   const openSlot = { publicKey: KEY_A, kind: 'open', enabled: true }
   t.is(installableRelay(openSlot, true, true), null, 'held back until the restart')
-  t.is(installableRelay(openSlot, false, true), openSlot, 'nothing pending: the identity is the slot\'s own')
   t.is(installableRelay(openSlot, true, false), openSlot, 'an unpinned node presents no member identity')
+})
+
+// REGRESSION (FIX-ORG-RELAY-RUNTIME: an organization's open relay locked while the app ran was
+// installed on a node that booted with a member identity, so it saw the member key until the next
+// start.) Nothing pending is no licence: an open relay is never installed on a pinned node.
+test('REGRESSION (FIX-ORG-RELAY-RUNTIME: an open relay locked at runtime was dialled under the member identity)', (t) => {
+  const openSlot = { publicKey: KEY_A, kind: 'open', enabled: true }
+  const privateSlot = { publicKey: KEY_A, kind: 'private', enabled: true }
+  t.is(installableRelay(openSlot, false, true), null, 'held back on a pinned node')
+  t.is(installableRelay(privateSlot, false, true), privateSlot, 'the private relay the identity was minted for')
+})
+
+test('a restart is owed when the relay in force needs another identity than the node booted with', (t) => {
+  const open = { publicKey: KEY_A, kind: 'open', enabled: true }
+  const priv = { publicKey: KEY_A, kind: 'private', enabled: true }
+  const owed = (relay, pinned, seedHeld, identityPending = false) => identityRestartOwed({ relay, pinned, seedHeld, identityPending })
+  t.is(owed(open, true, true), true, 'an open relay arrived on a pinned node')
+  t.is(owed(priv, false, true), true, 'the private relay is back and its seed is held')
+  t.is(owed(priv, false, false), false, 'no seed: a new node would not present the identity either')
+  t.is(owed(priv, true, true), false, 'the identity is the relay\'s own')
+  t.is(owed(open, false, true), false, 'an unpinned node already presents a fresh key')
+  t.is(owed(null, true, true), false, 'no relay: the identity is presented to no one')
+  t.is(owed(open, true, true, true), false, 'a person\'s own pending change owns its restart')
 })
 
 test('the member seed keys the node only under a private relay', (t) => {
