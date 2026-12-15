@@ -1,7 +1,9 @@
 import test from 'brittle'
 import fs from 'bare-fs'
 import path from 'bare-path'
+import Corestore from 'corestore'
 import { setAsideLockedData } from '../../src/shared/core/identity-set-aside.js'
+import { resolveSecretFile } from '../../src/shared/contract/secret-files.js'
 import { tmpDir } from '../helpers/bare-tmp.js'
 
 function lockedProfile(t) {
@@ -51,13 +53,53 @@ test('a second set-aside in the same second gets its own folder', (t) => {
   t.ok(fs.existsSync(path.join(second, 'CORESTORE')))
 })
 
-test('a KEK and relay seed inside the store stay: they belong to the device', (t) => {
-  const { storage } = lockedProfile(t)
-  fs.writeFileSync(path.join(storage, 'kek.enc'), 'kek')
-  fs.writeFileSync(path.join(storage, 'relay-ticket.enc'), 'relay')
+const DEVICE = { 'kek.enc': 'kek', 'relay-ticket.enc': 'relay', 'instance-key.json': 'instance' }
+
+function deviceFilesInside(t) {
+  const { root, storage } = lockedProfile(t)
+  for (const name of Object.keys(DEVICE)) fs.rmSync(path.join(root, name), { force: true })
+  for (const [name, body] of Object.entries(DEVICE)) fs.writeFileSync(path.join(storage, name), body)
+  return { root, storage }
+}
+
+const onDisk = { join: path.join, dirname: path.dirname, exists: fs.existsSync }
+
+test('REGRESSION (FIX-809: start fresh swept the device files into db/): the reopened store still finds the KEK, the relay seed and the instance key', async (t) => {
+  const { storage } = deviceFilesInside(t)
+  setAsideLockedData(storage)
+
+  // The next boot opens a store on the emptied directory, which has no CORESTORE.
+  const store = new Corestore(storage)
+  await store.ready()
+  await store.close()
+
+  for (const [name, body] of Object.entries(DEVICE)) {
+    t.is(fs.readFileSync(resolveSecretFile(storage, name, onDisk), 'utf-8'), body, `${name} is where readers look`)
+    t.absent(fs.existsSync(path.join(storage, 'db', name)), `${name} was not swept into db/`)
+  }
+})
+
+test('device files inside the store move beside it, and a stale copy beside is kept in the folder', (t) => {
+  const { root, storage } = deviceFilesInside(t)
+  fs.writeFileSync(path.join(root, 'kek.enc'), 'stale')
   const folder = setAsideLockedData(storage)
-  t.alike(fs.readdirSync(storage).sort(), ['kek.enc', 'relay-ticket.enc'])
-  t.absent(fs.existsSync(path.join(folder, 'kek.enc')))
+  t.alike(fs.readdirSync(storage), [], 'nothing of ours is left in a store that has no CORESTORE')
+  for (const [name, body] of Object.entries(DEVICE)) t.is(fs.readFileSync(path.join(root, name), 'utf-8'), body, `${name} stays with the device`)
+  t.is(fs.readFileSync(path.join(folder, 'beside-kek.enc'), 'utf-8'), 'stale', 'nothing is deleted')
+  t.absent(fs.existsSync(path.join(folder, 'kek.enc')), 'the device files do not go with the identity')
+})
+
+test('a move of a device file that fails is undone with the rest', (t) => {
+  const { root, storage } = deviceFilesInside(t)
+  fs.writeFileSync(path.join(root, 'kek.enc'), 'stale')
+  const before = fs.readdirSync(storage).sort()
+  const rename = (from, to) => {
+    if (path.basename(to) === 'relay-ticket.enc') throw new Error('EBUSY: the relay seed is open')
+    fs.renameSync(from, to)
+  }
+  t.exception(() => setAsideLockedData(storage, { rename }), /EBUSY/)
+  t.alike(fs.readdirSync(storage).sort(), before, 'every entry is back inside')
+  t.is(fs.readFileSync(path.join(root, 'kek.enc'), 'utf-8'), 'stale', 'and the copy beside is back too')
 })
 
 test('a move that fails part-way is undone, so no folder holds half an identity', (t) => {

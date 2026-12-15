@@ -8,10 +8,12 @@ import { BACKUP_STATE_FILE } from '../storage/backup/backup-state.js'
 // a restore's hold, and the backup's record of its key) go into a dated folder beside the store, so the next boot is a fresh install
 // and nothing is deleted — the backup's key, found later, still opens the set-aside copy. The store directory itself stays (the
 // data-dir tripwire guards it); only its entries move. The KEK, the relay seed and the instance key
-// stay wherever they are: they belong to the device, the next identity is sealed under the same KEK,
-// the relay seed belongs to no identity, and the instance key names this computer to its
-// organization. All or nothing: a move that fails part-way is undone, so no folder ever holds half an
-// identity.
+// stay with the device: the next identity is sealed under the same KEK, the relay seed belongs to no
+// identity, and the instance key names this computer to its organization. One found inside the store
+// moves beside it, where readers look next: the emptied store has no CORESTORE, and hypercore-storage
+// moves every entry it does not know out of such a directory into db/ when the store next opens. A
+// stale copy already beside goes into the folder, so nothing is deleted. All or nothing: a move that
+// fails part-way is undone, so no folder ever holds half an identity.
 const DEVICE_FILES = new Set([SECRET_FILE.KEK, SECRET_FILE.RELAY_TICKET, SECRET_FILE.INSTANCE])
 const IDENTITY_FILES = [SECRET_FILE.IDENTITY, SECRET_FILE.SPACE_KEYS, SECRET_FILE.MANAGED, RESTORE_HOLD_FILE, BACKUP_STATE_FILE]
 
@@ -27,12 +29,22 @@ function freeFolder(dataDir, date) {
   }
 }
 
+function deviceFileMoves(dataDir, from, name, folder) {
+  const beside = path.join(dataDir, name)
+  const stale = fs.existsSync(beside) ? [[beside, path.join(folder, `beside-${name}`)]] : []
+  return [...stale, [from, beside]]
+}
+
 function plannedMoves(storagePath, folder) {
   const dataDir = path.dirname(storagePath)
-  const moves = fs.readdirSync(storagePath)
+  const entries = fs.readdirSync(storagePath)
+  const moves = entries
     .filter((entry) => !DEVICE_FILES.has(entry))
     .map((entry) => [path.join(storagePath, entry), path.join(folder, entry)])
   const inside = new Set(moves.map(([, to]) => path.basename(to)))
+  for (const name of entries.filter((entry) => DEVICE_FILES.has(entry))) {
+    moves.push(...deviceFileMoves(dataDir, path.join(storagePath, name), name, folder))
+  }
   for (const name of IDENTITY_FILES) {
     const beside = path.join(dataDir, name)
     if (fs.existsSync(beside)) moves.push([beside, path.join(folder, inside.has(name) ? `beside-${name}` : name)])

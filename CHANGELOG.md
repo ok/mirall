@@ -19,6 +19,11 @@ changes do not appear here.
 
 ### Fixed
 
+- **Starting fresh on a locked computer keeps your private relay.** When
+  Mirall could not open your data and you chose to start fresh, a computer
+  set up with Mirall 1.15 forgot its private relay, and you had to set it up
+  again.
+
 - **On Windows and Linux, a second update in one session installs too.**
   When a newer version arrived before Mirall was restarted, it showed as
   ready but was never installed, and was downloaded again on the next start.
