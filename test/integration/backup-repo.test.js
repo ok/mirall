@@ -304,7 +304,7 @@ test('the latest snapshot, read back from the folder, rebuilds every core and th
     t.is(core.length, entry.length, `${entry.role}: length`)
     await core.close()
   }
-  const vaultFile = path.join(path.dirname(storage), 'space-keys.enc')
+  const vaultFile = path.join(storage, 'space-keys.enc')
   t.alike(await repo.readPart(manifest.files.spaceKeys), fs.readFileSync(vaultFile), 'the vault file as it was')
   t.alike(await repo.readPart(manifest.files.config), b4a.from('{"theme":"dark"}'))
 })

@@ -1,6 +1,6 @@
 import test from 'brittle'
 import path from 'path'
-import { SECRET_FILE, resolveSecretFile, placeSecretFile } from '../../src/shared/contract/secret-files.js'
+import { SECRET_FILE, STORE_MARKER, IDENTITY_GUARD, isIdentityGuard, resolveSecretFile, placeSecretFile } from '../../src/shared/contract/secret-files.js'
 
 const STORAGE = path.join('/data', 'mirall', 'app-storage')
 
@@ -51,10 +51,21 @@ test('a file that exists is written where it is, whichever place the identity is
   }
 })
 
-test('a new file follows the store\'s identity', (t) => {
-  for (const name of [SECRET_FILE.SPACE_KEYS, SECRET_FILE.RELAY_TICKET]) {
-    t.alike(placeSecretFile(STORAGE, name, resolver([INSIDE(SECRET_FILE.IDENTITY)])), { file: INSIDE(name), exists: false, inStore: true })
-    t.alike(placeSecretFile(STORAGE, name, resolver([BESIDE(SECRET_FILE.IDENTITY)])), { file: BESIDE(name), exists: false, inStore: false })
-    t.alike(placeSecretFile(STORAGE, name, resolver([])), { file: BESIDE(name), exists: false, inStore: false }, 'no identity yet: beside')
+test('a new file goes inside once the store exists, and beside before', (t) => {
+  for (const name of [SECRET_FILE.SPACE_KEYS, SECRET_FILE.RELAY_TICKET, SECRET_FILE.MANAGED, SECRET_FILE.INSTANCE]) {
+    t.alike(placeSecretFile(STORAGE, name, resolver([INSIDE(STORE_MARKER)])), { file: INSIDE(name), exists: false, inStore: true })
+    t.alike(placeSecretFile(STORAGE, name, resolver([INSIDE(STORE_MARKER), BESIDE(SECRET_FILE.IDENTITY)])), { file: INSIDE(name), exists: false, inStore: true },
+      'an identity beside, from a release before 1.16, does not keep a new file out')
+    t.alike(placeSecretFile(STORAGE, name, resolver([INSIDE(SECRET_FILE.IDENTITY)])), { file: BESIDE(name), exists: false, inStore: false },
+      'no CORESTORE: hypercore-storage would sweep it into db/')
+    t.alike(placeSecretFile(STORAGE, name, resolver([])), { file: BESIDE(name), exists: false, inStore: false }, 'no store yet: beside')
   }
+})
+
+test('the guard is recognised, and is not an envelope', (t) => {
+  t.ok(isIdentityGuard(IDENTITY_GUARD))
+  t.absent(isIdentityGuard(IDENTITY_GUARD.trim()), 'only the exact text')
+  let parsed = true
+  try { JSON.parse(IDENTITY_GUARD) } catch { parsed = false }
+  t.absent(parsed, 'a reader that parses JSON fails instead of minting')
 })

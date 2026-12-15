@@ -10,6 +10,7 @@ import { registerManaged } from '../../src/worker/ipc/managed.js'
 import { getRuntimeConfig, setRuntimeConfig } from '../../src/shared/core/runtime-config.js'
 import { enrollKeyPair } from '../../src/shared/managed/derive.js'
 import { setAsideLockedData } from '../../src/shared/core/identity-set-aside.js'
+import { SECRET_FILE, resolveSecretFile } from '../../src/shared/contract/secret-files.js'
 
 const SIGNER = signer()
 const ACME = { name: 'Acme Test GmbH' }
@@ -28,9 +29,10 @@ async function setup(t) {
   const serve = (settings, { issuedAt, target = org } = {}) => api.set({
     bundles: [{ profileId: 'p1', bytes: sealBundle({ signer: SIGNER, driveKey: target.driveKey, recipients: [target.bundlePublicKey], organization: ACME, apiUrl: api.apiUrl, settings, issuedAt }) }],
   })
-  const keyFile = path.join(path.dirname(peer.storage), 'instance-key.json')
   const reports = () => api.upward.map((u) => u.body.report ?? u.body)
-  return { ...peer, api, org, serve, keyFile, reports }
+  // Inside the store once it exists, beside it after a set-aside: wherever readers look.
+  const where = { join: path.join, dirname: path.dirname, exists: fs.existsSync }
+  return { ...peer, api, org, serve, reports, get keyFile() { return resolveSecretFile(peer.storage, SECRET_FILE.INSTANCE, where) } }
 }
 
 const enrollHex = (org) => b4a.toString(enrollKeyPair(org.licenseKey).publicKey, 'hex')
@@ -94,7 +96,7 @@ test('leave tells the organization first, then removes the configuration and the
   t.is(last.body.state, 'left')
   t.ok(last.signed)
   t.absent(fs.existsSync(p.keyFile), 'the instance key is deleted')
-  t.absent(fs.existsSync(path.join(path.dirname(p.storage), 'managed.enc')))
+  for (const dir of [p.storage, path.dirname(p.storage)]) t.absent(fs.existsSync(path.join(dir, 'managed.enc')))
   t.is(p.root.managed.timers.size, 0, 'nothing left armed')
 })
 
@@ -299,7 +301,7 @@ test('REGRESSION (FIX-MANAGED-1: failed leave stops reporting): a Leave that can
     return { status: 200, body: {} }
   })
   // A directory in its place makes the removal fail, as a file held open does on Windows.
-  const managedFile = path.join(path.dirname(p.storage), 'managed.enc')
+  const managedFile = path.join(p.storage, 'managed.enc')
   fs.renameSync(managedFile, managedFile + '.kept')
   fs.mkdirSync(managedFile)
   await t.exception(p.fake.call('managed:leave', {}))

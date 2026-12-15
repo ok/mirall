@@ -203,19 +203,19 @@ test('a vault inside the store directory is read before the one beside it', (t) 
   t.is(readRelaySeedHex(storage, KEK, { safeStorage }), other)
 })
 
-// Where and in what form the vault is written follows the store's identity (contract/secret-files.js).
+// A new vault is sealed inside the store once the store exists (contract/secret-files.js).
 const noWrite = { encryptString: () => { throw new Error('safeStorage must not be written') } }
 const isSealed = (file) => JSON.parse(fs.readFileSync(file, 'utf-8')).v === 2
 
-function storeWithIdentityInside() {
+function openedStore() {
   const storage = tmpStorage()
   fs.mkdirSync(storage)
-  fs.writeFileSync(path.join(storage, 'identity.enc'), '{}')
+  fs.writeFileSync(path.join(storage, 'CORESTORE'), '')
   return storage
 }
 
-test('a new vault is sealed inside the store when the store\'s identity is there', (t) => {
-  const storage = storeWithIdentityInside()
+test('a new vault is sealed inside the store once the store exists', (t) => {
+  const storage = openedStore()
   writeRelaySeedHex(storage, SEED, { kekHex: KEK, safeStorage: noWrite })
   const inside = path.join(storage, 'relay-ticket.enc')
   t.ok(isSealed(inside), 'sealed under the identity key, without safeStorage')
@@ -226,18 +226,18 @@ test('a new vault is sealed inside the store when the store\'s identity is there
 
   clearRelaySeed(storage)
   writeRelaySeedHex(storage, SEED, { kekHex: KEK, safeStorage: noWrite })
-  t.ok(isSealed(inside), 'a vault written after a clear follows the identity again')
+  t.ok(isSealed(inside), 'a vault written after a clear goes inside again')
 })
 
 test('a sealed vault cannot be written without the identity key', (t) => {
-  const storage = storeWithIdentityInside()
+  const storage = openedStore()
   t.exception(() => writeRelaySeedHex(storage, SEED, { safeStorage: noWrite }), /needs the identity key/)
   t.absent(fs.existsSync(path.join(storage, 'relay-ticket.enc')), 'and nothing is left behind')
   t.absent(fs.existsSync(path.join(storage, 'relay-ticket.enc.tmp')))
 })
 
 test('a vault that exists is rewritten where it is and in the form it has', (t) => {
-  const moved = storeWithIdentityInside()
+  const moved = openedStore()
   const safeStorage = fakeSafeStorage()
   const beside = path.join(path.dirname(moved), 'relay-ticket.enc')
   fs.writeFileSync(beside, safeStorage.encryptString(SEED), { mode: 0o600 })

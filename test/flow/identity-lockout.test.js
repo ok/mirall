@@ -16,9 +16,9 @@ function peerHome(t) {
   return { root, storage: path.join(root, 'app-storage'), downloads: mkTmpDir(t) }
 }
 
-// The envelope sits inside the store on an install made with the key-files switch on, else beside it.
+// The envelope sits inside the store; beside it is only the guard (secret-files.js).
 function envelopeOf(home) {
-  return [home.storage, home.root].map((dir) => path.join(dir, 'identity.enc')).find((file) => fs.existsSync(file))
+  return path.join(home.storage, 'identity.enc')
 }
 
 async function stop(peer) {
@@ -131,7 +131,7 @@ test('another identity\'s backup does not unlock the locked data; restoring it s
 
   const locked = await launchLocked(t, bootstrap, home)
   t.alike(await locked.request('identity:unlock-from-backup', { folder: bob.backupFolder, passphrase: PASS }), { unlocked: false })
-  t.ok(envelopeOf(home), 'the envelope is untouched')
+  t.ok(fs.existsSync(envelopeOf(home)), 'the envelope is untouched')
   t.is((await locked.request('identity:status')).code, 'IDENTITY_UNLOCK_FAILED', 'and the worker is still locked')
   const { snapshots } = await locked.request('backup:inspect', { folder: bob.backupFolder, passphrase: PASS })
   t.is(snapshots[0].name, bob.lastSnapshot)
@@ -195,7 +195,7 @@ test('a key on the spawn frame opens nothing: the worker waits for identity:unlo
   const identityKEK = kekHex()
   const peer = await launchPeer(t, { transport, bootstrap, ...home, flags: { identityKEK }, keyOnBootstrap: true, setProfile: false })
   t.alike(await peer.request('identity:status'), { locked: true, code: 'IDENTITY_AWAITING_KEY', restore: null }, 'the key on the frame was not used')
-  t.absent(fs.existsSync(path.join(home.root, 'identity.enc')), 'and no identity was created with it')
+  for (const dir of [home.storage, home.root]) t.absent(fs.existsSync(path.join(dir, 'identity.enc')), 'and no identity was created with it')
   const live = peer.waitFor('event:worker-ready', () => true, 60000)
   t.alike(await peer.request('identity:unlock', { kek: identityKEK }), { ok: true }, 'the same key over the connection opens it')
   await live

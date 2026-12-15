@@ -8,10 +8,13 @@ import { writeFileAtomic } from './atomic-file.js'
 import { openStore, hasKeyPairCore } from './store.js'
 import { AppError } from './errors.js'
 import { CODES } from '../contract/errors.js'
-import { SECRET_FILE, resolveSecretFile } from '../contract/secret-files.js'
+import { SECRET_FILE, STORE_MARKER, IDENTITY_GUARD, isIdentityGuard } from '../contract/secret-files.js'
 import { ADOPT_FILE } from './identity-adopt.js'
 
-const encFile = (storagePath) => resolveSecretFile(storagePath, SECRET_FILE.IDENTITY, { join: path.join, dirname: path.dirname, exists: fs.existsSync })
+const insideFile = (storagePath) => path.join(storagePath, SECRET_FILE.IDENTITY)
+const besideFile = (storagePath) => path.join(path.dirname(storagePath), SECRET_FILE.IDENTITY)
+const readText = (file) => b4a.toString(fs.readFileSync(file))
+const isGuardFile = (file) => fs.existsSync(file) && isIdentityGuard(readText(file))
 
 // The v2 header is authenticated, so its version and provider cannot be changed without failing the unlock.
 const identityAad = (sealed) => b4a.from(`mirall-identity|${sealed.v}|${sealed.provider}`)
@@ -21,6 +24,7 @@ const unreadable = (why) => new AppError(CODES.IDENTITY_UNLOCK_FAILED, `identity
 // An envelope that cannot even be parsed locks the identity like one the key cannot open: either way
 // the user resolves it with a recovery key or by starting fresh, never by a worker that crashes.
 function readEnvelope(file) {
+  if (isGuardFile(file)) throw unreadable('the identity is missing from the store, and only the guard is in its old place')
   let sealed
   try {
     sealed = JSON.parse(b4a.toString(fs.readFileSync(file)))
@@ -40,8 +44,8 @@ function unsealMasterSecret(sealed, kek) {
   throw unreadable(`unsupported envelope version ${sealed.v}`)
 }
 
-// v1 is what every build since the envelope exists reads; v2 is read since 1.12.0.
-function envelopeBytes(masterSecret, kek, providerName, v = 1) {
+// v2 is read since 1.12.0 and is the only format written; v1 is still read, from a release before 1.16.
+function envelopeBytes(masterSecret, kek, providerName, v = 2) {
   const header = { v, provider: providerName }
   const { nonce, ciphertext } = v === 2 ? seal(masterSecret, kek, identityAad(header)) : wrap(masterSecret, kek)
   return b4a.from(JSON.stringify({
@@ -49,16 +53,6 @@ function envelopeBytes(masterSecret, kek, providerName, v = 1) {
     nonce: b4a.toString(nonce, 'base64'),
     ciphertext: b4a.toString(ciphertext, 'base64'),
   }))
-}
-
-// The format a rewrite keeps: the one the envelope in place has. One that cannot be read is replaced
-// in the format every build reads.
-function versionInPlace(file) {
-  try {
-    return readEnvelope(file).v === 2 ? 2 : 1
-  } catch {
-    return 1
-  }
 }
 
 // Resolves the master secret M, wrapped on disk in identity.enc (see contract/secret-files.js for where).
@@ -80,14 +74,12 @@ function versionInPlace(file) {
 // The envelope is wrapped + fsynced BEFORE any destructive seed mutation so a crash
 // never loses identity.
 //
-// `keyFilesInStore` decides where a fresh install's envelope goes, once: inside the store directory
-// and in the v2 format, which is what puts the store's other key files there too (secret-files.js).
-// The store is open by then, so its CORESTORE file exists: hypercore-storage moves unknown files out
-// of a store directory that has none. A migrating install keeps the place and format older builds
-// that share the store read.
-export async function resolveMasterSecret({ store, storagePath, provider, keyFilesInStore = false }) {
+// The envelope lives inside the store directory in v2. The store is open by then, so its CORESTORE
+// file exists (secret-files.js). One found beside it, from a release before 1.16 or an adopted key,
+// moves in (settleEnvelope); a guard alone in the old place locks the identity instead of minting one.
+export async function resolveMasterSecret({ store, storagePath, provider }) {
   await store.ready()
-  const file = encFile(storagePath)
+  const file = fs.existsSync(insideFile(storagePath)) ? insideFile(storagePath) : besideFile(storagePath)
   // The provider is checked before it is asked for a key: one that must wait for input would
   // otherwise wait for a key that cannot open this envelope.
   const sealed = fs.existsSync(file) ? readEnvelope(file) : null
@@ -100,19 +92,49 @@ export async function resolveMasterSecret({ store, storagePath, provider, keyFil
   if (sealed) {
     const M = unsealMasterSecret(sealed, kek)
     if (!M) throw new AppError(CODES.IDENTITY_UNLOCK_FAILED, 'identity unlock failed')
+    await settleEnvelope(storagePath, { file, sealed, M, kek, provider })
     return M
   }
 
   const migrating = await hasExistingCores(store)
   const M = migrating ? b4a.from(store.primaryKey) : crypto.randomBytes(32)
-  if (keyFilesInStore && !migrating) await writeFileAtomic(path.join(storagePath, SECRET_FILE.IDENTITY), envelopeBytes(M, kek, provider.name, 2))
-  else await writeFileAtomic(file, envelopeBytes(M, kek, provider.name))
+  await writeFileAtomic(insideFile(storagePath), envelopeBytes(M, kek, provider.name))
+  await guardOldPlace(storagePath, M, kek)
 
   if (migrating) {
     await store.storage.setSeed(crypto.randomBytes(32), { overwrite: true })
     await dropOldSeedBlocks(store)
   }
   return M
+}
+
+// Puts the envelope inside the store in v2, then the guard in the old place. Each write is atomic and
+// the inside one comes first, so a crash leaves the identity readable and the next boot finishes.
+async function settleEnvelope(storagePath, { file, sealed, M, kek, provider }) {
+  if (file !== insideFile(storagePath) || sealed.v !== 2) {
+    await writeFileAtomic(insideFile(storagePath), envelopeBytes(M, kek, provider.name))
+  }
+  await guardOldPlace(storagePath, M, kek)
+}
+
+// An envelope in the old place that holds this identity becomes the guard. One that does not is moved
+// aside under a dated name rather than overwritten: nothing that might open another identity is lost.
+async function guardOldPlace(storagePath, M, kek) {
+  const beside = besideFile(storagePath)
+  if (isGuardFile(beside)) return
+  if (fs.existsSync(beside) && !holdsSecret(beside, M, kek)) {
+    fs.renameSync(beside, `${beside}.superseded-${new Date().toISOString().replace(/[:.]/g, '-')}`)
+  }
+  await writeFileAtomic(beside, b4a.from(IDENTITY_GUARD))
+}
+
+function holdsSecret(file, M, kek) {
+  try {
+    const opened = unsealMasterSecret(readEnvelope(file), kek)
+    return !!opened && b4a.equals(opened, M)
+  } catch {
+    return false
+  }
 }
 
 // Identity-bearing cores from a prior run mean the persisted seed is the identity and
@@ -134,11 +156,11 @@ async function dropOldSeedBlocks(store) {
 }
 
 // Replaces the envelope with M sealed under this machine's key: how a recovery key's identity is
-// adopted. It stays where it is and in the format it has. Atomic, so a crash leaves the old envelope
-// or the new one, never neither.
+// adopted. Inside the store once it exists, else beside it, where the next boot moves it in. Atomic,
+// so a crash leaves the old envelope or the new one, never neither.
 export async function sealMasterSecret({ storagePath, provider, masterSecret }) {
-  const file = encFile(storagePath)
-  await sealInto(file, provider, masterSecret, versionInPlace(file))
+  const file = fs.existsSync(path.join(storagePath, STORE_MARKER)) ? insideFile(storagePath) : besideFile(storagePath)
+  await sealInto(file, provider, masterSecret)
 }
 
 // The same envelope, for a key adopted while the store is open: the next worker moves it into place
@@ -147,10 +169,10 @@ export async function sealPendingAdoption({ storagePath, provider, masterSecret 
   await sealInto(path.join(path.dirname(storagePath), ADOPT_FILE), provider, masterSecret)
 }
 
-async function sealInto(file, provider, masterSecret, v = 1) {
+async function sealInto(file, provider, masterSecret) {
   const kek = await provider.getKEK()
   if (!kek) throw new AppError(CODES.IDENTITY_NO_KEK, 'identity: no unlock key available')
-  await writeFileAtomic(file, envelopeBytes(masterSecret, kek, provider.name, v))
+  await writeFileAtomic(file, envelopeBytes(masterSecret, kek, provider.name))
 }
 
 // Whether a store already holds data, and whether that data is M's: the profile core is derived from

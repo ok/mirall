@@ -264,7 +264,7 @@ test('the epoch-0 key equals the legacy derivation, with and without a vault ent
   t.alike(getSpaceContentKey(space.spaceId, asOlderRecord(rec)), legacy, 'an older record reads the same key')
 
   // Lose the vault (what the derive fallback exists for) and derive again.
-  fs.rmSync(path.join(path.dirname(getStoragePath()), 'space-keys.enc'))
+  fs.rmSync(path.join(getStoragePath(), 'space-keys.enc'))
   await initSpaceKeys()
   t.alike(getSpaceContentKey(space.spaceId, rec), legacy, 'derive fallback at epoch 0')
   t.alike(getSpaceContentKey(space.spaceId, asOlderRecord(rec)), legacy, 'and for an older record')

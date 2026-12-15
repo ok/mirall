@@ -1,10 +1,10 @@
-// The machine-only record of the organization this install accepted: beside the store, sealed under
-// an M-derived key, moved aside with the identity files, and never in a backup (a backup run reads
+// The machine-only record of the organization this install accepted: inside the store (key-files.js
+// moves one a release before 1.16 left beside it), sealed under an M-derived key, moved aside with the identity files, and never in a backup (a backup run reads
 // the vault and the settings only). A file that no longer opens is removed: management fails open.
 import fs from 'bare-fs'
 import path from 'bare-path'
 import b4a from 'b4a'
-import { SECRET_FILE, resolveSecretFile } from '../contract/secret-files.js'
+import { SECRET_FILE, resolveSecretFile, placeSecretFile } from '../contract/secret-files.js'
 import { seal, open } from '../core/identity-envelope.js'
 import { writeFileAtomic } from '../core/atomic-file.js'
 
@@ -12,8 +12,9 @@ const AAD = b4a.from('mirall-managed|1')
 const VERSION = 1
 const STORE_DIR = 'managed-store'
 
-const managedFile = (storagePath) => resolveSecretFile(storagePath, SECRET_FILE.MANAGED, { join: path.join, dirname: path.dirname, exists: fs.existsSync })
-const writeTarget = (storagePath) => path.join(path.dirname(storagePath), SECRET_FILE.MANAGED)
+const onDisk = { join: path.join, dirname: path.dirname, exists: fs.existsSync }
+const managedFile = (storagePath) => resolveSecretFile(storagePath, SECRET_FILE.MANAGED, onDisk)
+const besideFile = (storagePath) => path.join(path.dirname(storagePath), SECRET_FILE.MANAGED)
 
 export const managedStoreDir = (storagePath) => path.join(path.dirname(storagePath), STORE_DIR)
 export const managedStateExists = (storagePath) => fs.existsSync(managedFile(storagePath))
@@ -34,13 +35,12 @@ export async function readManagedState(storagePath, key, log) {
 
 export async function writeManagedState(storagePath, key, state) {
   const { nonce, ciphertext } = seal(b4a.from(JSON.stringify({ ...state, v: VERSION })), key, AAD)
-  const file = fs.existsSync(path.join(storagePath, SECRET_FILE.MANAGED)) ? path.join(storagePath, SECRET_FILE.MANAGED) : writeTarget(storagePath)
-  await writeFileAtomic(file, JSON.stringify({ nonce: b4a.toString(nonce, 'base64'), ciphertext: b4a.toString(ciphertext, 'base64') }))
+  await writeFileAtomic(placeSecretFile(storagePath, SECRET_FILE.MANAGED, onDisk).file, JSON.stringify({ nonce: b4a.toString(nonce, 'base64'), ciphertext: b4a.toString(ciphertext, 'base64') }))
 }
 
 // Throws when the file is still there afterwards: a leave that cannot remove it must say so.
 export async function removeManagedState(storagePath) {
-  for (const file of [path.join(storagePath, SECRET_FILE.MANAGED), writeTarget(storagePath)]) {
+  for (const file of [path.join(storagePath, SECRET_FILE.MANAGED), besideFile(storagePath)]) {
     await fs.promises.rm(file, { force: true })
   }
 }

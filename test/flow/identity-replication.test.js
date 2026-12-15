@@ -10,8 +10,8 @@ import { mkTmpDir, patternedBytes } from '../helpers/fixtures.js'
 import { scaled } from '../helpers/timing.js'
 
 const kekHex = () => crypto.randomBytes(32).toString('hex')
-// identity.enc is written beside the store (dirname(storage)), so each identity
-// peer needs its own store parent — mirror production's <userData>/app-storage.
+// Each identity peer needs its own store parent, as production's <userData>/app-storage has: the
+// guard sits beside the store (secret-files.js).
 const identityStore = (t) => path.join(mkTmpDir(t), 'app-storage')
 
 test('explicit-keypair peers replicate a shared file', { timeout: scaled(150000) }, async (t) => {
@@ -52,10 +52,10 @@ test('migration through the real worker preserves the network identity', { timeo
   await profile.put('displayName', 'Alice')
   const keyBefore = profile.core.key.toString('hex')
   await legacy.close()
-  t.absent(fs.existsSync(path.join(root, 'identity.enc')), 'no envelope on the legacy install')
+  t.absent(fs.existsSync(path.join(storage, 'identity.enc')), 'no envelope on the legacy install')
 
   // Launch the SAME storage WITH a KEK → migration carries the seed forward as M.
   const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage, downloads, flags: { identityKEK: kekHex() } })
   t.is((await A.request('profile:get')).personKey, keyBefore, 'network identity preserved across migration')
-  t.ok(fs.existsSync(path.join(root, 'identity.enc')), 'envelope created by migration')
+  t.ok(fs.existsSync(path.join(storage, 'identity.enc')), 'envelope created by migration, inside the store')
 })

@@ -116,10 +116,6 @@ export function getPublishOrder() {
   return config.publishOrder
 }
 
-export function isKeyFilesInStore() {
-  return config.keyFilesInStore
-}
-
 export function getPeerPresenceDwellMs() {
   return read('peerPresenceDwellMs')
 }

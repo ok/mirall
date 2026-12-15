@@ -40,8 +40,8 @@ async function setup(t) {
   const serve = (settings, { issuedAt, organization: o = ACME, consoleUrl } = {}) => api.set({
     bundles: [{ profileId: 'p1', bytes: sealBundle({ signer: SIGNER, driveKey: org.driveKey, recipients: [org.bundlePublicKey], organization: o, apiUrl: api.apiUrl, consoleUrl, settings, issuedAt }) }],
   })
-  const dataDir = path.dirname(peer.storage)
-  const exists = (name) => fs.existsSync(path.join(dataDir, name))
+  // Key files live inside the store and the managed store beside it: either place counts.
+  const exists = (name) => [peer.storage, path.dirname(peer.storage)].some((dir) => fs.existsSync(path.join(dir, name)))
   return { ...peer, api, org, serve, exists }
 }
 

@@ -2,12 +2,12 @@
 // holding it is read access) kept in memory and persisted to space-keys.enc, wrapped by
 // a vault key derived from the master secret. Each space holds its current epoch's key and
 // the keys of earlier epochs (space-keys-codec.js); the file's plaintext stays in the shape a
-// release before epochs reads until an entry leaves epoch 0. The file is rewritten where it is and
-// in the envelope it has; a new one follows the store's identity (contract/secret-files.js), inside
-// the store in the v2 envelope or beside it in v1.
+// release before epochs reads until an entry leaves epoch 0. It lives inside the store in the v2
+// envelope (contract/secret-files.js); one a release before 1.16 left beside the store, or in v1, is
+// rewritten there when it is first read, and the copy beside is removed once the new one is written.
 import b4a from 'b4a'
 import { wrap, unwrap, open, seal } from '../core/identity-envelope.js'
-import { SECRET_FILE, placeSecretFile } from '../contract/secret-files.js'
+import { SECRET_FILE, STORE_MARKER, placeSecretFile } from '../contract/secret-files.js'
 import { getSpaceKeysVaultKey, getStoragePath } from '../core/store.js'
 import { writeFileAtomic } from '../core/atomic-file.js'
 import { Subsystem } from '../core/subsystem.js'
@@ -56,6 +56,21 @@ export async function initSpaceKeys() {
   const vaultPlain = JSON.parse(b4a.toString(plain))
   map = decodeVault(vaultPlain, b4a.from)
   reserved = reservedSlots(vaultPlain)
+  await settleVault(file)
+}
+
+// Rewrites the vault inside the store in v2 once the store exists, then removes the copy beside it.
+async function settleVault(file) {
+  const fs = (await import('bare-fs')).default
+  const path = (await import('bare-path')).default
+  const storagePath = getStoragePath()
+  const inside = path.join(storagePath, SECRET_FILE.SPACE_KEYS)
+  if (!fs.existsSync(path.join(storagePath, STORE_MARKER))) return
+  if (file !== inside || envelopeVersion !== 2) {
+    envelopeVersion = 2
+    await writeVault(inside)
+  }
+  fs.rmSync(path.join(path.dirname(storagePath), SECRET_FILE.SPACE_KEYS), { force: true })
 }
 
 // The key for one epoch, current or historical. The space record names the epoch an own core is
@@ -89,10 +104,14 @@ export async function putContentKey(spaceId, sck, { epoch = 0 } = {}) {
 }
 
 async function persist() {
-  const vault = getSpaceKeysVaultKey()
-  if (!vault) throw new Error('space-keys: identity mode required to persist content keys')
   const { file, inStore } = await keysFile()
   envelopeVersion ??= inStore ? 2 : 1
+  await writeVault(file)
+}
+
+async function writeVault(file) {
+  const vault = getSpaceKeysVaultKey()
+  if (!vault) throw new Error('space-keys: identity mode required to persist content keys')
   const plain = b4a.from(JSON.stringify(encodeVault(map, toHex, reserved)))
   const { nonce, ciphertext } = envelopeVersion === 2 ? seal(plain, vault, VAULT_AAD_V2) : wrap(plain, vault)
   const env = {
