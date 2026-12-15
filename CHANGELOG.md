@@ -11,6 +11,12 @@ changes do not appear here.
 
 ## Unreleased
 
+### Changed
+
+- **Mirall now needs macOS 13 Ventura or later.** Apple has not updated
+  macOS 12 Monterey since 2024. On a Mac that stays on Monterey, keep Mirall
+  1.15 and set Install updates to Notify me: this version does not open there.
+
 ### Fixed
 
 - **On Windows and Linux, a second update in one session installs too.**

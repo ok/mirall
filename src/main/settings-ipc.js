@@ -107,7 +107,14 @@ function registerSettingsIpc({ createTray, destroyTray, applyAppMenuVisibility, 
     return folder && isMac ? folder.normalize('NFC') : folder
   })
 
-  ipcMain.handle('share:browseFolder', (evt) => pickDirectory(evt))
+  // A dialog with no defaultPath opens in Downloads and the OS keeps no last folder, so the share
+  // picker returns beside its own last pick for the rest of the session.
+  let lastShareParent
+  ipcMain.handle('share:browseFolder', async (evt) => {
+    const folder = await pickDirectory(evt, lastShareParent)
+    if (folder) lastShareParent = path.dirname(folder)
+    return folder
+  })
 
   registerBackupIpc({ ipcMain, config, pickDirectory, dataDir: () => app.getPath('userData') })
 }

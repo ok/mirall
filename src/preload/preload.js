@@ -70,22 +70,23 @@ contextBridge.exposeInMainWorld('bridge', {
     ? ipcRenderer.invoke('pear:restartWorker', specifier)
     : Promise.reject(new Error('unknown worker specifier: ' + specifier)),
 
+  // The worker channels carry bytes, which arrive as a Uint8Array: a sandboxed preload has no Buffer.
   onWorkerIPC: (specifier, listener) => {
-    const wrap = (_evt, data) => listener(Buffer.from(data))
+    const wrap = (_evt, data) => listener(data)
     const channel = 'pear:worker:ipc:' + specifier
     ipcRenderer.on(channel, wrap)
     return () => ipcRenderer.removeListener(channel, wrap)
   },
 
   onWorkerStdout: (specifier, listener) => {
-    const wrap = (_evt, data) => listener(Buffer.from(data))
+    const wrap = (_evt, data) => listener(data)
     const channel = 'pear:worker:stdout:' + specifier
     ipcRenderer.on(channel, wrap)
     return () => ipcRenderer.removeListener(channel, wrap)
   },
 
   onWorkerStderr: (specifier, listener) => {
-    const wrap = (_evt, data) => listener(Buffer.from(data))
+    const wrap = (_evt, data) => listener(data)
     const channel = 'pear:worker:stderr:' + specifier
     ipcRenderer.on(channel, wrap)
     return () => ipcRenderer.removeListener(channel, wrap)

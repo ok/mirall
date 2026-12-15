@@ -33,9 +33,7 @@ test('the deb maker names the package, the executable and the scheme handler the
 test('the packaged Linux tree gets the app licence at its root, where the deb reads its copyright from', async (t) => {
   const cfg = loadConfig()
   const hook = cfg.packagerConfig.afterComplete[0]
-  const run = (buildPath, platform) => new Promise((resolve, reject) => {
-    hook(buildPath, '42.0.0', platform, 'x64', (err) => (err ? reject(err) : resolve()))
-  })
+  const run = (buildPath, platform) => hook({ buildPath, electronVersion: '45.0.0', platform, arch: 'x64' })
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mirall-license-'))
   t.teardown(() => fs.rmSync(dir, { recursive: true, force: true }))
   fs.writeFileSync(path.join(dir, 'LICENSE'), 'MIT (Electron)')

@@ -36,9 +36,7 @@ const prePackage = (env, platform = 'darwin') =>
 const failureOf = (env, platform) =>
   prePackage(env, platform).then(() => null, (err) => err)
 const afterCopy = (env, buildPath) =>
-  withEnv(env, (cfg) => new Promise((resolve, reject) => {
-    cfg.packagerConfig.afterCopy[0](buildPath, '', 'linux', 'x64', (err) => (err ? reject(err) : resolve()))
-  }))
+  withEnv(env, (cfg) => cfg.packagerConfig.afterCopy[0]({ buildPath, electronVersion: '', platform: 'linux', arch: 'x64' }))
 
 test('signing identity plus full credentials arms notarization', async (t) => {
   const cfg = await loadConfig({ APPLE_SIGNING_IDENTITY: SIGNING, ...CREDS })

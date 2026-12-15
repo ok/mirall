@@ -684,6 +684,12 @@ never leaves 1200, while TCP on the same path stays steady.
 
 ## Platform & packaging
 
+**A locally packaged macOS build cannot open the installed app's Keychain item.** The ad-hoc
+signature is not the one "Mirall Safe Storage" was created under, so `safeStorage` reports
+unavailable and the app stops at "Mirall cannot start"; the tell is `Keychain lookup failed …
+errSecAuthFailed` in its stderr, on any Electron version. Check startup on a signed dev-channel
+build, and never drag a local DMG over the installed app.
+
 **A packaged build ignores `MIRALL_*` and `PEAR_DEV_SERVER_URL`, and refuses `--inspect`.** Env
 levers pass only through `src/main/env-overrides.js` (closed when `app.isPackaged`) and the fuses
 disable the inspector. Automation that needs the hooks drives an unpackaged build.

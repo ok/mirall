@@ -29,16 +29,11 @@ function linuxIconMap() {
 // The packaged tree's root LICENSE is Electron's, and the deb installer copies exactly that file to
 // /usr/share/doc/<name>/copyright. Keep Electron's text under its own name and put the app's
 // licence where the package reads it.
-function stampLinuxLicense(buildPath, _electronVersion, platform, _arch, callback) {
-  if (platform !== 'linux') return callback()
-  try {
-    const electronLicense = path.join(buildPath, 'LICENSE')
-    if (fs.existsSync(electronLicense)) fs.renameSync(electronLicense, path.join(buildPath, 'LICENSE.electron.txt'))
-    fs.copyFileSync(path.join(__dirname, 'LICENSE'), electronLicense)
-    callback()
-  } catch (err) {
-    callback(err)
-  }
+function stampLinuxLicense({ buildPath, platform }) {
+  if (platform !== 'linux') return
+  const electronLicense = path.join(buildPath, 'LICENSE')
+  if (fs.existsSync(electronLicense)) fs.renameSync(electronLicense, path.join(buildPath, 'LICENSE.electron.txt'))
+  fs.copyFileSync(path.join(__dirname, 'LICENSE'), electronLicense)
 }
 
 // appdmg only hides .background/ and .VolumeIcon.icns by leading dot. Finder
@@ -159,27 +154,24 @@ let packagerConfig = {
   // UPGRADE_KEY=none skips the injection: the shipped package.json keeps no
   // `upgrade` field, so main.js takes its updater-less shim path and OTA is
   // off by construction rather than by a launch flag. A rig build adds `rigBuild: true`.
+  // Packager hooks take one { buildPath, electronVersion, platform, arch } object, are awaited,
+  // and fail by throwing; no callback is passed (forge-hardening.test.js).
   afterCopy: [
-    (buildPath, _electronVersion, _platform, _arch, callback) => {
-      if (process.env.UPGRADE_KEY === NO_UPGRADE && !isRigBuild()) return callback()
+    ({ buildPath }) => {
+      if (process.env.UPGRADE_KEY === NO_UPGRADE && !isRigBuild()) return
       if (!process.env.UPGRADE_KEY) {
-        return callback(new Error('UPGRADE_KEY env var unset in afterCopy — readPackageJson should have caught this earlier'))
+        throw new Error('UPGRADE_KEY env var unset in afterCopy — readPackageJson should have caught this earlier')
       }
-      try {
-        // electron-packager may hardlink/clone files into buildPath for speed,
-        // so the staged package.json can share an inode with the source. Writing
-        // through that path mutates the working tree. Unlink first to force a
-        // fresh inode, then write the modified copy.
-        const pkgPath = path.join(buildPath, 'package.json')
-        const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
-        if (process.env.UPGRADE_KEY !== NO_UPGRADE) pkg.upgrade = process.env.UPGRADE_KEY
-        if (isRigBuild()) pkg.rigBuild = true
-        fs.unlinkSync(pkgPath)
-        fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
-        callback()
-      } catch (err) {
-        callback(err)
-      }
+      // electron-packager may hardlink/clone files into buildPath for speed,
+      // so the staged package.json can share an inode with the source. Writing
+      // through that path mutates the working tree. Unlink first to force a
+      // fresh inode, then write the modified copy.
+      const pkgPath = path.join(buildPath, 'package.json')
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
+      if (process.env.UPGRADE_KEY !== NO_UPGRADE) pkg.upgrade = process.env.UPGRADE_KEY
+      if (isRigBuild()) pkg.rigBuild = true
+      fs.unlinkSync(pkgPath)
+      fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
     },
   ],
   afterComplete: [stampLinuxLicense],

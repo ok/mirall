@@ -29,11 +29,11 @@ tree current. Read this before reviewing a Renovate PR or running a manual sweep
   - `holepunch` — single grouped weekly PR for the whole P2P stack (`b4a`, `corestore`,
     `debounceify`, `hypercore-crypto`, `paparam`, `sodium-native`, `which-runtime`, `brittle`,
     `compact-encoding`, plus `bare-*`, `hyper*`, `pear-*` minus `pear-runtime`).
-  - `electron` + `@electron-forge/*` — grouped, `needs-smoke-test`. `@electron-forge/maker-deb`
-    pulls `electron-installer-debian` as an optional dependency on its `^3.2.0` line; the 4.x line
-    is ESM and the maker `require()`s it, so a proposed 4.x bump needs a maker release that supports
-    it first. The config test loads only `forge.config.js`, so that failure would surface at make
-    time: run a dev-channel Linux dispatch after any bump on this group.
+  - `electron` + `@electron-forge/*` — grouped, `needs-smoke-test`. `@electron/fuses` and the two
+    `electron-forge-plugin-*-prebuilds` plugins move with it: each major of theirs requires the
+    matching Forge major. Nothing in `test.yml` starts Electron or runs `make`, so a break in the
+    preload, a packager hook or a maker passes CI: run the smoke set below, a local `make`, and a
+    dev-channel dispatch for the other platforms after any bump on this group.
   - `hyperdht` — `allowedVersions: "<6.37.0"`. 6.33.0 through 6.35.0 stall connection setup
     between same-host peers for about 13 seconds, which fails every flow shard on the loopback
     testnet (issue #13). 6.35.1 fixes that upstream (holepunchto/hyperdht#283); a load-dependent

@@ -27,3 +27,15 @@ test('the worker can read feature-flags.json from the unpacked tree', (t) => {
   t.ok(/feature-flags\.json/.test(asar.unpack), 'the file is unpacked beside the worker, which cannot read the asar')
   t.ok(/src\/worker/.test(asar.unpackDir), 'and so is the worker')
 })
+
+// Packager 19+ calls each hook as hook({ buildPath, electronVersion, platform, arch }) and awaits
+// it. A hook written the older way, positional arguments ending in a callback, gets one object
+// and waits on a callback that never comes, so `make` hangs instead of failing.
+test('every packager hook takes the single options object', (t) => {
+  const { packagerConfig } = loadConfig()
+  const hooks = Object.entries(packagerConfig).filter(([key]) => /^(before|after)[A-Z]/.test(key))
+  t.ok(hooks.length > 0, 'the config declares packager hooks')
+  for (const [key, list] of hooks) {
+    for (const hook of list) t.ok(hook.length <= 1, `${key} hook takes at most one argument`)
+  }
+})
