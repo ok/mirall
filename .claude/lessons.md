@@ -152,6 +152,12 @@ check `$?`, grep `^not ok`. Filter gate output case-insensitively (`ERROR:` is u
 `brittle-bare -j` is threads in one process: fd and memory deltas measure the neighbours as much as
 the subject.
 
+**Run a probe in the worker's Bare through `new Sidecar(entry)`, never by calling its binary.** The
+`bare-sidecar` binary is the runtime the worker runs on (an older Bare than `node_modules/.bin/bare`),
+but started directly it exits 0 once the entry's synchronous part ends: a pending timer or top-level
+`await` never runs, so a broken and a working module print the same nothing. Spawned through the
+API, the IPC handle keeps it alive; report results with `Bare.IPC.write()` and end with `Bare.IPC.end()`.
+
 **`launchPeer` on a relaunch sends every handshake twice and doubles the announce backoff.** Its
 `profile:set` re-broadcasts on top of `onopen`: a relaunched exchange is `2K + 8` frames and the
 first ledger retry is 20 s out. Budget flow timings accordingly.
