@@ -63,7 +63,7 @@
     "bare-runtime": "^1.40.0",
     "bare-subprocess": "^6.2.3",
     "brittle": "^4.6.1",
-    "concurrently": "^10.0.7",
+    "concurrently": "^10.1.0",
     "electron": "^45.7.0",
     "electron-forge-plugin-prune-prebuilds": "^2.0.0",
     "electron-forge-plugin-universal-prebuilds": "^2.0.0",
