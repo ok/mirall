@@ -24,6 +24,10 @@ on:
         options:
           - info
           - debug
+      dryRun:
+        description: 'Report only: no branches, PRs or dashboard changes'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,3 +45,5 @@ jobs:
         env:
           LOG_LEVEL: ${{ inputs.logLevel || 'info' }}
           RENOVATE_REPOSITORIES: ${{ github.repository }}
+          # Renovate ignores an empty value, so an ordinary run stays a real one.
+          RENOVATE_DRY_RUN: ${{ inputs.dryRun && 'full' || '' }}
