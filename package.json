@@ -101,7 +101,7 @@
     "bare-semver": "^1.1.0",
     "bare-signals": "^5.0.1",
     "bare-thread": "^1.4.1",
-    "blind-relay": "^1.6.1",
+    "blind-relay": "^1.6.2",
     "chokidar4bare": "6.0.0",
     "compact-encoding": "^3.7.1",
     "corestore": "^7.16.1",
