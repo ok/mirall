@@ -15,12 +15,13 @@ import { serveIndex } from '../../src/shared/transfer/overlay/overlay-serve-inde
 import { initOverlay, teardownOverlay } from '../../src/shared/transfer/overlay/overlay-instance.js'
 import { initDownloads } from '../../src/shared/transfer/files.js'
 import { initPendingTransfers } from '../../src/shared/transfer/pending-transfers.js'
-import { initLoosePublish, looseShareFile, looseSources } from '../../src/shared/transfer/overlay/loose-publish.js'
+import { initLoosePublish, looseShareFile, looseSources, looseUnavailablePaths } from '../../src/shared/transfer/overlay/loose-publish.js'
 import { sweepOwnedPresence } from '../../src/shared/transfer/overlay/overlay-maintenance.js'
 import { connectedPeers, socketToPeers, socketMsgHandlers, resetRegistries } from '../../src/shared/network/swarm-registries.js'
 import {
   initSourceAvailability, resetSourceAvailability, handleSourcesUnavailableFrame, announceSourcesUnavailable,
   sendSourcesUnavailableTo, forgetSourceClaims, ownerSourceMissing, ownerFolderMissing, ownerLooseMissing,
+  setLooseUnavailableReader,
 } from '../../src/shared/network/source-availability.js'
 
 // An owner tells the members of a space which of its sources it cannot read right now. A member
@@ -146,6 +147,7 @@ async function ownerSetup(t) {
   looseSources.clear()
   await initOverlay()
   initLoosePublish({ ipc: ctx.fake.ipc, onSourcesChanged: announceSourcesUnavailable })
+  setLooseUnavailableReader(looseUnavailablePaths)
   wire(t)
   t.teardown(async () => { serveIndex.reset(); await teardownOverlay() })
   return { ...ctx, spaceId: space.spaceId }

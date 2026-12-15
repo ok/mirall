@@ -14,7 +14,6 @@ import { PEER_FRAME } from '../contract/peer-frames.js'
 import { MOUNT_STATUS } from '../contract/statuses.js'
 import { getProfileKey } from '../spaces/profile.js'
 import { listOwnedMounts } from '../folders/mount-store.js'
-import { looseUnavailablePaths } from '../transfer/overlay/loose-publish.js'
 import { LOOSE_SHARE_ID } from '../transfer/transfer-id.js'
 import { connectedPeers, authorizedOn, broadcastToSpace, safeSend, socketMsgHandlers } from './swarm-registries.js'
 import { createLogger } from '../core/logger.js'
@@ -30,6 +29,10 @@ const MAX_NAME_LENGTH = 4096
 
 let getIpc = () => null
 let onSourceBack = () => {}
+// Which loose files of a space the owner cannot read. Handed in by the overlay runtime rather than
+// imported: the loose publisher reaches the swarm, and the swarm reaches this module.
+/** @type {(spaceId: string) => Set<string>} */
+let looseUnavailablePaths = () => new Set()
 let lastSeq = 0
 // spaceId -> the snapshot this owner last broadcast, so an unchanged one is not re-sent
 const lastSent = new Map()
@@ -40,6 +43,11 @@ const claims = new Map()
 export function initSourceAvailability(deps) {
   getIpc = deps.getIpc
   onSourceBack = deps.onSourceBack
+}
+
+/** @param {(spaceId: string) => Set<string>} reader */
+export function setLooseUnavailableReader(reader) {
+  looseUnavailablePaths = reader
 }
 
 export function resetSourceAvailability() {
