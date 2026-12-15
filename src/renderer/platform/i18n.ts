@@ -13,6 +13,14 @@ import esErrors from '../locales/es/errors.json'
 import itCommon from '../locales/it/common.json'
 import itErrors from '../locales/it/errors.json'
 
+// Keys are not typed against the locale files, so the types cannot see which variables a string
+// needs; strict interpolation checks would only reject the optional values objects callers pass.
+declare module 'i18next' {
+  interface CustomTypeOptions {
+    strictInterpolationChecks: false
+  }
+}
+
 export const SUPPORTED_LANGUAGES = [
   { code: 'en', nativeLabel: 'English' },
   { code: 'de', nativeLabel: 'Deutsch' },
