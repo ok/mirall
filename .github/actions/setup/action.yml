@@ -13,7 +13,7 @@ runs:
       with:
         # One pin for every job in this workflow; it was written four times here.
         # build-electron.yml keeps its own — it runs a different matrix and does not use this action.
-        node-version: '24.20.0'
+        node-version: '24.24.0'
         cache: 'npm'
     - if: inputs.install == 'true'
       shell: bash
