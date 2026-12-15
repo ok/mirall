@@ -155,7 +155,9 @@ test('a share already over the limit is kept whole by a re-scan, and takes nothi
 // Past the limit, only the files the share holds and keeps count against it. An entry the share
 // leaves out — a link, a file it cannot read — takes no room, and a file it already shares keeps
 // its place while it cannot be read.
-test('growth past the limit: left-out entries take no room, and a shared file that cannot be read keeps its place', async (t) => {
+// POSIX-only: a folder's mode does not stop a stat on Windows, so chmod cannot make the files
+// behind it unreadable there.
+test('growth past the limit: left-out entries take no room, and a shared file that cannot be read keeps its place', { skip: Bare.platform === 'win32' }, async (t) => {
   const { spaceId, share, mountPath } = await setupOwnedShare(t)
   withLimit(t, 4)
   const sub = path.join(mountPath, 'sub')
