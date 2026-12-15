@@ -1,9 +1,7 @@
 // Asserts the Electron fuses on a packaged binary, the artifact rather than forge.config.js: the
 // packaged app must refuse to run as a generic Node and load only its own integrity-checked asar.
 //   node scripts/ci/check-fuses.mjs <path to Mirall.app | Mirall.exe | Mirall>
-import fuses from '@electron/fuses'
-
-const { getCurrentFuseWire, FuseV1Options } = fuses
+import { getCurrentFuseWire, FuseV1Options } from '@electron/fuses'
 
 // The wire stores each fuse as an ASCII byte: '0' off, '1' on. The package does not export these.
 const OFF = '0'.charCodeAt(0)

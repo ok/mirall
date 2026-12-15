@@ -266,6 +266,12 @@ launch, `dlopen` cannot read an archive, and native tray/notification APIs need 
 `require.resolve` returns archive paths the OS cannot exec. OTA swaps the whole bundle, so the
 layout does not affect it.
 
+**Minimum OS.** It is Electron's: the bundle's `LSMinimumSystemVersion` on macOS (13.0 since
+Electron 44). The updater checks no OS version, so an Electron bump that raises it reaches every
+install and leaves the ones on the older OS with an app that no longer opens. Such a release
+carries a `CHANGELOG.md` entry telling those users to stay on the last version and set Install
+updates to Notify me, and a support note in the vault.
+
 **Fuses.** `@electron-forge/plugin-fuses` in `forge.config.js` turns off `RunAsNode`,
 `NODE_OPTIONS` and `--inspect` on the packaged binary and turns on `OnlyLoadAppFromAsar` and
 embedded asar integrity validation; `scripts/ci/check-fuses.mjs` asserts them on every built binary.

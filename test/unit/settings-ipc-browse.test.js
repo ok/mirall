@@ -46,3 +46,26 @@ test('a cancelled pick answers null', async (t) => {
   runtimeFree.modules[0].registerSettingsIpc({ createTray: () => {}, destroyTray: () => {}, applyAppMenuVisibility: () => {}, targetWindow: () => null })
   t.is(await runtimeFree.electron.ipcMain.handlers.get('downloads:browse')({}, undefined), null)
 })
+
+// Since Electron 44 a dialog with no defaultPath opens in Downloads and the OS no longer returns to
+// the last folder, so the share picker carries that folder itself: the parent of its last pick.
+test('the share picker opens where the last shared folder was picked', async (t) => {
+  const asked = []
+  const picks = ['/Users/me/Projects/film-a', '/Users/me/Projects/film-b']
+  const loaded = loadWithFakeElectron(['src/main/settings-ipc.js'], {
+    dialog: {
+      showErrorBox: () => {},
+      showOpenDialog: async (_win, options) => {
+        asked.push(options.defaultPath)
+        return { canceled: false, filePaths: [picks[asked.length - 1]] }
+      },
+    },
+  })
+  t.teardown(() => { delete require.cache[require.resolve('../../src/main/settings-ipc.js')] })
+  loaded.modules[0].registerSettingsIpc({ createTray: () => {}, destroyTray: () => {}, applyAppMenuVisibility: () => {}, targetWindow: () => null })
+  const browse = () => loaded.electron.ipcMain.handlers.get('share:browseFolder')({})
+
+  t.is(await browse(), picks[0])
+  t.is(await browse(), picks[1])
+  t.alike(asked, [undefined, '/Users/me/Projects'], 'the first pick has no folder to return to; the second opens beside the first')
+})
