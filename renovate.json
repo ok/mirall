@@ -28,6 +28,11 @@
       "enabled": false
     },
     {
+      "description": "Lock files are written with npm 11. engines.npm >=11 lets Renovate pick npm 12, whose allow-remote=none refuses the registry tarball of any package with bundleDependencies under --package-lock-only (npm/cli#9800), so every tailwindcss update failed its lock file. Remove this once npm/cli#9819 ships in an npm 12 release.",
+      "matchManagers": ["npm"],
+      "constraints": { "npm": "<12" }
+    },
+    {
       "description": "Pear runtime hosts the worker process; bump deliberately and smoke-test OTA, DMG, MSIX, AppImage, and native modules before merging",
       "matchPackageNames": ["pear-runtime"],
       "groupName": "pear-runtime",

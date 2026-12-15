@@ -1,7 +1,8 @@
 # Requires repo secret RENOVATE_TOKEN: a fine-grained PAT scoped to this repo
 # with contents:write, pull-requests:write, issues:write, metadata:read,
-# workflows:write. A PAT is required (not GITHUB_TOKEN) so PRs opened by
-# Renovate trigger CI.
+# workflows:write, statuses:write. A PAT is required (not GITHUB_TOKEN) so
+# PRs opened by Renovate trigger CI. Without statuses:write, a failed lock
+# file update aborts the whole run instead of failing only its own branch.
 #
 # Can also be dispatched manually from the Actions tab.
 
