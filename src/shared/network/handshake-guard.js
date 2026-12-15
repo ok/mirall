@@ -120,10 +120,10 @@ export function leaveFrameBound(peerInfo, msg) {
   return verifyIdentityBinding(peerInfo, msg)
 }
 
-// A membership:cancel or membership:deny names its sender by profileKey plus the identity binding.
-// senderKey null: the frame names no sender, as a peer on an older release sends it.
+// A membership:cancel, membership:deny or membership:removed names its sender by profileKey plus the
+// identity binding. A frame that names no sender is refused.
 export function checkControlSender(peerInfo, msg) {
-  if (msg.profileKey == null) return { ok: true, senderKey: null }
+  if (msg.profileKey == null) return { ok: false, reason: 'sender-unnamed' }
   if (!isHex64(msg.profileKey) || !verifyIdentityBinding(peerInfo, msg)) return { ok: false, reason: 'sender-unbound' }
   return { ok: true, senderKey: msg.profileKey }
 }

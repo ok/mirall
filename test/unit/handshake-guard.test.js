@@ -176,11 +176,11 @@ test('frameEpoch: absent → 0, non-negative integer → itself, anything else �
   t.is(frameEpoch([1]), null)
 })
 
-test('checkControlSender proves the key a cancel or deny names on this socket', (t) => {
+test('checkControlSender proves the key a cancel, deny or removal names on this socket', (t) => {
   const sender = boundIdentity()
   const on = { publicKey: sender.noise.publicKey }
   const other = { publicKey: crypto.keyPair().publicKey }
-  t.alike(checkControlSender(on, { joinerKey: hex() }), { ok: true, senderKey: null }, 'a frame naming no sender is unbound')
+  t.alike(checkControlSender(on, { joinerKey: hex() }), { ok: false, reason: 'sender-unnamed' }, 'a cancel or deny naming no sender is refused')
   t.alike(checkControlSender(on, { ...sender.fields }), { ok: true, senderKey: sender.profileKey }, 'a binding over this socket proves the key')
   t.alike(checkControlSender(other, { ...sender.fields }), { ok: false, reason: 'sender-unbound' }, 'a binding captured from another socket proves nothing')
   t.alike(checkControlSender(on, { ...sender.fields, profileKey: hex() }), { ok: false, reason: 'sender-unbound' }, 'nor does one for a different key')

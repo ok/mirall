@@ -1,9 +1,8 @@
 // The two identity-asserting frames we send: `handshake` for a space we participate in, and
 // `membership:request` for one we are still pending in. Both carry a signature binding our profile
 // key to this socket's Noise key, so the receiver can attribute them to a member (verified in
-// handshake-guard.js) and cannot replay them on another connection. With topic refs enforced, a
-// socket that has not named the space yet gets a `space-ref` instead, and the full frame follows
-// its proof (frame-intake.js).
+// handshake-guard.js) and cannot replay them on another connection. A socket that has not named the
+// space yet gets a `space-ref` instead, and the full frame follows its proof (frame-intake.js).
 import b4a from 'b4a'
 import { getProfileKey, getProfile, getIdentitySigner, getLocalPublicKeyHex } from '../spaces/profile.js'
 import { getSpace } from '../spaces/space.js'
@@ -52,7 +51,7 @@ export function getLocalBinding(driveKeyHex = '') {
 }
 
 // Names us as the sender of a membership:cancel or membership:deny. With no identity signer to bind
-// with it names nobody, which the receiver treats as a peer on an older release.
+// with it names nobody, and the receiver drops the frame.
 export function controlSenderFields() {
   const binding = getLocalBinding()
   const profileKey = getLocalPublicKeyHex()
