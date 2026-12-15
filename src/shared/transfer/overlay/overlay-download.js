@@ -18,6 +18,7 @@ import { discardResumeJournal } from './overlay-journals.js'
 import { partialPathFor } from '../partial-suffix.js'
 import { partialAllocatedBytes } from '../download-dest.js'
 import { isOwnerOnline } from '../../network/presence-leases.js'
+import { ownerSourceMissing } from '../../network/source-availability.js'
 import { clearPending, recordPendingError, getPendingFor, listPendingForSpace } from '../pending-transfers.js'
 import { createPausedHolders } from './paused-holders.js'
 import { recordTransferOutcome } from '../../audit/transfer-audit.js'
@@ -179,7 +180,7 @@ function createOwnerWait({ channel, registry, pausedHashes, terminalCodes, owner
       return false
     }
     if (registry.has(fault.transferId)) return false
-    if (!ownerOnline(row.ownerKey) || redriven.has(fault.transferId)) return false
+    if (!ownerOnline(row) || redriven.has(fault.transferId)) return false
     redriven.add(fault.transferId)
     return true
   }
@@ -250,8 +251,12 @@ export function createOverlayDownloadEngine(channel, { fetchImpl = fetchContentT
   // republished content.
   const terminalCodes = new Map()
 
-  const ownerOnline = (pk) => (channel.isOwnerOnline ?? isOwnerOnline)(pk)
-  const pauseReasonFor = (job) => ownerPauseReason(ownerOnline(job.ownerKey))
+  // Whether the owner can serve this transfer: online, and not saying its source is out of reach.
+  // Every "wait for the owner" rule asks this, so a missing source holds a download as an offline
+  // owner does and the source's return resumes it as the owner's return would.
+  const ownerOnline = (t) => (channel.isOwnerOnline ?? isOwnerOnline)(t.ownerKey) &&
+    !ownerSourceMissing(t.ownerKey, t.spaceId, t.shareId ?? t.job?.shareId, t.relPath ?? t.job?.relPath)
+  const pauseReasonFor = (job) => ownerPauseReason(ownerOnline(job))
   const makeDestProbe = destProbeFactory({ dirExists, dirWritable, dirAcceptsWrite, freeBytes })
   // A TREE job is probed at its root: the folders below it are the job's own to create.
   const destProbeFor = (job) => makeDestProbe(job.layout === LAYOUT.TREE && job.destRoot ? job.destRoot : path.dirname(job.finalPath), job.finalPath)

@@ -28,6 +28,7 @@ import { initHandshakeApply, handleHandshake, membersPoke, pokeMemberSpaces, get
 import { initPeerConnection, acceptConnection, resetPeerConnection } from './peer-connection.js'
 import { initSpaceTopics } from './space-topics.js'
 import { initPresenceBroadcast, startPresenceHeartbeat, stopPresenceHeartbeat } from './presence-broadcast.js'
+import { initSourceAvailability } from './source-availability.js'
 import { initDeferredAdmission, resetDeferredAdmission } from './deferred-admission.js'
 import { initLeaveProtocol, resetLeaveProtocol } from './leave-protocol.js'
 import { initConvergenceTick, resetConvergenceTick, startConvergenceTick, convergenceHealth, restartConvergenceTick } from './convergence-tick.js'
@@ -59,6 +60,10 @@ function wireCollaborators() {
   initPeerConnection()
   initSpaceTopics({ getSwarm: () => swarm })
   initPresenceBroadcast({ presence, membersPoke, log, getSwarm: () => swarm, getIpc: () => ipcRef })
+  initSourceAvailability({
+    getIpc: () => ipcRef,
+    onSourceBack: (ownerKey, spaceId) => overlayReconnectHook?.(ownerKey, spaceId),
+  })
   initDeferredAdmission({
     getGates: getAdmissionGates,
     log,

@@ -20,6 +20,7 @@ import { createPresenceSweeper } from '../../folders/retire-confirm.js'
 import { createFolderListing } from '../../folders/disk-presence.js'
 import { LOOSE_SHARE_ID } from '../transfer-id.js'
 import { getOverlay } from './overlay-instance.js'
+import { probeLooseSources } from './loose-publish.js'
 
 const log = createLogger('overlay-maintenance')
 
@@ -125,8 +126,9 @@ const presenceSweeper = createPresenceSweeper({
   },
 })
 
-// Backstop: tombstone catalog entries whose source vanished without a watcher unlink. Single
-// flight: two overlapping passes would share the sweeper's miss set, and their back-to-back misses
+// Backstop: tombstone catalog entries whose source vanished without a watcher unlink, after taking
+// back loose sources whose folder has returned (so a returned folder without its file retires here
+// too). Single flight: two overlapping passes would share the sweeper's miss set, and their back-to-back misses
 // would count as the two consecutive ones. A bulk retire through the space's catalog batch lands
 // only with the flush, so the pass outlasts the flush, not the enqueue.
 let sweeping = null
@@ -135,15 +137,24 @@ export function sweepOwnedPresence() {
   return sweeping
 }
 
-async function sweepOnce() {
+// Longer than any editor's rename-over, short enough that a deleted file leaves within the pass.
+const IN_PASS_CONFIRM_MS = 2000
+
+async function sweepOnce({ confirmMs = IN_PASS_CONFIRM_MS } = {}) {
+  await probeLooseSources()
   const retires = []
   const batched = new Set()
+  const deferred = []
   await forEachOwnContent(async (ctx) => {
     const before = retires.length
-    const pass = { ...ctx, retires, listing: createFolderListing() }
+    const pass = { ...ctx, retires, listing: createFolderListing(), deferred: ctx.channel.confirmsMissInPass ? deferred : null }
     for await (const entry of listOwnShare(ctx.spaceId, ctx.shareId)) await presenceSweeper.consider(pass, entry)
     if (retires.length > before && !ctx.channel.direct) batched.add(ctx.spaceId)
   })
+  if (deferred.length) {
+    await new Promise((resolve) => setTimeout(resolve, confirmMs))
+    await presenceSweeper.confirmInPass(deferred)
+  }
   await Promise.all(retires)
   for (const spaceId of batched) await settleCatalog(spaceId)
 }

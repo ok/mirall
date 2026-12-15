@@ -11,6 +11,12 @@ changes do not appear here.
 
 ## Unreleased
 
+### Added
+
+- **Locate file… for a shared file whose folder is gone.** Like a missing
+  folder, the file is marked missing on disk, and Locate file… points it at
+  where it is now. Members see it as not available until it's back.
+
 ### Changed
 
 - **Mirall now needs macOS 13 Ventura or later.** Apple has not updated
@@ -23,11 +29,13 @@ changes do not appear here.
 
 ### Fixed
 
+- **Files shared from a network drive no longer vanish when it is not
+  connected.** Started without the drive, Mirall unshared them for everyone;
+  they now stay and return when it does. A deleted file disappears at once.
 - **Starting fresh on a locked computer keeps your private relay.** When
   Mirall could not open your data and you chose to start fresh, a computer
   set up with Mirall 1.15 forgot its private relay, and you had to set it up
   again.
-
 - **On Windows and Linux, a second update in one session installs too.**
   When a newer version arrived before Mirall was restarted, it showed as
   ready but was never installed, and was downloaded again on the next start.

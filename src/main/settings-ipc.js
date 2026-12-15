@@ -116,6 +116,16 @@ function registerSettingsIpc({ createTray, destroyTray, applyAppMenuVisibility, 
     return folder
   })
 
+  // One file, for re-pointing a shared file whose folder is gone; it opens beside the last pick too.
+  ipcMain.handle('share:browseFile', async (evt) => {
+    const options = { properties: ['openFile'] }
+    if (lastShareParent) options.defaultPath = lastShareParent
+    const result = await dialog.showOpenDialog(targetWindow(evt), options)
+    if (result.canceled || result.filePaths.length === 0) return null
+    lastShareParent = path.dirname(result.filePaths[0])
+    return result.filePaths[0]
+  })
+
   registerBackupIpc({ ipcMain, config, pickDirectory, dataDir: () => app.getPath('userData') })
 }
 

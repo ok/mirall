@@ -57,6 +57,21 @@ export function fileStatPresent(absPath) {
   }
 }
 
+/** @typedef {'present' | 'deleted' | 'unavailable'} LooseSourceState */
+
+// A loose file's folder plays the part a folder share's root plays. The file missing from a folder
+// that is there is a deletion; a folder that is not there (an unmounted share, an unplugged disk, a
+// rename above it) is ambiguous and never a delete.
+/** @param {string} absPath @returns {LooseSourceState} */
+export function looseSourceState(absPath) {
+  if (fileStatPresent(absPath)) return 'present'
+  try {
+    return fs.statSync(path.dirname(absPath)).isDirectory() ? 'deleted' : 'unavailable'
+  } catch {
+    return 'unavailable'
+  }
+}
+
 // Whether a path is something a folder's share leaves out: a link, or a special file. Asked of
 // the entry itself, never of what a link points at, which is the folder walk's rule too. A path
 // that is gone is not left out; its event is what retires it.

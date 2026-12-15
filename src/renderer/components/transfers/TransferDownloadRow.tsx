@@ -35,7 +35,7 @@ function TransferDownloadRow({ spaceId, download, decoration, members, onPause, 
   )
   const shared = { decoration, seeded: false, isOwn: false, spaceId, members, downloadSummary: null, recipients: NO_RECIPIENTS, onPause, onCancel }
   if (download.kind === 'loose') {
-    return <FileRow kind="loose" file={download.file} onDownload={resumeLoose} onReveal={unoffered} onUnshare={unoffered} onCancelPublish={unoffered} {...shared} />
+    return <FileRow kind="loose" file={download.file} onDownload={resumeLoose} onReveal={unoffered} onUnshare={unoffered} onLocate={unoffered} onCancelPublish={unoffered} {...shared} />
   }
   return (
     <FileRow

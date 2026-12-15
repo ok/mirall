@@ -117,6 +117,27 @@ test('REGRESSION (FIX-PI3-2): a storm stops the host and clears the watched map'
   t.teardown(() => loose.stopAll())
 })
 
+// REGRESSION (L-13: a network share that dropped but stayed mounted fails every poll of every file
+// on it with an I/O error. Three such files were six errors in ten seconds: the storm cut-off
+// stopped the host and every other loose file went unwatched for the rest of the session.)
+test('REGRESSION (L-13): a dropped network share keeps every other loose file watched', (t) => {
+  const { events, errors, loose } = arm({ platform: 'darwin' })
+  loose.add('space-1', '/Users/me/notes.md')
+  for (const name of ['a.mov', 'b.mov', 'c.mov']) loose.add('space-1', '/Volumes/Studio/' + name)
+  const [poll] = polling()
+  for (let round = 0; round < 4; round++) {
+    for (const name of ['a.mov', 'b.mov', 'c.mov']) poll.emit('error', Object.assign(new Error('EIO: stat /Volumes/Studio/' + name), { code: 'EIO' }))
+  }
+  t.absent(errors.some((e) => /error-storm/.test(e.message)), 'no storm')
+  t.absent(poll.closed, 'the polling instance keeps polling, so the share is seen when it answers')
+  t.absent(native()[0].closed, 'the local file stays watched')
+  t.is(errors.length, 1, 'one report, not one per file per poll')
+  native()[0].emit('change', '/Users/me/notes.md')
+  poll.emit('change', '/Volumes/Studio/a.mov')
+  t.alike(events.map((e) => e.absPath), ['/Users/me/notes.md', '/Volumes/Studio/a.mov'], 'both still deliver')
+  t.teardown(() => loose.stopAll())
+})
+
 test('stopAll closes the host and forgets every path', (t) => {
   const { events, loose } = arm()
   loose.add('space-1', '/Users/me/notes.md')

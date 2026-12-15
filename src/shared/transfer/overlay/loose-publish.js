@@ -17,7 +17,7 @@ import { CODES } from '../../contract/errors.js'
 import { createKeyedLock } from '../../core/concurrency.js'
 import { getPublishScheduler, registerPublishChannel } from '../../folders/publish-service.js'
 import { OP, PRIORITY, CANCEL_REASON } from '../../folders/work-item.js'
-import { fileStatPresent, statFacts } from '../../folders/disk-presence.js'
+import { fileStatPresent, looseSourceState, statFacts } from '../../folders/disk-presence.js'
 import { createLogger } from '../../core/logger.js'
 import { markOwnedSource, getOwnedSourcePath, clearOwnedSource } from '../files.js'
 import { LOOSE_SHARE_ID, looseDrivePath, looseRelPath } from '../transfer-id.js'
@@ -50,13 +50,49 @@ export function looseSourceFor(abs, spaceId) {
   return looseSources.get(abs)?.get(spaceId) || null
 }
 
+// spaceId -> relPaths whose source sits in a folder that is not there. Live state, never persisted:
+// the boot rehydrate, the channel and the probe re-derive it from the disk.
+const unavailable = new Map()
+
+/** The own loose files whose folder cannot be reached right now. @param {string} spaceId @returns {ReadonlySet<string>} */
+export function looseUnavailablePaths(spaceId) {
+  return unavailable.get(spaceId) ?? new Set()
+}
+
+function noteUnavailable(spaceId, relPath) {
+  let set = unavailable.get(spaceId)
+  if (!set) unavailable.set(spaceId, (set = new Set()))
+  if (set.has(relPath)) return
+  set.add(relPath)
+  filesUpdated(spaceId)
+  sourcesChanged(spaceId)
+}
+
+function clearUnavailable(spaceId, relPath) {
+  const set = unavailable.get(spaceId)
+  if (!set?.delete(relPath)) return false
+  if (set.size === 0) unavailable.delete(spaceId)
+  filesUpdated(spaceId)
+  sourcesChanged(spaceId)
+  return true
+}
+
 let ipcRef = null
 let watchersRef = null
-export function initLoosePublish({ ipc, watchers = null }) { ipcRef = ipc; watchersRef = watchers }
+let sourcesChanged = () => {}
+// `onSourcesChanged` hears every change to which of a space's files are unavailable; members are
+// told through it.
+export function initLoosePublish({ ipc, watchers = null, onSourcesChanged = () => {} }) {
+  ipcRef = ipc
+  watchersRef = watchers
+  sourcesChanged = onSourcesChanged
+}
 export function resetLoosePublish() {
   ipcRef = null
   watchersRef = null
+  sourcesChanged = () => {}
   looseSources.clear()
+  unavailable.clear()
 }
 
 // The own loose list's poke; LOOSE_SHARE_ID keeps it off every folder view in the space.
@@ -73,6 +109,7 @@ const withSpaceLock = createKeyedLock()
 
 // A space that is gone holds no loose sources: each one is untracked and its watch disarmed.
 export function looseForgetSpace(spaceId) {
+  unavailable.delete(spaceId)
   for (const [abs, spaces] of [...looseSources]) {
     if (!spaces.has(spaceId)) continue
     untrackSource(abs, spaceId)
@@ -208,9 +245,16 @@ registerPublishChannel('loose', {
   // Identity is the recorded absolute path, judged the way the file is opened: a case-only
   // rename on a folding volume or a symlinked source keeps a loose share readable, so it stays.
   present: fileStatPresent,
+  // A source whose folder is not there is neither published nor retired: the folder rule (see
+  // looseSourceState). Every unlink a vanished folder fires lands here.
   async resolve(item) {
     const absPath = await getOwnedSourcePath(item.spaceId, looseDrivePath(item.relPath))
-    if (!absPath && item.op === OP.PUBLISH) return { skip: 'unlinked' }
+    if (!absPath) return item.op === OP.PUBLISH ? { skip: 'unlinked' } : { absPath }
+    if (looseSourceState(absPath) === 'unavailable') {
+      noteUnavailable(item.spaceId, item.relPath)
+      return { skip: 'skipped-root-gone' }
+    }
+    clearUnavailable(item.spaceId, item.relPath)
     return { absPath }
   },
   async publish(item, { absPath }, { signal, beat }) {
@@ -264,14 +308,25 @@ registerPublishChannel('loose', {
     filesUpdated(item.spaceId)
   },
   // No recorded source → an entry whose link was lost; the rehydrate reverts it if unhashed and
-  // keeps it if finished: not the sweep's to reclaim.
+  // keeps it if finished: not the sweep's to reclaim. Nor is a source whose folder is away.
   async presentAt({ spaceId, relPath }) {
     const src = await getOwnedSourcePath(spaceId, looseDrivePath(relPath))
-    return src ? fileStatPresent(src) : null
+    if (!src) return null
+    const state = looseSourceState(src)
+    if (state === 'unavailable') {
+      noteUnavailable(spaceId, relPath)
+      return null
+    }
+    return state === 'present'
   },
+  // A loose miss is a deletion once a re-check after the atomic-save window agrees, so the sweep
+  // retires it on the pass that saw it rather than a pass later.
+  confirmsMissInPass: true,
   // A finished entry that merely lost its source stays (it still displays as owned); only an entry
   // that needs the hash — null hash, or a source changed while offline — goes on the lane, and its
   // settlement is handed back rather than awaited.
+  // A source whose folder is away is kept and tracked, not served; one deleted while the app was
+  // closed is retired now.
   async rehydrate({ spaceId, entry }) {
     const { relPath } = entry
     const src = await getOwnedSourcePath(spaceId, looseDrivePath(relPath))
@@ -279,7 +334,13 @@ registerPublishChannel('loose', {
       if (!entry.contentHash) await revertUnhashedEntry(spaceId, relPath)
       return
     }
-    if (entry.contentHash && !fileStatPresent(src)) return
+    const state = looseSourceState(src)
+    if (state === 'unavailable') {
+      trackSource(src, spaceId, relPath)
+      noteUnavailable(spaceId, relPath)
+      return
+    }
+    if (state === 'deleted') return { settled: enqueueLooseRetire(spaceId, relPath, PRIORITY.BULK) }
     const { size, mtime } = statFacts(src)
     if (entry.contentHash && entry.size === size && entry.mtime === mtime) {
       await adoptServable(spaceId, relPath, src, entry)
@@ -316,6 +377,7 @@ async function revertUnhashedPlaceholder(spaceId, relPath) {
 async function unshareEntry(spaceId, relPath, src) {
   await retireContent(spaceId, LOOSE_SHARE_ID, relPath)
   await clearOwnedSource(spaceId, looseDrivePath(relPath))
+  clearUnavailable(spaceId, relPath)
   if (src) { untrackSource(src, spaceId); disarmWatch(spaceId, src) }
 }
 
@@ -354,6 +416,27 @@ export async function looseUnshareFile(spaceId, drivePath) {
   filesUpdated(spaceId)
 }
 
+// Re-points a shared file at a file the owner picked, keeping its name in the space, and resolves
+// once that file is published, as an add does. Every space sharing the same old source moves with it:
+// one path on disk is one file.
+export async function looseRelocateFile(spaceId, drivePath, absPath) {
+  const relPath = looseRelPath(drivePath)
+  if (!(await getOwnEntry(spaceId, LOOSE_SHARE_ID, relPath))) throw new AppError(CODES.FILE_SOURCE_MISSING, 'No shared file to relocate')
+  const oldSrc = await getOwnedSourcePath(spaceId, drivePath)
+  const targets = new Map([[spaceId, relPath]])
+  for (const [otherSpace, otherRel] of (oldSrc && looseSources.get(oldSrc)) || []) if (!targets.has(otherSpace)) targets.set(otherSpace, otherRel)
+  const settles = []
+  for (const [target, targetRel] of targets) {
+    const ticket = await withSpaceLock(target, async () => {
+      if (oldSrc) { untrackSource(oldSrc, target); disarmWatch(target, oldSrc) }
+      clearUnavailable(target, targetRel)
+      return admitLoosePublish(target, targetRel, absPath, PRIORITY.INTERACTIVE)
+    })
+    settles.push(settledWithTail(target, targetRel, ticket, absPath))
+  }
+  await Promise.all(settles)
+}
+
 export async function looseListOwn(spaceId) {
   // Display path: tolerate a corrupt catalog core as a partial listing (resolveLooseName
   // / sweeps keep listOwnShare and fail loud — they must not act on partial data).
@@ -378,4 +461,42 @@ export async function handleLooseFsEvent({ spaceId, absPath, action }) {
   if (!relPath) return
   if (action === 'unlink') return await enqueueLooseRetire(spaceId, relPath, PRIORITY.INTERACTIVE)
   return await enqueueLoosePublish(spaceId, relPath, absPath, PRIORITY.INTERACTIVE)
+}
+
+// The return of a folder that was away: each unavailable source is judged again. One that is back
+// is served as it stands, or re-published if it changed meanwhile; one whose folder is back without
+// it was deleted. Resolves with the spaces whose set changed.
+/** @returns {Promise<string[]>} */
+export async function probeLooseSources() {
+  const changed = new Set()
+  for (const [spaceId, relPaths] of [...unavailable]) {
+    for (const relPath of [...relPaths]) {
+      try {
+        if (await probeOne(spaceId, relPath)) changed.add(spaceId)
+      } catch (err) {
+        log.debug('loose source probe skipped:', relPath, '-', err.message)
+      }
+    }
+  }
+  return [...changed]
+}
+
+async function probeOne(spaceId, relPath) {
+  const src = await getOwnedSourcePath(spaceId, looseDrivePath(relPath))
+  const state = src ? looseSourceState(src) : 'deleted'
+  if (state === 'unavailable') return false
+  clearUnavailable(spaceId, relPath)
+  if (state === 'deleted') {
+    await enqueueLooseRetire(spaceId, relPath, PRIORITY.BULK)
+    return true
+  }
+  const entry = await getOwnEntry(spaceId, LOOSE_SHARE_ID, relPath)
+  const { size, mtime } = statFacts(src)
+  if (entry?.contentHash && entry.size === size && entry.mtime === mtime) {
+    await adoptServable(spaceId, relPath, src, entry)
+    return true
+  }
+  const ticket = await withSpaceLock(spaceId, () => admitLoosePublish(spaceId, relPath, src, PRIORITY.BULK))
+  settledWithTail(spaceId, relPath, ticket, src).catch((err) => log.debug('loose publish after return failed:', relPath, '-', err.message))
+  return true
 }

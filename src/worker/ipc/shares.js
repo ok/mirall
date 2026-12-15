@@ -39,6 +39,7 @@ import { spaceRefOf } from '../audit-refs.js'
 import { assertCatalogWritable, assertProfileWritable } from '../../shared/core/restore-guard.js'
 import { emptyListing } from '../../shared/transfer/listing-envelope.js'
 import { tipHint, TIP_HINT } from '../../shared/tips/tip-hints.js'
+import { ownerFolderMissing } from '../../shared/network/source-availability.js'
 
 // The share record the space would see, with every refusal already made and nothing written down
 // yet. Split from the publish below because the composed create-and-mount has to record a durable
@@ -158,14 +159,18 @@ function registerShareSelection(ipc, chooseFolder) {
   })
 }
 
+// A member's card says when the owner cannot read the folder; the owner's own card reads its mount.
+/** @template {{ id: string, owner: string }} S @param {string} spaceId @param {S[]} shares */
+function withOwnerWord(spaceId, shares) {
+  return shares.map((s) => (ownerFolderMissing(s.owner, spaceId, s.id) ? { ...s, sourceMissing: true } : s))
+}
+
 /**
  * @param {WorkerIpc} ipc
  * @param {{ log: Logger, intents: WorkerRoot['intents'], mountOwnedShare: OwnedMounter, chooseFolder: FolderChooser }} deps
  */
 export function registerShares(ipc, { log, intents, mountOwnedShare, chooseFolder }) {
-  ipc.handle('share:list', async (msg) => {
-    return await listSharesForSpace(msg.spaceId)
-  })
+  ipc.handle('share:list', async (msg) => withOwnerWord(msg.spaceId, await listSharesForSpace(msg.spaceId)))
 
   ipc.handle('share:create', async (msg) => {
     assertProfileWritable()

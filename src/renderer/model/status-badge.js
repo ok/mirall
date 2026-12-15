@@ -22,6 +22,9 @@ const STYLES = {
   unavailable: { classes: 'bg-surface-container-highest text-accent', labelKey: 'status.unavailable' },
   error: { classes: 'bg-error-container text-accent', labelKey: 'status.failed' },
   detached: { classes: 'bg-surface-container-highest text-accent', labelKey: 'status.detached' },
+  missing: { classes: 'bg-warning text-on-warning', labelKey: 'status.sourceMissing' },
+  // Not available, in the missing folder card's tone: the owner is here, its copy is not.
+  unreachable: { classes: 'bg-warning text-on-warning', labelKey: 'status.unavailable' },
 }
 
 /** @type {Readonly<Record<FileStatus, BadgeStatus>>} */
@@ -41,6 +44,7 @@ const STATUS_TO_BADGE = {
   'paused-offline': 'owner-offline',
   error: 'error',
   detached: 'detached',
+  'source-missing': 'unreachable',
 }
 
 /** @type {Readonly<Record<ShareRole, BadgeAppearance>>} */
@@ -51,9 +55,12 @@ const ROLE_STYLES = {
 }
 
 // A synced copy is on this disk whoever owns it; the pill says whose it is, which the status does not.
+// A missing source is the owner's to fix, so only the owner reads it as missing; anyone else just
+// cannot get the file.
 /** @param {FileStatus} status @param {boolean} isOwn @returns {BadgeStatus} */
 export function statusToBadge(status, isOwn) {
   if (isOwn && status === FILE_STATUS.SYNCED) return 'mine'
+  if (isOwn && status === FILE_STATUS.SOURCE_MISSING) return 'missing'
   return STATUS_TO_BADGE[status]
 }
 
@@ -62,9 +69,11 @@ export function badgeStyle(badgeStatus) {
   return STYLES[badgeStatus]
 }
 
-/** @param {ShareRole} role @param {{ paused?: boolean, missing?: boolean, fault?: boolean }} [opts] @returns {BadgeAppearance} */
+/** @param {ShareRole} role @param {{ paused?: boolean, missing?: boolean, unavailable?: boolean, fault?: boolean }} [opts] @returns {BadgeAppearance} */
 export function roleBadge(role, opts) {
   if (opts && opts.missing) return { classes: STYLES.paused.classes, labelKey: 'share.mountPointGone' }
+  // Another member's folder its owner cannot read: Not available, in the missing folder's tone.
+  if (opts && opts.unavailable) return { classes: STYLES.paused.classes, labelKey: 'status.unavailable' }
   // Above the pause: an auto-paused mirror is paused AND faulted, and "Paused" is the half that
   // makes it look like the user's own doing.
   if (opts && opts.fault) return { classes: STYLES.error.classes, labelKey: 'folder.statusFault' }

@@ -312,7 +312,8 @@
     "mirrorLocationSuccess": "Die Spiegelung liegt jetzt am neuen Ort",
     "fileCountAndSize_one": "{{count}} Datei · {{size}}",
     "fileCountAndSize_other": "{{count}} Dateien · {{size}}",
-    "openFolder": "{{name}} öffnen"
+    "openFolder": "{{name}} öffnen",
+    "memberSourceMissingHint": "Der Ordner des Besitzers ist nicht erreichbar – Dateien können gerade nicht geladen werden"
   },
   "status": {
     "mine": "Von dir",
@@ -333,7 +334,8 @@
     "ownerOffline": "Quelle offline",
     "failed": "Fehler",
     "waiting": "Wartet",
-    "waitingHint": "Startet, sobald ein Download davor fertig ist."
+    "waitingHint": "Startet, sobald ein Download davor fertig ist.",
+    "sourceMissing": "Datei auf der Festplatte fehlt"
   },
   "file": {
     "revealInFolder": "Im Ordner anzeigen",
@@ -393,7 +395,11 @@
     "recipientHasItTook": "{{name}} hat sie, erhalten {{when}}, dauerte {{took}} mit {{speed}}",
     "recipientMissingOnline": "{{name}} hat sie noch nicht, online",
     "recipientMissingOffline": "{{name}} hat sie noch nicht, offline",
-    "rowStatusLabel": "{{name}}: {{status}}"
+    "rowStatusLabel": "{{name}}: {{status}}",
+    "locate": "Datei suchen…",
+    "sourceMissingHint": "Quellordner verschoben oder nicht verfügbar – andere können sie erst wieder laden, wenn er zurück ist",
+    "downloadSourceMissing": "Kopie des Besitzers nicht erreichbar – Download nicht möglich",
+    "sourceMissingMemberHint": "Die Kopie des Besitzers ist gerade nicht erreichbar"
   },
   "spaceCard": {
     "openSpace": "{{name}} öffnen",

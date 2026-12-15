@@ -15,7 +15,7 @@ import { emptyListing } from '../../shared/transfer/listing-envelope.js'
 import { revealFile } from '../../shared/transfer/reveal.js'
 import { overlayBackend } from '../../shared/transfer/overlay/index.js'
 import { cancelShareDownload, looseShareOfOwner, pauseShareDownload } from '../../shared/transfer/overlay/share-downloads.js'
-import { looseCancelPublish } from '../../shared/transfer/overlay/loose-publish.js'
+import { looseCancelPublish, looseRelocateFile } from '../../shared/transfer/overlay/loose-publish.js'
 import { LOOSE_SHARE_ID, looseRelPath, transferIdParts } from '../../shared/transfer/transfer-id.js'
 import { subscribeServeDetail, unsubscribeServeDetail, dropServeDetailClient, listServeSummaries } from '../../shared/transfer/serve-ledger.js'
 import { listFileRecipients } from '../../shared/transfer/file-recipients.js'
@@ -144,6 +144,13 @@ export function registerFiles(ipc, { log, chooseFolder }) {
   ipc.handle('files:cancel-publish', async (msg) => {
     await assertCatalogWritable(msg.spaceId)
     await looseCancelPublish(msg.spaceId, msg.path)
+    return { ok: true }
+  })
+
+  ipc.handle('files:relocate', async (msg) => {
+    await assertCatalogWritable(msg.spaceId)
+    log.info('relocating shared file:', msg.path, 'to', msg.sourcePath)
+    await looseRelocateFile(msg.spaceId, msg.path, msg.sourcePath)
     return { ok: true }
   })
 }

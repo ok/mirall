@@ -34,6 +34,7 @@ import { useMembershipRequests } from '../hooks/useMembershipRequests.js'
 import { useSpaceCardActions } from '../hooks/useSpaceCardActions.js'
 import { usePendingSpaceAction } from '../hooks/usePendingSpaceAction.js'
 import { useLocateShare } from '../hooks/useLocateShare.js'
+import { useLocateFile } from '../hooks/useLocateFile.js'
 import { useSpaceBatch } from '../hooks/useSpaceBatch.js'
 import { useDownloadTo } from '../hooks/useDownloadTo.js'
 
@@ -72,6 +73,7 @@ export default function SpaceScreen({ spaceId, pendingAction, onActionConsumed, 
   const batch = useSpaceBatch({ spaceId, files, shares, selfKey, getDecoration, markSeeded, downloadTo })
   const toast = useToast()
   const { locate } = useLocateShare(spaceId)
+  const locateFile = useLocateFile(spaceId)
   const [dialog, setDialog] = useState<SpaceDialog | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { dragKind, fileCount, folderName, dragActive, dragHandlers } = useDragShare({
@@ -98,7 +100,7 @@ export default function SpaceScreen({ spaceId, pendingAction, onActionConsumed, 
   const memberActions = useMemberActions({ spaceId, spaceName, selfKey, writeHeld: !hold.canWriteProfile, openDialog: setDialog })
 
   const cardActions = useSpaceCardActions({
-    spaceId, openDialog: setDialog, revealFile, cancelPublish, onOpenShare,
+    spaceId, openDialog: setDialog, revealFile, cancelPublish, locateFile, onOpenShare,
   })
   const { openFolderPicker } = usePendingSpaceAction({
     spaceId, pendingAction, onActionConsumed, shares, sharesLoading, isPending, isLegacy,

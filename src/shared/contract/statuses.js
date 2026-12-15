@@ -9,7 +9,9 @@
 // own add waiting for a publish slot; `waiting` is a download this device asked for, held behind
 // the concurrency limit until a slot frees. `detached` is this file's downloaded copy on a drive
 // that is not connected, while its owner is online: its claim is kept, and the file can be
-// downloaded again elsewhere.
+// downloaded again elsewhere. `source-missing` is a file its owner's device cannot read because the
+// folder holding it is not there (an unmounted share, an unplugged disk): the owner can locate it,
+// and nobody can download it until it is back.
 export const FILE_STATUS = Object.freeze({
   REMOTE: 'remote',
   PREPARING: 'preparing',
@@ -26,6 +28,7 @@ export const FILE_STATUS = Object.freeze({
   PAUSED_OFFLINE: 'paused-offline',
   ERROR: 'error',
   DETACHED: 'detached',
+  SOURCE_MISSING: 'source-missing',
 })
 
 export const BADGE_STATUS = Object.freeze({
@@ -44,6 +47,8 @@ export const BADGE_STATUS = Object.freeze({
   UNAVAILABLE: 'unavailable',
   ERROR: 'error',
   DETACHED: 'detached',
+  MISSING: 'missing',
+  UNREACHABLE: 'unreachable',
 })
 
 export const FILE_STATUSES = Object.freeze(Object.values(FILE_STATUS))

@@ -44,6 +44,7 @@ function countingDeps({ entriesFor, claims = new Map(), verified = new Map(), ve
     listPeer: async (spaceId, share) => { calls.listPeer++; return { entries: entriesFor(share), complete: true, version: 1 } },
     listPendingForSpace: async () => [],
     isOwnerOnline: () => true,
+    ownerLooseMissing: () => new Set(),
     transferPhase: () => null,
     verdictForClaim: (spaceId, drivePath, rec) => {
       calls.verdicts++
@@ -196,6 +197,7 @@ function productionDepsWith(overrides) {
     listPeer: listPeerWithMeta,
     listPendingForSpace,
     isOwnerOnline: () => true,
+    ownerLooseMissing: () => new Set(),
     transferPhase: shareDownloadPhase,
     verdictForClaim,
     listVerifiedRecordsForShare,

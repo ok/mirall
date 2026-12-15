@@ -166,6 +166,7 @@ export interface MirallBridge {
 
   browseDownloadFolder(defaultPath?: string): Promise<string | null>
   browseShareFolder(): Promise<string | null>
+  browseShareFile(): Promise<string | null>
   browseBackupFolder(defaultPath?: string): Promise<BackupFolderChoice | null>
   /** Null when the path is not an existing folder. */
   inspectBackupFolder(folder: string): Promise<BackupFolderChoice | null>

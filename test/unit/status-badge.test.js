@@ -44,9 +44,9 @@ test('GREEN: the "on your device" family is green; an owner\'s own file included
   t.is(peerMirrored.labelKey, 'status.downloaded')
 })
 
-test('ownership changes only the synced pill: every other status maps alike for both', (t) => {
+test('ownership changes only the synced and source-missing pills: every other status maps alike for both', (t) => {
   for (const s of FILE_STATUSES) {
-    if (s === 'synced') continue
+    if (s === 'synced' || s === 'source-missing') continue
     t.is(statusToBadge(s, true), statusToBadge(s, false), `${s} ignores ownership`)
   }
   t.is(statusToBadge('synced', true), 'mine')
@@ -110,6 +110,23 @@ test('RED: error-container is reserved for the failed status only', (t) => {
   for (const a of allAppearances()) {
     if (a.classes.includes('bg-error-container')) t.is(a.labelKey, 'status.failed')
   }
+})
+
+test('YELLOW: an own file whose folder is gone reads missing on disk; anyone else reads Not available, amber too', (t) => {
+  const own = badgeStyle(statusToBadge('source-missing', true))
+  t.is(own.classes, 'bg-warning text-on-warning', 'amber, as a missing folder card')
+  t.is(own.labelKey, 'status.sourceMissing')
+  const member = badgeStyle(statusToBadge('source-missing', false))
+  t.is(member.labelKey, 'status.unavailable', 'Not available')
+  t.is(member.classes, roleBadge('browse', { unavailable: true }).classes, 'in the tone of the member\'s folder card beside it')
+  t.not(member.classes, badgeStyle(statusToBadge('unavailable', false)).classes, 'and apart from an offline owner\'s file')
+})
+
+test('YELLOW: another member\'s folder its owner cannot read is Not available, in the missing folder\'s tone', (t) => {
+  const badge = roleBadge('browse', { unavailable: true })
+  t.is(badge.labelKey, 'status.unavailable')
+  t.is(badge.classes, roleBadge('mine', { missing: true }).classes)
+  t.is(roleBadge('mirrored', { unavailable: true }).labelKey, 'status.unavailable', 'a mirrored card too')
 })
 
 test('unavailable reads "Not available"', (t) => {

@@ -13,7 +13,7 @@ import { looseSelectKey, type LooseSelection } from '../../hooks/useSpaceBatch.j
 // untouched, so re-declaring them here would be a second copy to keep in step.
 type SpaceFilesPaneProps = Pick<LooseFileRowProps,
   'onDownload' | 'downloadTo' | 'onCancel' | 'onPause' | 'onReveal' | 'onUnshare'
-  | 'onCancelPublish' | 'members' | 'spaceId'
+  | 'onCancelPublish' | 'onLocate' | 'members' | 'spaceId'
 > & {
   files: FileEntry[]
   /** Our own person key; a row whose owner it is reads as ours. Null until the profile lands. */

@@ -70,12 +70,14 @@ function ShareCard({
   const { t } = useTranslation()
   const isYou = share.role === 'mine'
   const sourceMissing = isYou && share.mountStatus === 'mount-point-gone'
+  // Another member's folder whose owner says it cannot read it: the owner's cues, in member words.
+  const ownerMissing = !isYou && share.sourceMissing === true
   const mirrorPaused = share.role === 'mirrored' && share.mirrorEnabled === false
   // A paused index is durable state the card must show: without it a folder the user paused looks
   // identical to a healthy one, and there is nothing on this screen to tell them otherwise.
   const indexPaused = isYou && share.mountStatus === 'paused'
   const fault = isMountFault(isYou ? share.mountStatus : share.mirrorStatus)
-  const badge = roleBadge(share.role, { paused: mirrorPaused || indexPaused, missing: sourceMissing, fault })
+  const badge = roleBadge(share.role, { paused: mirrorPaused || indexPaused, missing: sourceMissing, unavailable: ownerMissing, fault })
 
   const sizeLine = shareSizeLine({
     isYou,
@@ -130,12 +132,12 @@ function ShareCard({
           <div className="absolute -top-1 -right-1">
             <OwnerAvatar owner={owner} isYou={isYou} selfProfile={selfProfile} />
           </div>
-          {share.role === 'mirrored' && (
+          {share.role === 'mirrored' && !ownerMissing && (
             <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-surface-container-highest text-accent flex items-center justify-center border-2 border-surface-container-lowest">
               <Icon name="lock" size={12} />
             </div>
           )}
-          {sourceMissing && (
+          {(sourceMissing || ownerMissing) && (
             <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-warning text-on-warning flex items-center justify-center border-2 border-surface-container-lowest">
               <Icon name="warning" size={12} />
             </div>
@@ -144,7 +146,7 @@ function ShareCard({
         <div className="min-w-0 flex-grow">
           <FileName name={share.name} className="font-bold text-accent" />
           <p className="text-xs truncate mt-0.5 text-on-surface-variant">
-            {sourceMissing ? t('share.mountPointGoneHint') : sizeLine}
+            {sourceMissing ? t('share.mountPointGoneHint') : ownerMissing ? t('share.memberSourceMissingHint') : sizeLine}
           </p>
         </div>
       </div>

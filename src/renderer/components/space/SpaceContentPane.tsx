@@ -39,6 +39,7 @@ type CardActions = {
   revealFile: FilesProps['onReveal']
   removeFile: FilesProps['onUnshare']
   cancelPublish: FilesProps['onCancelPublish']
+  locateFile: FilesProps['onLocate']
 }
 
 interface SpaceContentPaneProps {
@@ -184,6 +185,7 @@ export default function SpaceContentPane(props: SpaceContentPaneProps) {
                 onReveal={a.revealFile}
                 onUnshare={a.removeFile}
                 onCancelPublish={a.cancelPublish}
+                onLocate={a.locateFile}
               />
             </>
           )}

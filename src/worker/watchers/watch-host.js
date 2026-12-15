@@ -3,8 +3,9 @@
 // files). It owns the things every watcher caller has to get right: a network mount emits no native
 // events (watch it by polling or not at all — a file there otherwise silently stops re-publishing,
 // with no error, no badge, no log line), an erroring watcher spins for the life of the process (the
-// storm guard), a watch the OS has no budget for is a degraded watcher rather than a failed one, and
-// the option bag (only `atomic` and `ignored` vary per caller, each carrying its reason at the call
+// storm guard), a watch the OS has no budget for is a degraded watcher rather than a failed one, a
+// polled network path that stops answering is an unreachable target rather than a storm, and the
+// option bag (only `atomic` and `ignored` vary per caller, each carrying its reason at the call
 // site).
 //
 // Options are per-INSTANCE, not per-path, so `usePolling` cannot vary within one watcher. A host
@@ -66,6 +67,7 @@ export function createWatchHost({ label, atomic = false, ignored, onEvent, onErr
   const instances = new Map() // 'native' | 'polling' -> watcher instance
   const errorWindow = []
   let degraded = false
+  const unreachableCodes = new Set()
   let pollTargets = 0
   let pollWarned = false
   let stopped = false
@@ -98,7 +100,7 @@ export function createWatchHost({ label, atomic = false, ignored, onEvent, onErr
     watcher.on('add', handler('add'))
     watcher.on('change', handler('change'))
     watcher.on('unlink', handler('unlink'))
-    watcher.on('error', onWatcherError)
+    watcher.on('error', mode === 'polling' ? onPollError : onWatcherError)
     instances.set(mode, watcher)
     return watcher
   }
@@ -123,6 +125,17 @@ export function createWatchHost({ label, atomic = false, ignored, onEvent, onErr
       onError?.(new Error('error-storm: watcher stopped for ' + label))
       onStorm?.()
     }
+  }
+
+  // A polled target that errors is a network volume that stopped answering, not a watcher gone
+  // wrong: the poll raises at most one error per target per interval and keeps polling, so the
+  // target is seen again when the volume answers. Stopping the host would silence every other path
+  // with it, so these count toward no storm and are reported once per code.
+  function onPollError(err) {
+    const code = err?.code ?? 'unknown'
+    if (unreachableCodes.has(code)) return
+    unreachableCodes.add(code)
+    onError?.(new Error('watch-unreachable: ' + label + ' - a network path does not answer (' + code + '), still polling'))
   }
 
   function modeFor(target) {
@@ -162,6 +175,7 @@ export function createWatchHost({ label, atomic = false, ignored, onEvent, onErr
     instances.clear()
     errorWindow.length = 0
     degraded = false
+    unreachableCodes.clear()
     pollTargets = 0
     pollWarned = false
   }

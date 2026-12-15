@@ -361,6 +361,7 @@ function spyDeps(spans) {
   return {
     getLocalPublicKeyHex,
     isOwnerOnline: () => true,
+    ownerFolderMissing: () => false,
     getOwnedMount: async () => null,
     getForeignMount: async () => null,
     listPendingForSpace: async () => [],

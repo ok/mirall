@@ -57,6 +57,8 @@ export interface LooseFileRowProps extends FileRowShared {
   onReveal: (file: FileEntry) => void
   onUnshare: (file: FileEntry) => void
   onCancelPublish: (file: FileEntry) => void
+  /** Re-point an own file whose folder is gone at a file the user picks. */
+  onLocate: (file: FileEntry) => void
 }
 
 export interface ShareFileRowProps extends FileRowShared {
@@ -107,13 +109,13 @@ function actionLane(props: FileRowProps): ActionLaneProps {
   const stop = () => { if (transferId) props.onCancel(transferId) }
   const transfer = { pause: () => { if (transferId) props.onPause(transferId) }, cancel: stop, discard: stop, dismiss: stop }
   if (props.kind === 'loose') {
-    const { file, onDownload, onReveal, onUnshare, onCancelPublish } = props
+    const { file, onDownload, onReveal, onUnshare, onCancelPublish, onLocate } = props
     const fetch = () => onDownload(file)
     return {
       row: file,
       downloadMenu,
       context: { isOwn, manualControls: true, ownerFileVerbs: true },
-      verbs: { ...transfer, download: (folder) => onDownload(file, chosen(folder)), resume: fetch, retry: fetch, reveal: () => onReveal(file), unshare: () => onUnshare(file), 'cancel-publish': () => onCancelPublish(file) },
+      verbs: { ...transfer, download: (folder) => onDownload(file, chosen(folder)), resume: fetch, retry: fetch, reveal: () => onReveal(file), unshare: () => onUnshare(file), 'cancel-publish': () => onCancelPublish(file), locate: () => onLocate(file) },
     }
   }
   const { file, manualControls, onDownload, onReveal } = props
@@ -157,6 +159,44 @@ function FileRowMeta({ size, owner, place, error }: FileRowMetaProps) {
   )
 }
 
+// The icon tile; an own file whose folder is gone wears the missing folder card's warning dot.
+function FileTile({ fileKey, missing }: { fileKey: string, missing: boolean }) {
+  const tile = (
+    <div className="w-12 h-12 bg-surface-container-high rounded-lg flex items-center justify-center shrink-0">
+      <Icon name={getFileIcon(fileKey)} className="text-accent" />
+    </div>
+  )
+  if (!missing) return tile
+  return (
+    <div className="relative w-12 h-12 shrink-0">
+      {tile}
+      <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-warning text-on-warning flex items-center justify-center border-2 border-surface-container-lowest">
+        <Icon name="warning" size={12} />
+      </div>
+    </div>
+  )
+}
+
+// The row's name and the line under it. The owner of a file whose folder is gone reads why in place
+// of the size line, as on a missing folder's card; a member keeps the size line and reads below it
+// that the owner's copy is out of reach. A failed row carries its error on the size line.
+function FileRowText({ props, id }: { props: FileRowProps, id: RowIdentity }) {
+  const { t } = useTranslation()
+  const { t: tErr } = useTranslation('errors')
+  const { file, isOwn } = props
+  const missing = file.status === 'source-missing'
+  const error = file.status === 'error' ? tErr(errorCodeToI18nKey(file.errorCode)) : null
+  const hint = (key: string) => <p className="text-xs text-on-surface-variant mt-0.5 truncate">{t(key)}</p>
+  if (missing && isOwn) return <><FileName name={id.name} displayName={id.shownName} className="font-bold text-accent" />{hint('file.sourceMissingHint')}</>
+  return (
+    <>
+      <FileName name={id.name} displayName={id.shownName} className="font-bold text-accent" />
+      <FileRowMeta size={file.size} owner={ownerLine(props, t)} place={isOwn ? null : props.downloadTo?.rowPlace(file) ?? null} error={error} />
+      {missing && hint('file.sourceMissingMemberHint')}
+    </>
+  )
+}
+
 // A folder file in its tree takes the tree's leading gutter; in a flat list it does not.
 const inTree = (props: FileRowProps) => props.kind === 'share' && !props.flat
 
@@ -166,7 +206,6 @@ const SELECTED = 'bg-surface-container-highest [--control-hover:var(--lifted-con
 
 function FileRow(props: FileRowProps) {
   const { t } = useTranslation()
-  const { t: tErr } = useTranslation('errors')
   const { kind, file, decoration, seeded, isOwn, spaceId, members, downloadSummary, recipients, selectKey, selection, onSelect } = props
   const id = rowIdentity(props)
   const view = deriveRowView(file, decoration, downloadSummary, { isOwn, seeded })
@@ -187,8 +226,8 @@ function FileRow(props: FileRowProps) {
   }, [listable])
 
   const tree = inTree(props)
-  const error = file.status === 'error' ? tErr(errorCodeToI18nKey(file.errorCode)) : null
   const selected = selection?.selected === true
+  const ownMissing = isOwn && file.status === 'source-missing'
 
   return (
     <div
@@ -207,12 +246,9 @@ function FileRow(props: FileRowProps) {
       <div className="flex items-center p-5">
         {tree && <span className="w-5 shrink-0" aria-hidden="true" />}
         <div role="none" title={id.name} className={`flex items-center gap-4 min-w-0 flex-grow${tree ? ' ml-4' : ''}`}>
-          <div className="w-12 h-12 bg-surface-container-high rounded-lg flex items-center justify-center shrink-0">
-            <Icon name={getFileIcon(id.key)} className="text-accent" />
-          </div>
+          <FileTile fileKey={id.key} missing={ownMissing} />
           <div className="min-w-0 flex-grow">
-            <FileName name={id.name} displayName={id.shownName} className="font-bold text-accent" />
-            <FileRowMeta size={file.size} owner={ownerLine(props, t)} place={isOwn ? null : props.downloadTo?.rowPlace(file) ?? null} error={error} />
+            <FileRowText props={props} id={id} />
             {view.statusHintKey && <p className="text-xs text-on-surface-variant mt-1">{t(view.statusHintKey)}</p>}
           </div>
         </div>

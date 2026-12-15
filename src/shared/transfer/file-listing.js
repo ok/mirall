@@ -34,11 +34,12 @@ import { dedupeFileRows } from './file-dedupe.js'
 import { emptyListing, looseListing } from './listing-envelope.js'
 import { markListIncomplete } from './list-deficits.js'
 import { beginListingRead, retainListingMemo, settleListingRead, takeListingMemo } from './listing-memo.js'
-import { looseHasOwn, looseListOwn, looseQueuedPaths, looseShareFile, looseUnshareFile } from './overlay/loose-publish.js'
+import { looseHasOwn, looseListOwn, looseQueuedPaths, looseShareFile, looseUnavailablePaths, looseUnshareFile } from './overlay/loose-publish.js'
 import { listPeerWithMeta, shareDownloadPhase, watchedCatalogVersion } from './overlay/share-downloads.js'
 import { looseShareFor } from './overlay/download-job.js'
 import { listPendingForSpace } from './pending-transfers.js'
 import { isOwnerOnline } from '../network/presence-leases.js'
+import { ownerLooseMissing } from '../network/source-availability.js'
 import { LOOSE_SHARE_ID, looseDrivePath, looseTransferIdFor } from './transfer-id.js'
 import { consumerRowStatusFor } from './transfer-status.js'
 import fs from 'bare-fs'
@@ -81,6 +82,7 @@ const productionDeps = {
   listPeer: listPeerWithMeta,
   listPendingForSpace,
   isOwnerOnline,
+  ownerLooseMissing,
   transferPhase: shareDownloadPhase,
   verdictForClaim,
   listVerifiedRecordsForShare,
@@ -92,11 +94,13 @@ const productionDeps = {
 
 // Hashed → 'synced' (its bytes are the source on this disk); unhashed → 'queued' while it waits for a
 // publish slot, then 'publishing' (server-truth) so it survives a navigate-away/remount, not just the
-// optimistic client row. Served in place: the bytes are wherever the user keeps the file.
+// optimistic client row. Served in place: the bytes are wherever the user keeps the file, so a file
+// whose folder is away reads 'source-missing' above all of these.
 /** @returns {FileEntry} */
-function ownRow(e, localPublicKey, queued, sources) {
+function ownRow(e, localPublicKey, { queued, missing, sources }) {
   const drivePath = looseDrivePath(e.relPath)
-  const status = e.contentHash ? FILE_STATUS.SYNCED : queued.has(e.relPath) ? FILE_STATUS.QUEUED : FILE_STATUS.PUBLISHING
+  const status = missing.has(e.relPath) ? FILE_STATUS.SOURCE_MISSING
+    : e.contentHash ? FILE_STATUS.SYNCED : queued.has(e.relPath) ? FILE_STATUS.QUEUED : FILE_STATUS.PUBLISHING
   return {
     path: drivePath, size: e.size, hash: e.contentHash || '', mtime: e.mtime, status,
     localPath: sources.get(drivePath) ?? null,
@@ -135,6 +139,7 @@ function peerRow(spaceId, member, e, ctx) {
     isWaiting: phase === 'waiting',
     pendingRow: pendingRow?.ownerKey === member.publicKey ? pendingRow : undefined,
     ownerOnline: ctx.ownerOnline,
+    sourceMissing: ctx.missing.has(e.relPath),
     detached,
   })
   return {
@@ -204,7 +209,8 @@ async function collectLooseInPlace(spaceId, members, { localPublicKey, space, de
     return new Map()
   })
   const [own, sourceMap] = await Promise.all([looseListOwn(spaceId), sources])
-  const out = own.map((e) => ownRow(e, localPublicKey, queued, sourceMap))
+  const ownFacts = { queued, missing: looseUnavailablePaths(spaceId), sources: sourceMap }
+  const out = own.map((e) => ownRow(e, localPublicKey, ownFacts))
   const peerMembers = peerMembersOf(members, localPublicKey, (m) => Boolean(readCatalogKey(m).keyHex))
   retainListingMemo(spaceId, new Set(peerMembers.map((m) => readCatalogKey(m).keyHex)))
   if (peerMembers.length === 0) return { rows: out, complete: true }
@@ -219,7 +225,8 @@ async function collectLooseInPlace(spaceId, members, { localPublicKey, space, de
   const dirProbe = createDirProbe()
   // Member order is the dedupe tie-break, so the fold must see candidates in this order.
   for (const [i, member] of peerMembers.entries()) {
-    const ctx = { deps, verified, claims, pending, stale, held, dirProbe, ownerOnline: online[i] }
+    const missing = deps.ownerLooseMissing(member.publicKey, spaceId)
+    const ctx = { deps, verified, claims, pending, stale, held, dirProbe, ownerOnline: online[i], missing }
     for (const e of peerEntries[i]) out.push(peerRow(spaceId, member, e, ctx))
   }
   // A claim is keyed by name, not by owner: one member's replaced file must not prune the claim
