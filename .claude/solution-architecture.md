@@ -940,12 +940,12 @@ nothing tells the gate that the index grew.
 |---|---|
 | `handshake` | `profileKey, driveKey` (participation id), `displayName, topicRef`, `looseCatalogKey` \| `looseCatalogKeyEnc`+`looseCatalogEpoch`, `creator?`, binding `sig, signerKey, signerNs` |
 | `membership:request` | `profileKey, displayName, avatar, topicRef, inviteId`, binding. Sent instead of `handshake` while we are pending |
-| `leave` / `leave-ack` | `topicRef` \| `spaceId`, `profileKey, ts`, binding / `topicRef` \| `spaceId`, `profileKey` |
+| `leave` / `leave-ack` | `topicRef, profileKey, ts`, binding / `topicRef, profileKey` |
 | `presence` | `profileKey, topicRef, offline?` |
 | `membership:cancel` / `membership:cancel-ack` | `topicRef, joinerKey, profileKey`, binding / `topicRef, joinerKey, applied` |
 | `membership:deny` | `topicRef, profileKey`, binding |
 | `membership:removed` | `topicRef, profileKey`, binding, `by` (the remover), `removals` (`by, seq` of each that stands). To a peer an owner removed, from whoever refuses it |
-| `space-ref` | `topicRef`. Sent instead of an identity frame to a socket that has not named the space, with topic refs enforced |
+| `space-ref` | `topicRef`. Sent instead of an identity frame to a socket that has not named the space |
 
 `membership:grant/deny/cancel/removed` go to `handleMembershipControl` (`src/worker/ipc/membership.js`) with
 the space already resolved. The swarm answers `membership:cancel-ack` itself.
@@ -955,17 +955,14 @@ the space already resolved. The swarm answers `membership:cancel-ack` itself.
 (`src/shared/network/topic-refs.js`), and the receiver matches it against its own topics under the
 socket's remote Noise key. The reference is useless without the topic, is never the DHT key, and
 differs per sender, so two members' frames for one space cannot be linked. A frame that names a
-space by its bearer topic (`spaceTopic`, what releases before 1.12 send) or a leave that names it by
-`spaceId` names nothing, so those releases are cut off.
+space any other way names nothing.
 
 **Proof before identity.** A socket that has not yet named a space by reference is sent only
 `space-ref` for it: it learns how many spaces we hold, never a participation id, catalog key or
 creator root. The first frame in which it names the space is answered with our identity frame and
 any pending leave or cancel for it, and `leave` and a member's `membership:cancel` go only to sockets
 that named the space, by reference; the ack answers by reference too. Every node answers a
-`space-ref` with its identity frame. A 1.11.2 node names its spaces by reference but reads neither
-`space-ref` nor a ref-named leave: its own handshake or knock names the space, so it is still
-admitted and answered, but it does not apply a leave we send it.
+`space-ref` with its identity frame.
 
 **Binding.** `handshake` and `membership:request` must carry a signature by a key that
 manifest-hashes to `profileKey`, made over this socket's Noise key. The handshake form also covers
@@ -977,9 +974,7 @@ in the Noise-only form, and a frame whose binding does not prove the key it name
 cancel is applied (tombstone, banner cleared, ack) only when its sender is the joiner withdrawing its
 own request, or a verified member of the space clearing the banner after its own deny. A pending
 joiner always applies a deny from the invite's inviter or the creator it names. A deny for a space
-we are not pending in does nothing. A frame that names no sender is dropped: a 1.11 node names none,
-so its cancel leaves its request listed on the member until a member decides it, and its deny leaves
-the joiner pending. Another member's deny counts only when the fold rooted at the creator holds that
+we are not pending in does nothing. A frame that names no sender is dropped. Another member's deny counts only when the fold rooted at the creator holds that
 member, walked like a granter's over the approval chain the denier lends with the deny and names in
 `rosterPath` (each roster core it reads is attached to the denier's socket, never our own); a deny
 replayed to a reconnecting joiner lends it too. With no creator named, only the inviter counts
@@ -2149,8 +2144,8 @@ not await async listeners.
 - **A connected socket learns how many spaces we are in.** Each identity frame names its space by an
   unlinkable reference (§4.2), but it still carries the per-space participation id, loose-catalog
   key and creator root. The same fields sit in the profile bee, which replicates only to admitted
-  sockets (§4.2). With topic refs enforced those fields wait until the socket names the space, and
-  only the count of `space-ref` frames remains.
+  sockets (§4.2). Those fields wait until the socket names the space, and only the count of
+  `space-ref` frames remains.
 - **Admission needs the approval from a member, not the joiner.** A joiner's socket replicates
   nothing until it is admitted, so a co-member whose copy of the approver's bee lacks the approval
   admits the joiner only once that bee reaches it from the approver or another admitted member.

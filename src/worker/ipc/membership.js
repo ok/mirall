@@ -485,7 +485,7 @@ async function cancelSenderAccepted(spaceId, joinerKey, msg, peerInfo) {
     return false
   }
   const { senderKey } = sender
-  const senderIsMember = !!senderKey && senderKey !== joinerKey && isVerifiedMemberOf(await getSpace(spaceId), senderKey)
+  const senderIsMember = senderKey !== joinerKey && isVerifiedMemberOf(await getSpace(spaceId), senderKey)
   const verdict = cancelVerdict({ senderKey, joinerKey, senderIsMember })
   // debug, not warn: a member's banner-clearing cancel reaches every socket holding the topic,
   // pending joiners that cannot place that member included.
@@ -521,7 +521,7 @@ async function denierRecognized(socket, peerInfo, space, msg) {
   const verdict = denierVerdict({ denierKey, inviteOwner: space.inviteOwner ?? null, creatorKey })
   const readable = new Set(rosterPathOf(msg, { creatorKey, denierKey }) ?? [])
   const accepted = await deciderHeld(socket, spaceId, creatorKey, denierKey, verdict, { readable })
-  if (!accepted) log.warn('rejected membership:deny — sender is not the inviter, the creator or a member:', denierKey?.slice(0, 12) ?? 'unnamed')
+  if (!accepted) log.warn('rejected membership:deny — sender is not the inviter, the creator or a member:', denierKey.slice(0, 12))
   return accepted
 }
 
@@ -797,8 +797,8 @@ async function onRemovedNotice(msg, ctx = {}) {
   const space = await getSpace(spaceId)
   if (!space || space.status === 'pending') return
   const sender = checkControlSender(ctx.peerInfo, msg)
-  if (!sender.ok || !sender.senderKey || !isVerifiedMemberOf(space, sender.senderKey)) {
-    log.warn('ignored membership:removed — sender is not a member we hold:', sender.senderKey?.slice(0, 12) ?? 'unnamed')
+  if (!sender.ok || !isVerifiedMemberOf(space, sender.senderKey)) {
+    log.warn('ignored membership:removed — sender is not a member we hold:', sender.ok ? sender.senderKey.slice(0, 12) : sender.reason)
     return
   }
   const records = lentRecords(msg.records)

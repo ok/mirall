@@ -1,6 +1,6 @@
 // The four outbound membership frames. They leave the swarm because each is addressed: a grant,
-// a deny and a removal notice go to ONE peer's channel, a cancel to every open socket (with topic refs enforced, every
-// socket that named the space) — a pending joiner is not in any peer's connectedPeers, so there is no
+// a deny and a removal notice go to ONE peer's channel, a cancel to every open socket that named the
+// space — a pending joiner is not in any peer's connectedPeers, so there is no
 // membership to address it by.
 
 import b4a from 'b4a'

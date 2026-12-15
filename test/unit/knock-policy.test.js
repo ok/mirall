@@ -82,7 +82,6 @@ test('REGRESSION (MIR-48: a cancel from anyone withdrew a pending joiner\'s requ
   t.is(cancelVerdict({ senderKey: J, joinerKey: J, senderIsMember: false }), 'accept', 'the joiner withdraws its own request')
   t.is(cancelVerdict({ senderKey: M, joinerKey: J, senderIsMember: true }), 'accept', 'a member clears the banner after its deny')
   t.is(cancelVerdict({ senderKey: S, joinerKey: J, senderIsMember: false }), 'reject', 'a bound stranger names someone else')
-  t.is(cancelVerdict({ senderKey: null, joinerKey: J, senderIsMember: false }), 'reject', 'a cancel naming no sender is refused')
 })
 
 test('REGRESSION (MIR-48: a deny from anyone discarded our pending request)', (t) => {
@@ -94,7 +93,6 @@ test('REGRESSION (MIR-48: a deny from anyone discarded our pending request)', (t
   t.is(denierVerdict({ denierKey: O, inviteOwner: O, creatorKey: null }), 'accept', 'the inviter with no root named')
   t.is(denierVerdict({ denierKey: X, inviteOwner: O, creatorKey: C }), 'check-fold', 'anyone else only if the fold holds them')
   t.is(denierVerdict({ denierKey: X, inviteOwner: O, creatorKey: null }), 'reject', 'with no root there is no member set to hold them')
-  t.is(denierVerdict({ denierKey: null, inviteOwner: O, creatorKey: C }), 'reject', 'and a deny naming no sender is refused')
 })
 
 test('no standing record lets a removed peer back in', (t) => {
