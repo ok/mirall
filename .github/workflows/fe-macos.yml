@@ -17,7 +17,7 @@ on:
 
 jobs:
   frontend:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     env:
       SMOKE: s1 s2 s3 s9 s20 s116 s133

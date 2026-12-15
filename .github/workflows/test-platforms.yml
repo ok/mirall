@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-latest]
+        os: [macos-26, windows-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
@@ -47,12 +47,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-latest]
+        os: [macos-26, windows-latest]
         shard: [1, 2, 3, 4, 5, 6]
         transport: [pipe]
         include:
-          - { os: macos-15, shard: 7, slice: 1, transport: socket }
-          - { os: macos-15, shard: 8, slice: 1, transport: headless }
+          - { os: macos-26, shard: 7, slice: 1, transport: socket }
+          - { os: macos-26, shard: 8, slice: 1, transport: headless }
           - { os: windows-latest, shard: 7, slice: 1, transport: socket }
           - { os: windows-latest, shard: 8, slice: 1, transport: headless }
     env:
@@ -82,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-latest]
+        os: [macos-26, windows-latest]
         shard: [1, 2, 3, 4]
     env:
       MIRALL_TEST_TIMEOUT_SCALE: '3'
