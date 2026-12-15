@@ -1073,6 +1073,7 @@
       "kindFor": "Type de relais : {{kind}}",
       "privacyNote": "La personne qui héberge ce relais voit quand vous êtes en ligne et avec qui vous vous connectez — jamais ce que vous envoyez.",
       "restartWarningRemove": "Le retrait prendra effet à la reconnexion de Mirall.",
+      "organizationReconnected": "Votre organisation a modifié votre relais. Mirall s'est reconnecté pour l'appliquer.",
       "kind": {
         "open": "Relais ouvert",
         "private": "Relais privé"

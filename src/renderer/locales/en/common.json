@@ -1103,6 +1103,7 @@
       "kindFor": "Relay type: {{kind}}",
       "privacyNote": "Whoever runs this relay can see when you are online and who you connect to — never what you send.",
       "restartWarningRemove": "Removing it takes effect after Mirall reconnects.",
+      "organizationReconnected": "Your organization changed your relay. Mirall reconnected to apply it.",
       "kind": {
         "open": "Open relay",
         "private": "Private relay"
