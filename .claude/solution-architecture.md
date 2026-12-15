@@ -1196,10 +1196,9 @@ to end over the relayed stream.
 - **Seed at rest.** The seed is stored in `relay-ticket.enc`, mode `0600`
   (`src/main/relay-secret.js`), in one of two forms: under `safeStorage`, or sealed (`{ v: 2 }`,
   XChaCha20-Poly1305 under a `crypto_kdf` subkey of the identity KEK), which a runtime without
-  Electron can read. A new vault is sealed, inside the store, when the store's identity is inside it
-  (*Where they are written*, below); otherwise it is written under `safeStorage` beside the store,
-  because an older build sharing the store that cannot read the vault loses the private relay. A
-  vault that exists keeps its place and form, and a read never rewrites the file. It is a bearer
+  Electron can read. A new vault is sealed, inside the store, once the store exists (*Where they are
+  written*, below); before that it is written under `safeStorage` beside the store. A vault that
+  exists keeps its place and form, and a read never rewrites the file. It is a bearer
   credential: it stays out of `config.json`, is never
   returned to the renderer, and reaches the worker only in the `identity:unlock` request main sends after each spawn. `relay:set`
   (`src/main/relay-slot.js`) is the single writer of vault and slot. A crash between the two writes
@@ -2297,19 +2296,25 @@ there since 1.12.0). `identity.enc` and `space-keys.enc` are read as v1 (secretb
 (XChaCha20-Poly1305 whose associated data authenticates the header, `mirall-identity|v|provider` and
 `mirall-space-keys|2`).
 
-**Where they are written** is decided once per store, when its identity is first created. With the
-`keyFilesInStore` flag (`feature-flags.json`; off unless the file says `true`) a fresh install's
-`identity.enc` goes inside `app-storage/` in v2; without it, beside the store in v1. The space keys
-and the relay seed follow the identity (`placeSecretFile`): a new file goes inside, in its v2 form,
-when `identity.enc` is inside. A file that exists is rewritten where it is and in the format it has,
-so the flag never moves a store: a build that finds no `identity.enc` where it looks mints a
-different identity over the existing data, and a 1.11 build reads neither the inside location nor
-v2. For the same reason the files are never split by flag alone, which would put new space keys
-inside a store whose identity an older build still opens. The identity is written only after the
-store is open, because hypercore-storage sweeps unknown files out of a store directory that has no
-`CORESTORE` yet. Not covered: an identity adopted from a recovery key or restored from a backup is
-placed before the store exists and stays beside it in v1, as does a store written before envelopes
-existed; `kek.enc` stays beside the store. On Windows, main sets
+**Where they are written:** inside `app-storage/`, once the store exists. hypercore-storage moves
+every entry it does not know out of a store directory that has no `CORESTORE` into `db/` when the
+store opens, so nothing of ours is created or moved inside before (`placeSecretFile`). `identity.enc`
+and `space-keys.enc` are written in v2 only. The worker moves what a release before 1.16 left beside
+the store, after the store opened: the identity is rewritten inside in v2 when it unlocks
+(`identity.js`), the vault when it is read (`space-keys.js`), and `managed.enc` and
+`instance-key.json` are renamed in (`key-files.js`). The inside copy is always written first, so a
+crash part-way leaves a readable file and the next start finishes. An identity adopted from a
+recovery key or restored from a backup is sealed beside the store, because no store exists while it
+waits, and moves in the same way at the next start.
+
+**The guard.** Once the identity is inside, its old place beside the store holds a fixed text instead
+(`IDENTITY_GUARD`). It is not JSON, so a release before 1.12, which reads only there, fails instead
+of minting a new identity over the data; 1.12 to 1.15 read inside first. A 1.16 worker that finds the
+guard and no identity inside locks the identity (`IDENTITY_UNLOCK_FAILED`), so the user recovers it
+or starts fresh: minting there would put a second identity over the store. An envelope beside the
+store that holds another identity is renamed `identity.enc.superseded-<time>`, never overwritten.
+A release before 1.16 cannot open a store once it moved: there is no downgrade. `kek.enc` and
+`relay-ticket.enc` are main's and move separately. On Windows, main sets
 an owner-and-SYSTEM ACL on the user data folder (`src/main/storage-perms.js`); on POSIX,
 `app-storage/` is mode 0700.
 
@@ -2633,7 +2638,7 @@ organization's drive key and an API base, and is trusted for nothing: main check
   pinned Ed25519 signature over the header, bound to the drive key, never older than the last
   applied, sealed to this license key's derived X25519 key. The organization's name and the API base
   shown or used come from the signed document only.
-- **Where it lives.** `managed.enc` beside the store, sealed under an M-derived key, moved aside with
+- **Where it lives.** `managed.enc` inside the store, sealed under an M-derived key, moved aside with
   the identity files and never in a backup; the drive replica in `<dataDir>/managed-store/`.
 - **The gate.** `ManagedConfig` starts on every boot and holds nothing until a license is accepted.
   Preview is one HTTPS read that writes nothing. Licensed, it reads the drive (a Hyperbee) on a swarm
@@ -2678,8 +2683,9 @@ organization's drive key and an API base, and is trusted for nothing: main check
   on Leave, as `POST <apiUrl>/v1/instance-enroll|instance-report`. The wire format is
   `managed/upward.js`, pinned by the Console's `upward-v1.json` and `upward-v1.schema.json`.
   - **Keys.** Requests are signed with a random Ed25519 **instance key**. It lives in
-    `instance-key.json` beside the store (0o600, not sealed, and kept with the device on set-aside,
-    because it names the computer, not the person).
+    `instance-key.json` inside the store (0o600, not sealed, and kept with the device on set-aside,
+    which moves it beside the store until the next start moves it back, because it names the
+    computer, not the person).
   - **Enrollment.** The first request enrolls the key with the license's derived enrollment key, so
     the license key itself is never sent. Each key belongs to one license, and replacing the
     organization first sends the old key's `left`.

@@ -1,7 +1,9 @@
-// The at-rest secret files and where each may live. A reader looks inside the store directory first,
-// then beside it. A file that exists is rewritten where it is. Where a new one is created follows the
-// store's identity (placeSecretFile): a build that finds no identity.enc where it looks mints a
-// different identity over the existing data, so a store's files never sit half in one place.
+// The at-rest secret files and where each may live. They belong inside the store directory, once the
+// store exists: hypercore-storage moves every entry it does not know out of a store directory that has
+// no CORESTORE into db/ when the store opens, so nothing of ours may sit there before. A reader looks
+// inside first, then beside, where a file created before the store, or by a release before 1.16, is
+// found until the worker moves it in. In the old place of identity.enc a guard stays, so a build that
+// reads only there fails instead of minting a different identity over the data.
 export const SECRET_FILE = Object.freeze({
   IDENTITY: 'identity.enc',
   KEK: 'kek.enc',
@@ -10,6 +12,19 @@ export const SECRET_FILE = Object.freeze({
   MANAGED: 'managed.enc',
   INSTANCE: 'instance-key.json',
 })
+
+// The file whose presence says the store exists.
+export const STORE_MARKER = 'CORESTORE'
+
+// Not JSON, so a release before 1.12, which reads identity.enc only beside the store, fails to parse
+// it and stops; 1.12 and later read inside first and see it only when the identity there is missing,
+// which locks the identity rather than minting a new one.
+export const IDENTITY_GUARD = 'mirall: this identity moved into app-storage/ and opens with Mirall 1.16 or later\n'
+
+/** @param {string} text @returns {boolean} */
+export function isIdentityGuard(text) {
+  return text === IDENTITY_GUARD
+}
 
 /**
  * @param {string} storagePath
@@ -22,9 +37,8 @@ export function resolveSecretFile(storagePath, name, { join, dirname, exists }) 
   return exists(inside) ? inside : join(dirname(storagePath), name)
 }
 
-// Where a writer puts the space keys or the relay seed: the file that exists, else inside the store
-// when the store's identity is there, else beside it. The identity's own place is chosen once, when
-// it is first created (identity.js).
+// Where a writer puts a secret file: the one that exists, inside first; else inside the store once the
+// store exists, else beside it.
 /**
  * @param {string} storagePath
  * @param {string} name
@@ -36,6 +50,6 @@ export function placeSecretFile(storagePath, name, { join, dirname, exists }) {
   if (exists(inside)) return { file: inside, exists: true, inStore: true }
   const beside = join(dirname(storagePath), name)
   if (exists(beside)) return { file: beside, exists: true, inStore: false }
-  const inStore = exists(join(storagePath, SECRET_FILE.IDENTITY))
+  const inStore = exists(join(storagePath, STORE_MARKER))
   return { file: inStore ? inside : beside, exists: false, inStore }
 }

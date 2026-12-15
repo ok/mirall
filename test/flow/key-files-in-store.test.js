@@ -16,17 +16,21 @@ async function stop(peer) {
   if (pid) await waitForWorkerExit(pid, 8000)
 }
 
-// The identity writer's switch on a real worker: a store first started with it keeps its identity
-// and its space keys inside the store directory, in the v2 envelopes, and a later start reads them
-// there whatever the switch says then. The owner is offline for that start, so the member's
-// listing of the owner's file can only come from the identity and the space key on disk.
-test('a store first started with keyFilesInStore keeps its key files inside it and opens again without the switch', { timeout: scaled(180000) }, async (t) => {
+const GUARD_PREFIX = 'mirall: '
+const isGuard = (file) => fs.existsSync(file) && fs.readFileSync(file, 'utf-8').startsWith(GUARD_PREFIX)
+const KEY_FILES = ['identity.enc', 'space-keys.enc']
+
+// A real worker keeps the identity and the space keys inside the store directory, in the v2
+// envelopes, with the guard in the identity's old place. The owner is offline for the second start,
+// so the member's listing of the owner's file can only come from the identity and the space key on
+// disk.
+async function memberWithAFile(t) {
   const bootstrap = await localTestnet(t)
   const storage = mkStoreDir(t)
-  const dataDir = path.dirname(storage)
   const kek = kekHex()
+  const launch = () => launchPeer(t, { bootstrap, displayName: 'Bob', storage, downloads: mkTmpDir(t), flags: { identityKEK: kek } })
   const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage: mkStoreDir(t) })
-  let B = await launchPeer(t, { bootstrap, displayName: 'Bob', storage, downloads: mkTmpDir(t), flags: { identityKEK: kek, keyFilesInStore: true } })
+  const B = await launch()
   const bKey = (await B.request('profile:get')).personKey
   const spaceId = await connectInSpace(t, A, B)
 
@@ -34,36 +38,36 @@ test('a store first started with keyFilesInStore keeps its key files inside it a
   fs.writeFileSync(src, patternedBytes(32 * 1024, 5))
   await A.request('files:add', { spaceId, filePath: src, fileName: 'note.bin', fileSize: 32 * 1024 })
   await B.untilFiles(spaceId, (f) => f.some((e) => e.path === '/note.bin'), { ms: 60000 })
-
   await stop(A)
   await stop(B)
+  return { storage, dataDir: path.dirname(storage), launch, bKey, spaceId }
+}
 
-  t.is(versionOf(path.join(storage, 'identity.enc')), 2, 'the identity is inside the store, in v2')
-  t.is(versionOf(path.join(storage, 'space-keys.enc')), 2, 'the space keys are inside the store, in v2')
-  for (const name of ['identity.enc', 'space-keys.enc']) {
-    t.absent(fs.existsSync(path.join(dataDir, name)), `no ${name} beside the store`)
-  }
+function assertInside(t, storage, dataDir) {
+  for (const name of KEY_FILES) t.is(versionOf(path.join(storage, name)), 2, `${name} is inside the store, in v2`)
+  t.ok(isGuard(path.join(dataDir, 'identity.enc')), 'the guard is in the identity\'s old place')
+  t.absent(fs.existsSync(path.join(dataDir, 'space-keys.enc')), 'and no space keys are beside the store')
+}
 
-  B = await launchPeer(t, { bootstrap, displayName: 'Bob', storage, downloads: mkTmpDir(t), flags: { identityKEK: kek, keyFilesInStore: false } })
-  t.is((await B.request('profile:get')).personKey, bKey, 'the same identity opens with the switch off')
+test('a store keeps its key files inside it and opens again from there', { timeout: scaled(180000) }, async (t) => {
+  const { storage, dataDir, launch, bKey, spaceId } = await memberWithAFile(t)
+  assertInside(t, storage, dataDir)
+
+  const B = await launch()
+  t.is((await B.request('profile:get')).personKey, bKey, 'the same identity opens')
   t.ok((await B.files(spaceId)).some((e) => e.path === '/note.bin'), 'the space still reads: its key was found inside the store')
-  for (const name of ['identity.enc', 'space-keys.enc']) {
-    t.absent(fs.existsSync(path.join(dataDir, name)), `a start with the switch off writes no ${name} beside the store`)
-  }
-
   await stop(B)
+  assertInside(t, storage, dataDir)
 })
 
-test('without the switch a store keeps its key files beside it, as before', { timeout: scaled(120000) }, async (t) => {
-  const bootstrap = await localTestnet(t)
-  const storage = mkStoreDir(t)
-  const P = await launchPeer(t, { bootstrap, displayName: 'Plain', storage, downloads: mkTmpDir(t), flags: { identityKEK: kekHex(), keyFilesInStore: false } })
-  await P.request('space:create', { name: 'Solo' })
-  await stop(P)
+test('key files a release before 1.16 left beside the store move inside on the next start', { timeout: scaled(180000) }, async (t) => {
+  const { storage, dataDir, launch, bKey, spaceId } = await memberWithAFile(t)
+  fs.rmSync(path.join(dataDir, 'identity.enc'))
+  for (const name of KEY_FILES) fs.renameSync(path.join(storage, name), path.join(dataDir, name))
 
-  t.is(versionOf(path.join(path.dirname(storage), 'identity.enc')), 1)
-  t.is(versionOf(path.join(path.dirname(storage), 'space-keys.enc')), 1)
-  for (const name of ['identity.enc', 'space-keys.enc']) {
-    t.absent(fs.existsSync(path.join(storage, name)), `no ${name} inside the store`)
-  }
+  const B = await launch()
+  t.is((await B.request('profile:get')).personKey, bKey, 'the same identity opens from beside the store')
+  t.ok((await B.files(spaceId)).some((e) => e.path === '/note.bin'), 'and the space still reads')
+  await stop(B)
+  assertInside(t, storage, dataDir)
 })

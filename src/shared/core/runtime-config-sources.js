@@ -4,12 +4,10 @@
 // a cap for one run; bootstrap-allowlist.test.js is what keeps a preference from riding there.
 import { settingsToRuntimeConfig } from './settings-rules.js'
 
-export function flagsToRuntimeConfig(flags) {
-  return {
-    // On only when the file says `true`: a new store's key files then go inside the store directory
-    // in the v2 formats (identity.js). A missing or unreadable file keeps them beside it.
-    keyFilesInStore: flags.keyFilesInStore === true,
-  }
+// No shipped flag maps to runtime config at present: each key read here is declared, and one the
+// file names that is not declared switches nothing.
+export function flagsToRuntimeConfig(_flags) {
+  return {}
 }
 
 const RUN_NAME = /^[A-Za-z0-9_-]{1,32}$/

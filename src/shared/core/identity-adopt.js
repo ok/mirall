@@ -5,7 +5,7 @@
 import fs from 'bare-fs'
 import path from 'bare-path'
 import b4a from 'b4a'
-import { SECRET_FILE } from '../contract/secret-files.js'
+import { SECRET_FILE, STORE_MARKER, isIdentityGuard } from '../contract/secret-files.js'
 import { setAsideLockedData } from './identity-set-aside.js'
 import { writeRestoreHold, PROFILE_BEE } from './restore-hold.js'
 import { writeFileAtomic } from './atomic-file.js'
@@ -14,15 +14,20 @@ export const ADOPT_FILE = 'identity-adopt.enc'
 const SET_ASIDE_REQUEST = 'set-aside.pending'
 const RESTORE_REQUEST = 'restore-pending.json'
 export const STAGING_DIR = 'app-storage.restoring'
-const CORESTORE = 'CORESTORE'
+const CORESTORE = STORE_MARKER
 
 export function stagingPath(storagePath) {
   return path.join(path.dirname(storagePath), STAGING_DIR)
 }
 
+// An envelope beside the store, not the guard left in its old place (secret-files.js).
+function hasBesideIdentity(dataDir) {
+  const file = path.join(dataDir, SECRET_FILE.IDENTITY)
+  return fs.existsSync(file) && !isIdentityGuard(b4a.toString(fs.readFileSync(file)))
+}
+
 function holdsIdentityData(storagePath) {
-  const besideIdentity = path.join(path.dirname(storagePath), SECRET_FILE.IDENTITY)
-  return fs.existsSync(besideIdentity) || (fs.existsSync(storagePath) && fs.readdirSync(storagePath).length > 0)
+  return hasBesideIdentity(path.dirname(storagePath)) || (fs.existsSync(storagePath) && fs.readdirSync(storagePath).length > 0)
 }
 
 function setAsideIfHeld(storagePath) {
@@ -71,7 +76,7 @@ async function applyRestore(storagePath, request) {
   }
   let folder = null
   if (fs.existsSync(path.join(staging, CORESTORE))) {
-    if (fs.existsSync(path.join(storagePath, CORESTORE)) || fs.existsSync(path.join(dataDir, SECRET_FILE.IDENTITY))) folder = setAsideIfHeld(storagePath)
+    if (fs.existsSync(path.join(storagePath, CORESTORE)) || hasBesideIdentity(dataDir)) folder = setAsideIfHeld(storagePath)
     fs.mkdirSync(storagePath, { recursive: true })
     for (const entry of fs.readdirSync(staging).filter((name) => name !== CORESTORE)) {
       fs.renameSync(path.join(staging, entry), path.join(storagePath, entry))

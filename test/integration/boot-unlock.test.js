@@ -76,7 +76,7 @@ test('a boot with a KEK seals identity.enc under os-keychain and reopens the sam
   const profileKey = b4a.from(getProfileKey())
   await first.close()
 
-  const env = JSON.parse(b4a.toString(fs.readFileSync(path.join(home, 'identity.enc'))))
+  const env = JSON.parse(b4a.toString(fs.readFileSync(path.join(home, 'app-storage', 'identity.enc'))))
   t.is(env.provider, 'os-keychain', 'the envelope names the provider that sealed it')
 
   await bootOnce(t, config)

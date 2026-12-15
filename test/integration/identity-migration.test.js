@@ -8,6 +8,11 @@ import { osKeychainProvider } from '../../src/shared/core/unlock-provider.js'
 import { randomKEK, wrap, seal } from '../../src/shared/core/identity-envelope.js'
 import { deriveKeyPair, deriveParticipationKeyPair } from '../../src/shared/core/identity-keys.js'
 import { tmpDir } from '../helpers/bare-tmp.js'
+import { IDENTITY_GUARD } from '../../src/shared/contract/secret-files.js'
+
+// The envelope lives inside the store; the old place beside it holds the guard (secret-files.js).
+const insideOf = (storagePath) => path.join(storagePath, 'identity.enc')
+const isGuard = (file) => fs.existsSync(file) && b4a.toString(fs.readFileSync(file)) === IDENTITY_GUARD
 
 test('REGRESSION (MIR-02): migration preserves identity, scrubs the seed, re-unlocks across restart', async (t) => {
   const root = tmpDir('identity-mig-headline')
@@ -26,7 +31,8 @@ test('REGRESSION (MIR-02): migration preserves identity, scrubs the seed, re-unl
   const M = await resolveMasterSecret({ store, storagePath, provider: osKeychainProvider(kekHex) })
   t.alike(deriveKeyPair(M, 'profile').publicKey, oldProfile, 'profile identity preserved')
   t.alike(deriveParticipationKeyPair(M, 'x').publicKey, oldParticipation, 'participation identity preserved')
-  t.ok(fs.existsSync(path.join(root, 'identity.enc')), 'envelope written')
+  t.ok(fs.existsSync(insideOf(storagePath)), 'envelope written inside the store')
+  t.ok(isGuard(path.join(root, 'identity.enc')), 'and the guard in its old place')
   await store.close()
 
   // Reopen from disk: the scrubbed seed can no longer derive the old identity,
@@ -83,6 +89,7 @@ test('interrupted migration: envelope present but seed not yet scrubbed → re-u
   const M = await resolveMasterSecret({ store: store2, storagePath, provider: osKeychainProvider(kekHex) })
   t.alike(M, M0, 'unwraps the same M from the envelope')
   t.alike(deriveKeyPair(M, 'profile').publicKey, oldProfile, 'identity preserved despite the un-scrubbed seed')
+  t.ok(fs.existsSync(insideOf(storagePath)), 'and the envelope moved inside')
   await store2.close()
 })
 
@@ -96,7 +103,7 @@ test('resolves from an un-readied store (a freshly constructed Corestore, as the
   const store = new Corestore(storagePath)
   const M = await resolveMasterSecret({ store, storagePath, provider: osKeychainProvider(kekHex) })
   t.is(M.length, 32, 'resolves M without a prior store.ready()')
-  t.ok(fs.existsSync(path.join(root, 'identity.enc')), 'envelope written')
+  t.ok(fs.existsSync(insideOf(storagePath)), 'envelope written')
   await store.close()
 })
 
@@ -153,14 +160,14 @@ async function unlockCode(promise) {
 }
 
 test('REGRESSION (MIR-36: the envelope header was unauthenticated) — a v2 envelope unlocks', async (t) => {
-  const { root, storagePath, kekHex, M, store } = await sealedStore(t, 'identity-v2')
-  writeV2(path.join(root, 'identity.enc'), M, kekHex)
+  const { storagePath, kekHex, M, store } = await sealedStore(t, 'identity-v2')
+  writeV2(insideOf(storagePath), M, kekHex)
   t.alike(await resolveMasterSecret({ store, storagePath, provider: osKeychainProvider(kekHex) }), M)
 })
 
 test('a v2 envelope whose header was changed does not unlock', async (t) => {
-  const { root, storagePath, kekHex, M, store } = await sealedStore(t, 'identity-v2-tamper')
-  const file = path.join(root, 'identity.enc')
+  const { storagePath, kekHex, M, store } = await sealedStore(t, 'identity-v2-tamper')
+  const file = insideOf(storagePath)
   const provider = osKeychainProvider(kekHex)
 
   writeV2(file, M, kekHex, { aadProvider: 'file' })
@@ -171,17 +178,21 @@ test('a v2 envelope whose header was changed does not unlock', async (t) => {
 })
 
 test('an envelope version this build does not know is refused', async (t) => {
-  const { root, storagePath, kekHex, M, store } = await sealedStore(t, 'identity-v9')
-  writeV2(path.join(root, 'identity.enc'), M, kekHex, { v: 9 })
+  const { storagePath, kekHex, M, store } = await sealedStore(t, 'identity-v9')
+  writeV2(insideOf(storagePath), M, kekHex, { v: 9 })
   t.is(await unlockCode(resolveMasterSecret({ store, storagePath, provider: osKeychainProvider(kekHex) })), 'IDENTITY_UNLOCK_FAILED')
 })
 
-test('identity.enc inside the store directory is read before the one beside it', async (t) => {
+test('identity.enc inside the store is read first; another identity beside it is kept aside, not overwritten', async (t) => {
   const { root, storagePath, kekHex, store } = await sealedStore(t, 'identity-inside')
   const inside = b4a.from('77'.repeat(32), 'hex')
-  writeV2(path.join(storagePath, 'identity.enc'), inside, kekHex)
+  const other = b4a.from('78'.repeat(32), 'hex')
+  writeV2(insideOf(storagePath), inside, kekHex)
+  writeV2(path.join(root, 'identity.enc'), other, kekHex)
   t.alike(await resolveMasterSecret({ store, storagePath, provider: osKeychainProvider(kekHex) }), inside)
-  t.ok(fs.existsSync(path.join(root, 'identity.enc')), 'the one beside it is left alone')
+  t.ok(isGuard(path.join(root, 'identity.enc')), 'the guard takes its old place')
+  const kept = fs.readdirSync(root).filter((name) => name.startsWith('identity.enc.superseded-'))
+  t.is(kept.length, 1, 'and the other identity is kept under a dated name')
 })
 
 test('sealMasterSecret replaces the envelope where it is read from', async (t) => {
@@ -190,12 +201,12 @@ test('sealMasterSecret replaces the envelope where it is read from', async (t) =
   const recovered = b4a.from('88'.repeat(32), 'hex')
   await sealMasterSecret({ storagePath, provider, masterSecret: recovered })
   t.alike(await resolveMasterSecret({ store, storagePath, provider }), recovered, 'the next unlock returns the adopted secret')
-  t.is(JSON.parse(b4a.toString(fs.readFileSync(path.join(root, 'identity.enc')))).v, 1, 'written in the format every build reads')
-  t.absent(fs.existsSync(path.join(root, 'identity.enc.tmp')), 'atomically')
-  t.absent(fs.existsSync(path.join(storagePath, 'identity.enc')), 'and beside the store')
+  t.is(JSON.parse(b4a.toString(fs.readFileSync(insideOf(storagePath)))).v, 2, 'written inside the store, in v2')
+  t.absent(fs.existsSync(insideOf(storagePath) + '.tmp'), 'atomically')
+  t.ok(isGuard(path.join(root, 'identity.enc')), 'and the guard stays in the old place')
 })
 
-// The identity writer's switch (keyFilesInStore): read once, when a store's identity is first created.
+// Where the envelope lives: inside the store, in v2, with the guard in the old place beside it.
 async function freshStore(t, label) {
   const root = tmpDir(label)
   const storagePath = path.join(root, 'app-storage')
@@ -205,14 +216,14 @@ async function freshStore(t, label) {
 
 const versionOf = (file) => JSON.parse(b4a.toString(fs.readFileSync(file))).v
 
-test('with the switch on, a fresh store gets its identity inside the store, in v2, and keeps it across a reopen', async (t) => {
+test('a fresh store gets its identity inside the store, in v2, and keeps it across a reopen', async (t) => {
   const { root, storagePath, kekHex } = await freshStore(t, 'identity-writer-fresh')
   const provider = osKeychainProvider(kekHex)
   const store = new Corestore(storagePath)
-  const M = await resolveMasterSecret({ store, storagePath, provider, keyFilesInStore: true })
-  const inside = path.join(storagePath, 'identity.enc')
+  const M = await resolveMasterSecret({ store, storagePath, provider })
+  const inside = insideOf(storagePath)
   t.is(versionOf(inside), 2, 'the envelope is inside the store, in v2')
-  t.absent(fs.existsSync(path.join(root, 'identity.enc')), 'and nothing is written beside it')
+  t.ok(isGuard(path.join(root, 'identity.enc')), 'and the guard is beside it')
   t.absent(fs.existsSync(inside + '.tmp'), 'atomically')
   await store.close()
 
@@ -222,51 +233,69 @@ test('with the switch on, a fresh store gets its identity inside the store, in v
   t.teardown(() => reopened.close())
   await reopened.ready()
   t.ok(fs.existsSync(inside), 'the envelope is still where it was written')
-  t.alike(await resolveMasterSecret({ store: reopened, storagePath, provider }), M, 'and unlocks the same identity, switch on or off')
-  t.alike(await resolveMasterSecret({ store: reopened, storagePath, provider, keyFilesInStore: true }), M)
+  t.alike(await resolveMasterSecret({ store: reopened, storagePath, provider }), M, 'and unlocks the same identity')
 })
 
-test('with the switch on, an identity that exists beside the store is neither moved nor rewritten', async (t) => {
-  const { root, storagePath, kekHex, M, store } = await sealedStore(t, 'identity-writer-existing')
-  const beside = path.join(root, 'identity.enc')
-  const before = fs.readFileSync(beside)
-  t.alike(await resolveMasterSecret({ store, storagePath, provider: osKeychainProvider(kekHex), keyFilesInStore: true }), M)
-  t.alike(fs.readFileSync(beside), before, 'the envelope beside the store is untouched')
-  t.absent(fs.existsSync(path.join(storagePath, 'identity.enc')), 'and none appears inside it')
+test('an identity a release before 1.16 left beside the store, in v1, moves inside in v2', async (t) => {
+  const { root, storagePath, kekHex } = await freshStore(t, 'identity-writer-v1-beside')
+  const provider = osKeychainProvider(kekHex)
+  const M = b4a.from('a1'.repeat(32), 'hex')
+  const { nonce, ciphertext } = wrap(M, b4a.from(kekHex, 'hex'))
+  fs.mkdirSync(root, { recursive: true })
+  fs.writeFileSync(path.join(root, 'identity.enc'), JSON.stringify({ v: 1, provider: 'os-keychain', nonce: b4a.toString(nonce, 'base64'), ciphertext: b4a.toString(ciphertext, 'base64') }))
+  const store = new Corestore(storagePath)
+  t.teardown(() => store.close())
+  t.alike(await resolveMasterSecret({ store, storagePath, provider }), M, 'the same identity')
+  t.is(versionOf(insideOf(storagePath)), 2, 'now inside, in v2')
+  t.ok(isGuard(path.join(root, 'identity.enc')), 'the guard replaced the old envelope')
+  t.alike(await resolveMasterSecret({ store, storagePath, provider }), M, 'and the next start reads it from inside')
 })
 
-test('with the switch on, a store written before envelopes existed keeps the place and format older builds read', async (t) => {
+test('a move interrupted after the envelope went inside is finished by the next start', async (t) => {
+  const { root, storagePath, kekHex, M, store } = await sealedStore(t, 'identity-writer-interrupted')
+  const { nonce, ciphertext } = wrap(M, b4a.from(kekHex, 'hex'))
+  fs.writeFileSync(path.join(root, 'identity.enc'), JSON.stringify({ v: 1, provider: 'os-keychain', nonce: b4a.toString(nonce, 'base64'), ciphertext: b4a.toString(ciphertext, 'base64') }))
+  t.alike(await resolveMasterSecret({ store, storagePath, provider: osKeychainProvider(kekHex) }), M)
+  t.ok(isGuard(path.join(root, 'identity.enc')), 'the copy beside, of the same identity, became the guard')
+  t.absent(fs.readdirSync(root).some((name) => name.startsWith('identity.enc.superseded-')), 'with nothing kept aside')
+})
+
+test('the guard alone locks the identity instead of minting a new one over the data', async (t) => {
+  const { root, storagePath, kekHex, store } = await sealedStore(t, 'identity-writer-guard-only')
+  await store.get({ name: 'profile' }).append(b4a.from('x'))
+  fs.rmSync(insideOf(storagePath))
+  t.is(await unlockCode(resolveMasterSecret({ store, storagePath, provider: osKeychainProvider(kekHex) })), 'IDENTITY_UNLOCK_FAILED')
+  t.absent(fs.existsSync(insideOf(storagePath)), 'no new identity was minted')
+  t.ok(isGuard(path.join(root, 'identity.enc')), 'and the guard is still there')
+})
+
+test('a store written before envelopes existed gets its envelope inside, in v2', async (t) => {
   const { root, storagePath, kekHex } = await freshStore(t, 'identity-writer-migrating')
   const store = new Corestore(storagePath)
   t.teardown(() => store.close())
   await store.ready()
   await store.get({ name: 'profile' }).append(b4a.from('x'))
-  await resolveMasterSecret({ store, storagePath, provider: osKeychainProvider(kekHex), keyFilesInStore: true })
-  t.is(versionOf(path.join(root, 'identity.enc')), 1)
-  t.absent(fs.existsSync(path.join(storagePath, 'identity.enc')))
+  await resolveMasterSecret({ store, storagePath, provider: osKeychainProvider(kekHex) })
+  t.is(versionOf(insideOf(storagePath)), 2)
+  t.ok(isGuard(path.join(root, 'identity.enc')))
 })
 
-test('sealMasterSecret keeps an envelope inside the store there, in v2', async (t) => {
-  const { root, storagePath, kekHex } = await freshStore(t, 'identity-writer-reseal')
+test('sealMasterSecret replaces an envelope it cannot read, inside, in v2', async (t) => {
+  const { storagePath, kekHex, store } = await sealedStore(t, 'identity-writer-reseal-broken')
   const provider = osKeychainProvider(kekHex)
-  const store = new Corestore(storagePath)
-  t.teardown(() => store.close())
-  await resolveMasterSecret({ store, storagePath, provider, keyFilesInStore: true })
-  const recovered = b4a.from('99'.repeat(32), 'hex')
-  await sealMasterSecret({ storagePath, provider, masterSecret: recovered })
-  t.is(versionOf(path.join(storagePath, 'identity.enc')), 2)
-  t.absent(fs.existsSync(path.join(root, 'identity.enc')))
-  t.alike(await resolveMasterSecret({ store, storagePath, provider }), recovered)
-})
-
-test('sealMasterSecret replaces an envelope it cannot read in the format every build reads', async (t) => {
-  const { root, storagePath, kekHex, store } = await sealedStore(t, 'identity-writer-reseal-broken')
-  const provider = osKeychainProvider(kekHex)
-  fs.writeFileSync(path.join(root, 'identity.enc'), '{')
+  fs.writeFileSync(insideOf(storagePath), '{')
   const recovered = b4a.from('9a'.repeat(32), 'hex')
   await sealMasterSecret({ storagePath, provider, masterSecret: recovered })
-  t.is(versionOf(path.join(root, 'identity.enc')), 1)
+  t.is(versionOf(insideOf(storagePath)), 2)
   t.alike(await resolveMasterSecret({ store, storagePath, provider }), recovered)
+})
+
+test('sealMasterSecret writes beside the store while it has no CORESTORE, where the next start moves it in', async (t) => {
+  const { root, storagePath, kekHex } = await freshStore(t, 'identity-writer-reseal-nostore')
+  fs.mkdirSync(storagePath, { recursive: true })
+  await sealMasterSecret({ storagePath, provider: osKeychainProvider(kekHex), masterSecret: b4a.from('9b'.repeat(32), 'hex') })
+  t.is(versionOf(path.join(root, 'identity.enc')), 2)
+  t.absent(fs.existsSync(insideOf(storagePath)))
 })
 
 test('storeHoldsIdentity tells a store written under M from one written under another key', async (t) => {
@@ -287,8 +316,8 @@ test('storeHoldsIdentity tells a store written under M from one written under an
 })
 
 test('an envelope that cannot even be parsed locks the identity instead of crashing', async (t) => {
-  const { root, storagePath, kekHex, store } = await sealedStore(t, 'identity-malformed')
-  const file = path.join(root, 'identity.enc')
+  const { storagePath, kekHex, store } = await sealedStore(t, 'identity-malformed')
+  const file = insideOf(storagePath)
   const provider = osKeychainProvider(kekHex)
   for (const [label, text] of [['empty', ''], ['null', 'null'], ['not JSON', '{'], ['no fields', '{"v":1,"provider":"os-keychain"}'],
     ['a truncated ciphertext', JSON.stringify({ v: 1, provider: 'os-keychain', nonce: 'AAAA', ciphertext: 'AA==' })]]) {

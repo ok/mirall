@@ -17,6 +17,10 @@ changes do not appear here.
   macOS 12 Monterey since 2024. On a Mac that stays on Monterey, keep Mirall
   1.15 and set Install updates to Notify me: this version does not open there.
 
+- **Mirall keeps its keys inside its storage folder.** Your identity, your
+  folder keys and your organization's settings move there on the first start,
+  so one folder holds everything. A version before 1.16 can no longer open it.
+
 ### Fixed
 
 - **Starting fresh on a locked computer keeps your private relay.** When

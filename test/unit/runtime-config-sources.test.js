@@ -2,20 +2,14 @@ import test from 'brittle'
 import { assembleRuntimeConfig, flagsToRuntimeConfig, testRunToRuntimeConfig } from '../../src/shared/core/runtime-config-sources.js'
 import { defaultSettings, coerceSettings } from '../../src/shared/core/settings-rules.js'
 import { sanitizeRelay } from '../../src/shared/network/relay-slot.js'
-import { setRuntimeConfig, getRuntimeConfig, getBandwidthLimits, getRelayConfig, isKeyFilesInStore, isTransferTraceOn, getTestRunName } from '../../src/shared/core/runtime-config.js'
+import { setRuntimeConfig, getRuntimeConfig, getBandwidthLimits, getRelayConfig, isTransferTraceOn, getTestRunName } from '../../src/shared/core/runtime-config.js'
 
 const deps = { sanitizeRelay, recentLimit: 3 }
 
-test('only keyFilesInStore maps from the flags file; a retired or unknown flag maps to nothing', (t) => {
-  t.alike(flagsToRuntimeConfig({}), { keyFilesInStore: false }, 'a missing or unreadable flags file loads as {}')
-  t.alike(flagsToRuntimeConfig({ membershipControlBinding: false, topicRefs: false, retired: true }), { keyFilesInStore: false },
-    'the retired security flags no longer switch anything off')
-})
-
-test('key files go inside the store only when the flags file says true', (t) => {
-  t.is(flagsToRuntimeConfig({}).keyFilesInStore, false, 'a missing or unreadable flags file keeps them beside it')
-  t.is(flagsToRuntimeConfig({ keyFilesInStore: 1 }).keyFilesInStore, false, 'a truthy non-boolean is not true')
-  t.is(flagsToRuntimeConfig({ keyFilesInStore: true }).keyFilesInStore, true)
+test('a retired or unknown flag maps to nothing', (t) => {
+  t.alike(flagsToRuntimeConfig({}), {}, 'a missing or unreadable flags file loads as {}')
+  t.alike(flagsToRuntimeConfig({ membershipControlBinding: false, topicRefs: false, keyFilesInStore: false, retired: true }), {},
+    'the retired flags no longer switch anything')
 })
 
 test('precedence: bootstrap over settings over flags over the schema default', (t) => {
@@ -23,18 +17,12 @@ test('precedence: bootstrap over settings over flags over the schema default', (
   t.teardown(() => setRuntimeConfig(saved))
   const settings = coerceSettings({ network: { downloadKBps: 512, relayMode: 'auto' } }, deps)
 
-  setRuntimeConfig(assembleRuntimeConfig({ bootstrap: { storage: '/s' }, settings, flags: { keyFilesInStore: true } }))
+  setRuntimeConfig(assembleRuntimeConfig({ bootstrap: { storage: '/s' }, settings, flags: {} }))
   t.is(getBandwidthLimits().download, 512 * 1000, 'a setting beats the default')
   t.is(getRelayConfig().mode, 'auto')
-  t.ok(isKeyFilesInStore(), 'a flag reaches the config')
 
-  setRuntimeConfig(assembleRuntimeConfig({
-    bootstrap: { storage: '/s', downloadKBps: 64, keyFilesInStore: false },
-    settings,
-    flags: { keyFilesInStore: true },
-  }))
+  setRuntimeConfig(assembleRuntimeConfig({ bootstrap: { storage: '/s', downloadKBps: 64 }, settings, flags: {} }))
   t.is(getBandwidthLimits().download, 64 * 1000, 'the bootstrap beats a setting')
-  t.absent(isKeyFilesInStore(), 'and beats a flag')
 
   setRuntimeConfig(assembleRuntimeConfig({ bootstrap: { storage: '/s', downloadKBps: undefined }, settings, flags: {} }))
   t.is(getBandwidthLimits().download, 512 * 1000, 'an undefined bootstrap key does not shadow a setting')

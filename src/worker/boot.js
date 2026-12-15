@@ -9,13 +9,14 @@
 // the process, which is exactly what lets a test call them twice.
 import { createLifecycle } from '../shared/core/subsystem.js'
 import { Supervisor } from '../shared/core/supervisor.js'
-import { getPeerPresenceDwellMs, getRelayAuditDwellMs, getRelayConfig, isKeyFilesInStore } from '../shared/core/runtime-config.js'
+import { getPeerPresenceDwellMs, getRelayAuditDwellMs, getRelayConfig } from '../shared/core/runtime-config.js'
 import { getNewSpaceDownloadDir, hydrateDownloadRoots, listDownloadRoots, setLandedFolders } from '../shared/core/paths.js'
 import { IntentsBee, getIntentsBee } from '../shared/core/intents.js'
 import { createIntentLog } from '../shared/core/intents.js'
 import { registerFolderIntents } from '../shared/folders/folder-intents.js'
 import { Store, getStore, setMasterSecret } from '../shared/core/store.js'
 import { resolveMasterSecret } from '../shared/core/identity.js'
+import { moveKeyFilesIntoStore } from '../shared/core/key-files.js'
 import { unlockProviderFor } from '../shared/core/unlock-provider.js'
 import { runMigrations, stageCompacted } from '../shared/storage/migrations/index.js'
 import { maintainLocalBees } from '../shared/storage/local-bee-rewrite.js'
@@ -109,8 +110,9 @@ export async function bootDurable(bootstrap, { ipc, log, masterSecret = undefine
   onTier?.(durable)
   const store = await durable.start(new Store('store', { path: bootstrap.storage }))
   setMasterSecret(provider
-    ? await resolveMasterSecret({ store: getStore(), storagePath: bootstrap.storage, provider, keyFilesInStore: isKeyFilesInStore() })
+    ? await resolveMasterSecret({ store: getStore(), storagePath: bootstrap.storage, provider })
     : masterSecret)
+  moveKeyFilesIntoStore(bootstrap.storage)
   await loadRestoreHold(bootstrap.storage)
   const durableMigrations = await runMigrations('durable', { log })
   // Rewrites local bees in place, so it runs before anything holds one.

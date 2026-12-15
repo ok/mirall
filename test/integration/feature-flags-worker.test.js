@@ -19,8 +19,8 @@ function quiet() {
 
 test('the shipped file is read from the package root', (t) => {
   const { warnings, log } = quiet()
-  t.alike(loadFeatureFlags(root(t, JSON.stringify({ keyFilesInStore: true, other: false })), { log }),
-    { keyFilesInStore: true, other: false })
+  t.alike(loadFeatureFlags(root(t, JSON.stringify({ exampleFlag: true, other: false })), { log }),
+    { exampleFlag: true, other: false })
   t.alike(warnings, [])
 })
 
@@ -29,8 +29,7 @@ test('a missing or malformed file reverts to defaults, and says so', (t) => {
   const none = loadFeatureFlags(root(t), { log: missing.log })
   t.alike(none, {})
   t.is(missing.warnings.length, 1, 'a missing file is warned about')
-  t.alike(flagsToRuntimeConfig(none), { keyFilesInStore: false },
-    'an install without the file keeps its key files beside the store')
+  t.alike(flagsToRuntimeConfig(none), {}, 'an install without the file runs on defaults')
   const broken = quiet()
   t.alike(loadFeatureFlags(root(t, '{not json'), { log: broken.log }), {})
   t.is(broken.warnings.length, 1)
@@ -41,19 +40,13 @@ test('a missing or malformed file reverts to defaults, and says so', (t) => {
 
 test('a host override merges over the file', (t) => {
   const { log } = quiet()
-  const dir = root(t, JSON.stringify({ keyFilesInStore: false, other: true }))
-  t.alike(loadFeatureFlags(dir, { override: { keyFilesInStore: true }, log }), { keyFilesInStore: true, other: true })
-  t.alike(loadFeatureFlags(dir, { override: 'nope', log }), { keyFilesInStore: false, other: true }, 'a non-object override is ignored')
+  const dir = root(t, JSON.stringify({ exampleFlag: false, other: true }))
+  t.alike(loadFeatureFlags(dir, { override: { exampleFlag: true }, log }), { exampleFlag: true, other: true })
+  t.alike(loadFeatureFlags(dir, { override: 'nope', log }), { exampleFlag: false, other: true }, 'a non-object override is ignored')
 })
 
 test('the repo root is a package root the worker can read', (t) => {
-  const flags = loadFeatureFlags(REPO, { log: quiet().log })
-  t.ok('keyFilesInStore' in flags, 'the shipped flag is declared')
-})
-
-// What a release ships, read the way the worker reads it. Changing a shipped flag is a deliberate
-// change to this expectation.
-test('the shipped flags put a new store\'s key files inside it', (t) => {
-  const shipped = flagsToRuntimeConfig(loadFeatureFlags(REPO, { log: quiet().log }))
-  t.is(shipped.keyFilesInStore, true)
+  const { warnings, log } = quiet()
+  t.alike(loadFeatureFlags(REPO, { log }), {}, 'the shipped file declares no flag')
+  t.alike(warnings, [], 'and reads without a warning')
 })
