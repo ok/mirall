@@ -2328,7 +2328,10 @@ the data in place (`identity:unlock-from-backup`): when the store holds this ide
 is adopted, `identity.enc` is rewritten under the held KEK, and the profile is held as after a restore —
 the local data stays, newer than any backup. Otherwise it restores a snapshot, which sets the local
 data aside. Starting fresh moves the store's entries and its envelopes into
-`app-storage.locked-<stamp>/` beside it; nothing is deleted. Each recovery that changes what the held
+`app-storage.locked-<stamp>/` beside it; nothing is deleted. The device's own files (`kek.enc`,
+`relay-ticket.enc`, `instance-key.json`) stay with the device, and one found inside the store moves
+beside it: the emptied store has no `CORESTORE`, and hypercore-storage moves every entry it does not
+know out of such a directory into `db/` when the store next opens. Each recovery that changes what the held
 key opens then opens the identity in the same process, through the same path as an unlock (pending
 change put in place, `boot()`, every handler, `event:worker-ready` to every client), before it
 answers; a reply therefore means the worker is live.
@@ -2675,8 +2678,8 @@ organization's drive key and an API base, and is trusted for nothing: main check
   on Leave, as `POST <apiUrl>/v1/instance-enroll|instance-report`. The wire format is
   `managed/upward.js`, pinned by the Console's `upward-v1.json` and `upward-v1.schema.json`.
   - **Keys.** Requests are signed with a random Ed25519 **instance key**. It lives in
-    `instance-key.json` beside the store (0o600, not sealed, and left in place on set-aside, because
-    it names the computer, not the person).
+    `instance-key.json` beside the store (0o600, not sealed, and kept with the device on set-aside,
+    because it names the computer, not the person).
   - **Enrollment.** The first request enrolls the key with the license's derived enrollment key, so
     the license key itself is never sent. Each key belongs to one license, and replacing the
     organization first sends the old key's `left`.
