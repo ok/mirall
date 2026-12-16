@@ -1,0 +1,83 @@
+// The installed app's login service: which command it runs, and keeping it in step with this build.
+// The service runs this build's own back end (S-4), on the app's data folder, with --service, so the
+// app accepts it as its own and "already running" ends it cleanly. How a definition is installed is
+// service-control.js; what it says is shared/core/service-definitions.js.
+//
+// Turned on and off by MIRALL_SERVICE=on|off at start until the switch in settings replaces it.
+// Whatever turned it on, every start of a packaged app checks the installed definition against the
+// one this build would write and rewrites it when they differ: on Windows the back end's path carries
+// the version and moves with every update, and an AppImage may have been moved (S-21).
+const path = require('path')
+const { fixAsarPath } = require('./asar-spawn.js')
+
+let defs = null
+const definitions = () => (defs ??= require('../shared/core/service-definitions.js'))
+
+// The first argument resources/linux/AppRun reads as "run the back end, not the app". The AppImage's
+// files are reachable only through its own mount, which moves with every start, so the service runs
+// the AppImage file itself and AppRun execs the bundled bare and worker entry from the mount.
+const APPIMAGE_BACKEND_ARG = '--backend-service'
+
+/**
+ * The bare binary bare-sidecar spawns, by the rule of its own import map (#bare): this processor's
+ * build, and on macOS the universal one, which is all a packaged app keeps.
+ * @param {{ root: string, platform: string, arch: string, exists: (file: string) => boolean }} input
+ */
+function bareBinary({ root, platform, arch, exists }) {
+  const name = platform === 'win32' ? 'bare.exe' : 'bare'
+  const dirs = platform === 'darwin' ? [`darwin-${arch}`, 'darwin-universal'] : [`${platform}-${arch}`]
+  const sep = platform === 'win32' ? '\\' : '/'
+  return dirs.map((dir) => [root, 'prebuilds', dir, name].join(sep)).find(exists) || null
+}
+
+/**
+ * The command that starts this build's back end, or null where there is no installed build to run.
+ * @param {{ isPackaged: boolean, installKind: string, appImage?: string, bare: string, entry: string, dataDir: string }} input
+ * @returns {string[] | null}
+ */
+function serviceCommand({ isPackaged, installKind, appImage, bare, entry, dataDir }) {
+  if (!isPackaged) return null
+  if (installKind === 'unpacked') return null
+  const launch = installKind === 'appimage'
+    ? [appImage, APPIMAGE_BACKEND_ARG]
+    : [fixAsarPath(bare), fixAsarPath(entry)]
+  if (launch.some((part) => !part)) return null
+  return definitions().backendCommand({ launch, dataDir })
+}
+
+/**
+ * What a start does with the service. `lever` is MIRALL_SERVICE; `installed` and `wanted` are the
+ * definition on disk (null when there is none) and the one this build would write.
+ * @param {{ lever?: string, installed: string | null, wanted: string }} input
+ * @returns {'install' | 'remove' | 'rewrite' | null}
+ */
+function serviceAction({ lever, installed, wanted }) {
+  if (lever === 'off') return installed === null ? null : 'remove'
+  if (installed === null) return lever === 'on' ? 'install' : null
+  return installed === wanted ? null : 'rewrite'
+}
+
+/**
+ * Runs the start's decision. Errors are logged, never thrown: the app works without its service.
+ * @param {{ command: string[] | null, lever?: string, control?: object, log?: Pick<Console, 'log' | 'error'> }} input
+ */
+function reconcileService({ command, lever, control = require('./service-control.js'), log = console }) {
+  const names = definitions().APP_SERVICE
+  try {
+    if (!command) {
+      if (lever) log.error(`[service] MIRALL_SERVICE=${lever} ignored: not an installed build`)
+      return null
+    }
+    const { installed, wanted } = control.compare({ names, command })
+    const action = serviceAction({ lever, installed, wanted })
+    if (action === 'remove') control.removeService({ names })
+    if (action === 'install' || action === 'rewrite') control.installService({ names, command })
+    if (action) log.log(`[service] ${action}: ${path.basename(command[0])}`)
+    return action
+  } catch (err) {
+    log.error('[service] could not update the login service:', err?.message ?? err)
+    return null
+  }
+}
+
+module.exports = { bareBinary, serviceCommand, serviceAction, reconcileService, APPIMAGE_BACKEND_ARG }

@@ -1,14 +1,15 @@
 import test from 'brittle'
 import {
-  LAUNCHD_LABEL, SYSTEMD_UNIT,
+  APP_SERVICE, PROTOTYPE_SERVICE,
   backendCommand, launchdPlist, systemdUnit, windowsTaskXml, serviceFiles,
-} from '../../scripts/service-prototype/service-definitions.mjs'
+} from '../../src/shared/core/service-definitions.js'
 
-// The service prototype's definitions: one per system, each started at login, restarted after a
-// crash only, and run as the user. Installing a service is checked by hand (the README beside the
-// scripts); what is pinned here is the text each system is given.
+// The login service's definitions: one per system, each started at login, restarted after a crash
+// only, and run as the user. Installing a service is checked by hand (scripts/service-prototype/
+// README.md); what is pinned here is the text each system is given.
 
-const COMMAND = backendCommand({ bare: '/repo/bare', entry: '/repo/src/worker/main.js', dataDir: '/home/me/Mirall data' })
+const names = APP_SERVICE
+const COMMAND = backendCommand({ launch: ['/repo/bare', '/repo/src/worker/main.js'], dataDir: '/home/me/Mirall data' })
 
 test('the back end is always started with its data folder named, as the service', (t) => {
   t.alike(COMMAND, ['/repo/bare', '/repo/src/worker/main.js', '--storage', '/home/me/Mirall data', '--service'],
@@ -16,8 +17,8 @@ test('the back end is always started with its data folder named, as the service'
 })
 
 test('launchd: started at login, restarted after any exit but a clean one', (t) => {
-  const plist = launchdPlist({ command: COMMAND, logFile: '/Users/me/Library/Logs/a&b.log' })
-  t.ok(plist.includes(`<string>${LAUNCHD_LABEL}</string>`))
+  const plist = launchdPlist({ names, command: COMMAND, logFile: '/Users/me/Library/Logs/a&b.log' })
+  t.ok(plist.includes(`<string>${names.label}</string>`))
   t.ok(/<key>RunAtLoad<\/key>\s*<true\/>/.test(plist), 'started when the agent loads, which is at login')
   t.ok(/<key>KeepAlive<\/key>\s*<dict>\s*<key>SuccessfulExit<\/key>\s*<false\/>\s*<\/dict>/.test(plist), 'restarted only after an unsuccessful exit')
   t.ok(/<array>\s*<string>\/repo\/bare<\/string>[\s\S]*<string>--service<\/string>\s*<\/array>/.test(plist), 'the back end itself, no wrapper: a stop reaches it directly')
@@ -28,17 +29,17 @@ test('launchd: started at login, restarted after any exit but a clean one', (t) 
 })
 
 test('systemd: a user unit that restarts on failure only', (t) => {
-  const unit = systemdUnit({ command: COMMAND })
+  const unit = systemdUnit({ names, command: COMMAND })
   t.ok(unit.includes('ExecStart="/repo/bare" "/repo/src/worker/main.js" "--storage" "/home/me/Mirall data" "--service"'), 'each argument quoted')
   t.ok(/^Restart=on-failure$/m.test(unit))
   t.ok(/^WantedBy=default\.target$/m.test(unit), 'started with the user\'s session')
   t.absent(/^User=/m.test(unit), 'a user unit, not a system one')
-  t.ok(systemdUnit({ command: ['/a', '100%'] }).includes('"100%%"'), 'a percent sign is not read as a specifier')
+  t.ok(systemdUnit({ names, command: ['/a', '100%'] }).includes('"100%%"'), 'a percent sign is not read as a specifier')
 })
 
 test('Windows: a task at the user\'s logon, with the user\'s ordinary rights', (t) => {
   const SID = 'S-1-5-21-1004336348-1177238915-682003330-1001'
-  const task = windowsTaskXml({ userId: SID, command: ['C:\\repo\\bare.exe', 'C:\\repo\\main.js', '--storage', 'C:\\My data\\', '--service'] })
+  const task = windowsTaskXml({ names, userId: SID, command: ['C:\\repo\\bare.exe', 'C:\\repo\\main.js', '--storage', 'C:\\My data\\', '--service'] })
   t.ok(new RegExp(`<LogonTrigger>[\\s\\S]*<UserId>${SID}</UserId>`).test(task), 'at this user\'s logon, named by SID')
   t.ok(task.includes('<LogonType>InteractiveToken</LogonType>'), 'as the signed-in user')
   t.ok(task.includes('<RunLevel>LeastPrivilege</RunLevel>'), 'not elevated: the app refuses an elevated back end')
@@ -50,12 +51,18 @@ test('Windows: a task at the user\'s logon, with the user\'s ordinary rights', (
   t.ok(task.includes('&quot;C:\\My data\\\\&quot; &quot;--service&quot;'), 'arguments quoted as the C runtime reads them, a trailing backslash doubled')
 })
 
-test('the prototype keeps its files apart from the app\'s data folder', (t) => {
-  const mac = serviceFiles({ platform: 'darwin', homedir: '/Users/me' })
-  t.is(mac.definition, `/Users/me/Library/LaunchAgents/${LAUNCHD_LABEL}.plist`)
-  const linux = serviceFiles({ platform: 'linux', homedir: '/home/me', env: {} })
-  t.is(linux.definition, `/home/me/.config/systemd/user/${SYSTEMD_UNIT}`)
-  const win = serviceFiles({ platform: 'win32', homedir: 'C:\\Users\\me', env: { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' } })
+test('a service keeps its files apart from the app\'s data folder', (t) => {
+  const mac = serviceFiles({ names, platform: 'darwin', homedir: '/Users/me' })
+  t.is(mac.definition, `/Users/me/Library/LaunchAgents/${names.label}.plist`)
+  const linux = serviceFiles({ names, platform: 'linux', homedir: '/home/me', env: {} })
+  t.is(linux.definition, `/home/me/.config/systemd/user/${names.unit}`)
+  const win = serviceFiles({ names, platform: 'win32', homedir: 'C:\\Users\\me', env: { LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' } })
   t.ok(win.definition.startsWith('C:\\Users\\me\\AppData\\Local\\'))
   for (const files of [mac, linux, win]) t.absent(/Mirall[\\/]app-storage/.test(JSON.stringify(files)))
+})
+
+test('the app\'s service and the prototype never share a name, so both can sit on one machine', (t) => {
+  for (const key of ['service', 'label', 'unit', 'task']) t.not(APP_SERVICE[key], PROTOTYPE_SERVICE[key], key)
+  t.ok(systemdUnit({ names: PROTOTYPE_SERVICE, command: COMMAND }).includes('not shipped'), 'the prototype says what it is')
+  t.absent(systemdUnit({ names, command: COMMAND }).includes('prototype'))
 })

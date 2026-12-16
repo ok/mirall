@@ -3,7 +3,9 @@
 Runs Mirall's back end as a per-user service from a source checkout: started at login without the
 window, started again after a crash. It exists to find out how each system's service mechanism
 behaves before the back end is shipped as a service. **It is not part of the packaged app**, and
-nothing installs it except the command below.
+nothing installs it except the command below. It writes the app's own definitions and uses the
+app's own mechanics (`src/shared/core/service-definitions.js`, `src/main/service-control.js`) under
+names of its own, so it sits beside an installed app's service without touching it.
 
 | System | Mechanism | Definition |
 |---|---|---|

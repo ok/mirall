@@ -6,6 +6,20 @@ export PATH="${HERE}:${HERE}/usr/sbin:${PATH}"
 export XDG_DATA_DIRS="${HERE}/share/:${XDG_DATA_DIRS:-/usr/share/}"
 export LD_LIBRARY_PATH="${HERE}/usr/lib:${LD_LIBRARY_PATH:-}"
 
+# The login service runs the AppImage itself, since its files sit in a mount that moves with every
+# start (src/main/backend-service.js): with this first argument the AppImage runs the bundled back end
+# instead of the app, and the mount lives as long as it does.
+if [ "${1:-}" = "--backend-service" ]; then
+  shift
+  case "$(uname -m)" in
+    x86_64) ARCH=x64 ;;
+    aarch64|arm64) ARCH=arm64 ;;
+    *) echo "Mirall: no back end for $(uname -m)" >&2; exit 1 ;;
+  esac
+  UNPACKED="${HERE}/resources/app.asar.unpacked"
+  exec "${UNPACKED}/node_modules/bare-sidecar/prebuilds/linux-${ARCH}/bare" "${UNPACKED}/src/worker/main.js" "$@"
+fi
+
 BIN="${HERE}/Mirall"
 
 if [ ! -x "$BIN" ]; then

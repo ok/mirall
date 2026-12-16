@@ -78,7 +78,8 @@ connects to it as a client of its own and hands over the identity key (`identity
 ```
 
 **A back end without the window.** The worker can also be started on its own, from a source
-checkout: `bare src/worker/main.js [--storage <dir>] [--verbose] [--dev …]`. It is headless when
+checkout or from an installed app's bundle (the login service, below):
+`bare src/worker/main.js [--storage <dir>] [--verbose] [--service] [--dev …]`. It is headless when
 nothing spawned it — `Bare.IPC` is null (the plain `bare` binary) or it has a command line (a host
 spawns it with none; the sidecar build of bare that the desktop app ships opens fd 3 regardless, and
 `src/worker/headless-entry.js` releases that pipe). The command line stands in for the bootstrap
@@ -120,6 +121,24 @@ exit 73 (another back end holds the data folder; 0 under `--service`) end it unt
 started first would make the service start again and again. launchd's `ProcessType` `Background` is
 left out on purpose: it throttles the process so far that a stop can arrive before the back end has
 opened its socket. The README there lists what each system still has to show.
+
+**The login service.** An installed app can run its back end as a per-user login service, so it
+starts at login without the window and comes back after a crash: a launchd agent, a systemd user
+unit, a Task Scheduler task (`src/main/backend-service.js`, `src/main/service-control.js`; the
+definitions in `src/shared/core/service-definitions.js`, shared with the source-checkout prototype in
+`scripts/service-prototype/`, which uses other names so both can sit on one machine). It runs this
+build's own `bare` and worker entry, with the app's data folder named and `--service`, under which
+"already running" exits 0: each system restarts only after a crash, so a stop that was asked for
+stays stopped. On Windows the task also starts every minute and skips while the back end runs,
+because the Task Scheduler's restart on failure never restarted a killed back end in the prototype
+runs; stopping it there disables the task first. An AppImage's files sit in a mount that moves with
+every start, so its service runs the AppImage itself with `--backend-service`, which
+`resources/linux/AppRun` turns into the bundled back end. An MSIX's folder carries its version, so
+every start of a packaged app compares the installed definition with the one it would write and
+rewrites it when they differ: after an update the service runs the new build once the app has been
+opened (the service applying updates itself comes later). It is turned on and off by
+`MIRALL_SERVICE=on|off` at the app's start, a lever a release honours, until the settings switch
+replaces it.
 
 **Default data folder.** Started without `--storage`, a headless worker opens the folder the desktop
 app uses: Electron's `userData` is `<appData>/<productName>` — `productName` is "Mirall", not the npm
@@ -2278,10 +2297,12 @@ not await async listeners.
 - **Cancellation is mostly a discard.** Only `share:list-files` and the two folder-preview requests
   read `ctx.signal`. For every other request, a cancel drops the response while the worker finishes
   the work.
-- **A headless back end is for developers and tests.** It runs from a source checkout only, and
-  reports the package's version and the dev release channel (`dev` is always true there, as for a
-  source run of the desktop app); with no host to say otherwise, new spaces download to
-  `~/Downloads`. A key arrives only over the socket: there is no key-file unlock. A headless start
+- **A headless back end is the build it is started from.** From a source checkout it reports the
+  package's version and the dev release channel (`dev` is true, as for a source run of the desktop
+  app). From an installed app's `app.asar.unpacked` it is that build: its version, channel and
+  upgrade key, read from the `package.json` the packager unpacks beside it, and it refuses `--dev`.
+  Which of the two is read from where the entry lives, never from a flag (`isInstalledRoot`). With no
+  host to say otherwise, new spaces download to `~/Downloads`. A key arrives only over the socket: there is no key-file unlock. A headless start
   protects the data folder as the desktop app does (`prepareStorageDir`, `src/shared/core/owner-acl.js`):
   `app-storage/` at 0700, and on Windows the owner-and-SYSTEM ACL, once. The desktop app uses a running
   back end of the same user, data folder and exact version instead of spawning (§2 Main process,

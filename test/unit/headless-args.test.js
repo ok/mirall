@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { headlessBootstrap, alreadyRunningExitCode } from '../../src/worker/headless-args.js'
+import { headlessBootstrap, alreadyRunningExitCode, isInstalledRoot } from '../../src/worker/headless-args.js'
 import { assembleRuntimeConfig } from '../../src/shared/core/runtime-config-sources.js'
 import { defaultSettings } from '../../src/shared/core/settings-rules.js'
 
@@ -19,6 +19,25 @@ test('no arguments open the desktop app\'s store, waiting for its key', (t) => {
   })
   t.absent('identityKEK' in bootstrap, 'no key: a client hands it over')
   t.absent('relaySeed' in bootstrap)
+})
+
+test('started from an installed app, the back end is that build: its version, channel and upgrade key', (t) => {
+  const installedPkg = { ...pkg, version: '1.16.0-beta.2', upgrade: 'pear://abc' }
+  const { bootstrap } = run([], { pkg: installedPkg, installed: true })
+  t.is(bootstrap.dev, false, 'not the dev channel')
+  t.is(bootstrap.appVersion, '1.16.0-beta.2')
+  t.is(bootstrap.upgradeKey, 'pear://abc')
+  t.is(run([], { installed: true }).bootstrap.upgradeKey, null, 'a build with no upgrade key has none')
+  t.is(run([], { pkg: installedPkg }).bootstrap.upgradeKey, null, 'a source checkout never takes one')
+  t.is(run(['--dev'], { installed: true }).refusal, 'an installed build has no test levers: --dev')
+})
+
+test('an installed build is told by where the entry lives', (t) => {
+  t.ok(isInstalledRoot('/Applications/Mirall.app/Contents/Resources/app.asar.unpacked'))
+  t.ok(isInstalledRoot('C:\\Program Files\\WindowsApps\\Mirall_1.16.0.0_x64__x\\app\\resources\\app.asar.unpacked\\'))
+  t.ok(isInstalledRoot('/tmp/.mount_MirallX/resources/app.asar.unpacked'))
+  t.absent(isInstalledRoot('/home/ana/Code/mirall-app'), 'a source checkout')
+  t.absent(isInstalledRoot('/home/ana/app.asar.unpacked-copy'))
 })
 
 test('--storage names the data folder, and the store is inside it as the desktop app keeps it', (t) => {

@@ -10,11 +10,15 @@ import path from 'path'
 const ALLOWED = {
   'src/main/env-overrides.js': ['[name]'],                                      // the gate
   'src/main/worker-host.js': ['MIRALL_FOREIGN_FULL_WALK_EVERY', 'MIRALL_LIST_FULL_READ_EVERY'], // release rollback levers
+  // The service's test lever until the settings switch replaces it (owner, 2026-12-16), and the AppImage
+  // the service runs.
+  'src/main/main.js': ['APPIMAGE', 'MIRALL_SERVICE'],
   'src/main/settings-ipc.js': ['APPIMAGE'],                                     // set by the AppImage runtime
   'src/main/updater.js': ['APPIMAGE'],                                          // set by the AppImage runtime
   'src/main/install-kind.js': ['*'],                                            // `env = process.env`, reads APPIMAGE
   'src/main/xdg-integration.js': ['*'],                                         // `env = process.env`, reads APPIMAGE/APPDIR
-  'src/main/storage-perms.js': ['*'],                                           // `env = process.env`, reads SystemRoot
+  'src/main/storage-perms.js': ['*'],
+  'src/main/service-control.js': ['SystemRoot', '*'],                         // Windows tools by full path; `env = process.env` for the per-user folders                                           // `env = process.env`, reads SystemRoot
 }
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')

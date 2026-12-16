@@ -9,7 +9,7 @@ import Signal from 'bare-signals'
 import b4a from 'b4a'
 import { spawnSync } from 'bare-subprocess'
 import { OWNER_ACL_MARKER, WHOAMI_ARGS, systemTool, sidFrom, icaclsArgs } from '../shared/core/owner-acl.js'
-import { headlessBootstrap, USAGE } from './headless-args.js'
+import { headlessBootstrap, isInstalledRoot, USAGE } from './headless-args.js'
 import { MAIN_REQUEST_FRAME, MAIN_REQUEST } from '../shared/contract/main-requests.js'
 
 const ENV_READ = ['XDG_CONFIG_HOME', 'APPDATA', 'MIRALL_VERBOSE', 'JOURNAL_STREAM']
@@ -18,7 +18,8 @@ const ENV_READ = ['XDG_CONFIG_HOME', 'APPDATA', 'MIRALL_VERBOSE', 'JOURNAL_STREA
 export function readHeadlessBootstrap(packageRoot) {
   const pkg = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'))
   const env = Object.fromEntries(ENV_READ.map((key) => [key, os.hasEnv(key) ? os.getEnv(key) : undefined]))
-  const out = headlessBootstrap({ argv: Bare.argv.slice(2), env, platform: os.platform(), homedir: os.homedir(), pkg })
+  const installed = isInstalledRoot(packageRoot)
+  const out = headlessBootstrap({ argv: Bare.argv.slice(2), env, platform: os.platform(), homedir: os.homedir(), pkg, installed })
   if ('refusal' in out) return out
   return { bootstrap: { ...out.bootstrap, storage: path.resolve(String(out.bootstrap.storage)) }, service: out.service }
 }

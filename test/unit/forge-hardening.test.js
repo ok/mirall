@@ -25,6 +25,7 @@ test('a rig build keeps --inspect and nothing else', (t) => {
 test('the worker can read feature-flags.json from the unpacked tree', (t) => {
   const asar = loadConfig().packagerConfig.asar
   t.ok(/feature-flags\.json/.test(asar.unpack), 'the file is unpacked beside the worker, which cannot read the asar')
+  t.ok(/package\.json/.test(asar.unpack), 'and package.json, which a back end started without the app reads')
   t.ok(/src\/worker/.test(asar.unpackDir), 'and so is the worker')
 })
 

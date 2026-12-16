@@ -318,6 +318,24 @@ if (!lock) {
     dispatchDeepLink(url).catch((err) => console.error('dispatchDeepLink failed:', err))
   }
 
+  // The login service follows this build and MIRALL_SERVICE (backend-service.js).
+  function syncLoginService() {
+    const { bareBinary, serviceCommand, reconcileService } = require('./backend-service.js')
+    const { fixAsarPath } = require('./asar-spawn.js')
+    const { entrypointFor } = require('./worker-entrypoints.js')
+    const root = fixAsarPath(path.dirname(require.resolve('bare-sidecar')))
+    const bare = bareBinary({ root, platform: process.platform, arch: process.arch, exists: fs.existsSync })
+    const command = serviceCommand({
+      isPackaged: app.isPackaged,
+      installKind,
+      appImage: process.env.APPIMAGE,
+      bare,
+      entry: entrypointFor(MAIN_WORKER_SPEC),
+      dataDir: getDataDir(),
+    })
+    reconcileService({ command, lever: process.env.MIRALL_SERVICE })
+  }
+
   app.whenReady().then(async () => {
     if (forceA11y) app.setAccessibilitySupportEnabled(true)
     initPrefs({ config })
@@ -374,6 +392,8 @@ if (!lock) {
 
     await createWindow()
     if (getPrefs().minimizeToTray) createTray()
+    // After the window, so the system tools it may run never hold it up.
+    setImmediate(syncLoginService)
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
         createWindow().catch((err) => console.error('createWindow failed:', err))
