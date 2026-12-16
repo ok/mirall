@@ -133,8 +133,13 @@ stays stopped. On Windows the task also starts every minute and skips while the 
 because the Task Scheduler's restart on failure never restarted a killed back end in the prototype
 runs; stopping it there disables the task first. An AppImage's files sit in a mount that moves with
 every start, so its service runs the AppImage itself with `--backend-service`, which
-`resources/linux/AppRun` turns into the bundled back end. An MSIX's folder carries its version, so
-every start of a packaged app compares the installed definition with the one it would write and
+`resources/linux/AppRun` turns into the bundled back end. Windows refuses to start a program inside
+an MSIX's folder that the manifest does not name, so `resources/win32/AppxManifest.xml` declares
+`bare.exe` as a hidden second application with the alias `mirall-backend.exe`, and the task runs that
+alias from `%LOCALAPPDATA%\Microsoft\WindowsApps`. The manifest also declares both programs'
+firewall rules (incoming, private networks only): rules the firewall prompt creates are keyed to the
+versioned path, so every update would ask again, and a back end started at login would ask with no
+window to explain it. An MSIX's folder carries its version, so every start of a packaged app compares the installed definition with the one it would write and
 rewrites it when they differ: after an update the service runs the new build once the app has been
 opened (the service applying updates itself comes later). It is turned on and off by
 `MIRALL_SERVICE=on|off` at the app's start, a lever a release honours, until the settings switch

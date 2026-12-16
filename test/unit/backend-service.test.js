@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { bareBinary, serviceCommand, serviceAction, reconcileService, APPIMAGE_BACKEND_ARG } = require('../../src/main/backend-service.js')
+const { bareBinary, serviceCommand, serviceAction, reconcileService, msixAliasPath, APPIMAGE_BACKEND_ARG, MSIX_BACKEND_ALIAS } = require('../../src/main/backend-service.js')
 
 // The installed app's login service: the command it runs for each kind of install, and what a start
 // of the app does with it. Installing on a real system is checked by hand on a packaged build.
@@ -23,6 +23,30 @@ test('an installed app\'s service runs its own back end from the unpacked tree, 
     `${MAC_RES}/app.asar.unpacked/src/worker/main.js`,
     '--storage', mac.dataDir, '--service',
   ], 'paths into the archive become real files the system can run')
+})
+
+const WIN_APP = 'C:\\Program Files\\WindowsApps\\Mirall.Mirall_1.16.0.125_x64__5mzs17dyxby3c\\app\\resources'
+const LOCAL = 'C:\\Users\\ana\\AppData\\Local'
+
+test('an MSIX\'s service starts the back end through the package\'s alias, which Windows lets it run', (t) => {
+  const alias = msixAliasPath({ windowsStore: true, localAppData: LOCAL })
+  t.is(alias, `${LOCAL}\\Microsoft\\WindowsApps\\${MSIX_BACKEND_ALIAS}`)
+  const cmd = serviceCommand({
+    isPackaged: true,
+    installKind: 'none',
+    msixAlias: alias,
+    bare: `${WIN_APP}\\app.asar\\node_modules\\bare-sidecar\\prebuilds\\win32-x64\\bare.exe`,
+    entry: `${WIN_APP}\\app.asar\\src\\worker\\main.js`,
+    dataDir: 'C:\\Users\\ana\\AppData\\Roaming\\Mirall',
+  })
+  t.alike(cmd, [alias, `${WIN_APP}\\app.asar.unpacked\\src\\worker\\main.js`, '--storage', 'C:\\Users\\ana\\AppData\\Roaming\\Mirall', '--service'],
+    'the entry still carries the version, so an update rewrites the task')
+})
+
+test('only an MSIX has the alias', (t) => {
+  t.is(msixAliasPath({ windowsStore: false, localAppData: LOCAL }), null)
+  t.is(msixAliasPath({ windowsStore: undefined, localAppData: LOCAL }), null, 'macOS and Linux')
+  t.is(msixAliasPath({ windowsStore: true, localAppData: undefined }), null, 'no local app data folder')
 })
 
 test('an AppImage\'s service runs the AppImage, whose launcher starts the back end from its mount', (t) => {

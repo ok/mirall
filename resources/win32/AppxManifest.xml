@@ -3,6 +3,9 @@
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2"
   xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
   IgnorableNamespaces="rescap desktop6">
 
@@ -79,6 +82,44 @@
         </uap:Extension>
       </Extensions>
     </Application>
+
+    <!-- The back end, declared so the login service may start it: Windows refuses to start a
+         program inside a package folder that the manifest does not name. Its alias,
+         %LOCALAPPDATA%\Microsoft\WindowsApps\mirall-backend.exe, keeps one path across versions
+         (src/main/backend-service.js). Hidden from the Start menu. Mirall.exe stays the first
+         Executable in this file: the MSIX maker takes the app's name from it. -->
+    <Application Id="Backend" Executable="app\resources\app.asar.unpacked\node_modules\bare-sidecar\prebuilds\win32-x64\bare.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Mirall back end"
+        Description="Mirall back end"
+        BackgroundColor="#F9F7F3"
+        Square150x150Logo="assets\Square150x150Logo.png"
+        Square44x44Logo="assets\Square44x44Logo.png"
+        AppListEntry="none" />
+      <Extensions>
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="app\resources\app.asar.unpacked\node_modules\bare-sidecar\prebuilds\win32-x64\bare.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="mirall-backend.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
   </Applications>
+
+  <!-- Incoming connections on private networks, as the firewall prompt used to allow per version.
+       Declared here they come and go with each version, so an update asks nothing, and a back end
+       the service starts at login never prompts with no window to explain it. -->
+  <Extensions>
+    <desktop2:Extension Category="windows.firewallRules">
+      <desktop2:FirewallRules Executable="app\Mirall.exe">
+        <desktop2:Rule Direction="in" IPProtocol="TCP" Profile="private" />
+        <desktop2:Rule Direction="in" IPProtocol="UDP" Profile="private" />
+      </desktop2:FirewallRules>
+      <desktop2:FirewallRules Executable="app\resources\app.asar.unpacked\node_modules\bare-sidecar\prebuilds\win32-x64\bare.exe">
+        <desktop2:Rule Direction="in" IPProtocol="TCP" Profile="private" />
+        <desktop2:Rule Direction="in" IPProtocol="UDP" Profile="private" />
+      </desktop2:FirewallRules>
+    </desktop2:Extension>
+  </Extensions>
 
 </Package>

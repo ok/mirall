@@ -1,0 +1,45 @@
+import test from 'brittle'
+import fs from 'node:fs'
+import { createRequire } from 'node:module'
+
+const require = createRequire(import.meta.url)
+const { MSIX_BACKEND_ALIAS } = require('../../src/main/backend-service.js')
+
+// The MSIX manifest is the only way a program outside the package may start the bundled back end
+// (S-22), and the only firewall rules an update does not ask for again (S-23).
+
+const xml = fs.readFileSync(new URL('../../resources/win32/AppxManifest.xml', import.meta.url), 'utf8')
+const APP_EXE = 'app\\Mirall.exe'
+const BARE_EXE = 'app\\resources\\app.asar.unpacked\\node_modules\\bare-sidecar\\prebuilds\\win32-x64\\bare.exe'
+const applications = [...xml.matchAll(/<Application\s[\s\S]*?<\/Application>/g)].map((m) => m[0])
+
+test('the app is the first Executable, which the MSIX maker takes as the app\'s name', (t) => {
+  t.is(xml.match(/Executable="(.*?)"/)[1], APP_EXE)
+})
+
+test('the back end is a hidden application with a fixed execution alias', (t) => {
+  const backend = applications.find((a) => a.includes(`Executable="${BARE_EXE}"`))
+  t.ok(backend, 'bare.exe is declared where the packaged tree keeps it')
+  t.ok(/EntryPoint="Windows\.FullTrustApplication"/.test(backend), 'full trust, like the app')
+  t.ok(/AppListEntry="none"/.test(backend), 'no Start menu entry')
+  const alias = backend.match(/<uap3:Extension Category="windows\.appExecutionAlias"[^>]*>[\s\S]*?<\/uap3:Extension>/)
+  t.ok(alias, 'an execution alias')
+  t.ok(alias[0].includes(`Executable="${BARE_EXE}"`), 'the alias starts bare.exe')
+  t.ok(alias[0].includes(`<desktop:ExecutionAlias Alias="${MSIX_BACKEND_ALIAS}"`), 'under the name the service runs')
+})
+
+test('the firewall rules are declared for both programs, incoming on private networks only', (t) => {
+  const block = xml.match(/<desktop2:Extension Category="windows\.firewallRules">[\s\S]*?<\/desktop2:Extension>/)
+  t.ok(block, 'declared, so an update does not ask again')
+  const rules = [...block[0].matchAll(/<desktop2:FirewallRules Executable="(.*?)">([\s\S]*?)<\/desktop2:FirewallRules>/g)]
+  t.alike(rules.map((r) => r[1]).sort(), [APP_EXE, BARE_EXE].sort())
+  for (const [, exe, body] of rules) {
+    const each = [...body.matchAll(/<desktop2:Rule ([^>]*)\/>/g)].map((r) => r[1])
+    t.ok(each.length > 0, `${exe} has rules`)
+    for (const r of each) {
+      t.ok(r.includes('Direction="in"'), 'incoming')
+      t.ok(r.includes('Profile="private"'), 'private networks only')
+    }
+    t.alike(each.map((r) => r.match(/IPProtocol="(\w+)"/)[1]).sort(), ['TCP', 'UDP'], `${exe}: TCP and UDP`)
+  }
+})
