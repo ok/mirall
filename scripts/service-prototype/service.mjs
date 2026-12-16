@@ -15,8 +15,9 @@ import { execFileSync } from 'child_process'
 import { defaultDataDir } from '../../src/shared/core/default-data-dir.js'
 import {
   LAUNCHD_LABEL, SYSTEMD_UNIT, WINDOWS_TASK,
-  backendCommand, posixWrapper, launchdPlist, systemdUnit, windowsWrapper, windowsTaskXml, serviceFiles,
+  backendCommand, launchdPlist, systemdUnit, windowsTaskXml, serviceFiles,
 } from './service-definitions.mjs'
+import { WHOAMI_ARGS, systemTool, sidFrom } from '../../src/shared/core/owner-acl.js'
 
 const require = createRequire(import.meta.url)
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -56,15 +57,13 @@ function launchdRemove() {
 const systems = {
   darwin: {
     install(files, command) {
-      write(files.wrapper, posixWrapper(command), { mode: 0o755 })
-      write(files.definition, launchdPlist({ wrapper: files.wrapper, logFile: files.logFile }))
+      write(files.definition, launchdPlist({ command, logFile: files.logFile }))
       launchdRemove()
       run('launchctl', ['bootstrap', launchdTarget(), files.definition])
     },
     uninstall(files) {
       launchdRemove()
       fs.rmSync(files.definition, { force: true })
-      fs.rmSync(path.dirname(files.wrapper), { recursive: true, force: true })
     },
     status: () => run('launchctl', ['print', `${launchdTarget()}/${LAUNCHD_LABEL}`], { quiet: true }),
   },
@@ -83,18 +82,18 @@ const systems = {
   },
   win32: {
     install(files, command) {
-      write(files.wrapper, windowsWrapper({ command, logFile: files.logFile }))
-      const { username } = os.userInfo()
-      const userId = process.env.USERDOMAIN ? `${process.env.USERDOMAIN}\\${username}` : username
+      // The account by its SID: in an SSH session USERDOMAIN names the workgroup, not the computer.
+      const userId = sidFrom(run(systemTool(process.env.SystemRoot, 'whoami.exe'), WHOAMI_ARGS))
+      if (!userId) throw new Error('whoami named no SID')
       // The Task Scheduler reads its XML as UTF-16 with a byte order mark.
-      write(files.definition, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(windowsTaskXml({ userId, wrapper: files.wrapper }), 'utf16le')]))
+      write(files.definition, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(windowsTaskXml({ userId, command }), 'utf16le')]))
       run('schtasks', ['/Create', '/TN', WINDOWS_TASK, '/XML', files.definition, '/F'])
       run('schtasks', ['/Run', '/TN', WINDOWS_TASK])
     },
     uninstall(files) {
       run('schtasks', ['/End', '/TN', WINDOWS_TASK], { quiet: true })
       run('schtasks', ['/Delete', '/TN', WINDOWS_TASK, '/F'], { quiet: true })
-      fs.rmSync(path.dirname(files.wrapper), { recursive: true, force: true })
+      fs.rmSync(path.dirname(files.definition), { recursive: true, force: true })
     },
     status: () => run('schtasks', ['/Query', '/TN', WINDOWS_TASK, '/V', '/FO', 'LIST'], { quiet: true }),
   },
@@ -130,7 +129,8 @@ function main(argv) {
   if (!fs.existsSync(bare)) throw new Error(`no back end runtime at ${bare}: run npm install in this checkout first`)
   const command = backendCommand({ bare, entry: path.join(REPO, 'src', 'worker', 'main.js'), dataDir })
   system.install(files, command)
-  console.log(`service prototype installed and started\n  data folder: ${dataDir}\n  definition:  ${files.definition}${files.logFile ? `\n  log:         ${files.logFile}` : '\n  log:         journalctl --user -u ' + SYSTEMD_UNIT}`)
+  const startLog = files.logFile ?? (platform === 'linux' ? `journalctl --user -u ${SYSTEMD_UNIT}` : null)
+  console.log(`service prototype installed and started\n  data folder: ${dataDir}\n  definition:  ${files.definition}\n  log:         ${path.join(dataDir, 'backend.log')}${startLog ? `\n  start log:   ${startLog}` : ''}`)
 }
 
 try {

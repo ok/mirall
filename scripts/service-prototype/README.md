@@ -32,16 +32,18 @@ The back end does not unlock itself: after login it waits for its key until the 
 
 | | macOS | Linux | Windows |
 |---|---|---|---|
-| Stop (stays stopped) | `launchctl kill SIGTERM gui/$(id -u)/app.mirall.backend.prototype` | `systemctl --user stop mirall-backend-prototype` | `schtasks /End /TN "Mirall Backend Prototype"` |
-| Start | `launchctl kickstart gui/$(id -u)/app.mirall.backend.prototype` | `systemctl --user start mirall-backend-prototype` | `schtasks /Run /TN "Mirall Backend Prototype"` |
-| Log | `~/Library/Logs/mirall-backend-prototype.log` | `journalctl --user -u mirall-backend-prototype` | `%LOCALAPPDATA%\mirall-backend-prototype\backend.log` |
+| Stop (stays stopped) | `launchctl kill SIGTERM gui/$(id -u)/app.mirall.backend.prototype` | `systemctl --user stop mirall-backend-prototype` | `schtasks /Change /TN "Mirall Backend Prototype" /DISABLE`, then `schtasks /End /TN "Mirall Backend Prototype"` |
+| Start | `launchctl kickstart gui/$(id -u)/app.mirall.backend.prototype` | `systemctl --user start mirall-backend-prototype` | `schtasks /Change /TN "Mirall Backend Prototype" /ENABLE`, then `schtasks /Run /TN "Mirall Backend Prototype"` |
+| Log | `backend.log` in the data folder; what it prints before that opens: `~/Library/Logs/mirall-backend-prototype.log` | `backend.log` in the data folder; `journalctl --user -u mirall-backend-prototype` | `backend.log` in the data folder |
 
 ## The restart rule
 
-The service is started again only after a crash. A stop that was asked for (exit 0) and "another
-back end is already running" (exit 73) end it until the next login or a start by hand. systemd is
-told so directly. launchd and the Task Scheduler restart on any exit code but 0, so there a wrapper
-script hands 73 on as 0.
+The service is started again only after a crash. A stop that was asked for and "another back end is
+already running" end it until the next login or a start by hand. The back end is started with
+`--service`, so both exit 0, and each system is given the back end itself: there is no wrapper
+script, which on Windows was what `schtasks /End` ended in place of the back end. The Task
+Scheduler does not start a crashed program again, so on Windows the task repeats every minute and
+skips a start while the back end runs; stopping it there disables the task as well.
 
 ## What to check on each system
 
@@ -62,6 +64,25 @@ Checks 2-5 run in the beta rig on Windows and Linux; the login checks (1 and 6) 
 macOS are run by hand.
 
 ## What the runs showed
+
+### 2026-12-16, without wrappers
+
+Run on a scratch data folder, over SSH, without the app (checks 2 and 5 need it, and are not run).
+The service starts the back end itself with `--service`. Linux at `64a25462`, Windows at `89d79813`.
+
+| Check | Linux (systemd, atlas) | Windows (Task Scheduler, windy) |
+|---|---|---|
+| Starts on install, writes `backend.log` | yes | yes; the data folder gets the owner-and-SYSTEM ACL |
+| 3. A crash is recovered | yes, after 5 s | yes, after 20 s, by the task repeating every minute; still one back end a minute later |
+| 4. A stop stays stopped | yes, a clean shutdown | yes, with the task disabled, then ended; `schtasks /End` kills the back end, so it is no clean shutdown |
+| A second start: `--service` exits 0, without it 73 | yes | yes |
+| Installs over SSH | yes | yes, with the account named by SID |
+
+On Windows, the restart on failure the task first relied on never started a killed back end again,
+with the wrapper or without it. A logon trigger's own repetition begins only at a real logon, so the
+repetition is on a time trigger.
+
+### 2026-12-10, with wrappers
 
 Run on 2026-12-10 at `d20b6324`, with the service on a data folder of its own (`--storage`) and the
 app started on the same folder. Checks 1 and 6 need a sign-out and are not run yet; macOS is not run
