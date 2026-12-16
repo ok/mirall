@@ -603,6 +603,12 @@ function socketOf(worker) {
 }
 
 // Whether the running worker has opened its identity, and why not.
+// Whether the back end for this specifier is one this app attached to rather than spawned: its
+// output then never reached the log ring.
+function isAttached(specifier) {
+  return !!workers.get(specifier)?.attached
+}
+
 async function workerStatus(specifier) {
   const worker = workers.get(specifier)
   if (!worker) throw new Error('no worker is running')
@@ -633,6 +639,7 @@ function registerWorkerHost() {
 
 module.exports = {
   initWorkerHost,
+  isAttached,
   registerWorkerHost,
   getWorker,
   stopWorker,

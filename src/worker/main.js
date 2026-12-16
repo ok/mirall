@@ -58,9 +58,10 @@ import { assembleRuntimeConfig } from '../shared/core/runtime-config-sources.js'
 import { loadTestRun } from '../shared/core/test-run-file.js'
 import { daemonPaths } from '../shared/contract/paths.js'
 import { createLogger } from '../shared/core/logger.js'
+import { openLogFile, teeConsole } from '../shared/core/log-file.js'
 import { installCrashBackstop } from '../shared/core/crash-backstop.js'
 import {
-  WORKER_EXIT_UNSTABLE, WORKER_EXIT_PROTOCOL_MISMATCH, WORKER_EXIT_ORPHANED, WORKER_EXIT_ALREADY_RUNNING,
+  WORKER_EXIT_UNSTABLE, WORKER_EXIT_PROTOCOL_MISMATCH, WORKER_EXIT_ORPHANED,
   WORKER_EXIT_LISTEN_FAILED, WORKER_EXIT_BOOT_FAILED,
 } from '../shared/contract/exit-codes.js'
 import { CODES } from '../shared/contract/errors.js'
@@ -75,6 +76,7 @@ import {
   readHeadlessBootstrap, printUsage, prepareStorageDir, announceListening, releaseUnusedPipe, installStopSignals,
 } from './headless-entry.js'
 import { boot } from './boot.js'
+import { alreadyRunningExitCode } from './headless-args.js'
 import { refreshAuditSelfName } from './audit-refs.js'
 import { noteListingPoke } from '../shared/shares/folder-summary-cache.js'
 
@@ -221,6 +223,7 @@ if (headless) installStopSignals((signal) => { safeShutdown('signal ' + signal) 
 // A command line the worker cannot read is refused like a host on another protocol: starting it
 // again with the same arguments meets the same refusal.
 let bootstrap
+let serviceStart = false
 if (headless) {
   const read = readHeadlessBootstrap(packageRoot)
   if ('refusal' in read) {
@@ -228,6 +231,7 @@ if (headless) {
     Bare.exit(read.refusal === 'help' ? 0 : WORKER_EXIT_PROTOCOL_MISMATCH)
   }
   bootstrap = read.bootstrap
+  serviceStart = read.service
   prepareStorageDir(bootstrap.storage)
 } else {
   try {
@@ -257,13 +261,17 @@ setRuntimeConfig(assembleRuntimeConfig({ bootstrap, settings: getSettings(), fla
 // migration and purge the data layer runs is already covered. See src/worker/dir-tripwire.js.
 armDataDirTripwire(bootstrap.storage)
 
+// From here every console line is also kept in backend.log beside the store (log-file.js), so a back
+// end no window spawned can still be diagnosed.
+teeConsole(openLogFile(path.dirname(bootstrap.storage)))
+
 // Before anything touches the store: the profile lock taken here is what keeps a second worker away
 // from it, and a locked-identity worker serves its recovery screen over this socket too.
 {
   const listened = await startListener({ ipc, storage: bootstrap.storage, log })
   if (listened.verdict !== 'listening') {
     await safeShutdown('listener ' + listened.verdict + ': ' + listened.reason,
-      listened.verdict === 'already-running' ? WORKER_EXIT_ALREADY_RUNNING : WORKER_EXIT_LISTEN_FAILED)
+      listened.verdict === 'already-running' ? alreadyRunningExitCode({ service: serviceStart }) : WORKER_EXIT_LISTEN_FAILED)
     await new Promise(() => {})
   }
   listener = listened
