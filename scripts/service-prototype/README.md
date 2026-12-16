@@ -76,9 +76,9 @@ are not run). The service starts the back end itself with `--service`.
 | A second start: `--service` exits 0, without it 73 | yes | yes |
 | Installs over SSH | yes | yes, with the account named by SID |
 
-Without the wrapper the Windows stop works. The crash restart still does not: the Task Scheduler's
-`RestartOnFailure` covers a task that fails to start, not a program that ends with an error code,
-so the task as defined cannot meet check 3.
+Without the wrapper the Windows stop works. The crash restart still does not, with the wrapper or
+without it: in both runs `RestartOnFailure` did not act on a program that was killed or ended with
+an error code, so the task as defined does not meet check 3.
 
 ### 2026-12-10, with wrappers
 
