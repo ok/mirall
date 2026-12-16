@@ -1,8 +1,8 @@
 const electron = require('electron')
 const fs = require('fs')
 const path = require('path')
-const { SECRET_FILE, resolveSecretFile, placeSecretFile } = require('../shared/contract/secret-files.js')
-const sodium = require('sodium-native')
+const { SECRET_FILE, STORE_MARKER, resolveSecretFile, placeSecretFile } = require('../shared/contract/secret-files.js')
+const { sealRelaySeed, openRelaySeed, isSealedRelaySeed } = require('../shared/core/relay-seed.js')
 
 // The member seed behind a private-relay ticket, at rest. It is a bearer credential — whoever holds
 // it can present that member identity at that relay — so it does not go in config.json, which is
@@ -11,60 +11,24 @@ const sodium = require('sodium-native')
 // {v: 2, nonce, ciphertext}, XChaCha20-Poly1305 under a subkey of the identity KEK, which a runtime
 // without Electron can open and builds read since 1.12.0.
 //
-// A vault that exists is rewritten where it is and in the form it has. A new one follows the store's
-// identity (contract/secret-files.js): sealed and inside the store when the identity is there,
-// under safeStorage beside it otherwise, because an older build sharing the store that cannot read
-// the vault silently loses the private relay.
+// A vault that exists is rewritten where it is and in the form it has. A new one is sealed inside the
+// store once the store exists, and under safeStorage beside it before (contract/secret-files.js);
+// settleRelaySeed brings an older one inside and sealed.
 const HEX_32 = /^[0-9a-f]{64}$/
-const SEALED_VERSION = 2
-const AAD = Buffer.from('mirall/relay-ticket/v2')
-const SUBKEY_CONTEXT = Buffer.from('relaytkt')
-const SUBKEY_ID = 1
-const { crypto_aead_xchacha20poly1305_ietf_NPUBBYTES: NONCE_BYTES, crypto_aead_xchacha20poly1305_ietf_ABYTES: TAG_BYTES } = sodium
 
-const seedFile = (storagePath) => resolveSecretFile(storagePath, SECRET_FILE.RELAY_TICKET, { join: path.join, dirname: path.dirname, exists: fs.existsSync })
+const fsOps = { join: path.join, dirname: path.dirname, exists: fs.existsSync }
+const seedFile = (storagePath) => resolveSecretFile(storagePath, SECRET_FILE.RELAY_TICKET, fsOps)
 
-// The KEK also wraps identity.enc; the vault gets its own subkey so no key serves two primitives.
-function sealingKey(kekHex) {
-  if (typeof kekHex !== 'string' || !HEX_32.test(kekHex)) throw new Error('a sealed relay seed needs the identity key')
-  const key = Buffer.alloc(sodium.crypto_aead_xchacha20poly1305_ietf_KEYBYTES)
-  sodium.crypto_kdf_derive_from_key(key, SUBKEY_ID, SUBKEY_CONTEXT, Buffer.from(kekHex, 'hex'))
-  return key
-}
-
-// A sealed envelope of any version, or null for a safeStorage blob (binary, never a JSON object with
-// a version).
-function parseEnvelope(raw) {
-  let env
-  try { env = JSON.parse(raw.toString('utf-8')) } catch { return null }
-  return typeof env?.v === 'number' ? env : null
-}
-
-// A sealed envelope of a version this build does not know is an error, not a safeStorage blob.
-function parseSealed(raw) {
-  const env = parseEnvelope(raw)
-  if (env && env.v !== SEALED_VERSION) throw new Error(`unsupported sealed relay seed version ${env.v}`)
-  return env
-}
-
-function seal(seedHex, kekHex) {
-  const key = sealingKey(kekHex)
-  const nonce = Buffer.alloc(NONCE_BYTES)
-  sodium.randombytes_buf(nonce)
-  const seed = Buffer.from(seedHex, 'hex')
-  const ciphertext = Buffer.alloc(seed.length + TAG_BYTES)
-  sodium.crypto_aead_xchacha20poly1305_ietf_encrypt(ciphertext, seed, AAD, null, nonce, key)
-  return Buffer.from(JSON.stringify({ v: SEALED_VERSION, nonce: nonce.toString('base64'), ciphertext: ciphertext.toString('base64') }))
-}
-
-// Throws on a wrong key or a tampered file: the AEAD tag covers the ciphertext and the AAD.
-function openSealed(env, kekHex) {
-  const ciphertext = Buffer.from(String(env.ciphertext), 'base64')
-  const nonce = Buffer.from(String(env.nonce), 'base64')
-  if (nonce.length !== NONCE_BYTES || ciphertext.length < TAG_BYTES) throw new Error('malformed sealed relay seed')
-  const seed = Buffer.alloc(ciphertext.length - TAG_BYTES)
-  sodium.crypto_aead_xchacha20poly1305_ietf_decrypt(seed, null, ciphertext, AAD, nonce, sealingKey(kekHex))
-  return seed.toString('hex')
+function writeOwnerOnly(file, bytes) {
+  const tmp = file + '.tmp'
+  const fd = fs.openSync(tmp, 'w', 0o600)
+  try {
+    fs.writeSync(fd, bytes)
+    fs.fsyncSync(fd)
+  } finally {
+    fs.closeSync(fd)
+  }
+  fs.renameSync(tmp, file)
 }
 
 function readRelaySeedHex(storagePath, kekHex, { safeStorage = electron.safeStorage } = {}) {
@@ -72,8 +36,7 @@ function readRelaySeedHex(storagePath, kekHex, { safeStorage = electron.safeStor
   try {
     if (!fs.existsSync(file)) return null
     const raw = fs.readFileSync(file)
-    const sealed = parseSealed(raw)
-    const hex = sealed ? openSealed(sealed, kekHex) : safeStorage.decryptString(raw)
+    const hex = isSealedRelaySeed(raw) ? openRelaySeed(raw, kekHex) : safeStorage.decryptString(raw)
     return HEX_32.test(hex) ? hex : null
   } catch (err) {
     // A vault we cannot read silently degrades the relay identity to an ephemeral key, and
@@ -87,19 +50,33 @@ function readRelaySeedHex(storagePath, kekHex, { safeStorage = electron.safeStor
 // the seed as not saved.
 function writeRelaySeedHex(storagePath, seedHex, { kekHex = null, safeStorage = electron.safeStorage } = {}) {
   if (!HEX_32.test(seedHex)) throw new Error('relay seed must be 32 hex-encoded bytes')
-  const place = placeSecretFile(storagePath, SECRET_FILE.RELAY_TICKET, { join: path.join, dirname: path.dirname, exists: fs.existsSync })
-  const sealed = place.exists ? parseEnvelope(fs.readFileSync(place.file)) !== null : place.inStore
-  const bytes = sealed ? seal(seedHex, kekHex) : safeStorage.encryptString(seedHex)
-  const file = place.file
-  const tmp = file + '.tmp'
-  const fd = fs.openSync(tmp, 'w', 0o600)
+  const place = placeSecretFile(storagePath, SECRET_FILE.RELAY_TICKET, fsOps)
+  const sealed = place.exists ? isSealedRelaySeed(fs.readFileSync(place.file)) : place.inStore
+  writeOwnerOnly(place.file, sealed ? sealRelaySeed(seedHex, kekHex) : safeStorage.encryptString(seedHex))
+}
+
+// Once the store exists, the vault ends up inside it and sealed, so the back end can read it without
+// main: a safeStorage vault is opened here, the only process that can, and sealed under the KEK; one
+// beside the store moves in. The new file is in place before the old one goes, so an interrupted
+// pass leaves a readable vault and finishes on the next start. A vault this keychain cannot open is
+// left as it is, for main to keep handing over as before.
+function settleRelaySeed(storagePath, kekHex, { safeStorage = electron.safeStorage } = {}) {
+  if (!fs.existsSync(path.join(storagePath, STORE_MARKER)) || !kekHex) return
+  const inside = path.join(storagePath, SECRET_FILE.RELAY_TICKET)
+  const beside = path.join(path.dirname(storagePath), SECRET_FILE.RELAY_TICKET)
+  const from = fs.existsSync(inside) ? inside : beside
   try {
-    fs.writeSync(fd, bytes)
-    fs.fsyncSync(fd)
-  } finally {
-    fs.closeSync(fd)
+    if (!fs.existsSync(from)) return
+    const raw = fs.readFileSync(from)
+    if (from !== inside || !isSealedRelaySeed(raw)) {
+      const hex = isSealedRelaySeed(raw) ? openRelaySeed(raw, kekHex) : safeStorage.decryptString(raw)
+      if (!HEX_32.test(hex)) throw new Error('the vault holds no seed')
+      writeOwnerOnly(inside, sealRelaySeed(hex, kekHex))
+    }
+    fs.rmSync(beside, { force: true })
+  } catch (err) {
+    console.warn('[relay] could not move the member seed into the store:', err && err.message ? err.message : err)
   }
-  fs.renameSync(tmp, file)
 }
 
 // Throws rather than swallowing: a seed we failed to delete is a durable member identity the
@@ -112,4 +89,4 @@ function clearRelaySeed(storagePath) {
 }
 
 // test seam: seedFile and _sealForTests are exported for tests only.
-module.exports = { readRelaySeedHex, writeRelaySeedHex, clearRelaySeed, seedFile, _sealForTests: seal }
+module.exports = { readRelaySeedHex, writeRelaySeedHex, settleRelaySeed, clearRelaySeed, seedFile, _sealForTests: sealRelaySeed }

@@ -125,7 +125,7 @@ test('a kek.enc inside the store directory is read before the one beside it', (t
   t.is(resolveKEKHex(sp, { safeStorage: appleKeychain(), platform: 'darwin' }), 'aa'.repeat(32))
 })
 
-test('a new kek.enc is created beside the store, where every build sharing it looks', (t) => {
+test('a new kek.enc is created beside the store while the store does not exist yet', (t) => {
   const sp = tmpStoragePath()
   resolveKEKHex(sp, { safeStorage: appleKeychain(), platform: 'darwin' })
   t.ok(fs.existsSync(path.join(path.dirname(sp), 'kek.enc')))
@@ -158,4 +158,49 @@ test('Try again puts back a set-aside key the keychain can open now', (t) => {
     'readable again: the old key is back')
   t.is(resolveKEKHex(sp, { safeStorage: appleKeychain(), platform: 'darwin' }), 'cc'.repeat(32), 'and is the one resolved next')
   t.ok(fs.existsSync(path.join(dir, 'kek.enc.unused-2026-09-29T11-00-00')), 'the minted key is kept aside, not deleted')
+})
+
+// hypercore-storage moves unknown entries out of a store directory without CORESTORE, so kek.enc goes
+// inside only once the store exists (contract/secret-files.js).
+function openedStore() {
+  const sp = tmpStoragePath()
+  fs.mkdirSync(sp)
+  fs.writeFileSync(path.join(sp, 'CORESTORE'), '')
+  return sp
+}
+
+test('kek.enc moves inside the store on the first start after the store exists', (t) => {
+  const sp = openedStore()
+  fs.writeFileSync(path.join(path.dirname(sp), 'kek.enc'), enc('aa'.repeat(32)))
+  t.is(resolveKEKHex(sp, { safeStorage: appleKeychain(), platform: 'darwin' }), 'aa'.repeat(32), 'the same key')
+  t.ok(fs.existsSync(path.join(sp, 'kek.enc')), 'now inside')
+  t.absent(fs.existsSync(path.join(path.dirname(sp), 'kek.enc')), 'and gone from beside')
+})
+
+test('a new kek.enc is created inside a store that exists', (t) => {
+  const sp = openedStore()
+  resolveKEKHex(sp, { safeStorage: appleKeychain(), platform: 'darwin' })
+  t.ok(fs.existsSync(path.join(sp, 'kek.enc')))
+  t.absent(fs.existsSync(path.join(path.dirname(sp), 'kek.enc')))
+})
+
+test('with a kek.enc in both places the one inside is used and the other is kept aside', (t) => {
+  const sp = openedStore()
+  const dir = path.dirname(sp)
+  fs.writeFileSync(path.join(dir, 'kek.enc'), enc('bb'.repeat(32)))
+  fs.writeFileSync(path.join(sp, 'kek.enc'), enc('aa'.repeat(32)))
+  const now = new Date('2026-12-16T10:00:00Z')
+  t.is(resolveKEKHex(sp, { safeStorage: appleKeychain(), platform: 'darwin', now }), 'aa'.repeat(32))
+  t.ok(fs.existsSync(path.join(dir, 'kek.enc.unused-2026-12-16T10-00-00')), 'not deleted')
+  t.absent(fs.existsSync(path.join(dir, 'kek.enc')))
+})
+
+test('Try again finds a key set aside beside the store after kek.enc moved inside', (t) => {
+  const sp = openedStore()
+  const dir = path.dirname(sp)
+  fs.writeFileSync(path.join(dir, 'kek.enc.unreadable-2026-09-29T10-00-00'), enc('cc'.repeat(32)))
+  resolveKEKHex(sp, { safeStorage: appleKeychain(), platform: 'darwin' })
+  t.is(recoverUnreadableKEK(sp, { safeStorage: appleKeychain(), now: new Date('2026-12-16T11:00:00Z') }), 'cc'.repeat(32))
+  t.is(resolveKEKHex(sp, { safeStorage: appleKeychain(), platform: 'darwin' }), 'cc'.repeat(32), 'back in place, inside the store')
+  t.ok(fs.existsSync(path.join(sp, 'kek.enc.unused-2026-12-16T11-00-00')), 'the minted key is kept aside')
 })
