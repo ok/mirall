@@ -59,3 +59,17 @@ test('the AppImage script never removes out/make, where the deb already sits', (
   const src = fs.readFileSync(new URL('../../scripts/build/build-app-image.sh', import.meta.url), 'utf8')
   t.absent(/rm\s+-rf?\s+"?\$(OUT_DIR|ROOT\/out\/make)/.test(src))
 })
+
+test('REGRESSION (FIX-1: the AppImage shipped app-builder\'s stock AppRun): our launcher is app-builder\'s template', (t) => {
+  const src = fs.readFileSync(new URL('../../scripts/build/build-app-image.sh', import.meta.url), 'utf8')
+  const call = src.slice(src.indexOf('"$APP_BUILDER" appimage'), src.indexOf('ARCH_OUT='))
+  t.ok(/--template "\$CUSTOM_APPRUN"/.test(call), 'app-builder writes AppRun from our file, not its own')
+  t.ok(src.includes('CUSTOM_APPRUN="$ROOT/resources/linux/AppRun"'), 'the template is resources/linux/AppRun')
+  t.absent(/cp "\$CUSTOM_APPRUN"/.test(src), 'a copy into the stage is overwritten by app-builder')
+})
+
+test('AppRun reads as a Go template unchanged and keeps Chromium\'s sandbox on', (t) => {
+  const appRun = fs.readFileSync(new URL('../../resources/linux/AppRun', import.meta.url), 'utf8')
+  t.absent(appRun.includes('{{'), 'no template actions: app-builder writes it out as it is')
+  t.absent(appRun.includes('--no-sandbox'), 'the app starts as the stock launcher started it')
+})
