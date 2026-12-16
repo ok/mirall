@@ -312,7 +312,8 @@
     "mirrorLocationSuccess": "La réplica ahora se guarda en la nueva ubicación",
     "fileCountAndSize_one": "{{count}} archivo · {{size}}",
     "fileCountAndSize_other": "{{count}} archivos · {{size}}",
-    "openFolder": "Abrir {{name}}"
+    "openFolder": "Abrir {{name}}",
+    "memberSourceMissingHint": "No se puede acceder a la carpeta del propietario: los archivos no se pueden descargar ahora"
   },
   "status": {
     "mine": "Compartido por ti",
@@ -333,7 +334,8 @@
     "ownerOffline": "Propietario desconectado",
     "failed": "Falló",
     "waiting": "En espera",
-    "waitingHint": "Empieza cuando termine una descarga anterior."
+    "waitingHint": "Empieza cuando termine una descarga anterior.",
+    "sourceMissing": "Falta el archivo en el disco"
   },
   "file": {
     "revealInFolder": "Mostrar en la carpeta",
@@ -393,7 +395,11 @@
     "recipientHasItTook": "{{name}} lo tiene, recibido {{when}}, tardó {{took}} a {{speed}}",
     "recipientMissingOnline": "{{name}} todavía no lo tiene, en línea",
     "recipientMissingOffline": "{{name}} todavía no lo tiene, sin conexión",
-    "rowStatusLabel": "{{name}}: {{status}}"
+    "rowStatusLabel": "{{name}}: {{status}}",
+    "locate": "Localizar archivo…",
+    "sourceMissingHint": "Carpeta de origen movida o no disponible: los miembros no pueden descargarlo hasta que vuelva",
+    "downloadSourceMissing": "No se puede acceder a la copia del propietario — descarga no disponible",
+    "sourceMissingMemberHint": "No se puede acceder a la copia del propietario en este momento"
   },
   "spaceCard": {
     "openSpace": "Abrir {{name}}",

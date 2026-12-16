@@ -685,6 +685,21 @@ Mechanics are in §4.5, §7.2 and §7.6; these are the data-model invariants.
 - **The loose-file limit stays at 100 per member and space** because each loose file is watched on
   its own (`watchLoose`). Raising it needs its own measurement of those watchers; many files are
   what a folder share is for.
+- **A loose file's folder plays the part a folder share's root plays** (`looseSourceState` in
+  `src/shared/folders/disk-presence.js`). The file gone from a folder that is there is a delete,
+  confirmed within one sweep pass (a second look after 2 s, not a second pass a minute later) and
+  seen at once by the watcher. The folder gone (an unmounted share, an unplugged disk) is ambiguous
+  and never a delete: the entry and its `src:` link stay, the owner's row reads `source-missing`
+  with Locate file…, and the sweep's probe re-publishes or retires it when the folder answers again.
+  A polled network path that stops answering is reported once and never trips the watch host's
+  storm cut-off, which would stop every other loose file's watch with it.
+- **sources-unavailable** `{ profileKey, spaceId, seq, shares, loose }` is an owner's snapshot of
+  the folders and loose files it cannot read right now, sent on change and after every handshake,
+  never persisted (`src/shared/network/source-availability.js`). A member keeps the newest per
+  owner, only from that authenticated owner and only for its own rows; the claim lapses with the
+  owner's presence. A member's row then reads `source-missing`, and every transfer rule reads it as
+  the owner being offline, so a download waits and resumes on the source's return. Names past a
+  32 KiB budget are left out of the frame: those files read Available, as before this frame.
 - **share-wait** `{ profileKey, spaceId, shareId, relPath, cancel? }` is unicast by a member whose
   fetch hits a null `contentHash`. The owner accepts it only from an authenticated sender connected
   in that space, and only for its own still-unhashed entry

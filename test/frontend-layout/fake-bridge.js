@@ -221,6 +221,7 @@
     setTheme: asyncNoop,
     browseDownloadFolder: asyncNoop,
     browseShareFolder: asyncNoop,
+    browseShareFile: asyncNoop,
     retryIdentityUnlock: async () => false,
     onZoomChanged: noop,
     notify: asyncNoop,

@@ -39,7 +39,7 @@ export function createStallRetry({ registry, pausedHashes, ownerOnline, channel,
     // Every bail DELETES the record. A leftover is keyed by a stable transferId
     // (spaceId|shareId|relPath), so an unrelated download of the same file hours later would
     // read it as `prev` and inherit an exhausted budget it never spent.
-    if (!ownerOnline(job.ownerKey)) { cancelStallRetry(transferId); return false } // reconnect re-drives this
+    if (!ownerOnline(job)) { cancelStallRetry(transferId); return false } // reconnect re-drives this
     if (pausedHashes.has(transferId)) { cancelStallRetry(transferId); return false }     // the user's pause outranks a retry
     const row = await getPendingFor(job.spaceId, job.pendingKey).catch(() => null)
     if (!row) { cancelStallRetry(transferId); return false }                             // row gone: nothing to resume
@@ -76,7 +76,7 @@ export function createStallRetry({ registry, pausedHashes, ownerOnline, channel,
     // of them outrank this. The record stays so the dry counter keeps measuring
     // attempts-without-progress no matter who started them.
     if (registry.has(transferId) || pausedHashes.has(transferId)) return
-    if (!ownerOnline(job.ownerKey)) return settleRetryAsPaused(job)
+    if (!ownerOnline(job)) return settleRetryAsPaused(job)
     // Bookkeeping only — the scan itself iterates rows, so a purged one starts nothing either
     // way; this is what releases the record so it cannot be inherited by a later transfer of
     // the same path (the key is a stable spaceId|shareId|relPath).

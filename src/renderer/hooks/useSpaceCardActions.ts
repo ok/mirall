@@ -12,6 +12,7 @@ type SpaceCardActionsInput = {
   openDialog: (dialog: SpaceDialog) => void
   revealFile: (path: string) => Promise<unknown>
   cancelPublish: (path: string) => Promise<unknown>
+  locateFile: (file: FileEntry) => void
   onOpenShare?: (share: ShareWithRole) => void
 }
 
@@ -25,7 +26,7 @@ type SpaceCardActionsInput = {
  * The ones that only open a dialog carry no error path — the dialog reports its own. The ones that
  * write go through useRunAction, so a rejection the card drops still reaches the user as a toast.
  */
-export function useSpaceCardActions({ spaceId, openDialog, revealFile, cancelPublish, onOpenShare }: SpaceCardActionsInput) {
+export function useSpaceCardActions({ spaceId, openDialog, revealFile, cancelPublish, locateFile, onOpenShare }: SpaceCardActionsInput) {
   const runAction = useRunAction()
   return {
     openShare: useCallback((share: ShareWithRole) => { onOpenShare?.(share) }, [onOpenShare]),
@@ -58,5 +59,8 @@ export function useSpaceCardActions({ spaceId, openDialog, revealFile, cancelPub
     cancelPublish: useCallback((file: FileEntry) => {
       runAction(() => cancelPublish(file.path))
     }, [cancelPublish, runAction]),
+
+    // Stable and self-reporting: useLocateFile catches its own failure into a toast.
+    locateFile,
   }
 }

@@ -181,6 +181,12 @@ export const REQUESTS = Object.freeze({
   } },
   'files:list': { kind: 'query', args: { spaceId: { type: ARG.spaceId } } },
   'files:pause-download': { kind: 'command', args: { transferId: { type: ARG.string } } },
+  // Re-points an own loose file at a file the owner picked, keeping its name in the space.
+  'files:relocate': { kind: 'command', deadlineMs: 0, args: {
+    path: { type: ARG.path },
+    sourcePath: { type: ARG.path },
+    spaceId: { type: ARG.spaceId },
+  } },
   'files:remove': { kind: 'command', args: { path: { type: ARG.path }, spaceId: { type: ARG.spaceId } } },
   'files:reveal': { kind: 'query', args: { path: { type: ARG.path }, spaceId: { type: ARG.spaceId } } },
   'foreign-folder:cancel-preview': { kind: 'command', args: { previewId: { type: ARG.string } } },

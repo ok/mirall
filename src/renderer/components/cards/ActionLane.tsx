@@ -19,9 +19,9 @@ import type { RowAction, RowActionContext, RowActionId } from '../../model/file-
 import type { DownloadMenu } from '../../hooks/useDownloadTo.js'
 import type { FileStatus } from '../../types/types.js'
 
-type RowVerb = Exclude<RowActionId, 'busy' | 'download-unavailable'>
-/** Only a row whose owner can withdraw one file (a loose file) is offered these. */
-type WithdrawVerb = 'unshare' | 'cancel-publish'
+type RowVerb = Exclude<RowActionId, 'busy' | 'download-unavailable' | 'download-source-missing'>
+/** Only a row whose owner acts on one file (a loose file) is offered these. */
+type WithdrawVerb = 'unshare' | 'cancel-publish' | 'locate'
 type Verbs<V extends RowVerb> = Record<Exclude<V, 'download'>, () => void> & { download: (folder?: string) => void }
 
 interface ActionLaneBase {
@@ -77,7 +77,7 @@ function ActionSlot({ action, run, t, revealOnHover, downloadMenu }: ActionSlotP
       </span>
     )
   }
-  const verb = action.id === 'download-unavailable' ? undefined : run[action.id]
+  const verb = action.id === 'download-unavailable' || action.id === 'download-source-missing' ? undefined : run[action.id]
   return (
     <IconButton
       icon={action.icon}

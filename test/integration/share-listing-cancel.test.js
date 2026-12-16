@@ -13,6 +13,7 @@ function countingDeps() {
     calls,
     getLocalPublicKeyHex: () => 'me',
     isOwnerOnline: () => true,
+    ownerFolderMissing: () => false,
     getOwnedMount: async () => { calls.mountReads++; return null },
     getForeignMount: async () => { calls.mountReads++; return null },
     listPendingForSpace: async () => [],

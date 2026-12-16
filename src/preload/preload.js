@@ -112,6 +112,7 @@ contextBridge.exposeInMainWorld('bridge', {
   browseDownloadFolder: (defaultPath) => ipcRenderer.invoke('downloads:browse', defaultPath),
 
   browseShareFolder: () => ipcRenderer.invoke('share:browseFolder'),
+  browseShareFile: () => ipcRenderer.invoke('share:browseFile'),
   browseBackupFolder: (defaultPath) => ipcRenderer.invoke('backup:browse', defaultPath),
   inspectBackupFolder: (folder) => ipcRenderer.invoke('backup:inspect', folder),
   applyRestoredSettings: (json) => ipcRenderer.invoke('backup:apply-settings', json),

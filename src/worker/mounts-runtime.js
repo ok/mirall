@@ -22,6 +22,7 @@ import { mountRootAvailable } from '../shared/folders/publish-service.js'
 import { resumeAutoPausedForeignMount, autoPauseForeignMountGone } from '../shared/folders/foreign-pause.js'
 import { scanForeignMount, startForeignLoop } from '../shared/folders/foreign-verbs.js'
 import { ensureMirror } from '../shared/folders/mirror-records.js'
+import { announceSourcesUnavailable } from '../shared/network/source-availability.js'
 
 const RECONCILE_INTERVAL_MS = 6 * 60 * 60 * 1000
 const MOUNT_PROBE_INTERVAL_MS = 60_000
@@ -164,6 +165,8 @@ export class MountsRuntime extends Subsystem {
     if (!mount) return
     this.deps.ipc.emit('event:owned-folder-mount-status',
       { spaceId, shareId, status: mount.status, ...(mount.lastError ? { error: mount.lastError } : {}) })
+    // Members hear whether the folder can be read; an unchanged answer is not re-sent.
+    announceSourcesUnavailable(spaceId)
   }
 
   recordActivity(spaceId, shareId, activity) {

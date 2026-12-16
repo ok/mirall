@@ -21,6 +21,7 @@ function countingDeps({ claims = new Map(), verified = new Map(), downloaded = (
     calls,
     getLocalPublicKeyHex: () => 'me',
     isOwnerOnline: () => true,
+    ownerFolderMissing: () => false,
     getOwnedMount: async () => null,
     getForeignMount: async () => null,
     listPendingForSpace: async () => [],
@@ -324,6 +325,7 @@ function worldDeps(w, mountPath, rec, landed) {
     reads,
     getLocalPublicKeyHex: () => 'me',
     isOwnerOnline: () => w.ownerOnline,
+    ownerFolderMissing: () => false,
     getOwnedMount: async () => null,
     getForeignMount: async () => (w.mirrored
       ? { enabled: true, mountPath, ...(w.renamed ? { renamedPaths: { 'f.txt': RENAMED_LEAF } } : {}) }

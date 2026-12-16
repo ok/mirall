@@ -20,6 +20,7 @@ import { sendSingleHandshake } from './identity-frames.js'
 import { scheduleStatusEmit } from './network-status.js'
 import { memberWaits } from './share-wait.js'
 import { flushShareReceived } from './share-received.js'
+import { forgetSourceClaims, sendSourcesUnavailableTo } from './source-availability.js'
 import { clearWaitingFor } from '../transfer/serve-ledger.js'
 import { replicateOn } from './replication-gate.js'
 import { servePendingLeave } from './leave-protocol.js'
@@ -79,6 +80,7 @@ export function pokeMemberSpaces(member) {
 // files-updated is already coalesced downstream into event:reconcile by the hint bus.
 setPresenceExpireHandler((personKey, spaceId) => {
   auditPeerLost(personKey, spaceId)
+  forgetSourceClaims(personKey, spaceId)
   membersPoke.poke(spaceId)
   getIpc()?.emit('event:files-updated', { spaceId })
 })
@@ -273,6 +275,7 @@ export async function handleHandshake(socket, msg, spaceId, { park = null, bound
   // covered by ownerReconnected above.
   memberWaits.resend(personKey)
   flushShareReceived(personKey)
+  sendSourcesUnavailableTo(personKey, spaceId)
 
   try {
     await persistHandshakeMember(spaceId, space, msg, existingMember)

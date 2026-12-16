@@ -170,3 +170,19 @@ test('REGRESSION (FIX-DLTO-R9: detached only while the owner is online)', (t) =>
   t.alike(consumerRowStatusFor({ ...base, ownerOnline: false, pendingRow: { bytesTransferred: 9 } }), { status: 'paused-offline', pendingBytes: 9 },
     'a partial still outranks it')
 })
+
+// A missing source is the owner saying it cannot serve the file now. Every transfer rule reads it as
+// the owner being offline; only the resting status names the reason apart.
+test('a missing source reads source-missing at rest, and as an offline owner for every transfer rule', (t) => {
+  const base = { hashed: true, isActive: false, pendingRow: undefined, ownerOnline: true, sourceMissing: true }
+  t.is(consumerRowStatusFor(base).status, 'source-missing', 'at rest')
+  t.is(consumerRowStatusFor({ ...base, detached: true }).status, 'source-missing', 'above a copy on a drive that is away: nothing can be fetched')
+  t.is(consumerRowStatusFor({ ...base, ownerOnline: false }).status, 'unavailable', 'an offline owner says nothing more')
+  t.is(consumerRowStatusFor({ ...base, hashed: false }).status, 'source-missing', 'an unhashed entry is not left preparing')
+  const partial = { bytesTransferred: 10 }
+  t.alike(consumerRowStatusFor({ ...base, pendingRow: partial }), { status: 'paused-offline', pendingBytes: 10 }, 'a partial keeps its Discard')
+  t.alike(consumerRowStatusFor({ ...base, hashed: false, pendingRow: partial }), { status: 'paused-offline', pendingBytes: 10 }, 'unhashed with a partial too')
+  t.is(consumerRowStatusFor({ ...base, isActive: true }).status, 'downloading', 'a fetch already moving is shown as it is')
+  t.is(consumerRowStatusFor({ ...base, copyVerdict: COPY_VERDICT.VERIFIED }).status, 'downloaded', 'a copy here outranks it')
+  t.is(unhashedStatusFor(true, true), 'source-missing')
+})

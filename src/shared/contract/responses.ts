@@ -163,6 +163,8 @@ export interface Share {
   spaceId: string
   createdAt: number
   deletedAt?: number
+  /** Set on another member's folder whose owner says it cannot read it right now. */
+  sourceMissing?: boolean
 }
 
 export type OwnedMountStatus = (typeof OWNED_MOUNT_STATUSES)[number]
@@ -902,6 +904,7 @@ interface Responses {
   'files:download-many': BatchDownloadResult
   'files:list': LooseFileListing
   'files:pause-download': Ack
+  'files:relocate': Ack
   'files:remove': Ack
   'files:reveal': RevealTarget
   'foreign-folder:cancel-preview': Ack

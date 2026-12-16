@@ -202,9 +202,7 @@ test('R6: sweep tombstones a loose entry whose source vanished', async (t) => {
   const hash = (await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'gone.txt')).contentHash
 
   fs.unlinkSync(abs)
-  await sweepOwnedPresence() // confirm-gone-twice: first pass defers (atomic-save guard)
-  t.ok(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'gone.txt'), 'first sweep defers')
-  await sweepOwnedPresence() // second pass tombstones
+  await sweepOwnedPresence() // the miss is re-checked after the atomic-save window, in the same pass
 
   t.absent(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'gone.txt'), 'source gone → entry tombstoned')
   t.absent(serveIndex.has(hash), 'serve-index claim dropped')

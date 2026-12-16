@@ -312,7 +312,8 @@
     "mirrorLocationSuccess": "Le miroir est maintenant stocké au nouvel emplacement",
     "fileCountAndSize_one": "{{count}} fichier · {{size}}",
     "fileCountAndSize_other": "{{count}} fichiers · {{size}}",
-    "openFolder": "Ouvrir {{name}}"
+    "openFolder": "Ouvrir {{name}}",
+    "memberSourceMissingHint": "Le dossier du propriétaire est inaccessible — les fichiers ne peuvent pas être téléchargés pour le moment"
   },
   "status": {
     "mine": "Partagé par vous",
@@ -333,7 +334,8 @@
     "ownerOffline": "Propriétaire hors ligne",
     "failed": "Échec",
     "waiting": "En attente",
-    "waitingHint": "Démarre quand un téléchargement précédent se termine."
+    "waitingHint": "Démarre quand un téléchargement précédent se termine.",
+    "sourceMissing": "Le fichier est introuvable sur le disque"
   },
   "file": {
     "revealInFolder": "Afficher dans le dossier",
@@ -393,7 +395,11 @@
     "recipientHasItTook": "{{name}} l'a, reçu {{when}}, en {{took}} à {{speed}}",
     "recipientMissingOnline": "{{name}} ne l'a pas encore, en ligne",
     "recipientMissingOffline": "{{name}} ne l'a pas encore, hors ligne",
-    "rowStatusLabel": "{{name}}: {{status}}"
+    "rowStatusLabel": "{{name}}: {{status}}",
+    "locate": "Localiser le fichier…",
+    "sourceMissingHint": "Dossier source déplacé ou indisponible — les membres ne peuvent pas le télécharger avant son retour",
+    "downloadSourceMissing": "Copie du propriétaire inaccessible — téléchargement indisponible",
+    "sourceMissingMemberHint": "La copie du propriétaire est inaccessible pour le moment"
   },
   "spaceCard": {
     "openSpace": "Ouvrir {{name}}",

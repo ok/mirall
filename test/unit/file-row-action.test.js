@@ -106,6 +106,8 @@ const EXPECTED = {
   'paused-offline': { loose: [null, 'discard'], browse: [null, 'discard'], mirror: [null, null] },
   error: { loose: ['dismiss', 'retry'], browse: ['dismiss', 'retry'], mirror: [null, null] },
   detached: { loose: [null, 'download'], browse: [null, 'download'], mirror: [null, null] },
+  // Only a loose file is the owner's to locate; an owned folder's files are located with the folder.
+  'source-missing': { loose: ['unshare', 'locate'], browse: [null, null], mirror: [null, null] },
 }
 
 test('the table: every file status, for an own row with a transfer, on each kind of row', (t) => {
@@ -155,8 +157,10 @@ test('REGRESSION (FIX-B4-2: an own add could not be cancelled while the profile 
 const SPEC = {
   reveal: { labelKey: 'file.revealInFolder', icon: 'folder_open', tone: 'default' },
   unshare: { labelKey: 'file.unshare', icon: 'delete', tone: 'danger' },
+  locate: { labelKey: 'file.locate', icon: 'folder_open', tone: 'default' },
   download: { labelKey: 'file.downloadTo', icon: 'download', tone: 'default' },
   'download-unavailable': { labelKey: 'file.downloadUnavailable', icon: 'download', tone: 'default' },
+  'download-source-missing': { labelKey: 'file.downloadSourceMissing', icon: 'download', tone: 'default' },
   pause: { labelKey: 'file.pause', icon: 'pause', tone: 'default' },
   cancel: { labelKey: 'file.cancel', icon: 'close', tone: 'danger' },
   'cancel-publish': { labelKey: 'file.cancel', icon: 'close', tone: 'danger' },
@@ -237,6 +241,8 @@ const VERBS = {
   modified: { loose: 'onDevice', browse: 'onDevice', mirror: 'onDevice' },
   synced: { loose: 'onDevice', browse: 'onDevice', mirror: 'onDevice' },
   detached: { loose: 'download', browse: 'download', mirror: null },
+  // A member's batch still asks: the request is kept until the owner can serve it, as when offline.
+  'source-missing': { loose: 'download', browse: 'download', mirror: null },
 }
 const verbWord = (v) => [v.download && 'download', v.inProgress && 'inProgress', v.unshare && 'unshare', v.onDevice && 'onDevice'].filter(Boolean).join('+') || null
 
@@ -256,6 +262,25 @@ test('batchVerbsFor: an offline owner\'s file joins a batch download though its 
   t.is(verbWord(batchVerbsFor(row, { ...BROWSE, isOwn: false })), 'download', 'a browse folder file')
   t.is(verbWord(batchVerbsFor(row, { ...LOOSE, isOwn: false })), 'download', 'a loose file')
   t.ok(isBatchSelectable(batchVerbsFor(row, { ...BROWSE, isOwn: false })), 'so it has a box')
+})
+
+test('an own loose file whose folder is gone offers Locate file… and Unshare, and joins a batch for Unshare only', (t) => {
+  const actions = loose('source-missing', { own: true })
+  t.alike(ids(actions), ['unshare', 'locate'])
+  t.is(actions.primary.labelKey, 'file.locate')
+  t.is(actions.primary.icon, 'folder_open', 'the missing folder card\'s Locate icon')
+  t.is(verbWord(batchVerbsFor({ status: 'source-missing' }, { ...LOOSE, isOwn: true })), 'unshare')
+})
+
+test('a member\'s file whose owner cannot read its source: a disabled Download that says why, on every manual row', (t) => {
+  for (const ctx of [LOOSE, BROWSE]) {
+    const { primary, secondary } = fileRowActions({ status: 'source-missing' }, { ...ctx, isOwn: false })
+    t.is(primary.id, 'download-source-missing')
+    t.ok(primary.disabled, 'nothing to run')
+    t.is(primary.labelKey, 'file.downloadSourceMissing', 'named with the reason, not "owner offline"')
+    t.is(secondary, null)
+  }
+  t.alike(ids(mirror('source-missing')), [null, null], 'a mirror row offers nothing, as for an offline owner')
 })
 
 test('batchVerbsFor: own files, a row without a transfer, and an error row\'s dismiss', (t) => {

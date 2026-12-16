@@ -19,6 +19,7 @@ import { readOwnMirror } from '../../shared/folders/mirror-records.js'
 import { getLocalPublicKeyHex } from '../../shared/spaces/profile.js'
 import { profileHeld } from '../../shared/core/restore-hold.js'
 import { isOwnerOnline } from '../../shared/network/presence-leases.js'
+import { ownerSourceMissing } from '../../shared/network/source-availability.js'
 import { listSharesForSpace } from '../../shared/shares/share-registry.js'
 import { listPending } from '../../shared/transfer/pending-transfers.js'
 import { listServing } from '../../shared/transfer/serve-ledger.js'
@@ -61,6 +62,7 @@ async function listedDownloads() {
     const download = downloadRowFor(spaceId, row, {
       phase: shareDownloadPhase(transferIdFor(spaceId, shareId, relPath)),
       ownerOnline: isOwnerOnline(ownerKey),
+      sourceMissing: ownerSourceMissing(ownerKey, spaceId, shareId, relPath),
       ownerName: owner?.displayName || '',
     })
     if (download) out.push({ spaceId, shareId, relPath, ownerKey, download })

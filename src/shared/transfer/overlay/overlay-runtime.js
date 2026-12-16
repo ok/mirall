@@ -12,7 +12,8 @@ import { rehydrateOwnedContent, resetOverlayMaintenance } from './overlay-mainte
 import { resetOverlayPublish } from './overlay-publish.js'
 import { initPublishProgress, resetPublishProgress } from './publish-progress.js'
 import { initFolderPublish, resetFolderPublish } from './folder-publish.js'
-import { initLoosePublish, resetLoosePublish } from './loose-publish.js'
+import { initLoosePublish, resetLoosePublish, looseUnavailablePaths } from './loose-publish.js'
+import { announceSourcesUnavailable, setLooseUnavailableReader } from '../../network/source-availability.js'
 import { downloadChannel, initShareDownloads, resetShareDownloads, setDownloadEngine } from './share-downloads.js'
 import { listSpaces } from '../../spaces/space.js'
 import { listPendingOwnerKeys, listPendingOwnerSpaces } from '../pending-transfers.js'
@@ -32,7 +33,8 @@ export class OverlayBackend extends Subsystem {
     const { ipc } = this.deps
     initPublishProgress({ emit: (name, payload) => ipc.emit(name, payload), broadcast: this.deps.broadcastSharePrepare })
     initFolderPublish({ ipc })
-    initLoosePublish({ ipc, watchers: this.deps.watchers })
+    initLoosePublish({ ipc, watchers: this.deps.watchers, onSourcesChanged: announceSourcesUnavailable })
+    setLooseUnavailableReader(looseUnavailablePaths)
     initShareDownloads({ ipc })
     // A boot that fails before this subsystem opens still runs the shutdown's abort, and never
     // reaches _close: the order would outlive it into the open that follows in the same process.

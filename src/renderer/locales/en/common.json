@@ -342,7 +342,8 @@
     "renameSuccess": "Renamed to “{{name}}”",
     "mirrorLocationSuccess": "Mirror now stored in the new location",
     "fileCountAndSize_one": "{{count}} file · {{size}}",
-    "fileCountAndSize_other": "{{count}} files · {{size}}"
+    "fileCountAndSize_other": "{{count}} files · {{size}}",
+    "memberSourceMissingHint": "The owner's folder can't be reached — files can't be downloaded right now"
   },
   "status": {
     "mine": "Shared by you",
@@ -363,7 +364,8 @@
     "ownerOffline": "Owner offline",
     "failed": "Failed",
     "waiting": "Waiting",
-    "waitingHint": "Starts when a download ahead of it finishes."
+    "waitingHint": "Starts when a download ahead of it finishes.",
+    "sourceMissing": "File is missing on disk"
   },
   "file": {
     "revealInFolder": "Reveal in Folder",
@@ -423,7 +425,11 @@
     "recipientHasItTook": "{{name}} has it, received {{when}}, took {{took}} at {{speed}}",
     "recipientMissingOnline": "{{name}} doesn't have it yet, online",
     "recipientMissingOffline": "{{name}} doesn't have it yet, offline",
-    "rowStatusLabel": "{{name}}: {{status}}"
+    "rowStatusLabel": "{{name}}: {{status}}",
+    "locate": "Locate file…",
+    "sourceMissingHint": "Source folder moved or unavailable — members can't download it until it's back",
+    "downloadSourceMissing": "Owner's copy can't be reached — download unavailable",
+    "sourceMissingMemberHint": "The owner's copy can't be reached right now"
   },
   "spaceCard": {
     "openSpace": "Open {{name}}",

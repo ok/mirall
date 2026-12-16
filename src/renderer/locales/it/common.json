@@ -312,7 +312,8 @@
     "mirrorLocationSuccess": "La replica è ora salvata nella nuova posizione",
     "fileCountAndSize_one": "{{count}} file · {{size}}",
     "fileCountAndSize_other": "{{count}} file · {{size}}",
-    "openFolder": "Apri {{name}}"
+    "openFolder": "Apri {{name}}",
+    "memberSourceMissingHint": "La cartella del proprietario non è raggiungibile: i file non possono essere scaricati al momento"
   },
   "status": {
     "mine": "Condiviso da te",
@@ -333,7 +334,8 @@
     "ownerOffline": "Proprietario offline",
     "failed": "Non riuscito",
     "waiting": "In attesa",
-    "waitingHint": "Parte quando termina un download precedente."
+    "waitingHint": "Parte quando termina un download precedente.",
+    "sourceMissing": "Il file non è più presente sul disco"
   },
   "file": {
     "revealInFolder": "Mostra nella cartella",
@@ -393,7 +395,11 @@
     "recipientHasItTook": "{{name}} lo ha, ricevuto {{when}}, in {{took}} a {{speed}}",
     "recipientMissingOnline": "{{name}} non lo ha ancora, online",
     "recipientMissingOffline": "{{name}} non lo ha ancora, offline",
-    "rowStatusLabel": "{{name}}: {{status}}"
+    "rowStatusLabel": "{{name}}: {{status}}",
+    "locate": "Individua file…",
+    "sourceMissingHint": "Cartella di origine spostata o non disponibile: gli altri non possono scaricarlo finché non torna disponibile",
+    "downloadSourceMissing": "Copia del proprietario non raggiungibile — download non disponibile",
+    "sourceMissingMemberHint": "La copia del proprietario non è raggiungibile al momento"
   },
   "spaceCard": {
     "openSpace": "Apri {{name}}",

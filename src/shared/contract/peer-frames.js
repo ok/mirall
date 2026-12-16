@@ -16,6 +16,8 @@
 //                           hashing: { spaceId, shareId, relPath, cancel? }.
 //   share-received          a member→owner notice that it holds a verified copy of one of the owner's
 //                           files: { spaceId, shareId, relPath, contentHash }.
+//   sources-unavailable     an owner's snapshot of the sources it cannot read right now:
+//                           { spaceId, seq, shares: shareId[], loose: relPath[] }.
 //   leave                   a member announcing it has left the space.
 //   leave-ack               the receipt that lets the leaver stop announcing.
 //   space-ref               a space named by reference and nothing else, sent in place of an identity
@@ -43,6 +45,7 @@ export const PEER_FRAME = Object.freeze({
   SHARE_PREPARE_PROGRESS: 'share-prepare-progress',
   SHARE_WAIT: 'share-wait',
   SHARE_RECEIVED: 'share-received',
+  SOURCES_UNAVAILABLE: 'sources-unavailable',
   SPACE_REF: 'space-ref',
 })
 

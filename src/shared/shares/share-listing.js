@@ -11,6 +11,7 @@ import { listingTruncated } from '../folders/share-limits.js'
 import { getOwnedMount, getForeignMount } from '../folders/mount-store.js'
 import { listPendingForSpace } from '../transfer/pending-transfers.js'
 import { isOwnerOnline } from '../network/presence-leases.js'
+import { ownerFolderMissing } from '../network/source-availability.js'
 import { getLocalPublicKeyHex } from '../spaces/profile.js'
 import { foreignFetchActive, foreignFetchPath } from '../folders/mirror-fetch.js'
 import { requestMirrorWalk } from '../folders/foreign-verbs.js'
@@ -51,6 +52,7 @@ export const listingDeps = {
   getForeignMount,
   listPendingForSpace,
   isOwnerOnline,
+  ownerFolderMissing,
   getLocalPublicKeyHex,
   foreignFetchActive,
   requestMirrorWalk,
@@ -82,7 +84,7 @@ export const listingDeps = {
 // (verified-copy.js), so the row never vouches for a file the next pass would re-hash. Each writer
 // records `local` in its own form — mount-relative for the mirror, absolute for a download — and a
 // row asks for its own, so one writer's record never vouches for the other's file.
-function overlayConsumerRow(spaceId, share, entry, { ownerOnline, foreignMount, pending, verified, claims, prune, dirProbe, deps }) {
+function overlayConsumerRow(spaceId, share, entry, { ownerOnline, sourceMissing, foreignMount, pending, verified, claims, prune, dirProbe, deps }) {
   const rec = verified.get(entry.relPath)
   const copyVerdict = (stat, expectLocal, rehashed) => verifiedCopyVerdict(rec, stat, { contentHash: entry.contentHash, expectedSize: entry.size, expectLocal, rehashed })
   const hashed = Boolean(entry.contentHash)
@@ -109,6 +111,7 @@ function overlayConsumerRow(spaceId, share, entry, { ownerOnline, foreignMount, 
       isActive: ownerOnline && deps.foreignFetchActive(spaceId, share.id, entry.relPath),
       pendingRow: null,
       ownerOnline,
+      sourceMissing,
     })
     const wantsWalk = onDevice && (verdict === COPY_VERDICT.MODIFIED || verdict === COPY_VERDICT.DRIFTED)
     return { ...row, localPath: onDevice ? abs : null, mirrored: true, wantsWalk }
@@ -135,6 +138,7 @@ function overlayConsumerRow(spaceId, share, entry, { ownerOnline, foreignMount, 
     isWaiting: phase === 'waiting',
     pendingRow: pendingRow?.shareId === share.id ? pendingRow : undefined,
     ownerOnline,
+    sourceMissing,
     detached,
   })
   return { ...row, localPath }
@@ -166,12 +170,13 @@ function ownerRow(entry, ownedMount) {
   }
 }
 
-// An owner listing needs only its mount; a consumer listing needs the owner's presence, its own
-// mount and the pending claims, none of which the owner side reads.
+// An owner listing needs only its mount; a consumer listing needs the owner's presence and word on
+// its folder, its own mount and the pending claims, none of which the owner side reads.
 export async function loadListingContext(spaceId, share, isOwn, deps) {
-  if (isOwn) return { ownerOnline: true, ownedMount: await deps.getOwnedMount(spaceId, share.id), foreignMount: null, pending: null }
+  if (isOwn) return { ownerOnline: true, sourceMissing: false, ownedMount: await deps.getOwnedMount(spaceId, share.id), foreignMount: null, pending: null }
   return {
     ownerOnline: deps.isOwnerOnline(share.owner),
+    sourceMissing: deps.ownerFolderMissing(share.owner, spaceId, share.id),
     ownedMount: null,
     foreignMount: await deps.getForeignMount(spaceId, share.id),
     pending: new Map((await deps.listPendingForSpace(spaceId)).map((p) => [p.filePath, p])),
@@ -200,7 +205,7 @@ export async function readShareCatalog({ spaceId, share, isOwn, backend, limit =
 
 // The display rows for a set of catalog entries, against one snapshot of the row state. Synchronous
 // until the prune: the row loop never yields, so an abort cannot land inside it.
-export async function buildRows(spaceId, share, entries, { isOwn, ownerOnline, ownedMount, foreignMount, pending, verified, claims, deps }) {
+export async function buildRows(spaceId, share, entries, { isOwn, ownerOnline, sourceMissing = false, ownedMount, foreignMount, pending, verified, claims, deps }) {
   const prune = []
   // One probe for the whole pass: a detached download folder is one question, not one per row. A
   // memo this pass makes for itself, so it stays out of `deps` and every test double.
@@ -215,7 +220,7 @@ export async function buildRows(spaceId, share, entries, { isOwn, ownerOnline, o
       // must not make the share un-browsable).
       row = isOwn
         ? ownerRow(entry, ownedMount)
-        : overlayConsumerRow(spaceId, share, entry, { ownerOnline, foreignMount, pending, verified, claims, prune, dirProbe, deps })
+        : overlayConsumerRow(spaceId, share, entry, { ownerOnline, sourceMissing, foreignMount, pending, verified, claims, prune, dirProbe, deps })
     } catch (err) {
       log.warn('skipping overlay file row with an unsafe path:', entry.relPath, '-', err.message)
       continue
@@ -255,11 +260,11 @@ export async function listOverlayShareFiles(spaceId, share, backend, deps = list
   // built only for the capped entries.
   const cap = getListFilesCap()
   const { entries, total, totalBytes, complete = true } = await readShareCatalog({ spaceId, share, isOwn, backend, limit: cap, signal })
-  const { ownerOnline, ownedMount, foreignMount, pending } = await loadListingContext(spaceId, share, isOwn, deps)
+  const { ownerOnline, sourceMissing, ownedMount, foreignMount, pending } = await loadListingContext(spaceId, share, isOwn, deps)
   const { verified, claims } = await prefetchRowState(spaceId, share, entries, { isOwn, foreignMount, deps })
   // The last point an abort can land: the rows are built without yielding.
   throwIfAborted(signal)
-  const out = await buildRows(spaceId, share, entries, { isOwn, ownerOnline, ownedMount, foreignMount, pending, verified, claims, deps })
+  const out = await buildRows(spaceId, share, entries, { isOwn, ownerOnline, sourceMissing, ownedMount, foreignMount, pending, verified, claims, deps })
 
   // Truncation is a FACT the worker reports, never something the renderer infers from
   // (total > rows): on an incomplete read `total` is itself partial, so that inference collapses
@@ -444,7 +449,7 @@ export const FOLDER_PAGE_MAX = 500
 export async function listShareFolder(spaceId, share, backend, { dir = '', offset = 0, limit = FOLDER_PAGE_MAX, filter = '', signal = null } = {}, deps = listingDeps) {
   throwIfAborted(signal)
   const isOwn = share.owner === deps.getLocalPublicKeyHex()
-  const { ownerOnline, ownedMount, foreignMount, pending } = await loadListingContext(spaceId, share, isOwn, deps)
+  const { ownerOnline, sourceMissing, ownedMount, foreignMount, pending } = await loadListingContext(spaceId, share, isOwn, deps)
   const mirrored = !!foreignMount && foreignMount.enabled
   // A paused mirror fetches nothing and still holds what it verified: pausing removes no file.
   const { summary, complete: summarised, version } = await folderSummaryFor({ spaceId, share, isOwn, mirrored: !!foreignMount, backend, filter, signal, deps })
@@ -471,7 +476,7 @@ export async function listShareFolder(spaceId, share, backend, { dir = '', offse
 
   const { verified, claims } = await prefetchRowState(spaceId, share, read.entries, { isOwn, foreignMount, deps, paged: true })
   throwIfAborted(signal)
-  const entries = await buildRows(spaceId, share, read.entries, { isOwn, ownerOnline, ownedMount, foreignMount, pending, verified, claims, deps })
+  const entries = await buildRows(spaceId, share, read.entries, { isOwn, ownerOnline, sourceMissing, ownedMount, foreignMount, pending, verified, claims, deps })
   return {
     dir,
     folders: start === 0 ? folders : [],
@@ -504,7 +509,7 @@ export async function listShareUnderWay(spaceId, share, backend, { signal = null
   // are being built would otherwise be in neither count.
   const notStarted = deps.downloadsNotStarted(spaceId, share.id)
   const relPaths = new Set(deps.activeShareDownloads(share))
-  const { ownerOnline, ownedMount, foreignMount, pending } = await loadListingContext(spaceId, share, false, deps)
+  const { ownerOnline, sourceMissing, ownedMount, foreignMount, pending } = await loadListingContext(spaceId, share, false, deps)
   const prefix = '/' + share.name + '/'
   for (const drivePath of /** @type {Map<string, unknown>} */ (pending).keys()) if (drivePath.startsWith(prefix)) relPaths.add(drivePath.slice(prefix.length))
   if (relPaths.size === 0) return { entries: [], notStarted }
@@ -512,7 +517,7 @@ export async function listShareUnderWay(spaceId, share, backend, { signal = null
   throwIfAborted(signal)
   if (found === null) return { entries: [], notStarted }
   const { verified, claims } = await prefetchRowState(spaceId, share, found, { isOwn: false, foreignMount, deps, paged: true })
-  return { entries: await buildRows(spaceId, share, found, { isOwn: false, ownerOnline, ownedMount, foreignMount, pending, verified, claims, deps }), notStarted }
+  return { entries: await buildRows(spaceId, share, found, { isOwn: false, ownerOnline, sourceMissing, ownedMount, foreignMount, pending, verified, claims, deps }), notStarted }
 }
 
 // Where a consumer's copy of a share file sits, by the rule its row's localPath follows: an enabled

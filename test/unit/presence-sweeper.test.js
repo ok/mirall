@@ -85,6 +85,34 @@ test('reset() forgets every arming', async (t) => {
 // publish lane's raw ticket, and that deferred (work-item.js) is built with a resolve and no reject —
 // so a .catch could never fire and a failed retire would vanish with no log at all. The failure has
 // to be read off the settlement outcome.
+test('a pass that collects misses confirms them itself: still missing is retired, returned is forgotten', async (t) => {
+  const there = new Set()
+  const { sweeper, retired } = build({ present: (_ctx, e) => there.has(e.relPath) })
+  const deferred = []
+  const pass = { ...CTX, deferred }
+  await sweeper.consider(pass, { relPath: 'gone.txt' })
+  await sweeper.consider(pass, { relPath: 'saved.txt' })
+  t.is(deferred.length, 2, 'both first misses collected')
+  t.alike(retired, [], 'nothing retired while collecting')
+
+  there.add('saved.txt')
+  t.is(await sweeper.confirmInPass(deferred), 1, 'one retired on the second look')
+  t.alike(retired, ['gone.txt'])
+  t.is(sweeper.size(), 0, 'no arming left for either path')
+})
+
+test('the in-pass look skips an entry whose publish got queued meanwhile, and one no longer armed', async (t) => {
+  let pending = false
+  const { sweeper, retired } = build({ pending: () => pending })
+  const deferred = []
+  await sweeper.consider({ ...CTX, deferred }, ENTRY)
+  pending = true
+  t.is(await sweeper.confirmInPass(deferred), 0, 'queued publish wins')
+  pending = false
+  t.is(await sweeper.confirmInPass(deferred), 0, 'disarmed by the first look, so not retired by a stale list')
+  t.alike(retired, [])
+})
+
 test('the folder retire reads its settlement instead of catching a rejection that cannot happen', (t) => {
   const here = nodePath.dirname(fileURLToPath(import.meta.url))
   const read = (rel) => readFileSync(nodePath.resolve(here, '../../src', rel), 'utf8')

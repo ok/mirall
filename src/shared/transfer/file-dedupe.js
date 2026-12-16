@@ -6,7 +6,8 @@
 // group: only own rows are `synced` in a loose listing, so a peer's copy never outranks ours.
 // `downloaded` and `modified` tie — both are a copy on this disk — as do `downloading`, `publishing`
 // and `queued`, a peer fetch and our own add (indexing, or waiting for its slot) being equally in
-// flight; a tie keeps candidate order, which is member order.
+// flight; a tie keeps candidate order, which is member order. A source its owner cannot read ties
+// with an offline owner's file: neither can be fetched.
 // Every FILE_STATUS member carries a rank: a status missing from this table makes the comparator
 // return NaN, and an inconsistent comparator leaves the group's winner unspecified.
 /** @internal */
@@ -25,6 +26,7 @@ export const STATUS_RANK = Object.freeze({
   remote: 7,
   preparing: 8,
   unavailable: 9,
+  'source-missing': 9,
   error: 10,
 })
 

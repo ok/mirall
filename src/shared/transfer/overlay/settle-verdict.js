@@ -48,6 +48,6 @@ export function abandonReason(slot, { ownerOnline, hasOverlay = null, live = nul
   if (slot.cancelled) return slot.restartJob ? ABANDON.RESTART : ABANDON.CANCELLED
   if (slot.paused) return ABANDON.PAUSED
   if (hasOverlay && !hasOverlay()) return ABANDON.NO_OVERLAY
-  if (!ownerOnline(slot.ownerKey)) return ABANDON.OFFLINE
+  if (!ownerOnline(slot)) return ABANDON.OFFLINE
   return null
 }

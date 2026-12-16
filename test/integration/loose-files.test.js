@@ -87,9 +87,7 @@ test('sweep tombstones a gone loose file but leaves a non-loose owned-source mar
   await addFile(ctx.spaceId, abs, 'loose.txt', 4, ctx.fake.ipc)
   fs.unlinkSync(abs)
 
-  await sweepOwnedPresence() // confirm-gone-twice: first pass defers
-  t.ok(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'loose.txt'), 'first sweep defers (atomic-save guard)')
-  await sweepOwnedPresence() // second pass tombstones
+  await sweepOwnedPresence() // the miss is re-checked after the atomic-save window, in the same pass
   t.absent(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'loose.txt'), 'gone loose entry tombstoned')
   t.is(await getOwnedSourcePath(ctx.spaceId, '/eager.txt'), '/somewhere/eager.txt', 'eager owned-source untouched by the loose sweep')
 })

@@ -28,12 +28,12 @@ function folderNameOf(row) {
  * The listing row of one pending download, or null when it is not a transfer.
  * @param {string} spaceId
  * @param {{ filePath: string, relPath: string, shareId: string, ownerKey: string, total?: number, contentHash?: string, bytesTransferred?: number, errorCode?: string }} row
- * @param {{ phase: 'waiting' | 'active' | null, ownerOnline: boolean, ownerName: string }} facts
+ * @param {{ phase: 'waiting' | 'active' | null, ownerOnline: boolean, sourceMissing?: boolean, ownerName: string }} facts
  * @returns {TransferDownload | null}
  */
-export function downloadRowFor(spaceId, row, { phase, ownerOnline, ownerName }) {
+export function downloadRowFor(spaceId, row, { phase, ownerOnline, sourceMissing = false, ownerName }) {
   const view = consumerRowStatusFor({
-    hashed: Boolean(row.contentHash), isActive: phase !== null, isWaiting: phase === 'waiting', pendingRow: row, ownerOnline,
+    hashed: Boolean(row.contentHash), isActive: phase !== null, isWaiting: phase === 'waiting', pendingRow: row, ownerOnline, sourceMissing,
   })
   if (!LISTED.has(view.status)) return null
   const content = {

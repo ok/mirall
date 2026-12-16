@@ -85,7 +85,7 @@ export const CHANGES_MAX_ROWS = 200
 export async function listShareChanges(spaceId, share, backend, { filter = '', since = '', signal = null } = {}, deps = listingDeps) {
   throwIfAborted(signal)
   const isOwn = share.owner === deps.getLocalPublicKeyHex()
-  const { ownerOnline, ownedMount, foreignMount, pending } = await loadListingContext(spaceId, share, isOwn, deps)
+  const { ownerOnline, sourceMissing, ownedMount, foreignMount, pending } = await loadListingContext(spaceId, share, isOwn, deps)
   const mirrored = !!foreignMount && foreignMount.enabled
   const { summary, complete } = await folderSummaryFor({ spaceId, share, isOwn, mirrored: !!foreignMount, backend, filter, signal, deps })
   // Taken now: the summary and its journal move on with the next read (folderSummaryFor).
@@ -115,6 +115,6 @@ export async function listShareChanges(spaceId, share, backend, { filter = '', s
   }
   const { verified, claims } = await prefetchRowStateAt(spaceId, share, found, { isOwn, foreignMount, deps })
   throwIfAborted(signal)
-  const rows = await buildRows(spaceId, share, found, { isOwn, ownerOnline, ownedMount, foreignMount, pending, verified, claims, deps })
+  const rows = await buildRows(spaceId, share, found, { isOwn, ownerOnline, sourceMissing, ownedMount, foreignMount, pending, verified, claims, deps })
   return { ...none, token, kind: 'rows', rows, folders, relisted }
 }
