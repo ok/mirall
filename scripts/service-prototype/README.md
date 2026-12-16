@@ -32,8 +32,8 @@ The back end does not unlock itself: after login it waits for its key until the 
 
 | | macOS | Linux | Windows |
 |---|---|---|---|
-| Stop (stays stopped) | `launchctl kill SIGTERM gui/$(id -u)/app.mirall.backend.prototype` | `systemctl --user stop mirall-backend-prototype` | `schtasks /End /TN "Mirall Backend Prototype"` |
-| Start | `launchctl kickstart gui/$(id -u)/app.mirall.backend.prototype` | `systemctl --user start mirall-backend-prototype` | `schtasks /Run /TN "Mirall Backend Prototype"` |
+| Stop (stays stopped) | `launchctl kill SIGTERM gui/$(id -u)/app.mirall.backend.prototype` | `systemctl --user stop mirall-backend-prototype` | `schtasks /Change /TN "Mirall Backend Prototype" /DISABLE`, then `schtasks /End /TN "Mirall Backend Prototype"` |
+| Start | `launchctl kickstart gui/$(id -u)/app.mirall.backend.prototype` | `systemctl --user start mirall-backend-prototype` | `schtasks /Change /TN "Mirall Backend Prototype" /ENABLE`, then `schtasks /Run /TN "Mirall Backend Prototype"` |
 | Log | `backend.log` in the data folder; what it prints before that opens: `~/Library/Logs/mirall-backend-prototype.log` | `backend.log` in the data folder; `journalctl --user -u mirall-backend-prototype` | `backend.log` in the data folder |
 
 ## The restart rule
@@ -41,7 +41,9 @@ The back end does not unlock itself: after login it waits for its key until the 
 The service is started again only after a crash. A stop that was asked for and "another back end is
 already running" end it until the next login or a start by hand. The back end is started with
 `--service`, so both exit 0, and each system is given the back end itself: there is no wrapper
-script, which on Windows was what `schtasks /End` ended in place of the back end.
+script, which on Windows was what `schtasks /End` ended in place of the back end. The Task
+Scheduler does not start a crashed program again, so on Windows the task repeats every minute and
+skips a start while the back end runs; stopping it there disables the task as well.
 
 ## What to check on each system
 

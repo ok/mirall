@@ -76,9 +76,11 @@ WantedBy=default.target
 const winArg = (text) => `"${String(text).replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`
 
 // A task at this user's logon, run as that user with their ordinary rights: a back end started
-// elevated or under another account is one the app refuses to use. Restarted up to three times a
-// minute apart when its action ends with a failure. The user is named by SID, the account itself,
-// never by a name from the environment.
+// elevated or under another account is one the app refuses to use. The user is named by SID, the
+// account itself, never by a name from the environment. The Task Scheduler does not start a task again
+// when its program crashes, so the logon trigger repeats every minute and a start while the back end
+// runs is skipped (IgnoreNew): a crash is recovered within a minute. A stop therefore also disables
+// the task, and a start enables it again.
 export function windowsTaskXml({ userId, command }) {
   return `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
@@ -89,6 +91,10 @@ export function windowsTaskXml({ userId, command }) {
     <LogonTrigger>
       <Enabled>true</Enabled>
       <UserId>${xml(userId)}</UserId>
+      <Repetition>
+        <Interval>PT1M</Interval>
+        <StopAtDurationEnd>false</StopAtDurationEnd>
+      </Repetition>
     </LogonTrigger>
   </Triggers>
   <Principals>
@@ -104,10 +110,6 @@ export function windowsTaskXml({ userId, command }) {
     <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
     <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
     <Hidden>true</Hidden>
-    <RestartOnFailure>
-      <Interval>PT1M</Interval>
-      <Count>3</Count>
-    </RestartOnFailure>
   </Settings>
   <Actions Context="Author">
     <Exec>
