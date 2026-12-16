@@ -61,6 +61,8 @@ test('started without a pipe, the back end listens beside its own store and says
   viaRecord.close()
   const second = spawnHeadless(['--storage', dir, '--dev'])
   t.is(await second.exited, WORKER_EXIT_ALREADY_RUNNING, 'a second start on the same profile says it is already running')
+  const service = spawnHeadless(['--storage', dir, '--dev', '--service'])
+  t.is(await service.exited, 0, 'started by the service it ends cleanly, so the service manager does not start it again')
 })
 
 const kekHex = () => crypto.randomBytes(32).toString('hex')
@@ -100,7 +102,12 @@ test('a back end waits for its key, unlocks over the socket, and never prints a 
   t.alike((await b.call('identity:unlock', { kek })).data, { ok: true }, 'the right one, no restart')
   b.close()
 
-  const printed = first.stdout() + first.stderr() + second.stdout() + second.stderr()
+  const logFile = path.join(dir, 'backend.log')
+  const kept = fs.readFileSync(logFile, 'utf8')
+  t.ok(kept.includes('identity:unlock'), 'the back end keeps its own log beside the store')
+  t.absent(fs.existsSync(path.join(dir, 'app-storage', 'backend.log')), 'never inside the store directory')
+  if (process.platform !== 'win32') t.is(fs.statSync(logFile).mode & 0o777, 0o600, 'and it is the owner\'s alone')
+  const printed = first.stdout() + first.stderr() + second.stdout() + second.stderr() + kept
   t.ok(printed.includes('identity:unlock'), 'the requests were logged')
   for (const key of [kek, wrong]) {
     for (const [form, text] of Object.entries(keyForms(key))) t.absent(printed.includes(text.slice(0, 12)), `no ${form} form of a key`)

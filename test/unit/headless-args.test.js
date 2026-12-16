@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { headlessBootstrap } from '../../src/worker/headless-args.js'
+import { headlessBootstrap, alreadyRunningExitCode } from '../../src/worker/headless-args.js'
 import { assembleRuntimeConfig } from '../../src/shared/core/runtime-config-sources.js'
 import { defaultSettings } from '../../src/shared/core/settings-rules.js'
 
@@ -68,4 +68,12 @@ test('an unknown flag, a positional or a flag without its value is refused with 
 test('lines carry their time unless a journal collects them, which stamps them itself', (t) => {
   t.is(run([]).bootstrap.logTimestamps, true)
   t.is(run([], { env: { JOURNAL_STREAM: '8:12345' } }).bootstrap.logTimestamps, false)
+})
+
+test('--service marks a start by the login service, and only that start ends cleanly when the folder is taken', (t) => {
+  t.is(run(['--service']).service, true)
+  t.is(run([]).service, false)
+  t.absent('service' in run(['--service']).bootstrap, 'it is not part of the runtime config')
+  t.is(alreadyRunningExitCode({ service: true }), 0, 'the service manager reads 0 as done, not as a crash to restart')
+  t.is(alreadyRunningExitCode({ service: false }), 73, 'a terminal and the app keep "already running"')
 })
