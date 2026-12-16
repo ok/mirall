@@ -1206,11 +1206,14 @@ to end over the relayed stream.
 - **Seed at rest.** The seed is stored in `relay-ticket.enc`, mode `0600`
   (`src/main/relay-secret.js`), in one of two forms: under `safeStorage`, or sealed (`{ v: 2 }`,
   XChaCha20-Poly1305 under a `crypto_kdf` subkey of the identity KEK), which a runtime without
-  Electron can read. A new vault is sealed, inside the store, once the store exists (*Where they are
-  written*, below); before that it is written under `safeStorage` beside the store. A vault that
-  exists keeps its place and form, and a read never rewrites the file. It is a bearer
-  credential: it stays out of `config.json`, is never
-  returned to the renderer, and reaches the worker only in the `identity:unlock` request main sends after each spawn. `relay:set`
+  Electron can read (`src/shared/core/relay-seed.js`). A new vault is sealed, inside the store, once
+  the store exists (*Where they are written*, below); before that it is written under `safeStorage`
+  beside the store. Main brings an older vault inside and sealed at its next start once the store
+  exists (`settleRelaySeed`); only main can open the `safeStorage` form. The worker reads a sealed
+  vault itself after unlock (`readRelaySeed` in `key-files.js`), and the seed main sends in
+  `identity:unlock` is used only when it cannot, for a vault main could not convert. A read never
+  rewrites the file. It is a bearer credential: it stays out of `config.json` and is never returned
+  to the renderer. `relay:set`
   (`src/main/relay-slot.js`) is the single writer of vault and slot. A crash between the two writes
   must leave the *visible* failure, a config naming a missing seed. Today the vault is written first
   on add as well as on remove, which meets that rule only on remove.
@@ -2324,7 +2327,9 @@ guard and no identity inside locks the identity (`IDENTITY_UNLOCK_FAILED`), so t
 or starts fresh: minting there would put a second identity over the store. An envelope beside the
 store that holds another identity is renamed `identity.enc.superseded-<time>`, never overwritten.
 A release before 1.16 cannot open a store once it moved: there is no downgrade. `kek.enc` and
-`relay-ticket.enc` are main's and move separately. On Windows, main sets
+`relay-ticket.enc` are main's, and main moves them before it starts the worker: `kek.enc` is renamed
+in (`identity-kek.js`; a fresh install mints it beside, since the store does not exist yet, and it
+moves at the next start), and the relay vault is sealed in (*Seed at rest*). On Windows, main sets
 an owner-and-SYSTEM ACL on the user data folder (`src/main/storage-perms.js`); on POSIX,
 `app-storage/` is mode 0700.
 

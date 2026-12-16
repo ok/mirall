@@ -1,7 +1,8 @@
 import test from 'brittle'
 import fs from 'bare-fs'
 import path from 'bare-path'
-import { moveKeyFilesIntoStore } from '../../src/shared/core/key-files.js'
+import { moveKeyFilesIntoStore, readRelaySeed } from '../../src/shared/core/key-files.js'
+import { sealRelaySeed } from '../../src/shared/core/relay-seed.js'
 import { applyPendingIdentityChange, requestSetAside } from '../../src/shared/core/identity-adopt.js'
 import { IDENTITY_GUARD } from '../../src/shared/contract/secret-files.js'
 import { tmpDir } from '../helpers/bare-tmp.js'
@@ -47,4 +48,24 @@ test('the guard alone is no identity data: a set-aside request on an empty store
   requestSetAside(storage)
   t.is(await applyPendingIdentityChange(storage), null, 'no folder is made')
   t.ok(fs.existsSync(path.join(root, 'identity.enc')), 'and the guard stays')
+})
+
+const SEED = '9d73b3a76df0938ff055a76e4c096c54cc245b35d4db31b582faba9dde94ae4e'
+const KEK = 'ab'.repeat(32)
+
+test('the back end reads a sealed relay seed itself, inside the store or beside it', (t) => {
+  const { root, storage } = profile(t)
+  fs.writeFileSync(path.join(root, 'relay-ticket.enc'), sealRelaySeed(SEED, KEK))
+  t.is(readRelaySeed(storage, KEK), SEED, 'beside')
+  fs.renameSync(path.join(root, 'relay-ticket.enc'), path.join(storage, 'relay-ticket.enc'))
+  t.is(readRelaySeed(storage, KEK), SEED, 'inside')
+})
+
+test('a relay seed only main can open, or one under another key, reads as none', (t) => {
+  const { storage } = profile(t)
+  t.is(readRelaySeed(storage, KEK), null, 'no vault')
+  fs.writeFileSync(path.join(storage, 'relay-ticket.enc'), 'a safeStorage blob')
+  t.is(readRelaySeed(storage, KEK), null, 'safeStorage: main hands the seed over instead')
+  fs.writeFileSync(path.join(storage, 'relay-ticket.enc'), sealRelaySeed(SEED, 'cd'.repeat(32)))
+  t.is(readRelaySeed(storage, KEK), null, 'another key')
 })

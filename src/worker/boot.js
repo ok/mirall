@@ -16,7 +16,7 @@ import { createIntentLog } from '../shared/core/intents.js'
 import { registerFolderIntents } from '../shared/folders/folder-intents.js'
 import { Store, getStore, setMasterSecret } from '../shared/core/store.js'
 import { resolveMasterSecret } from '../shared/core/identity.js'
-import { moveKeyFilesIntoStore } from '../shared/core/key-files.js'
+import { moveKeyFilesIntoStore, readRelaySeed } from '../shared/core/key-files.js'
 import { unlockProviderFor } from '../shared/core/unlock-provider.js'
 import { runMigrations, stageCompacted } from '../shared/storage/migrations/index.js'
 import { maintainLocalBees } from '../shared/storage/local-bee-rewrite.js'
@@ -340,9 +340,9 @@ export async function boot(bootstrap, {
         membershipControl,
         overlayBackend,
         stalledOwners: () => overlayBackend.awaitedOwnerKeys(),
-        // Read straight off the bootstrap frame and stored nowhere else, exactly as
-        // bootstrap.identityKEK is: a private relay's member seed is a bearer credential.
-        relaySeedHex: bootstrap.relaySeed || null,
+        // Held nowhere but here: a private relay's member seed is a bearer credential. The seed main
+        // hands over with the key is for a vault only main can open.
+        relaySeedHex: readRelaySeed(bootstrap.storage, bootstrap.identityKEK, log) ?? bootstrap.relaySeed ?? null,
       }))
       await life.start(new ContentSwarm('content-swarm', { swarm: swarmSubsystem, overlayBackend, onPeerBound: pokeMemberSpacesByKey }))
       // After BOTH: getContentSwarm() is null until the content swarm starts, and a relay
