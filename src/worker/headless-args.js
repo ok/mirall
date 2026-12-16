@@ -3,9 +3,13 @@
 // knows and a command line cannot — the identity KEK and the relay seed — is absent, and the worker
 // waits for a client to hand it over (identity:unlock). Pure, so a unit test drives it under Node.
 //
-// A headless start runs from a source checkout, which the desktop app calls a dev build: `dev` is
-// always true, so the release channel is dev. The --dev flag is a separate thing: it admits the test
-// levers (a local DHT, flag and runtime-config overrides) that a packaged desktop app refuses.
+// Started from a source checkout, the back end is what the desktop app calls a dev build: `dev` is
+// true, so the release channel is dev. Started from an installed app (the login service runs the
+// bundle's own back end), it is that build: its version, channel and upgrade key, so the app accepts
+// it as its own. Which of the two is read from where the entry lives (isInstalledRoot), never from a
+// flag, so no command line can claim a channel. The --dev flag is a separate thing: it admits the
+// test levers (a local DHT, flag and runtime-config overrides), which an installed build refuses, as
+// the packaged desktop app does.
 import { command, flag, bail } from 'paparam'
 import { defaultDataDir, joinFor, STORE_DIR } from '../shared/core/default-data-dir.js'
 import { WORKER_EXIT_ALREADY_RUNNING } from '../shared/contract/exit-codes.js'
@@ -59,14 +63,24 @@ function devLevers(flags) {
   return { levers }
 }
 
+// Electron's packager puts everything the back end reads in app.asar.unpacked, inside the bundle,
+// AppImage, .deb or MSIX; a source checkout has no such folder.
+const INSTALLED_ROOT = 'app.asar.unpacked'
+
+/** @param {string} packageRoot */
+export function isInstalledRoot(packageRoot) {
+  return packageRoot.split(/[\\/]/).filter(Boolean).pop() === INSTALLED_ROOT
+}
+
 /**
  * @param {{ argv: string[], env: Record<string, string | undefined>, platform: string, homedir: string,
- *   pkg: { version?: string, productName?: string, name?: string } }} input
+ *   pkg: { version?: string, productName?: string, name?: string, upgrade?: string }, installed?: boolean }} input
  * @returns {{ bootstrap: Record<string, unknown>, service: boolean } | { refusal: string }}
  */
-export function headlessBootstrap({ argv, env, platform, homedir, pkg }) {
+export function headlessBootstrap({ argv, env, platform, homedir, pkg, installed = false }) {
   const { flags, refusal } = parseFlags(argv)
   if (refusal) return { refusal }
+  if (installed && flags.dev) return { refusal: 'an installed build has no test levers: --dev' }
   const wantsLevers = flags.dhtBootstrap || flags.featureFlags || flags.runtimeConfig
   if (wantsLevers && !flags.dev) return { refusal: 'test levers need --dev' }
   const { levers, refusal: badLever } = flags.dev ? devLevers(flags) : { levers: {}, refusal: null }
@@ -76,8 +90,8 @@ export function headlessBootstrap({ argv, env, platform, homedir, pkg }) {
     bootstrap: {
       storage: joinFor(platform, dataDir, STORE_DIR),
       appVersion: pkg.version || null,
-      upgradeKey: null,
-      dev: true,
+      upgradeKey: installed ? pkg.upgrade || null : null,
+      dev: !installed,
       // The flag, then the environment the desktop app also reads; neither leaves the stored choice.
       verbose: flags.verbose || env.MIRALL_VERBOSE === '1' ? true : undefined,
       // A journal stamps every line it collects; anywhere else the worker's own output is the log.

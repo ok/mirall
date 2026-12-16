@@ -135,8 +135,10 @@ let packagerConfig = {
   asar: {
     // unpack matches file basenames (matchBase: true) — covers any native
     // binary anywhere in the tree we may have missed. feature-flags.json is
-    // read by the Bare worker from its package root, which is the unpacked tree.
-    unpack: '{*.{node,bare},feature-flags.json}',
+    // read by the Bare worker from its package root, which is the unpacked tree,
+    // and so is package.json when the login service starts the back end without
+    // the app: its version and upgrade key make it this build.
+    unpack: '{*.{node,bare},feature-flags.json,package.json}',
     // unpackDir matches directory paths relative to the package root.
     // src/worker + src/shared must be unpacked because Bare requires them
     // from the real filesystem. node_modules must be unpacked because Bare
