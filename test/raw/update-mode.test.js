@@ -230,7 +230,9 @@ test('REGRESSION (FIX-UPDATE-SECOND-APPLY: a second update in one run was report
   await staged('3.0.0')
   t.is(status.get().state, 'ready')
   await waitFor(() => inPlace('3.0.0'), 10000, { label: '3.0.0 in place' })
-  t.absent(fs.existsSync(updater.next), 'the staged copy was used and removed')
+  // The updater removes the staged copy in a step after the swap, so its absence is waited for too.
+  await waitFor(() => !fs.existsSync(updater.next), 10000, { label: 'the staged copy removed' })
+  t.pass('the staged copy was used and removed')
 })
 
 // Main starts a pass the moment the update drive gains a peer (`src/main/updater.js`), before that
