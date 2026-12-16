@@ -16,6 +16,9 @@ changes do not appear here.
 - **Locate file… for a shared file whose folder is gone.** Like a missing
   folder, the file is marked missing on disk, and Locate file… points it at
   where it is now. Members see it as not available until it's back.
+- **Saved diagnostics include Mirall's sharing log.** The part of Mirall that
+  shares your files keeps its own log in the data folder, so a problem can be
+  traced even when it ran without the window.
 
 ### Changed
 

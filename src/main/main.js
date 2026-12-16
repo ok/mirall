@@ -12,6 +12,7 @@ const path = require('path')
 const fs = require('fs')
 const os = require('os')
 const { logRing } = require('./log-ring')
+const { readBackendLogTail } = require('./backend-log.js')
 const { sendToAll, loadRedactLine, installMainLogForwarding } = require('./logging.js')
 const { initPrefs, getPrefs } = require('./prefs.js')
 const { markQuitting } = require('./quit-state.js')
@@ -27,6 +28,7 @@ const {
   stopWorkers,
   revealRoots,
   workerIsLocal,
+  isAttached,
   retryUnlock,
   workerStatus,
 } = require('./worker-host.js')
@@ -224,7 +226,10 @@ ipcMain.handle('diagnostics:logs', async (_evt, opts) => {
   const redactLine = opts?.redact !== false ? await loadRedactLine() : null
   // Fail closed: if the redaction module could not load, ship no logs rather than raw ones.
   if (opts?.redact !== false && !redactLine) return []
-  return logRing.snapshot(redactLine)
+  const lines = logRing.snapshot(redactLine)
+  if (!isAttached(MAIN_WORKER_SPEC)) return lines
+  const backend = readBackendLogTail(path.dirname(getPear().storage), redactLine ? { redactLine } : {})
+  return [...lines, ...backend].sort((a, b) => a.at - b.at)
 })
 
 // null on the installs where no apply has ever failed — which is nearly all of them — so the

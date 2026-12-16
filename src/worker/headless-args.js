@@ -8,8 +8,9 @@
 // levers (a local DHT, flag and runtime-config overrides) that a packaged desktop app refuses.
 import { command, flag, bail } from 'paparam'
 import { defaultDataDir, joinFor, STORE_DIR } from '../shared/core/default-data-dir.js'
+import { WORKER_EXIT_ALREADY_RUNNING } from '../shared/contract/exit-codes.js'
 
-export const USAGE = 'usage: bare src/worker/main.js [--storage <dir>] [--verbose] ' +
+export const USAGE = 'usage: bare src/worker/main.js [--storage <dir>] [--verbose] [--service] ' +
   '[--dev [--dht-bootstrap <host:port,...>] [--feature-flags <json>] [--runtime-config <json>]]'
 
 // The keys a runtime-config override may not carry: the store has its own flag, and the secrets
@@ -22,6 +23,7 @@ function parseFlags(argv) {
     bail((b) => { refusal = `${String(b?.reason || 'invalid arguments').toLowerCase()}: ${b?.flag?.name || b?.arg?.value || ''}` }),
     flag('--storage <dir>', 'the data folder (default: the desktop app\'s)'),
     flag('--verbose', 'log at debug level'),
+    flag('--service', 'started by the login service: another back end already running ends this one cleanly'),
     flag('--dev', 'admit the test levers below'),
     flag('--dht-bootstrap <list>', 'comma-separated host:port DHT bootstrap nodes'),
     flag('--feature-flags <json>', 'feature-flag overrides'),
@@ -60,7 +62,7 @@ function devLevers(flags) {
 /**
  * @param {{ argv: string[], env: Record<string, string | undefined>, platform: string, homedir: string,
  *   pkg: { version?: string, productName?: string, name?: string } }} input
- * @returns {{ bootstrap: Record<string, unknown> } | { refusal: string }}
+ * @returns {{ bootstrap: Record<string, unknown>, service: boolean } | { refusal: string }}
  */
 export function headlessBootstrap({ argv, env, platform, homedir, pkg }) {
   const { flags, refusal } = parseFlags(argv)
@@ -82,5 +84,15 @@ export function headlessBootstrap({ argv, env, platform, homedir, pkg }) {
       logTimestamps: !env.JOURNAL_STREAM,
       ...levers,
     },
+    service: !!flags.service,
   }
+}
+
+// A service manager starts the back end again after any exit it reads as a failure (launchd, the
+// Task Scheduler). "Another back end already has this data folder" is not one: started by the
+// service it ends with 0, so the service stops trying without a wrapper script to translate the
+// code. Anywhere else it keeps its own code, which the app and a terminal read.
+/** @param {{ service: boolean }} start */
+export function alreadyRunningExitCode({ service }) {
+  return service ? 0 : WORKER_EXIT_ALREADY_RUNNING
 }

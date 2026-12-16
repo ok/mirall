@@ -100,6 +100,13 @@ further unlock is refused. A key on the spawn frame is dropped unread (see "Work
 (Ctrl+C/Ctrl+Break on Windows), each running `safeShutdown` with exit 0; no client's departure
 stops it. It prints the `socket:listening` frame a host would have been sent as one JSON line on
 stdout, and its log lines open with an ISO time unless `JOURNAL_STREAM` says a journal stamps them.
+Every back end, spawned or not, also keeps what it writes to its console in `backend.log` beside the
+store (`src/shared/core/log-file.js`): owner-only, rotated at 4 MiB to one `backend.log.1`, and
+never inside `app-storage/`, which hypercore-storage sweeps while it has no `CORESTORE`. A back end
+the app attached to sends nothing to the app's log ring, so for one the diagnostics bundle adds the
+redacted tail of that file (`src/main/backend-log.js`). `--service` marks a start by the login
+service: there "another back end holds the data folder" exits 0, not 73, so the service manager
+stops without a wrapper script translating the code.
 Verbosity: `--verbose`, then `MIRALL_VERBOSE=1`, then the stored choice. A spawned worker that is
 waiting or locked is not booted: its host's pipe closing still stops it as orphaned, a `shutdown`
 request stops it with exit 0, and the crash backstop stays disarmed.
@@ -109,7 +116,7 @@ per-user service for a source checkout: a launchd agent, a systemd user unit, or
 logon that is not elevated. Per-user because the back end opens that person's data folder and the
 app uses a back end only when its socket or pipe belongs to exactly that user; a Windows service or
 a system-wide daemon runs under another account. It is restarted only after a crash: exit 0 and
-exit 73 (another back end holds the data folder) end it until the next login, or a back end the app
+exit 73 (another back end holds the data folder; 0 under `--service`) end it until the next login, or a back end the app
 started first would make the service start again and again. launchd's `ProcessType` `Background` is
 left out on purpose: it throttles the process so far that a stop can arrive before the back end has
 opened its socket. The README there lists what each system still has to show.
@@ -2274,9 +2281,9 @@ not await async listeners.
 - **A headless back end is for developers and tests.** It runs from a source checkout only, and
   reports the package's version and the dev release channel (`dev` is always true there, as for a
   source run of the desktop app); with no host to say otherwise, new spaces download to
-  `~/Downloads`. A key arrives only over the socket: there is no key-file unlock. On Windows a
-  headless start does not set the owner-and-SYSTEM ACL the desktop app sets on the data folder
-  (POSIX gets `app-storage/` at 0700 when the start creates it). The desktop app uses a running
+  `~/Downloads`. A key arrives only over the socket: there is no key-file unlock. A headless start
+  protects the data folder as the desktop app does (`prepareStorageDir`, `src/shared/core/owner-acl.js`):
+  `app-storage/` at 0700, and on Windows the owner-and-SYSTEM ACL, once. The desktop app uses a running
   back end of the same user, data folder and exact version instead of spawning (§2 Main process,
   "A running back end is used, not duplicated"), but cannot restart it or change its spawn-time
   settings: Free up, Start fresh and a restore onto an unlocked identity are not started, a relay
