@@ -14,7 +14,8 @@ const ALLOWED = {
   'src/main/updater.js': ['APPIMAGE'],                                          // set by the AppImage runtime
   'src/main/install-kind.js': ['*'],                                            // `env = process.env`, reads APPIMAGE
   'src/main/xdg-integration.js': ['*'],                                         // `env = process.env`, reads APPIMAGE/APPDIR
-  'src/main/storage-perms.js': ['*'],                                           // `env = process.env`, reads SystemRoot
+  'src/main/storage-perms.js': ['*'],
+  'src/main/service-control.js': ['SystemRoot', '*'],                         // Windows tools by full path; `env = process.env` for the per-user folders                                           // `env = process.env`, reads SystemRoot
 }
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')

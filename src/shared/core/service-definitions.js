@@ -1,35 +1,46 @@
-// The service prototype's definitions, one per system: what each system's own per-user service
+// The login service's definitions, one per system: what each system's own per-user service
 // mechanism is given so the back end starts at login without the window and comes back after a
-// crash. Pure text builders, so a unit test reads them under Node on any platform. Nothing here is
-// shipped: install.mjs writes these for a source checkout on a test machine.
+// crash. Pure text builders, so a unit test reads them under Node on any platform. The app installs
+// them for itself (src/main/backend-service.js) and the prototype for a source checkout
+// (scripts/service-prototype/service.mjs), each under its own names (ServiceNames).
 //
 // The rule every definition carries: restart after a crash only. A stop that was asked for and
 // "another back end is already running" end the service until the next login. The back end is started
 // with --service, so both exit 0, and each system is given the back end itself, with no wrapper
 // script between: a wrapper is what the Task Scheduler ended in place of the back end.
 
-export const SERVICE_NAME = 'mirall-backend-prototype'
-export const LAUNCHD_LABEL = 'app.mirall.backend.prototype'
-export const SYSTEMD_UNIT = `${SERVICE_NAME}.service`
-export const WINDOWS_TASK = 'Mirall Backend Prototype'
+/**
+ * @typedef {{ service: string, label: string, unit: string, task: string, description: string }} ServiceNames
+ */
 
-// The sidecar build of bare the app ships takes a start with no command line for a spawned worker,
-// so the data folder is always named.
-export function backendCommand({ bare, entry, dataDir }) {
-  return [bare, entry, '--storage', dataDir, '--service']
+/** @param {string} service @param {string} label @param {string} task @param {string} description @returns {ServiceNames} */
+const names = (service, label, task, description) => ({ service, label, unit: `${service}.service`, task, description })
+
+/** The installed app's service. */
+export const APP_SERVICE = names('mirall-backend', 'app.mirall.backend', 'Mirall Back End', 'Mirall back end')
+/** A source checkout's, beside it on a test machine. */
+export const PROTOTYPE_SERVICE = names('mirall-backend-prototype', 'app.mirall.backend.prototype', 'Mirall Backend Prototype',
+  'Mirall back end (service prototype, not shipped)')
+
+// The data folder is always named, so the service and the app it serves agree on it whatever the
+// environment the service manager starts the back end in.
+/** @param {{ launch: string[], dataDir: string }} input */
+export function backendCommand({ launch, dataDir }) {
+  return [...launch, '--storage', dataDir, '--service']
 }
 
 const xml = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 // KeepAlive with SuccessfulExit false: started at load (login), started again after any exit but 0.
 // No ProcessType: "Background" throttles the process so far that the back end takes many seconds to
 // open its socket, and a stop arriving before then ends it uncleanly.
-export function launchdPlist({ command, logFile }) {
+/** @param {{ names: ServiceNames, command: string[], logFile: string }} input */
+export function launchdPlist({ names, command, logFile }) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>${xml(LAUNCHD_LABEL)}</string>
+  <string>${xml(names.label)}</string>
   <key>ProgramArguments</key>
   <array>
 ${command.map((arg) => `    <string>${xml(arg)}</string>`).join('\n')}
@@ -56,9 +67,10 @@ const systemdQuote = (text) => `"${String(text).replace(/\\/g, '\\\\').replace(/
 
 // Restart=on-failure: a crash or a kill restarts it, a clean exit does not.
 // The log goes to the journal, which the back end detects and leaves the time stamps to.
-export function systemdUnit({ command }) {
+/** @param {{ names: ServiceNames, command: string[] }} input */
+export function systemdUnit({ names, command }) {
   return `[Unit]
-Description=Mirall back end (service prototype, not shipped)
+Description=${names.description}
 
 [Service]
 ExecStart=${command.map(systemdQuote).join(' ')}
@@ -82,11 +94,12 @@ const winArg = (text) => `"${String(text).replace(/(\\*)"/g, '$1$1\\"').replace(
 // trigger's own repetition begins only at a real logon) and a start while the back end runs is
 // skipped (IgnoreNew): a crash is recovered within a minute. A stop therefore also disables
 // the task, and a start enables it again.
-export function windowsTaskXml({ userId, command }) {
+/** @param {{ names: ServiceNames, userId: string, command: string[] }} input */
+export function windowsTaskXml({ names, userId, command }) {
   return `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>Mirall back end (service prototype, not shipped)</Description>
+    <Description>${xml(names.description)}</Description>
   </RegistrationInfo>
   <Triggers>
     <LogonTrigger>
@@ -126,15 +139,17 @@ export function windowsTaskXml({ userId, command }) {
 `
 }
 
-// Where the prototype's own files go for a user, apart from the app's data folder. The back end's own
-// log is backend.log in the data folder; launchd also keeps what it prints, which covers a crash
-// before that log opens.
-export function serviceFiles({ platform, homedir, env = {} }) {
+// Where a service's own files go for a user, apart from the data folder. The back end's own log is
+// backend.log in the data folder; launchd also keeps what it prints, which covers a crash before
+// that log opens. The Task Scheduler keeps its task itself: the file is the copy it was created
+// from, which says what is installed.
+/** @param {{ names: ServiceNames, platform: string, homedir: string, env?: Record<string, string | undefined> }} input */
+export function serviceFiles({ names, platform, homedir, env = {} }) {
   if (platform === 'darwin') {
-    return { definition: `${homedir}/Library/LaunchAgents/${LAUNCHD_LABEL}.plist`, logFile: `${homedir}/Library/Logs/${SERVICE_NAME}.log` }
+    return { definition: `${homedir}/Library/LaunchAgents/${names.label}.plist`, logFile: `${homedir}/Library/Logs/${names.service}.log` }
   }
   if (platform === 'win32') {
-    return { definition: `${env.LOCALAPPDATA || `${homedir}\\AppData\\Local`}\\${SERVICE_NAME}\\task.xml`, logFile: null }
+    return { definition: `${env.LOCALAPPDATA || `${homedir}\\AppData\\Local`}\\${names.service}\\task.xml`, logFile: null }
   }
-  return { definition: `${env.XDG_CONFIG_HOME || `${homedir}/.config`}/systemd/user/${SYSTEMD_UNIT}`, logFile: null }
+  return { definition: `${env.XDG_CONFIG_HOME || `${homedir}/.config`}/systemd/user/${names.unit}`, logFile: null }
 }
