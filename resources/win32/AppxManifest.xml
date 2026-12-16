@@ -108,13 +108,16 @@
 
   <!-- Incoming connections on private networks, as the firewall prompt used to allow per version.
        Declared here they come and go with each version, so an update asks nothing, and a back end
-       the service starts at login never prompts with no window to explain it. -->
+       the service starts at login never prompts with no window to explain it. The schema allows
+       one FirewallRules per Extension. -->
   <Extensions>
     <desktop2:Extension Category="windows.firewallRules">
       <desktop2:FirewallRules Executable="app\Mirall.exe">
         <desktop2:Rule Direction="in" IPProtocol="TCP" Profile="private" />
         <desktop2:Rule Direction="in" IPProtocol="UDP" Profile="private" />
       </desktop2:FirewallRules>
+    </desktop2:Extension>
+    <desktop2:Extension Category="windows.firewallRules">
       <desktop2:FirewallRules Executable="app\resources\app.asar.unpacked\node_modules\bare-sidecar\prebuilds\win32-x64\bare.exe">
         <desktop2:Rule Direction="in" IPProtocol="TCP" Profile="private" />
         <desktop2:Rule Direction="in" IPProtocol="UDP" Profile="private" />

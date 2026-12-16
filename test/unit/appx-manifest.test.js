@@ -29,9 +29,12 @@ test('the back end is a hidden application with a fixed execution alias', (t) =>
 })
 
 test('the firewall rules are declared for both programs, incoming on private networks only', (t) => {
-  const block = xml.match(/<desktop2:Extension Category="windows\.firewallRules">[\s\S]*?<\/desktop2:Extension>/)
-  t.ok(block, 'declared, so an update does not ask again')
-  const rules = [...block[0].matchAll(/<desktop2:FirewallRules Executable="(.*?)">([\s\S]*?)<\/desktop2:FirewallRules>/g)]
+  const blocks = [...xml.matchAll(/<desktop2:Extension Category="windows\.firewallRules">([\s\S]*?)<\/desktop2:Extension>/g)]
+  t.ok(blocks.length > 0, 'declared, so an update does not ask again')
+  for (const [, body] of blocks) {
+    t.is(body.match(/<desktop2:FirewallRules /g).length, 1, 'one FirewallRules per Extension, as the schema allows')
+  }
+  const rules = blocks.flatMap(([, body]) => [...body.matchAll(/<desktop2:FirewallRules Executable="(.*?)">([\s\S]*?)<\/desktop2:FirewallRules>/g)])
   t.alike(rules.map((r) => r[1]).sort(), [APP_EXE, BARE_EXE].sort())
   for (const [, exe, body] of rules) {
     const each = [...body.matchAll(/<desktop2:Rule ([^>]*)\/>/g)].map((r) => r[1])
