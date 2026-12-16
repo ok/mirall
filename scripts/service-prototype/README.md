@@ -68,11 +68,12 @@ macOS are run by hand.
 ### 2026-12-16, macOS, with the app
 
 Run at `160150e8` on a physical Mac, with the service on a scratch data folder (`--storage`) and
-the app started on the same folder (`npm start -- --storage <folder>`). Checks 1 and 6 need a
-sign-out and are not run.
+the app started on the same folder (`npm start -- --storage <folder>`). Check 6 waits for a
+packaged build.
 
 | Check | macOS (launchd) |
 |---|---|
+| 1. Starts at login | yes; after a sign-out and sign-in, without the app, it listens and waits for its key |
 | Starts on install, writes `backend.log` | yes; the log is owner-only |
 | A second start: `--service` exits 0, without it 73 | yes |
 | 2. The app uses it | yes; no second back end; the store is opened only once the app has handed over the key |
