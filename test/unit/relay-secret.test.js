@@ -4,7 +4,7 @@ import os from 'os'
 import path from 'path'
 import crypto from 'crypto'
 import sodium from 'sodium-native'
-import { readRelaySeedHex, writeRelaySeedHex, clearRelaySeed, seedFile, _sealForTests } from '../../src/main/relay-secret.js'
+import { readRelaySeedHex, writeRelaySeedHex, settleRelaySeed, clearRelaySeed, seedFile, _sealForTests } from '../../src/main/relay-secret.js'
 
 const SEED = '9d73b3a76df0938ff055a76e4c096c54cc245b35d4db31b582faba9dde94ae4e'
 const KEK = 'ab'.repeat(32)
@@ -251,4 +251,62 @@ test('a vault that exists is rewritten where it is and in the form it has', (t) 
   writeRelaySeedHex(old, other, { kekHex: KEK, safeStorage: noWrite })
   t.ok(isSealed(seedFile(old)), 'a sealed vault beside the store stays sealed')
   t.is(readRelaySeedHex(old, KEK, { safeStorage: noSafeStorage }), other)
+})
+
+// Once the store exists the vault ends up inside and sealed, so the back end reads it without main.
+test('a safeStorage vault beside the store is sealed inside it once the store exists', (t) => {
+  const storage = openedStore()
+  const safeStorage = fakeSafeStorage()
+  const beside = path.join(path.dirname(storage), 'relay-ticket.enc')
+  fs.writeFileSync(beside, safeStorage.encryptString(SEED), { mode: 0o600 })
+  settleRelaySeed(storage, KEK, { safeStorage })
+  const inside = path.join(storage, 'relay-ticket.enc')
+  t.ok(isSealed(inside), 'sealed inside')
+  t.absent(fs.existsSync(beside), 'and gone from beside')
+  if (process.platform !== 'win32') t.is(fs.statSync(inside).mode & 0o777, 0o600)
+  t.is(readRelaySeedHex(storage, KEK, { safeStorage: noSafeStorage }), SEED, 'the same seed, without safeStorage')
+})
+
+test('a vault stays beside the store until the store exists', (t) => {
+  const storage = tmpStorage()
+  fs.mkdirSync(storage)
+  const safeStorage = fakeSafeStorage()
+  writeRelaySeedHex(storage, SEED, { safeStorage })
+  settleRelaySeed(storage, KEK, { safeStorage })
+  t.absent(fs.existsSync(path.join(storage, 'relay-ticket.enc')), 'nothing inside a directory hypercore-storage would sweep')
+  t.is(readRelaySeedHex(storage, KEK, { safeStorage }), SEED)
+})
+
+test('a sealed vault beside the store and a safeStorage vault inside both end up sealed inside', (t) => {
+  const sealedBeside = openedStore()
+  fs.writeFileSync(path.join(path.dirname(sealedBeside), 'relay-ticket.enc'), _sealForTests(SEED, KEK))
+  settleRelaySeed(sealedBeside, KEK, { safeStorage: noSafeStorage })
+  t.ok(isSealed(path.join(sealedBeside, 'relay-ticket.enc')))
+  t.absent(fs.existsSync(path.join(path.dirname(sealedBeside), 'relay-ticket.enc')))
+
+  const plainInside = openedStore()
+  const safeStorage = fakeSafeStorage()
+  fs.writeFileSync(path.join(plainInside, 'relay-ticket.enc'), safeStorage.encryptString(SEED))
+  settleRelaySeed(plainInside, KEK, { safeStorage })
+  t.is(readRelaySeedHex(plainInside, KEK, { safeStorage: noSafeStorage }), SEED)
+})
+
+test('an interrupted move finishes on the next start: the sealed vault inside is kept, the old one goes', (t) => {
+  const storage = openedStore()
+  const safeStorage = fakeSafeStorage()
+  const beside = path.join(path.dirname(storage), 'relay-ticket.enc')
+  fs.writeFileSync(beside, safeStorage.encryptString(SEED))
+  fs.writeFileSync(path.join(storage, 'relay-ticket.enc'), _sealForTests(SEED, KEK))
+  settleRelaySeed(storage, KEK, { safeStorage: noSafeStorage })
+  t.absent(fs.existsSync(beside))
+  t.is(readRelaySeedHex(storage, KEK, { safeStorage: noSafeStorage }), SEED)
+})
+
+test('a vault this keychain cannot open is left where it is', (t) => {
+  const storage = openedStore()
+  const beside = path.join(path.dirname(storage), 'relay-ticket.enc')
+  fs.writeFileSync(beside, 'not this keychain')
+  settleRelaySeed(storage, KEK, { safeStorage: { decryptString: () => { throw new Error('cannot decrypt') } } })
+  t.is(fs.readFileSync(beside, 'utf-8'), 'not this keychain')
+  t.absent(fs.existsSync(path.join(storage, 'relay-ticket.enc')))
 })

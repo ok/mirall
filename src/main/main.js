@@ -352,6 +352,7 @@ if (!lock) {
     try {
       const identityKek = require('./identity-kek.js')
       identityKEKHex = identityKek.resolveKEKHex(storagePath)
+      require('./relay-secret.js').settleRelaySeed(storagePath, identityKEKHex)
       // 'weak' means safeStorage fell back to basic_text: the key is still encrypted, but with no
       // OS keyring behind it, so anyone with the file can read it and the user's protection is
       // whatever full-disk encryption they have. 'protected' means a real keyring holds the KEK.
