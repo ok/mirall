@@ -67,20 +67,20 @@ macOS are run by hand.
 
 ### 2026-12-16, without wrappers
 
-Run at `64a25462` on a scratch data folder, over SSH, without the app (checks 2 and 5 need it, and
-are not run). The service starts the back end itself with `--service`.
+Run on a scratch data folder, over SSH, without the app (checks 2 and 5 need it, and are not run).
+The service starts the back end itself with `--service`. Linux at `64a25462`, Windows at `89d79813`.
 
 | Check | Linux (systemd, atlas) | Windows (Task Scheduler, windy) |
 |---|---|---|
 | Starts on install, writes `backend.log` | yes | yes; the data folder gets the owner-and-SYSTEM ACL |
-| 3. A crash is recovered | yes, after 5 s | **no**: not started again within 75 s; the task goes back to "Ready", last result -1 |
-| 4. A stop stays stopped | yes, a clean shutdown | yes, but `schtasks /End` kills the back end: no clean shutdown |
+| 3. A crash is recovered | yes, after 5 s | yes, after 20 s, by the task repeating every minute; still one back end a minute later |
+| 4. A stop stays stopped | yes, a clean shutdown | yes, with the task disabled, then ended; `schtasks /End` kills the back end, so it is no clean shutdown |
 | A second start: `--service` exits 0, without it 73 | yes | yes |
 | Installs over SSH | yes | yes, with the account named by SID |
 
-Without the wrapper the Windows stop works. The crash restart still does not, with the wrapper or
-without it: in both runs `RestartOnFailure` did not act on a program that was killed or ended with
-an error code, so the task as defined does not meet check 3.
+On Windows, the restart on failure the task first relied on never started a killed back end again,
+with the wrapper or without it. A logon trigger's own repetition begins only at a real logon, so the
+repetition is on a time trigger.
 
 ### 2026-12-10, with wrappers
 
