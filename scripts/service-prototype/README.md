@@ -63,6 +63,25 @@ macOS are run by hand.
 
 ## What the runs showed
 
+### 2026-12-16, without wrappers
+
+Run at `64a25462` on a scratch data folder, over SSH, without the app (checks 2 and 5 need it, and
+are not run). The service starts the back end itself with `--service`.
+
+| Check | Linux (systemd, atlas) | Windows (Task Scheduler, windy) |
+|---|---|---|
+| Starts on install, writes `backend.log` | yes | yes; the data folder gets the owner-and-SYSTEM ACL |
+| 3. A crash is recovered | yes, after 5 s | **no**: not started again within 75 s; the task goes back to "Ready", last result -1 |
+| 4. A stop stays stopped | yes, a clean shutdown | yes, but `schtasks /End` kills the back end: no clean shutdown |
+| A second start: `--service` exits 0, without it 73 | yes | yes |
+| Installs over SSH | yes | yes, with the account named by SID |
+
+Without the wrapper the Windows stop works. The crash restart still does not: the Task Scheduler's
+`RestartOnFailure` covers a task that fails to start, not a program that ends with an error code,
+so the task as defined cannot meet check 3.
+
+### 2026-12-10, with wrappers
+
 Run on 2026-12-10 at `d20b6324`, with the service on a data folder of its own (`--storage`) and the
 app started on the same folder. Checks 1 and 6 need a sign-out and are not run yet; macOS is not run
 at all.
