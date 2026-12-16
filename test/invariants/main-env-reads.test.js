@@ -10,9 +10,9 @@ import path from 'path'
 const ALLOWED = {
   'src/main/env-overrides.js': ['[name]'],                                      // the gate
   'src/main/worker-host.js': ['MIRALL_FOREIGN_FULL_WALK_EVERY', 'MIRALL_LIST_FULL_READ_EVERY'], // release rollback levers
-  // The service's test lever until the settings switch replaces it (owner, 2026-12-16), and the AppImage
-  // the service runs.
-  'src/main/main.js': ['APPIMAGE', 'MIRALL_SERVICE'],
+  // The service's test lever until the settings switch replaces it (owner, 2026-12-16), the AppImage
+  // the service runs, and the folder Windows keeps the MSIX's back-end alias in.
+  'src/main/main.js': ['APPIMAGE', 'LOCALAPPDATA', 'MIRALL_SERVICE'],
   'src/main/settings-ipc.js': ['APPIMAGE'],                                     // set by the AppImage runtime
   'src/main/updater.js': ['APPIMAGE'],                                          // set by the AppImage runtime
   'src/main/install-kind.js': ['*'],                                            // `env = process.env`, reads APPIMAGE

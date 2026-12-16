@@ -320,7 +320,7 @@ if (!lock) {
 
   // The login service follows this build and MIRALL_SERVICE (backend-service.js).
   function syncLoginService() {
-    const { bareBinary, serviceCommand, reconcileService } = require('./backend-service.js')
+    const { bareBinary, msixAliasPath, serviceCommand, reconcileService } = require('./backend-service.js')
     const { fixAsarPath } = require('./asar-spawn.js')
     const { entrypointFor } = require('./worker-entrypoints.js')
     const root = fixAsarPath(path.dirname(require.resolve('bare-sidecar')))
@@ -329,6 +329,7 @@ if (!lock) {
       isPackaged: app.isPackaged,
       installKind,
       appImage: process.env.APPIMAGE,
+      msixAlias: msixAliasPath({ windowsStore: process.windowsStore, localAppData: process.env.LOCALAPPDATA }),
       bare,
       entry: entrypointFor(MAIN_WORKER_SPEC),
       dataDir: getDataDir(),

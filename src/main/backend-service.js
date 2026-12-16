@@ -18,6 +18,19 @@ const definitions = () => (defs ??= require('../shared/core/service-definitions.
 // the AppImage file itself and AppRun execs the bundled bare and worker entry from the mount.
 const APPIMAGE_BACKEND_ARG = '--backend-service'
 
+// Windows refuses to start a program inside an MSIX's folder unless the manifest names it, so the
+// manifest declares bare.exe with this execution alias (resources/win32/AppxManifest.xml, S-22).
+const MSIX_BACKEND_ALIAS = 'mirall-backend.exe'
+
+/**
+ * Where Windows puts the package's alias for the back end, or null outside an MSIX.
+ * @param {{ windowsStore?: boolean, localAppData?: string }} input process.windowsStore and LOCALAPPDATA
+ */
+function msixAliasPath({ windowsStore, localAppData }) {
+  if (!windowsStore || !localAppData) return null
+  return [localAppData, 'Microsoft', 'WindowsApps', MSIX_BACKEND_ALIAS].join('\\')
+}
+
 /**
  * The bare binary bare-sidecar spawns, by the rule of its own import map (#bare): this processor's
  * build, and on macOS the universal one, which is all a packaged app keeps.
@@ -32,15 +45,15 @@ function bareBinary({ root, platform, arch, exists }) {
 
 /**
  * The command that starts this build's back end, or null where there is no installed build to run.
- * @param {{ isPackaged: boolean, installKind: string, appImage?: string, bare: string, entry: string, dataDir: string }} input
+ * @param {{ isPackaged: boolean, installKind: string, appImage?: string, msixAlias?: string | null, bare: string, entry: string, dataDir: string }} input
  * @returns {string[] | null}
  */
-function serviceCommand({ isPackaged, installKind, appImage, bare, entry, dataDir }) {
+function serviceCommand({ isPackaged, installKind, appImage, msixAlias, bare, entry, dataDir }) {
   if (!isPackaged) return null
   if (installKind === 'unpacked') return null
   const launch = installKind === 'appimage'
     ? [appImage, APPIMAGE_BACKEND_ARG]
-    : [fixAsarPath(bare), fixAsarPath(entry)]
+    : [msixAlias || fixAsarPath(bare), fixAsarPath(entry)]
   if (launch.some((part) => !part)) return null
   return definitions().backendCommand({ launch, dataDir })
 }
@@ -80,4 +93,4 @@ function reconcileService({ command, lever, control = require('./service-control
   }
 }
 
-module.exports = { bareBinary, serviceCommand, serviceAction, reconcileService, APPIMAGE_BACKEND_ARG }
+module.exports = { bareBinary, msixAliasPath, serviceCommand, serviceAction, reconcileService, APPIMAGE_BACKEND_ARG, MSIX_BACKEND_ALIAS }
