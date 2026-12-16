@@ -65,6 +65,24 @@ macOS are run by hand.
 
 ## What the runs showed
 
+### 2026-12-16, macOS, with the app
+
+Run at `160150e8` on a physical Mac, with the service on a scratch data folder (`--storage`) and
+the app started on the same folder (`npm start -- --storage <folder>`). Checks 1 and 6 need a
+sign-out and are not run.
+
+| Check | macOS (launchd) |
+|---|---|
+| Starts on install, writes `backend.log` | yes; the log is owner-only |
+| A second start: `--service` exits 0, without it 73 | yes |
+| 2. The app uses it | yes; no second back end; the store is opened only once the app has handed over the key |
+| 3. A crash is recovered | yes, in under a second, started by launchd; the app finds it again and it is unlocked |
+| 4. A stop stays stopped | yes, a clean shutdown in 1 s, exit code 0; not started again |
+| 5. Quitting the app leaves it running | yes, quit the way Cmd-Q does |
+
+An ordinary unlock writes no line to `backend.log`, so the handover was read from the back end
+having the store open. After the kill, the app reported the back end as exited with code 0.
+
 ### 2026-12-16, without wrappers
 
 Run on a scratch data folder, over SSH, without the app (checks 2 and 5 need it, and are not run).
