@@ -78,8 +78,9 @@ const winArg = (text) => `"${String(text).replace(/(\\*)"/g, '$1$1\\"').replace(
 // A task at this user's logon, run as that user with their ordinary rights: a back end started
 // elevated or under another account is one the app refuses to use. The user is named by SID, the
 // account itself, never by a name from the environment. The Task Scheduler does not start a task again
-// when its program crashes, so the logon trigger repeats every minute and a start while the back end
-// runs is skipped (IgnoreNew): a crash is recovered within a minute. A stop therefore also disables
+// when its program crashes, so beside the logon trigger a time trigger repeats every minute (a logon
+// trigger's own repetition begins only at a real logon) and a start while the back end runs is
+// skipped (IgnoreNew): a crash is recovered within a minute. A stop therefore also disables
 // the task, and a start enables it again.
 export function windowsTaskXml({ userId, command }) {
   return `<?xml version="1.0" encoding="UTF-16"?>
@@ -91,11 +92,15 @@ export function windowsTaskXml({ userId, command }) {
     <LogonTrigger>
       <Enabled>true</Enabled>
       <UserId>${xml(userId)}</UserId>
+    </LogonTrigger>
+    <TimeTrigger>
+      <Enabled>true</Enabled>
+      <StartBoundary>2000-01-01T00:00:00</StartBoundary>
       <Repetition>
         <Interval>PT1M</Interval>
         <StopAtDurationEnd>false</StopAtDurationEnd>
       </Repetition>
-    </LogonTrigger>
+    </TimeTrigger>
   </Triggers>
   <Principals>
     <Principal id="Author">

@@ -42,7 +42,7 @@ test('Windows: a task at the user\'s logon, with the user\'s ordinary rights', (
   t.ok(new RegExp(`<LogonTrigger>[\\s\\S]*<UserId>${SID}</UserId>`).test(task), 'at this user\'s logon, named by SID')
   t.ok(task.includes('<LogonType>InteractiveToken</LogonType>'), 'as the signed-in user')
   t.ok(task.includes('<RunLevel>LeastPrivilege</RunLevel>'), 'not elevated: the app refuses an elevated back end')
-  t.ok(/<LogonTrigger>[\s\S]*<Repetition>\s*<Interval>PT1M<\/Interval>/.test(task), 'started again every minute, which is how a crash is recovered')
+  t.ok(/<TimeTrigger>[\s\S]*<Repetition>\s*<Interval>PT1M<\/Interval>/.test(task), 'started again every minute, which is how a crash is recovered')
   t.ok(task.includes('<MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>'), 'and skipped while the back end runs')
   t.ok(task.includes('<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>'), 'never stopped for running long')
   t.ok(task.includes('<Command>C:\\repo\\bare.exe</Command>'), 'the back end itself, so ending the task ends it')
