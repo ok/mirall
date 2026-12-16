@@ -34,14 +34,14 @@ The back end does not unlock itself: after login it waits for its key until the 
 |---|---|---|---|
 | Stop (stays stopped) | `launchctl kill SIGTERM gui/$(id -u)/app.mirall.backend.prototype` | `systemctl --user stop mirall-backend-prototype` | `schtasks /End /TN "Mirall Backend Prototype"` |
 | Start | `launchctl kickstart gui/$(id -u)/app.mirall.backend.prototype` | `systemctl --user start mirall-backend-prototype` | `schtasks /Run /TN "Mirall Backend Prototype"` |
-| Log | `~/Library/Logs/mirall-backend-prototype.log` | `journalctl --user -u mirall-backend-prototype` | `%LOCALAPPDATA%\mirall-backend-prototype\backend.log` |
+| Log | `backend.log` in the data folder; what it prints before that opens: `~/Library/Logs/mirall-backend-prototype.log` | `backend.log` in the data folder; `journalctl --user -u mirall-backend-prototype` | `backend.log` in the data folder |
 
 ## The restart rule
 
-The service is started again only after a crash. A stop that was asked for (exit 0) and "another
-back end is already running" (exit 73) end it until the next login or a start by hand. systemd is
-told so directly. launchd and the Task Scheduler restart on any exit code but 0, so there a wrapper
-script hands 73 on as 0.
+The service is started again only after a crash. A stop that was asked for and "another back end is
+already running" end it until the next login or a start by hand. The back end is started with
+`--service`, so both exit 0, and each system is given the back end itself: there is no wrapper
+script, which on Windows was what `schtasks /End` ended in place of the back end.
 
 ## What to check on each system
 
