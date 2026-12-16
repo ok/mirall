@@ -112,12 +112,10 @@ CONFIG_JSON=$(jq -n \
   }'
 )
 
+# app-builder writes AppRun into the stage from a template, over anything already there, so our
+# launcher goes in as that template. It holds no template actions and comes out as it is.
 CUSTOM_APPRUN="$ROOT/resources/linux/AppRun"
-if [ -f "$CUSTOM_APPRUN" ]; then
-  echo "Using custom AppRun: $CUSTOM_APPRUN"
-  cp "$CUSTOM_APPRUN" "$STAGE_DIR/AppRun"
-  chmod +x "$STAGE_DIR/AppRun"
-fi
+[ -f "$CUSTOM_APPRUN" ] || { echo "Missing $CUSTOM_APPRUN" >&2; exit 1; }
 
 # app-builder's `appimage` command defaults to `-comp zstd`, but the mksquashfs
 # that electron-builder-binaries ships in appimage-13.0.0 for linux-arm64 was
@@ -133,6 +131,7 @@ echo "Running app-builder appimage for arch=$ARCH (compression=$APPIMAGE_COMPRES
   --compression "$APPIMAGE_COMPRESSION" \
   --output "$OUTPUT" \
   --app "$APP_DIR" \
+  --template "$CUSTOM_APPRUN" \
   --configuration "$CONFIG_JSON"
 
 ARCH_OUT="$ROOT/out/make/${APP_NAME}-linux-${ARCH}.AppImage"

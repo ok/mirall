@@ -1,7 +1,7 @@
 // Boot argv handling for the main process. Unlike a CLI, our argv is written by
 // the OS rather than typed by a user: Windows and Linux hand a clicked
 // mirall://join/<code> deep link to the process as a bare positional (macOS uses
-// the open-url event instead), AppRun forwards --no-sandbox, and the shell may add
+// the open-url event instead), a launcher may pass --no-sandbox, and the shell may add
 // switches of its own. paparam is strict by default and throws Bail on the first
 // token it doesn't recognise; thrown while main.js is still evaluating, that
 // surfaces as Electron's "A JavaScript error occurred in the main process" dialog

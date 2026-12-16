@@ -218,9 +218,10 @@ Each job: patch `package.json#version` → `npm ci` → fail if `package-lock.js
   rewritten `-beta.N` → `~beta.N` (Debian ordering); the file name follows it. `make:linux` runs the
   deb maker *before* the AppImage script, because forge's `preMake` wipes `out/make`. The deb uses
   xz members (dpkg before Debian 12 cannot read zstd) and turns OTA off (`src/main/install-kind.js`:
-  root owns the install, the package manager owns updates). The AppImage cannot keep a setuid
-  sandbox, so `resources/linux/AppRun` passes `--no-sandbox`, and it swaps its FUSE runtime for
-  uruntime (`URUNTIME_VERSION` in the script) because current distros lack `libfuse2`. Both use
+  root owns the install, the package manager owns updates). The AppImage's launcher is
+  `resources/linux/AppRun`, passed to app-builder as `--template` (a file copied into the stage is
+  overwritten); it starts Electron as the stock launcher did, sandbox on. The AppImage swaps its
+  FUSE runtime for uruntime (`URUNTIME_VERSION` in the script) because current distros lack `libfuse2`. Both use
   `~/.config/mirall/`; a deb install retires any per-user AppImage desktop entry. uruntime runs
   before Electron on every AppImage launch, so the script pins two SHA-256 values per arch: the
   release asset (`URUNTIME_SHA256`, the asset's `digest` in
