@@ -17,7 +17,10 @@ if [ "${1:-}" = "--backend-service" ]; then
     *) echo "Mirall: no back end for $(uname -m)" >&2; exit 1 ;;
   esac
   UNPACKED="${HERE}/resources/app.asar.unpacked"
-  exec "${UNPACKED}/node_modules/bare-sidecar/prebuilds/linux-${ARCH}/bare" "${UNPACKED}/src/worker/main.js" "$@"
+  # Not exec: the AppImage runtime reports a child killed by a signal as exit 0, so systemd would
+  # never restart a crashed back end. As our child, its death becomes 128+signal here.
+  "${UNPACKED}/node_modules/bare-sidecar/prebuilds/linux-${ARCH}/bare" "${UNPACKED}/src/worker/main.js" "$@"
+  exit $?
 fi
 
 BIN="${HERE}/Mirall"

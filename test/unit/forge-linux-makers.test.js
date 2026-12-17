@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
+import { spawnSync } from 'node:child_process'
 import { loadConfig } from '../helpers/forge-config.js'
 
 const require = createRequire(import.meta.url)
@@ -66,6 +67,32 @@ test('REGRESSION (FIX-1: the AppImage shipped app-builder\'s stock AppRun): our 
   t.ok(/--template "\$CUSTOM_APPRUN"/.test(call), 'app-builder writes AppRun from our file, not its own')
   t.ok(src.includes('CUSTOM_APPRUN="$ROOT/resources/linux/AppRun"'), 'the template is resources/linux/AppRun')
   t.absent(/cp "\$CUSTOM_APPRUN"/.test(src), 'a copy into the stage is overwritten by app-builder')
+})
+
+// AppRun beside a stand-in `bare` that kills itself when its first argument after the entry is
+// --die, and otherwise exits 3.
+function fakeAppDir() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apprun-'))
+  fs.copyFileSync(new URL('../../resources/linux/AppRun', import.meta.url), path.join(dir, 'AppRun'))
+  fs.chmodSync(path.join(dir, 'AppRun'), 0o755)
+  for (const arch of ['x64', 'arm64']) {
+    const prebuilds = path.join(dir, 'resources/app.asar.unpacked/node_modules/bare-sidecar/prebuilds', `linux-${arch}`)
+    fs.mkdirSync(prebuilds, { recursive: true })
+    fs.writeFileSync(path.join(prebuilds, 'bare'), '#!/bin/sh\n[ "$2" = "--die" ] && kill -KILL $$\nexit 3\n', { mode: 0o755 })
+  }
+  return dir
+}
+
+const onUnix = process.platform === 'win32' ? test.skip : test
+
+onUnix('REGRESSION (FIX-2: systemd never restarted a killed back end): the service launcher exits with the back end\'s status', (t) => {
+  const dir = fakeAppDir()
+  t.teardown(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const run = (...args) => spawnSync(path.join(dir, 'AppRun'), ['--backend-service', ...args])
+  const killed = run('--die')
+  t.is(killed.signal, null, 'AppRun itself is not killed: the AppImage runtime reports that as a clean exit')
+  t.is(killed.status, 137, 'a killed back end becomes exit 137, which Restart=on-failure restarts')
+  t.is(run('--storage', '/x').status, 3, 'an ordinary exit code passes through')
 })
 
 test('AppRun reads as a Go template unchanged and keeps Chromium\'s sandbox on', (t) => {
