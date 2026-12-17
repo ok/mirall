@@ -26,6 +26,9 @@ import { registerProfile } from './ipc/profile.js'
 import { registerIdentity } from './ipc/identity.js'
 import { registerIdentityUnlock } from './ipc/identity-unlock.js'
 import { createKeyWait } from './key-wait.js'
+import { openKeyStore, KEY_STORE_CHOICE } from './key-store.js'
+import { startSelfUnlock } from './key-self-unlock.js'
+import { rememberKey } from '../shared/core/key-store.js'
 import { registerBackup } from './ipc/backup.js'
 import { registerBackupRestore } from './ipc/backup-restore.js'
 import { registerTips } from './ipc/tips.js'
@@ -224,6 +227,7 @@ if (headless) installStopSignals((signal) => { safeShutdown('signal ' + signal) 
 // again with the same arguments meets the same refusal.
 let bootstrap
 let serviceStart = false
+let keyStoreChoice = null
 if (headless) {
   const read = readHeadlessBootstrap(packageRoot)
   if ('refusal' in read) {
@@ -232,6 +236,7 @@ if (headless) {
   }
   bootstrap = read.bootstrap
   serviceStart = read.service
+  keyStoreChoice = read.keyStore
   prepareStorageDir(bootstrap.storage)
 } else {
   try {
@@ -297,6 +302,11 @@ const { memberRegistry, handleMembershipControl, discardPendingSpace, serve: ser
 // place before the store opens, and the worker goes live in the same process.
 const keyWait = createKeyWait({ open: openIdentity })
 const heldKEK = () => keyWait.key?.kek
+// Where the key is kept for a start with no host (key-store.js). Under a host the choice is the
+// build's: an installed app's worker stores the key it is handed, a development run stores nothing.
+const keyStore = await openKeyStore({
+  choice: headless ? keyStoreChoice : bootstrap.dev ? null : KEY_STORE_CHOICE.SYSTEM, storage: bootstrap.storage, log,
+})
 
 // The handlers a worker serves whether or not its identity opened: stopping it, the identity's own
 // surface, a restore from backup and the unlock. Registered once, before the boot, because what
@@ -344,9 +354,25 @@ async function openIdentity({ kek, relaySeed }) {
     throw err
   }
   goLive(root)
+  void storeOpenedKey(kek)
   // The counterpart of the wait below, at the same level, so a service's log shows when it went live.
   ;(headless ? log.warn : log.info)('identity open, serving')
   return root
+}
+
+// The key that just opened the identity is the one a later start with no host needs, so the store is
+// brought up to it: a key a host handed over is written, the stored one is found there and left. The
+// opening never waits for it or fails with it; a host hands the key over again on its next start.
+/** @param {string} kek */
+async function storeOpenedKey(kek) {
+  if (!keyStore) return
+  try {
+    const wrote = await rememberKey(keyStore, kek)
+    if (!wrote.stored) log.warn(`identity: the key was not stored for a start without the app (${wrote.state}): ${wrote.reason}`)
+    else if ('weak' in wrote && wrote.weak) log.warn('identity: no system store answers, the key is kept in an owner-only file')
+  } catch (err) {
+    log.warn('identity: storing the key failed: ' + (err?.message ?? err))
+  }
 }
 
 // The router goes live with only the handlers above, and every client is told the worker is up and
@@ -367,6 +393,12 @@ if (keyWait.code === CODES.IDENTITY_AWAITING_KEY) {
   const say = headless ? log.warn : log.info
   say('waiting for the identity key (identity:unlock)')
   serveRecoveryOnly()
+  if (headless && keyStore) {
+    startSelfUnlock({
+      store: keyStore, unlock: keyWait.unlock, log,
+      waiting: () => !shuttingDown && keyWait.code === CODES.IDENTITY_AWAITING_KEY,
+    })
+  }
 } else if (keyWait.code) {
   log.warn('identity locked, serving recovery only: ' + keyWait.code)
   serveRecoveryOnly()

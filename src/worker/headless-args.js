@@ -1,7 +1,8 @@
 // The command line of a back end started without a host, turned into the bootstrap a host would
 // have sent on the spawn pipe: the same keys, read by the same assembleRuntimeConfig. What a host
 // knows and a command line cannot — the identity KEK and the relay seed — is absent, and the worker
-// waits for a client to hand it over (identity:unlock). Pure, so a unit test drives it under Node.
+// waits for a client to hand it over (identity:unlock), or reads the key from its key store
+// (key-store.js). Pure, so a unit test drives it under Node.
 //
 // Started from a source checkout, the back end is what the desktop app calls a dev build: `dev` is
 // true, so the release channel is dev. Started from an installed app (the login service runs the
@@ -15,10 +16,12 @@ import { defaultDataDir, joinFor, STORE_DIR } from '../shared/core/default-data-
 import { WORKER_EXIT_ALREADY_RUNNING } from '../shared/contract/exit-codes.js'
 
 export const USAGE = 'usage: bare src/worker/main.js [--storage <dir>] [--verbose] [--service] ' +
-  '[--dev [--dht-bootstrap <host:port,...>] [--feature-flags <json>] [--runtime-config <json>]]'
+  '[--dev [--dht-bootstrap <host:port,...>] [--feature-flags <json>] [--runtime-config <json>] [--key-store <system|file>]]'
 
 // The keys a runtime-config override may not carry: the store has its own flag, and the secrets
 // only ever arrive over the socket.
+const KEY_STORES = ['system', 'file']
+
 const NOT_OVERRIDABLE = new Set(['type', 'storage', 'identityKEK', 'relaySeed'])
 
 function parseFlags(argv) {
@@ -32,6 +35,7 @@ function parseFlags(argv) {
     flag('--dht-bootstrap <list>', 'comma-separated host:port DHT bootstrap nodes'),
     flag('--feature-flags <json>', 'feature-flag overrides'),
     flag('--runtime-config <json>', 'runtime-config overrides'),
+    flag('--key-store <kind>', 'where the identity key is kept: system or file'),
   )
   const parsed = cmd.parse(argv, { sync: true, silent: true, run: false })
   if (parsed) return { flags: cmd.flags }
@@ -63,6 +67,16 @@ function devLevers(flags) {
   return { levers }
 }
 
+// An installed build keeps its key in the system store. A checkout keeps none unless told to, so it
+// never touches the item an installed app wrote for the same data folder.
+/** @returns {{ keyStore: string | null, refusal?: undefined } | { refusal: string }} */
+function keyStoreFor(flags, installed) {
+  if (installed) return { keyStore: 'system' }
+  if (!flags.keyStore) return { keyStore: null }
+  if (!KEY_STORES.includes(flags.keyStore)) return { refusal: `--key-store is ${KEY_STORES.join(' or ')}` }
+  return { keyStore: flags.keyStore }
+}
+
 // Electron's packager puts everything the back end reads in app.asar.unpacked, inside the bundle,
 // AppImage, .deb or MSIX; a source checkout has no such folder.
 const INSTALLED_ROOT = 'app.asar.unpacked'
@@ -75,16 +89,18 @@ export function isInstalledRoot(packageRoot) {
 /**
  * @param {{ argv: string[], env: Record<string, string | undefined>, platform: string, homedir: string,
  *   pkg: { version?: string, productName?: string, name?: string, upgrade?: string }, installed?: boolean }} input
- * @returns {{ bootstrap: Record<string, unknown>, service: boolean } | { refusal: string }}
+ * @returns {{ bootstrap: Record<string, unknown>, service: boolean, keyStore: string | null } | { refusal: string }}
  */
 export function headlessBootstrap({ argv, env, platform, homedir, pkg, installed = false }) {
   const { flags, refusal } = parseFlags(argv)
   if (refusal) return { refusal }
   if (installed && flags.dev) return { refusal: 'an installed build has no test levers: --dev' }
-  const wantsLevers = flags.dhtBootstrap || flags.featureFlags || flags.runtimeConfig
+  const wantsLevers = flags.dhtBootstrap || flags.featureFlags || flags.runtimeConfig || flags.keyStore
   if (wantsLevers && !flags.dev) return { refusal: 'test levers need --dev' }
   const { levers, refusal: badLever } = flags.dev ? devLevers(flags) : { levers: {}, refusal: null }
   if (badLever) return { refusal: badLever }
+  const kept = keyStoreFor(flags, installed)
+  if (kept.refusal) return { refusal: kept.refusal }
   const dataDir = flags.storage || defaultDataDir({ platform, env, homedir, productName: pkg.productName || pkg.name })
   return {
     bootstrap: {
@@ -99,6 +115,7 @@ export function headlessBootstrap({ argv, env, platform, homedir, pkg, installed
       ...levers,
     },
     service: !!flags.service,
+    keyStore: kept.keyStore,
   }
 }
 

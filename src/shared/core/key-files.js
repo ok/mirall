@@ -7,6 +7,7 @@ import fs from 'bare-fs'
 import path from 'bare-path'
 import { SECRET_FILE, STORE_MARKER, resolveSecretFile } from '../contract/secret-files.js'
 import { isSealedRelaySeed, openRelaySeed } from './relay-seed.js'
+import { isKeyHex } from './unlock-provider.js'
 
 const MOVED_AS_IS = [SECRET_FILE.MANAGED, SECRET_FILE.INSTANCE]
 
@@ -32,5 +33,39 @@ export function readRelaySeed(storagePath, kekHex, log) {
   } catch (err) {
     log?.warn('relay: could not read the member seed:', err?.message ?? err)
     return null
+  }
+}
+
+// The KEK kept as a file (key-store.js), always inside the store directory: it is written only once
+// the identity has opened, so the store exists. Owner-only, and in place by a rename, so a reader
+// never sees half a key.
+/** @param {string} storagePath */
+export function keyFile(storagePath) {
+  const file = path.join(storagePath, SECRET_FILE.KEK_FILE)
+  return {
+    /** @returns {string | null} */
+    read() {
+      try {
+        const text = fs.readFileSync(file, 'utf8').trim()
+        return isKeyHex(text) ? text : null
+      } catch {
+        return null
+      }
+    },
+    /** @param {string} kekHex */
+    write(kekHex) {
+      const tmp = file + '.tmp'
+      const fd = fs.openSync(tmp, 'w', 0o600)
+      try {
+        fs.writeSync(fd, kekHex + '\n')
+        fs.fsyncSync(fd)
+      } finally {
+        fs.closeSync(fd)
+      }
+      fs.renameSync(tmp, file)
+    },
+    remove() {
+      fs.rmSync(file, { force: true })
+    },
   }
 }

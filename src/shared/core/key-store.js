@@ -1,0 +1,114 @@
+// The identity KEK where a back end can read it with no host: an item in the user's system store
+// (Keychain, Credential Manager, Secret Service), one per data folder. It is a second place for the
+// os-keychain provider's key, never another secret, so the envelope's provider name is unchanged.
+// The back end is the only reader and the only writer: it stores the key a host handed over once
+// that key has opened the identity, and never mints one.
+//
+// The store's class is injected, so the policy runs under any runtime: `Entry(service, account,
+// options)` with promise-returning getPassword and setPassword, as @napi-rs/keyring's AsyncEntry.
+import { isKeyHex } from './unlock-provider.js'
+
+export const KEY_STORE_SERVICE = 'Mirall identity key'
+
+// Why a read or a write did not reach the key. MISSING: the store answered and holds no item, which
+// only a host's key can change. LOCKED: the store is there and closed, which the user's login opens.
+// NONE: no store answers.
+export const KEY_STORE_STATE = Object.freeze({ MISSING: 'missing', LOCKED: 'locked', NONE: 'none' })
+
+// On Linux only the Secret Service counts as a store: the library's other choice, the kernel
+// keyring, does not outlive the session.
+const ENTRY_OPTIONS = Object.freeze({ linux: Object.freeze({ store: 'secret-service' }) })
+
+// The library's code for a store that exists and refuses: a locked collection, a dismissed prompt.
+const NO_ACCESS = 'NoStorageAccess'
+
+/** @typedef {{ kek: string, state: null } | { kek: null, state: string }} KeyRead */
+/** @typedef {{ stored: true, weak?: boolean } | { stored: false, state: string, reason: string }} KeyWrite */
+/**
+ * @typedef {{ read: () => Promise<KeyRead>, write: (kekHex: string) => Promise<KeyWrite> }} KeyStore
+ */
+
+/** @param {unknown} err */
+function refusal(err) {
+  const { code, message } = /** @type {{ code?: unknown, message?: unknown }} */ (err ?? {})
+  return { state: code === NO_ACCESS ? KEY_STORE_STATE.LOCKED : KEY_STORE_STATE.NONE, reason: String(message ?? err) }
+}
+
+/**
+ * @param {{ Entry: new (service: string, account: string, options?: object) => { getPassword: () => Promise<string | null>, setPassword: (value: string) => Promise<void> },
+ *   account: string, service?: string }} deps
+ * @returns {KeyStore}
+ */
+export function systemKeyStore({ Entry, account, service = KEY_STORE_SERVICE }) {
+  // Built per call: where no store answers the constructor is what throws.
+  const entry = () => new Entry(service, account, ENTRY_OPTIONS)
+  return {
+    async read() {
+      try {
+        const value = await entry().getPassword()
+        return isKeyHex(value) ? { kek: value, state: null } : { kek: null, state: KEY_STORE_STATE.MISSING }
+      } catch (err) {
+        return { kek: null, state: refusal(err).state }
+      }
+    },
+    async write(kekHex) {
+      try {
+        await entry().setPassword(kekHex)
+        return { stored: true }
+      } catch (err) {
+        return { stored: false, ...refusal(err) }
+      }
+    },
+  }
+}
+
+// A system with no store keeps the key in an owner-only file, the weak protection the app reports.
+// The file is read whenever the store has no key, and written only when no store answers; a key the
+// store took makes the file a weaker copy, so it goes.
+/**
+ * @param {KeyStore} system
+ * @param {{ read: () => string | null, write: (kekHex: string) => void, remove: () => void }} file
+ * @returns {KeyStore}
+ */
+export function withKeyFile(system, file) {
+  return {
+    async read() {
+      const found = await system.read()
+      if (found.kek) return found
+      const kek = file.read()
+      return kek ? { kek, state: null } : found
+    },
+    async write(kekHex) {
+      const wrote = await system.write(kekHex)
+      if (wrote.stored) {
+        file.remove()
+        return wrote
+      }
+      if (wrote.state !== KEY_STORE_STATE.NONE) return wrote
+      file.write(kekHex)
+      return { stored: true, weak: true }
+    },
+  }
+}
+
+/** @param {{ read: () => string | null, write: (kekHex: string) => void }} file @returns {KeyStore} */
+export function keyFileStore(file) {
+  return {
+    async read() {
+      const kek = file.read()
+      return kek ? { kek, state: null } : { kek: null, state: KEY_STORE_STATE.MISSING }
+    },
+    async write(kekHex) {
+      file.write(kekHex)
+      return { stored: true, weak: true }
+    },
+  }
+}
+
+// Stores the key an identity just opened with, unless the store already holds it.
+/** @param {KeyStore} store @param {string} kekHex @returns {Promise<KeyWrite | { stored: true, held: true }>} */
+export async function rememberKey(store, kekHex) {
+  const held = await store.read()
+  if (held.kek === kekHex) return { stored: true, held: true }
+  return store.write(kekHex)
+}

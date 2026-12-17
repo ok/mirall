@@ -96,3 +96,14 @@ test('--service marks a start by the login service, and only that start ends cle
   t.is(alreadyRunningExitCode({ service: true }), 0, 'the service manager reads 0 as done, not as a crash to restart')
   t.is(alreadyRunningExitCode({ service: false }), 73, 'a terminal and the app keep "already running"')
 })
+
+test('an installed build keeps its key in the system store; a checkout keeps none unless told to', (t) => {
+  t.is(run([], { installed: true }).keyStore, 'system')
+  t.is(run([]).keyStore, null, 'a checkout never touches the item an installed app wrote')
+  t.is(run(['--dev', '--key-store', 'file']).keyStore, 'file')
+  t.is(run(['--dev', '--key-store', 'system']).keyStore, 'system')
+  t.absent('keyStore' in run(['--dev', '--key-store', 'file']).bootstrap, 'it is not part of the runtime config')
+  t.is(run(['--key-store', 'file']).refusal, 'test levers need --dev')
+  t.is(run(['--dev', '--key-store', 'memory']).refusal, '--key-store is system or file')
+  t.is(run(['--dev', '--key-store', 'file'], { installed: true }).refusal, 'an installed build has no test levers: --dev')
+})

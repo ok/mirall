@@ -7,6 +7,8 @@
 export const SECRET_FILE = Object.freeze({
   IDENTITY: 'identity.enc',
   KEK: 'kek.enc',
+  // The KEK as text, owner-only, on a system with no store to keep it in (core/key-store.js).
+  KEK_FILE: 'kek.key',
   SPACE_KEYS: 'space-keys.enc',
   RELAY_TICKET: 'relay-ticket.enc',
   MANAGED: 'managed.enc',
