@@ -19,8 +19,15 @@ if [ "${1:-}" = "--backend-service" ]; then
   UNPACKED="${HERE}/resources/app.asar.unpacked"
   # Not exec: the AppImage runtime reports a child killed by a signal as exit 0, so systemd would
   # never restart a crashed back end. As our child, its death becomes 128+signal here.
-  "${UNPACKED}/node_modules/bare-sidecar/prebuilds/linux-${ARCH}/bare" "${UNPACKED}/src/worker/main.js" "$@"
-  exit $?
+  # A stop reaches only this script (the runtime passes it on, then unmounts once we exit), so it is
+  # handed to the back end and we wait for its shutdown, which still reads its files from the mount.
+  "${UNPACKED}/node_modules/bare-sidecar/prebuilds/linux-${ARCH}/bare" "${UNPACKED}/src/worker/main.js" "$@" &
+  BACKEND=$!
+  trap 'kill -TERM "$BACKEND" 2>/dev/null' TERM INT HUP
+  STATUS=0
+  # A trapped signal ends wait early; wait again until the back end itself has exited.
+  while wait "$BACKEND"; STATUS=$?; kill -0 "$BACKEND" 2>/dev/null; do :; done
+  exit "$STATUS"
 fi
 
 BIN="${HERE}/Mirall"

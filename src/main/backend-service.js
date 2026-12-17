@@ -13,11 +13,6 @@ const { fixAsarPath } = require('./asar-spawn.js')
 let defs = null
 const definitions = () => (defs ??= require('../shared/core/service-definitions.js'))
 
-// The first argument resources/linux/AppRun reads as "run the back end, not the app". The AppImage's
-// files are reachable only through its own mount, which moves with every start, so the service runs
-// the AppImage file itself and AppRun execs the bundled bare and worker entry from the mount.
-const APPIMAGE_BACKEND_ARG = '--backend-service'
-
 // Windows refuses to start a program inside an MSIX's folder unless the manifest names it, so the
 // manifest declares bare.exe with this execution alias (resources/win32/AppxManifest.xml, S-22).
 const MSIX_BACKEND_ALIAS = 'mirall-backend.exe'
@@ -51,8 +46,10 @@ function bareBinary({ root, platform, arch, exists }) {
 function serviceCommand({ isPackaged, installKind, appImage, msixAlias, bare, entry, dataDir }) {
   if (!isPackaged) return null
   if (installKind === 'unpacked') return null
+  // An AppImage's files are reachable only through its own mount, so the service runs the AppImage
+  // file itself, and its launcher starts the bundled back end from the mount.
   const launch = installKind === 'appimage'
-    ? [appImage, APPIMAGE_BACKEND_ARG]
+    ? [appImage, definitions().APPIMAGE_BACKEND_ARG]
     : [msixAlias || fixAsarPath(bare), fixAsarPath(entry)]
   if (launch.some((part) => !part)) return null
   return definitions().backendCommand({ launch, dataDir })
@@ -93,4 +90,4 @@ function reconcileService({ command, lever, control = require('./service-control
   }
 }
 
-module.exports = { bareBinary, msixAliasPath, serviceCommand, serviceAction, reconcileService, APPIMAGE_BACKEND_ARG, MSIX_BACKEND_ALIAS }
+module.exports = { bareBinary, msixAliasPath, serviceCommand, serviceAction, reconcileService, MSIX_BACKEND_ALIAS }

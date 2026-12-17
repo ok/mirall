@@ -1,6 +1,6 @@
 import test from 'brittle'
 import {
-  APP_SERVICE, PROTOTYPE_SERVICE,
+  APP_SERVICE, PROTOTYPE_SERVICE, APPIMAGE_BACKEND_ARG,
   backendCommand, launchdPlist, systemdUnit, windowsTaskXml, serviceFiles,
 } from '../../src/shared/core/service-definitions.js'
 
@@ -35,6 +35,17 @@ test('systemd: a user unit that restarts on failure only', (t) => {
   t.ok(/^WantedBy=default\.target$/m.test(unit), 'started with the user\'s session')
   t.absent(/^User=/m.test(unit), 'a user unit, not a system one')
   t.ok(systemdUnit({ names, command: ['/a', '100%'] }).includes('"100%%"'), 'a percent sign is not read as a specifier')
+})
+
+test('REGRESSION (FIX-4: a stop ended the AppImage mount under the back end\'s shutdown): an AppImage unit stops through its runtime', (t) => {
+  const command = backendCommand({ launch: ['/home/me/Apps/Mirall.AppImage', APPIMAGE_BACKEND_ARG], dataDir: '/home/me/.config/Mirall' })
+  const unit = systemdUnit({ names, command })
+  t.ok(/^KillMode=mixed$/m.test(unit), 'the stop goes to the runtime, which hands it on and waits')
+  t.ok(unit.includes(`Environment=APPIMAGE_TARGET_DIR=%t/${names.service}`), 'a mount of its own, never the app\'s')
+  t.ok(unit.includes(`ExecStopPost=-/bin/sh -c 'fusermount3 -uz "$$0" 2>/dev/null || fusermount -uz "$$0"' %t/${names.service}`),
+    'what the runtime leaves mounted is unmounted after every stop and crash')
+  const plain = systemdUnit({ names, command: COMMAND })
+  t.absent(/KillMode|APPIMAGE_TARGET_DIR|ExecStopPost/.test(plain), 'a back end started directly is stopped as any process')
 })
 
 test('Windows: a task at the user\'s logon, with the user\'s ordinary rights', (t) => {

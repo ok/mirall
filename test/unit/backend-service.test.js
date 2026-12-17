@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { bareBinary, serviceCommand, serviceAction, reconcileService, msixAliasPath, APPIMAGE_BACKEND_ARG, MSIX_BACKEND_ALIAS } = require('../../src/main/backend-service.js')
+const { bareBinary, serviceCommand, serviceAction, reconcileService, msixAliasPath, MSIX_BACKEND_ALIAS } = require('../../src/main/backend-service.js')
+const { APPIMAGE_BACKEND_ARG } = require('../../src/shared/core/service-definitions.js')
 
 // The installed app's login service: the command it runs for each kind of install, and what a start
 // of the app does with it. Installing on a real system is checked by hand on a packaged build.
