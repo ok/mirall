@@ -177,7 +177,7 @@
     "description": "Una copia in sola lettura della cartella di {{owner}} verrà mantenuta sincronizzata nella posizione che scegli.",
     "ownerLine": "{{count}} file · {{size}} · Di proprietà di {{owner}}",
     "pathLabel": "Posizione della copia sul tuo disco",
-    "readOnlyWarning": "Sola lettura. I file modificati qui verranno ripristinati alla versione di {{owner}} alla prossima sincronizzazione.",
+    "readOnlyWarning": "Sola lettura. Un file modificato qui torna alla versione di {{owner}} alla prossima sincronizzazione; la tua modifica resta accanto come copia in conflitto.",
     "next": "Avanti: anteprima",
     "create": "Avvia la replica",
     "creating": "Avvio in corso…",

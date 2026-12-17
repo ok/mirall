@@ -177,7 +177,7 @@
     "description": "Une copie en lecture seule du dossier de {{owner}} sera maintenue en synchronisation à l'emplacement que vous choisissez.",
     "ownerLine": "{{count}} fichiers · {{size}} · Appartient à {{owner}}",
     "pathLabel": "Emplacement du miroir sur votre disque",
-    "readOnlyWarning": "Lecture seule. Les fichiers que vous modifiez ici seront restaurés à la version de {{owner}} lors de la prochaine synchronisation.",
+    "readOnlyWarning": "Lecture seule. Un fichier que vous modifiez ici revient à la version de {{owner}} lors de la prochaine synchronisation ; votre modification est conservée à côté comme copie en conflit.",
     "next": "Suivant : aperçu",
     "create": "Démarrer le miroir",
     "creating": "Démarrage…",

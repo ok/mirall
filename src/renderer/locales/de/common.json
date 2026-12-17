@@ -177,7 +177,7 @@
     "description": "Eine schreibgeschützte Kopie des Ordners von {{owner}} wird am gewählten Ort synchron gehalten.",
     "ownerLine": "{{count}} Dateien · {{size}} · Besitzer: {{owner}}",
     "pathLabel": "Spiegel-Ort auf deiner Festplatte",
-    "readOnlyWarning": "Schreibgeschützt. Hier bearbeitete Dateien werden bei der nächsten Synchronisierung auf die Version von {{owner}} zurückgesetzt.",
+    "readOnlyWarning": "Schreibgeschützt. Eine hier bearbeitete Datei wird bei der nächsten Synchronisierung auf die Version von {{owner}} zurückgesetzt; deine Änderung bleibt daneben als Konfliktkopie erhalten.",
     "next": "Weiter: Vorschau",
     "create": "Spiegelung starten",
     "creating": "Starte…",

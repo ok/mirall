@@ -26,6 +26,10 @@ changes do not appear here.
 
 ### Changed
 
+- **Mirror to Disk says that your edits are kept.** Its warning now explains
+  that a file you change in a mirror is kept beside the owner's version as a
+  conflicted copy, rather than only that it is reverted.
+
 - **Mirall now needs macOS 13 Ventura or later.** Apple has not updated
   macOS 12 Monterey since 2024. On a Mac that stays on Monterey, keep Mirall
   1.15 and set Install updates to Notify me: this version does not open there.

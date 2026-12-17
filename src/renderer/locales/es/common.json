@@ -177,7 +177,7 @@
     "description": "Se mantendrá una copia de solo lectura de la carpeta de {{owner}} sincronizada en la ubicación que elijas.",
     "ownerLine": "{{count}} archivos · {{size}} · Propiedad de {{owner}}",
     "pathLabel": "Ubicación de la réplica en tu disco",
-    "readOnlyWarning": "Solo lectura. Los archivos que edites aquí se revertirán a la versión de {{owner}} en la próxima sincronización.",
+    "readOnlyWarning": "Solo lectura. Un archivo que edites aquí vuelve a la versión de {{owner}} en la próxima sincronización; tu cambio se conserva al lado como copia en conflicto.",
     "next": "Siguiente: vista previa",
     "create": "Empezar a replicar",
     "creating": "Empezando…",

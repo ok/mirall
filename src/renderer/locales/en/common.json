@@ -207,7 +207,7 @@
     "description": "A read-only copy of {{owner}}'s folder will be kept in sync at the location you pick.",
     "ownerLine": "{{count}} files · {{size}} · Owned by {{owner}}",
     "pathLabel": "Mirror location on your disk",
-    "readOnlyWarning": "Read-only. Files you edit here will be reverted to {{owner}}'s version on the next sync.",
+    "readOnlyWarning": "Read-only. A file you edit here goes back to {{owner}}'s version on the next sync; your edit is kept beside it as a conflicted copy.",
     "next": "Next: Preview",
     "create": "Start Mirroring",
     "creating": "Starting…",
