@@ -706,6 +706,21 @@ on defaults. The worker finds its package root as `dirname(Bare.argv[1])/../..`,
 `app.asar.unpacked/` when packaged; add the file's basename to forge's asar `unpack` pattern and
 pin it in `forge-hardening.test.js`.
 
+**An MSIX starts only the executables its manifest declares.** Any other `.exe` in the package
+folder is refused with 0x80070005 though the ACL grants execute, and a copy outside the package runs;
+declare it as an `Application` (hidden with `AppListEntry="none"`) and start it through an
+execution alias. Firewall rules from the prompt are keyed to the versioned path, so every update asks
+again unless the manifest declares them.
+
+**Over SSH, Windows reaches neither Credential Manager nor MSIX deployment.** Both fail as access
+denied in a network logon; run the step in the signed-in session as a one-off `/IT` scheduled task
+that writes its result to a file. Send PowerShell a script file, not `-Command -` on stdin, which
+drops a multi-line block not followed by a blank line.
+
+**The AppImage runtime reports a child killed by a signal as exit 0.** An ordinary exit code passes
+through, so a launcher that `exec`s the program hides every crash from a service manager's
+`Restart=on-failure`. Run it as the launcher's child and `exit $?`, which turns a kill into 128+N.
+
 **Preallocating with `ftruncate` is sparse on APFS/ext4 and real on NTFS.** Preflight with
 `statfsSync` and pause on ENOSPC; never retry on a full disk.
 
