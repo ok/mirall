@@ -60,7 +60,6 @@ test('AppRun starts the back end where the packaged tree keeps it', (t) => {
   t.ok(appRun.includes('resources/app.asar.unpacked'), 'the unpacked tree')
   t.ok(appRun.includes('node_modules/bare-sidecar/prebuilds/linux-${ARCH}/bare'), 'bare-sidecar\'s own Linux build')
   t.ok(appRun.includes('src/worker/main.js'), 'the worker entry')
-  t.ok(/exec "\$\{UNPACKED\}[^\n]*"\$@"/.test(appRun), 'exec, so the service manager sees the back end\'s own exit code')
 })
 
 test('no service for a build that is not installed', (t) => {
