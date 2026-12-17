@@ -1,9 +1,9 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { closeSync, ftruncateSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { Instance } from '../instance.mjs'
 import { connectInSpace } from '../helpers.mjs'
 import { makeReport, assert, waitFor } from '../assert.mjs'
-import { allText } from '../tree.mjs'
+import { allText, findNode } from '../tree.mjs'
 import { workDir } from '../paths.mjs'
 
 // Files dropped into an owned folder are INDEXED, not transferred. Both sides used to be told
@@ -13,8 +13,9 @@ import { workDir } from '../paths.mjs'
 // "Adding" / "N adding", the member "Preparing…" / "N preparing", and the bar is named for the
 // indexing it measures instead of a download.
 //
-// Files are dropped in AFTER the mount so they publish interactively (visible while hashing);
-// several large ones keep the window open past the AX polls that assert on it.
+// Files are dropped in AFTER the mount so they publish interactively (visible while hashing). They
+// are sparse, so they take no disk: 12 GiB keeps the window open for many AX polls, where 1.2 GiB
+// of written bytes is hashed in about a second.
 export default async function s119({ runDir, bootstrap }) {
   mkdirSync(runDir, { recursive: true })
   const r = makeReport()
@@ -55,7 +56,9 @@ export default async function s119({ runDir, bootstrap }) {
 
     await r.ok('A drops big files in; the owner reads "Adding" and the member "Preparing…" — neither says downloading', async () => {
       for (let i = 0; i < 6; i++) {
-        writeFileSync(path.join(movies, `feature-0${i}.bin`), Buffer.alloc(192 * 1024 * 1024, 7 + i))
+        const fd = openSync(path.join(movies, `feature-0${i}.bin`), 'w')
+        ftruncateSync(fd, 2 * 1024 ** 3)
+        closeSync(fd)
       }
       const [aText, bText] = await Promise.all([
         catchWindow(A, (t) => /\d+ adding/i.test(t) && t.includes('Indexing progress'),
@@ -86,6 +89,14 @@ export default async function s119({ runDir, bootstrap }) {
       }, 120000, 'member rows settle to Available')
       await B.shot('s119-B-available', runDir)
     })
-  } catch {}
+
+    await r.ok('REGRESSION (FIX-2: a folder row describes its counts to assistive tech)', async () => {
+      const row = findNode(await A.snap(), { role: 'button', name: 'movies' })
+      assert(/7 files/.test(row?.description ?? ''), `the movies row describes its file count (saw ${JSON.stringify(row?.description)})`)
+    })
+  } catch {} finally {
+    // Sparse files read as 12 GiB of zeros to whatever scans the work folder later.
+    for (let i = 0; i < 6; i++) rmSync(path.join(movies, `feature-0${i}.bin`), { force: true })
+  }
   return { pass: r.summary(), instances: [A, B] }
 }

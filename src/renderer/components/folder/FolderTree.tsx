@@ -4,7 +4,7 @@
 // technology, so each row says where it sits: its level, its place among its siblings and how many
 // there are. While the selection column is open a folder row draws a tri-state box beside its
 // button, never inside it, and a modified click on the row selects instead of expanding.
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import Icon from '../primitives/Icon.js'
@@ -80,6 +80,8 @@ function FolderRowButton({ segment, isOwn, selection, onToggle }: { segment: Fol
   if (!isOwn && row.onDevice > 0) meta.push(t('folder.onDeviceCount', { count: row.onDevice }))
   if (row.folderCount > 0) meta.push(t('folder.subfolderCount', { count: row.folderCount }))
   const boxState = selection?.mode ? selection.folderState(row.path) : 'off'
+  const metaId = useId()
+  const workId = useId()
   // A plain click is the disclosure's; a modified click is the folder row's selection gesture.
   function onClick(e: React.MouseEvent) {
     const gesture = gestureOf(e)
@@ -100,6 +102,9 @@ function FolderRowButton({ segment, isOwn, selection, onToggle }: { segment: Fol
         type="button"
         aria-expanded={open}
         aria-label={row.name}
+        // A button's content is presentational, so the row names its counts and its roll-up as its
+        // description: without it a screen reader hears only the folder's name.
+        aria-describedby={`${metaId} ${workId}`}
         onClick={onClick}
         className={`w-full text-left group ${boxState === 'on' ? 'bg-surface-container-highest' : 'bg-surface-container-low dark:bg-surface-container-lowest'} hover:bg-surface-container-highest dark:hover:bg-surface-container-highest rounded-xl transition-colors flex items-center gap-4 p-5 focus-ring`}
       >
@@ -113,10 +118,10 @@ function FolderRowButton({ segment, isOwn, selection, onToggle }: { segment: Fol
         </span>
         <span className="min-w-0 flex-grow">
           <FileName name={row.path} displayName={row.name} className="font-bold text-accent" />
-          <span className="text-xs text-on-surface-variant mt-0.5 block truncate">{meta.join(' · ')}</span>
+          <span id={metaId} className="text-xs text-on-surface-variant mt-0.5 block truncate">{meta.join(' · ')}</span>
         </span>
         {(row.downloading > 0 || row.preparing > 0) && (
-          <span className="flex items-center gap-1.5 self-center mr-1 shrink-0">
+          <span id={workId} className="flex items-center gap-1.5 self-center mr-1 shrink-0">
             {row.downloading > 0 && (
               <Badge label={t('folder.downloadingCount', { count: row.downloading })} classes={badgeStyle('downloading').classes} />
             )}
