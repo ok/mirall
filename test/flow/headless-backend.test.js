@@ -114,6 +114,74 @@ test('a back end waits for its key, unlocks over the socket, and never prints a 
   }
 })
 
+// The file store stands in for the system store here, so no run of this suite reads or writes an item
+// in the user's own: the worker treats both through one interface (src/shared/core/key-store.js).
+test('a back end stores the key a client handed it, and the next start opens with no client', { timeout: scaled(120000) }, async (t) => {
+  const dir = dataDir(t)
+  const kek = kekHex()
+  const keyFile = path.join(dir, 'app-storage', 'kek.key')
+  const first = spawnHeadless(['--storage', dir, '--dev', '--key-store', 'file'])
+  t.teardown(() => { first.child.kill('SIGKILL') })
+  const firstSocket = await first.listening(scaled(20000))
+  const a = connectClient(firstSocket)
+  await waitFor(() => (first.stdout() + first.stderr()).includes('no stored key, waiting for the app'), 10000)
+  t.alike((await a.call('identity:status')).data, { locked: true, code: 'IDENTITY_AWAITING_KEY', restore: null }, 'with no stored key it waits, as before')
+  t.absent(fs.existsSync(keyFile), 'and mints none')
+  t.alike((await a.call('identity:unlock', { kek })).data, { ok: true })
+  await waitFor(() => fs.existsSync(keyFile), 10000)
+  t.is(fs.readFileSync(keyFile, 'utf8').trim(), kek, 'the key that opened the identity is stored')
+  if (process.platform !== 'win32') t.is(fs.statSync(keyFile).mode & 0o777, 0o600, 'for the owner alone')
+  a.close()
+  await stopCleanly(first.child, firstSocket)
+
+  const second = spawnHeadless(['--storage', dir, '--dev', '--key-store', 'file'])
+  t.teardown(() => { second.child.kill('SIGKILL') })
+  const secondSocket = await second.listening(scaled(20000))
+  const b = connectClient(secondSocket)
+  await waitFor(async () => (await b.call('identity:status')).data?.locked === false, 60000)
+  t.ok(Array.isArray((await b.call('spaces:list')).data), 'the data layer answers, and no client sent a key')
+  t.is((await b.call('identity:unlock', { kek })).code, 'NOT_AUTHORIZED', 'a client\'s key is then refused as not waited for')
+  b.close()
+  await stopCleanly(second.child, secondSocket)
+
+  const third = spawnHeadless(['--storage', dir, '--dev'])
+  t.teardown(() => { third.child.kill('SIGKILL') })
+  const c = connectClient(await third.listening(scaled(20000)))
+  await new Promise((resolve) => setTimeout(resolve, scaled(1500)))
+  t.is((await c.call('identity:status')).data.code, 'IDENTITY_AWAITING_KEY', 'a checkout told of no store reads none')
+  c.close()
+
+  const printed = [first, second, third].map((run) => run.stdout() + run.stderr()).join('') + fs.readFileSync(path.join(dir, 'backend.log'), 'utf8')
+  for (const [form, text] of Object.entries(keyForms(kek))) t.absent(printed.includes(text.slice(0, 12)), `no ${form} form of the key is logged`)
+})
+
+test('a stored key that no longer fits locks the back end; the client\'s key opens it and replaces the stored one', { timeout: scaled(120000) }, async (t) => {
+  const dir = dataDir(t)
+  const kek = kekHex()
+  const stale = kekHex()
+  const keyFile = path.join(dir, 'app-storage', 'kek.key')
+  const first = spawnHeadless(['--storage', dir, '--dev', '--key-store', 'file'])
+  t.teardown(() => { first.child.kill('SIGKILL') })
+  const firstSocket = await first.listening(scaled(20000))
+  const a = connectClient(firstSocket)
+  t.alike((await a.call('identity:unlock', { kek })).data, { ok: true })
+  await waitFor(() => fs.existsSync(keyFile), 10000)
+  a.close()
+  await stopCleanly(first.child, firstSocket)
+  fs.writeFileSync(keyFile, stale + '\n')
+
+  const second = spawnHeadless(['--storage', dir, '--dev', '--key-store', 'file'])
+  t.teardown(() => { second.child.kill('SIGKILL') })
+  const secondSocket = await second.listening(scaled(20000))
+  const b = connectClient(secondSocket)
+  await waitFor(async () => (await b.call('identity:status')).data?.code === 'IDENTITY_UNLOCK_FAILED', 30000)
+  t.pass('locked on the stored key, saying why')
+  t.alike((await b.call('identity:unlock', { kek })).data, { ok: true }, 'the client\'s key opens it in place')
+  await waitFor(() => fs.readFileSync(keyFile, 'utf8').trim() === kek, 10000)
+  t.pass('and is the stored key from then on')
+  b.close()
+})
+
 // A store that cannot be opened is not a lock: nothing a key or a recovery could change. The back
 // end answers the unlock with the failure and exits, so a service manager sees it and the profile
 // lock is free for the next start.

@@ -1,7 +1,8 @@
 import test from 'brittle'
 import fs from 'bare-fs'
 import path from 'bare-path'
-import { moveKeyFilesIntoStore, readRelaySeed } from '../../src/shared/core/key-files.js'
+import os from 'bare-os'
+import { moveKeyFilesIntoStore, readRelaySeed, keyFile } from '../../src/shared/core/key-files.js'
 import { sealRelaySeed } from '../../src/shared/core/relay-seed.js'
 import { applyPendingIdentityChange, requestSetAside } from '../../src/shared/core/identity-adopt.js'
 import { IDENTITY_GUARD } from '../../src/shared/contract/secret-files.js'
@@ -68,4 +69,41 @@ test('a relay seed only main can open, or one under another key, reads as none',
   t.is(readRelaySeed(storage, KEK), null, 'safeStorage: main hands the seed over instead')
   fs.writeFileSync(path.join(storage, 'relay-ticket.enc'), sealRelaySeed(SEED, 'cd'.repeat(32)))
   t.is(readRelaySeed(storage, KEK), null, 'another key')
+})
+
+test('the key file is the owner\'s alone, holds only a key, and goes when removed', (t) => {
+  const { storage } = profile(t)
+  const kek = 'ab'.repeat(32)
+  const file = keyFile(storage)
+  t.is(file.read(), null, 'none yet')
+  file.write(kek)
+  const onDisk = path.join(storage, 'kek.key')
+  t.is(file.read(), kek)
+  if (os.platform() !== 'win32') t.is(fs.statSync(onDisk).mode & 0o777, 0o600)
+  t.absent(fs.existsSync(onDisk + '.tmp'), 'put in place by a rename')
+  file.write('cd'.repeat(32))
+  t.is(file.read(), 'cd'.repeat(32), 'a new key replaces it')
+  fs.writeFileSync(onDisk, 'not a key')
+  t.is(file.read(), null, 'anything but a key reads as none')
+  file.remove()
+  t.absent(fs.existsSync(onDisk))
+  file.remove()
+})
+
+test('the key file is found beside the store after a set-aside, and a write leaves one copy', (t) => {
+  const { root, storage } = profile(t, { store: false })
+  const kek = 'ab'.repeat(32)
+  const file = keyFile(storage)
+  fs.writeFileSync(path.join(root, 'kek.key'), kek + '\n')
+  t.is(file.read(), kek, 'read beside, where a set-aside leaves the device\'s files')
+  file.write('cd'.repeat(32))
+  t.ok(fs.existsSync(path.join(root, 'kek.key')), 'written beside while the store does not exist')
+  t.absent(fs.existsSync(path.join(storage, 'kek.key')), 'never into a directory hypercore-storage would sweep')
+  fs.writeFileSync(path.join(storage, 'CORESTORE'), 'lock')
+  file.write(kek)
+  t.is(fs.readFileSync(path.join(storage, 'kek.key'), 'utf8').trim(), kek, 'inside once the store exists')
+  t.absent(fs.existsSync(path.join(root, 'kek.key')), 'and the copy beside is gone')
+  fs.writeFileSync(path.join(root, 'kek.key'), kek + '\n')
+  file.remove()
+  t.absent(fs.existsSync(path.join(storage, 'kek.key')) || fs.existsSync(path.join(root, 'kek.key')), 'removed in both places')
 })

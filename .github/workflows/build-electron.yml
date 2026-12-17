@@ -288,6 +288,9 @@ jobs:
             security find-identity -v -p codesigning "$KEYCHAIN"
             rm -f "$CERT"
           fi
+          # npm ci installs the system-store module for the runner's processor only; a build for the
+          # other one gets its own from the lockfile, and forge.config.js fails the build without it.
+          node scripts/build/install-target-keyring.mjs darwin "$ARCH"
           npm run make:darwin -- --arch="$ARCH"
 
       - name: Cleanup keychain (macOS)

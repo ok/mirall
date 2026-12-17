@@ -84,7 +84,7 @@ nothing spawned it — `Bare.IPC` is null (the plain `bare` binary) or it has a 
 spawns it with none; the sidecar build of bare that the desktop app ships opens fd 3 regardless, and
 `src/worker/headless-entry.js` releases that pipe). The command line stands in for the bootstrap
 frame (`src/worker/headless-args.js`, same keys, same `assembleRuntimeConfig`); `--dev` admits the
-test levers (`--dht-bootstrap`, `--feature-flags`, `--runtime-config`), which nothing else accepts.
+test levers (`--dht-bootstrap`, `--feature-flags`, `--runtime-config`, `--key-store`), which nothing else accepts.
 No key is on it, so after the listener is up the worker **waits for its key**, as every worker whose
 bootstrap carries none does, spawned or not: the router goes live with the recovery set (process,
 identity, restore) plus `identity:unlock`, `identity:status` reports
@@ -97,7 +97,9 @@ attached client again with `event:worker-ready`, and only then answers. A key th
 identity is refused with its lock code and the worker **locks**: `identity:status` reports that code,
 the key is held, and the locked identity's recoveries are served (below); another `identity:unlock`
 replaces the held key. Attempts and recoveries are serialized, and once the identity is open every
-further unlock is refused. A key on the spawn frame is dropped unread (see "Worker spawn"). A headless worker is stopped by a `shutdown` request or by SIGTERM/SIGINT
+further unlock is refused. A headless worker with a key store does not only wait: it reads the key
+from the store and hands it to the same wait (*The key in the system store*, under "Identity at
+rest"). A key on the spawn frame is dropped unread (see "Worker spawn"). A headless worker is stopped by a `shutdown` request or by SIGTERM/SIGINT
 (Ctrl+C/Ctrl+Break on Windows), each running `safeShutdown` with exit 0; no client's departure
 stops it. It prints the `socket:listening` frame a host would have been sent as one JSON line on
 stdout, and its log lines open with an ISO time unless `JOURNAL_STREAM` says a journal stamps them.
@@ -2311,7 +2313,9 @@ not await async listeners.
   app). From an installed app's `app.asar.unpacked` it is that build: its version, channel and
   upgrade key, read from the `package.json` the packager unpacks beside it, and it refuses `--dev`.
   Which of the two is read from where the entry lives, never from a flag (`isInstalledRoot`). With no
-  host to say otherwise, new spaces download to `~/Downloads`. A key arrives only over the socket: there is no key-file unlock. A headless start
+  host to say otherwise, new spaces download to `~/Downloads`. An installed build reads its key from
+  the system store; a checkout reads none unless `--dev --key-store system|file` names one, so it never
+  touches the item an installed app keeps for the same data folder. A headless start
   protects the data folder as the desktop app does (`prepareStorageDir`, `src/shared/core/owner-acl.js`):
   `app-storage/` at 0700, and on Windows the owner-and-SYSTEM ACL, once. The desktop app uses a running
   back end of the same user, data folder and exact version instead of spawning (§2 Main process,
@@ -2338,7 +2342,8 @@ use a separate namespace. M exists on disk only in `identity.enc`, wrapped (secr
 **KEK** from an unlock provider (`src/shared/core/unlock-provider.js`: `{ name, getKEK() }`). The
 envelope records the provider's name and every unlock checks it, so an envelope sealed by one provider
 fails with `IDENTITY_PROVIDER_MISMATCH` under another; a wrong KEK fails with `IDENTITY_UNLOCK_FAILED`.
-`os-keychain` is the only provider.
+`os-keychain` is the only provider: its key is kept in two places (below), and a second place is not
+a second provider.
 
 **Where the envelopes live** (`src/shared/contract/secret-files.js`): readers look for `identity.enc`,
 `kek.enc`, `space-keys.enc` and `relay-ticket.enc` inside `app-storage/` first, then beside it (read
@@ -2386,7 +2391,7 @@ is adopted, `identity.enc` is rewritten under the held KEK, and the profile is h
 the local data stays, newer than any backup. Otherwise it restores a snapshot, which sets the local
 data aside. Starting fresh moves the store's entries and its envelopes into
 `app-storage.locked-<stamp>/` beside it; nothing is deleted. The device's own files (`kek.enc`,
-`relay-ticket.enc`, `instance-key.json`) stay with the device, and one found inside the store moves
+`kek.key`, `relay-ticket.enc`, `instance-key.json`) stay with the device, and one found inside the store moves
 beside it: the emptied store has no `CORESTORE`, and hypercore-storage moves every entry it does not
 know out of such a directory into `db/` when the store next opens. Each recovery that changes what the held
 key opens then opens the identity in the same process, through the same path as an unlock (pending
@@ -2428,6 +2433,50 @@ The default provider is a random KEK stored as `kek.enc`, encrypted with Electro
 (`src/main/identity-kek.js`). Main passes the worker the KEK, never M. **On Linux with no keyring,
 safeStorage falls back to `basic_text`**, so protection degrades to disk encryption rather than
 failing to start.
+
+**The key in the system store.** A back end the login service started has no host to hand it the
+key, and `kek.enc` opens only under Electron. So the same KEK is also kept as an item in the user's
+system store, one per data folder (service `Mirall identity key`, account the store's path): Keychain
+on macOS, Credential Manager on Windows, the Secret Service on Linux (`src/shared/core/key-store.js`,
+opened for the build by `src/worker/key-store.js`). It is read through `@napi-rs/keyring`, a Node-API
+module Bare loads, so the app carries no native code of its own; the worker imports the package of
+its system by name (`src/shared/core/keyring-package.js`), because the library's own entry script
+needs Node's `process`. The rules, each of which a later change would be tempted to undo:
+
+- **The back end is the only reader and the only writer.** On macOS an item belongs to the program
+  that wrote it: `bare` reads what `bare` wrote without a prompt, across updates signed by the same
+  team, and the Electron app reading it would prompt. Main never touches the item; it keeps reading
+  `kek.enc` and handing the key over, which is also what lets the app start a back end by itself.
+- **The item is written from the key that opened the identity**, after every opening, when it is
+  missing or differs (`storeOpenedKey` in `src/worker/main.js`). That is the whole migration: an
+  install from before the item existed gets it the first time the app hands its key over. A failed
+  write is logged and never fails the opening.
+- **The back end never mints a key.** With no item it waits for the app, as it always did. One
+  process mints (main), so two can never seal one identity under different keys.
+- **The provider name stays `os-keychain`.** The name is sealed into every envelope and checked on
+  each unlock, and the key is the same secret, so a new name would lock every existing identity. A
+  new name is for a different secret.
+- **A headless worker unlocks by itself** (`src/worker/key-self-unlock.js`) through the key wait, so
+  the stored key and a host's key share one queue. A stored key that does not fit locks the worker
+  like any other; the host's key then opens it and replaces the item.
+- **A locked store is waited for, not worked around.** On Linux the service can start before the
+  login that unlocks the keyring: the read is repeated at a growing interval until it answers, and
+  until then nothing is shared. The interval grows because every read of a locked keyring may put
+  the keyring's own unlock prompt on screen.
+- **On Linux only the Secret Service is a store**, GNOME's or KWallet's own; the library's fallback
+  to the kernel keyring is turned off, since it does not outlive the session. Where no Secret
+  Service answers, the key is kept in `kek.key`, mode 0600, a device file like `kek.enc` (inside
+  the store, beside it after a set-aside, never in the set-aside folder): the weak protection the
+  app already reports there, and the reason the file is never written while a store answers, locked
+  or not. Once a store takes the key the file is removed.
+- **A development build uses no store unless told to.** The item is keyed by the data folder, which a
+  checkout can share with the installed app, and an item rewritten by another program prompts on
+  macOS. Tests name the file store (`--key-store file`) and never touch a system store.
+
+The packager keeps the module of the system and processor it builds for and fails without it
+(`keepTargetKeyring` in `forge.config.js`): npm installs only the build machine's, and the macOS x64
+build runs on an arm64 machine, which first installs the other one from the lockfile, checked
+against its integrity (`scripts/build/install-target-keyring.mjs`).
 
 **The RocksDB seed is never the identity.** A fresh install gets an independent random M. A store
 that predates the envelope keeps its seed as M, fsyncs the envelope, then replaces the seed and

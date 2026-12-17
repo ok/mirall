@@ -14,14 +14,14 @@ import { MAIN_REQUEST_FRAME, MAIN_REQUEST } from '../shared/contract/main-reques
 
 const ENV_READ = ['XDG_CONFIG_HOME', 'APPDATA', 'MIRALL_VERBOSE', 'JOURNAL_STREAM']
 
-/** @param {string} packageRoot @returns {{ bootstrap: Record<string, unknown>, service: boolean } | { refusal: string }} */
+/** @param {string} packageRoot @returns {{ bootstrap: Record<string, unknown>, service: boolean, keyStore: string | null } | { refusal: string }} */
 export function readHeadlessBootstrap(packageRoot) {
   const pkg = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'))
   const env = Object.fromEntries(ENV_READ.map((key) => [key, os.hasEnv(key) ? os.getEnv(key) : undefined]))
   const installed = isInstalledRoot(packageRoot)
   const out = headlessBootstrap({ argv: Bare.argv.slice(2), env, platform: os.platform(), homedir: os.homedir(), pkg, installed })
   if ('refusal' in out) return out
-  return { bootstrap: { ...out.bootstrap, storage: path.resolve(String(out.bootstrap.storage)) }, service: out.service }
+  return { bootstrap: { ...out.bootstrap, storage: path.resolve(String(out.bootstrap.storage)) }, service: out.service, keyStore: out.keyStore }
 }
 
 /** @param {string} refusal */

@@ -746,6 +746,26 @@ found only by a scan.
 O(directory) and byte-exact where `existsSync` case-folds; memoize the repeated folder probe
 instead.
 
+**A napi-rs package is loaded in Bare by its per-system package name, never by its entry script.**
+The entry (`index.js`) reads Node's `process`, `fs` and `child_process` to pick a binary; Bare has
+none of them. `await import('@scope/name-<platform>-<arch>[-gnu|-msvc]')` resolves the package whose
+`main` is the `.node` file, and the exports sit on `.default`. Tell: `X is not a constructor` on the
+namespace object.
+
+**A dependency with one optional package per processor is missing from a cross build.** npm installs
+only the build machine's `cpu`/`os` match, the packager copies what is installed, and the bundle
+then carries a module of the wrong processor with nothing failing until it is loaded on the target.
+Install the target's from the lockfile's address and integrity before packaging (never
+`npm install` in a workflow, which re-resolves the tree), and check for it in a packager hook that
+throws.
+
+**Probe a Linux keyring on a private bus, and stop what the bus started.** `dbus-run-session` with
+its own `HOME`/`XDG_RUNTIME_DIR` keeps a test away from the user's keyring, but a daemon the bus
+activates outlives the script and holds an SSH session's output open. Give the bus a config with no
+service directories, start `gnome-keyring-daemon --foreground --unlock` yourself, and kill it by
+pid. The store's answers differ by code: `PlatformFailure` from the constructor when no Secret
+Service answers, `NoStorageAccess` from a read when the collection is locked.
+
 ## Security
 
 **Gate member-only operations by capability at the worker boundary.** Name the lesser capability an
