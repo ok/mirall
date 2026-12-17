@@ -11,6 +11,15 @@ test('a line carries its time, its level and every argument', (t) => {
   t.ok(text.endsWith('\n'))
 })
 
+test('REGRESSION (FIX-1: every backend.log line of a headless start carried its time twice): the logger\'s own time is dropped', (t) => {
+  const now = new Date('2026-12-16T10:00:00Z')
+  t.is(logLine('warn', ['2026-12-16T09:59:59.998Z [worklet]', 'shutdown'], now), '2026-12-16T10:00:00.000Z warn [worklet] shutdown\n')
+  t.is(logLine('info', ['2026-12-16T09:59:59.998Z'], now), '2026-12-16T10:00:00.000Z info 2026-12-16T09:59:59.998Z\n',
+    'a message that is only a time is kept')
+  t.is(logLine('info', ['[x] at 2026-12-16T09:59:59.998Z'], now), '2026-12-16T10:00:00.000Z info [x] at 2026-12-16T09:59:59.998Z\n',
+    'a time inside the message is kept')
+})
+
 test('the log rotates to one older file once it would pass its limit', (t) => {
   const dir = tmpDir('log-file', t)
   const log = openLogFile(dir, { max: 100 })

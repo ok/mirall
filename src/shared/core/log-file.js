@@ -24,9 +24,14 @@ function renderArg(value) {
   try { return JSON.stringify(value) ?? String(value) } catch { return String(value) }
 }
 
+// The logger puts its own time before the module tag on a console it writes itself (logger.js); the
+// file line already starts with one.
+const LEADING_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z (?=\S)/
+
 /** @param {string} level @param {unknown[]} args @param {Date} now */
 export function logLine(level, args, now = new Date()) {
-  return `${now.toISOString()} ${level} ${args.map(renderArg).join(' ')}\n`
+  const text = args.map(renderArg).join(' ').replace(LEADING_TIME, '')
+  return `${now.toISOString()} ${level} ${text}\n`
 }
 
 /**
