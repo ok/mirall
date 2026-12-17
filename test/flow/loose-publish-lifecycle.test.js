@@ -4,7 +4,7 @@ import path from 'path'
 import crypto from 'crypto'
 import { localTestnet } from '../helpers/testnet.js'
 import { launchPeer, connectInSpaceWithApproval } from '../helpers/peer.js'
-import { mkTmpDir, patternedBytes } from '../helpers/fixtures.js'
+import { mkTmpDir, patternedBytes, sparseFile } from '../helpers/fixtures.js'
 import { scaled } from '../helpers/timing.js'
 
 // Loose PUBLISH lifecycle over two peers: cancelling a publish while it is still indexing
@@ -16,6 +16,7 @@ const kekHex = () => crypto.randomBytes(32).toString('hex')
 const idStore = (t) => path.join(mkTmpDir(t), 'app-storage')
 const v2flags = () => ({ identityKEK: kekHex() })
 const sleep = (ms) => new Promise((r) => setTimeout(r, scaled(ms)))
+const HOLD_SIZE = 8 * 1024 * 1024 * 1024
 
 // B1 — owner cancels the publish while still indexing.
 test('owner cancels publish while indexing: the peer never sees the half-advertised entry',
@@ -26,10 +27,10 @@ test('owner cancels publish while indexing: the peer never sees the half-adverti
     const B = await launchPeer(t, { bootstrap, displayName: 'Bob', storage: idStore(t), downloads: mkTmpDir(t), flags: v2flags() })
     const spaceId = await connectInSpaceWithApproval(t, A, B)
 
-    // Big enough that indexing takes a catchable moment.
-    const bytes = patternedBytes(128 * 1024 * 1024, 3)
-    fs.writeFileSync(path.join(aSrc, 'huge.bin'), bytes)
-    A.request('files:add', { spaceId, filePath: path.join(aSrc, 'huge.bin'), fileName: 'huge.bin', fileSize: bytes.length }).catch(() => {})
+    // Sparse, so it costs no disk, and long enough to hash that it is still indexing when the cancel
+    // lands on any machine.
+    const huge = sparseFile(aSrc, 'huge.bin', HOLD_SIZE)
+    A.request('files:add', { spaceId, filePath: huge, fileName: 'huge.bin', fileSize: HOLD_SIZE }).catch(() => {})
 
     // Catch the still-indexing 'publishing' row, then cancel the publish.
     await A.untilFiles(spaceId, (list) => list.some((e) => e.path === '/huge.bin' && e.status === 'publishing'), { ms: 30000 })
