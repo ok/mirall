@@ -24,7 +24,7 @@
   "mountContainsDownloads": "Questa cartella contiene una cartella di download di Mirall. I download finirebbero pubblicati ai tuoi peer: scegli un'altra cartella.",
   "mountInsideSelf": "Questa cartella si trova all'interno di un'altra cartella condivisa. Scegli un'altra cartella.",
   "mountNotWritable": "Mirall non può scrivere in questa cartella. Controlla i permessi o scegline un'altra.",
-  "looseFileLimit": "Puoi condividere fino a 100 file per spazio. Rimuovine alcuni per aggiungerne altri.",
+  "looseFileLimit": "Puoi condividere fino a 100 file singoli in ogni spazio. Per condividerne di più, mettili in una cartella e condividi la cartella.",
   "shareFileLimit": "Le cartelle condivise sono limitate a 50.000 file. Scegli una cartella più piccola oppure suddividila in più condivisioni.",
   "downloadFolderOverlapsMount": "Questa cartella si sovrappone a una cartella che condividi o replichi. I download finirebbero pubblicati ai tuoi peer: scegli un'altra cartella.",
   "downloadFolderInvalid": "Mirall non può usare questa cartella. Potrebbe essere stata spostata o rimossa, oppure Mirall non può scriverci.",
