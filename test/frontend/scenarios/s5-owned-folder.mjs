@@ -63,6 +63,9 @@ export default async function s5({ runDir, bootstrap }) {
       await A.click({ role: 'button', name: 'Cancel' })
     })
     await r.ok('FIX-1: A leaves with the folder mounted — no crash', async () => {
+      // The only owner cannot leave a space with others in it, so the role is handed over first.
+      await A.memberAction('Bob', 'Make owner')
+      await A.waitText('Bob is now an owner', 30000)
       await A.leaveSpace()
       assert(await A.hasText('Create Space'), 'did not return to Shared Spaces after leave')
       await A.shot('s5-A-after-leave', runDir)
