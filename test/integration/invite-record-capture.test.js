@@ -6,7 +6,7 @@ import { getStore } from '../../src/shared/core/store.js'
 import { setRuntimeConfig, getRuntimeConfig } from '../../src/shared/core/runtime-config.js'
 import { capturePeerBee, captureJoinerMembership, peerBeeLength, readPeerInvite, readPeerInviteSnapshot, openProfileBee } from '../../src/shared/spaces/profile.js'
 import { resolveInvite } from '../../src/shared/network/handshake-apply.js'
-import { classifyInvite } from '../../src/shared/spaces/invites.js'
+import { classifyInvite, UNREAD_INVITE } from '../../src/shared/spaces/invites.js'
 
 const SPACE = 'space-cap'
 const AUTO = { autoApprove: true, expiresAt: null, created: 1 }
@@ -85,7 +85,7 @@ test('REGRESSION (FIX-3, control): without capture the offline read fails', asyn
   streams.destroy()
 
   t.is(await readPeerInviteSnapshot(peer.key, SPACE, 'bbbb'), null, 'sparse prefix cannot answer')
-  t.is(await resolveInvite(spaceWith(peer.key), 'bbbb'), null, 'enforcement unavailable — pre-fix behavior pinned')
+  t.is(await resolveInvite(spaceWith(peer.key), 'bbbb'), UNREAD_INVITE, 'nothing could read the link, and the answer says so')
 })
 
 test('capture is idempotent and complete on a small bee', async (t) => {

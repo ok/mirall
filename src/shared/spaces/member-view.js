@@ -317,6 +317,7 @@ export function createMemberView({ spaceId, creatorKey, selfKey, onMembers, onEr
 
   const view = createDerivedView({
     fold: async () => {
+      const foldStartedAt = Date.now()
       const result = await deriveMemberSet({ creatorKey, selfKey: self, readRecord })
       // Watch + actively follow every bee we touched so a later change to it (an approval, a leave, a
       // request receipt) re-folds — pulled to us even with no direct connection to its author.
@@ -337,9 +338,9 @@ export function createMemberView({ spaceId, creatorKey, selfKey, onMembers, onEr
           if (prev == null || d.ts > prev) denied.set(d.joiner, d.ts)
         }
       }))
-      return { ...result, requests, denied }
+      return { ...result, requests, denied, foldStartedAt }
     },
-    onChange: emit,   // receives { members, considered, approved, requests, denied }
+    onChange: emit,   // receives { members, considered, approved, requests, denied, foldStartedAt }
     onError,
     ranges: foldRanges,
     debounceMs: getDeriveDebounceMs(),

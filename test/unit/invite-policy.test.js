@@ -1,10 +1,14 @@
 import test from 'brittle'
-import { classifyInvite, snapshotCandidates } from '../../src/shared/spaces/invites.js'
+import { classifyInvite, snapshotCandidates, UNREAD_INVITE } from '../../src/shared/spaces/invites.js'
 
 const NOW = 1_000_000
 
 test('absent record classifies as manual', (t) => {
   t.is(classifyInvite(null, NOW), 'manual')
+})
+
+test('a link no read could reach classifies as unread', (t) => {
+  t.is(classifyInvite(UNREAD_INVITE, NOW), 'unread')
 })
 
 test('auto, unexpired classifies as auto', (t) => {

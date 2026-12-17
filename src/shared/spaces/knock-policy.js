@@ -27,7 +27,9 @@ export function knockSettledByRecords({ selfPending, isMember, hadLeft, isApprov
 }
 
 // The verdict once the invite (if any) has been resolved. `inviteVerdict` is classifyInvite's
-// answer, or null when the knock carried no invite id.
+// answer, or null when the knock carried no invite id. A link this member could not read is left to
+// the members who can: the joiner knocks again, and asking for a review now would show a request
+// the link may already have admitted.
 export function knockInviteVerdict({ inviteVerdict, hasInviteRecord, hadLeft, isDenied, isRemoved = false, selfIsOwner = false }) {
   // The replicated record is authoritative, so a stripped or forged expiry hint cannot bypass it.
   if (inviteVerdict === 'expired') return 'deny-expired'
@@ -42,6 +44,7 @@ export function knockInviteVerdict({ inviteVerdict, hasInviteRecord, hadLeft, is
   // frame, so it is stuck pending and re-knocks. Re-send the deny so it can discard the space —
   // unless a still-valid reviewable invite backs this knock, which means the door was re-opened.
   if (isDenied && !hadLeft && !hasInviteRecord) return 'deny-replay'
+  if (inviteVerdict === 'unread') return 'defer'
   return 'review'
 }
 

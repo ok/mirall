@@ -1,7 +1,12 @@
+// What resolveInvite answers when a read it needed failed and nothing else held the record: the
+// link may still admit by itself, so this member does not decide on it.
+export const UNREAD_INVITE = Object.freeze({ unread: true })
+
 // Decide what an incoming inviteId means from the resolving member's per-link record (or null).
 // 'manual' on a missing record is the safe default: never auto-grant on a record we don't hold,
 // never hard-refuse on its absence. `now` is injected for deterministic tests.
 export function classifyInvite(rec, now = Date.now()) {
+  if (rec === UNREAD_INVITE) return 'unread'
   if (!rec) return 'manual'
   if (rec.expired || (rec.expiresAt && rec.expiresAt < now)) return 'expired'
   return rec.autoApprove ? 'auto' : 'manual'
