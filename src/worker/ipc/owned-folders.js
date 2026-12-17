@@ -28,6 +28,7 @@ import { record } from '../../shared/audit/audit-log.js'
 import { selfActor, targetRef } from '../../shared/audit/audit-record.js'
 import { spaceRefOf } from '../audit-refs.js'
 import { assertCatalogWritable, assertProfileWritable } from '../../shared/core/restore-guard.js'
+import { tipHint, TIP_HINT } from '../../shared/tips/tip-hints.js'
 
 /**
  * @param {WorkerIpc} ipc
@@ -132,6 +133,7 @@ export function registerOwnedFolders(ipc, { log, mounts, intents, mountOwnedShar
         })
     }
 
+    tipHint(TIP_HINT.FOLDER_RELOCATED)
     record('share.relocated', {
       actor: selfActor(),
       space: spaceRefOf(await getSpace(msg.spaceId)),
@@ -165,6 +167,7 @@ export function registerOwnedFolders(ipc, { log, mounts, intents, mountOwnedShar
     await deleteOwnedMount(msg.spaceId, msg.shareId)
     await tombstoneShare(msg.spaceId, msg.shareId)
     await intents.complete(intentId)
+    tipHint(TIP_HINT.FOLDER_UNSHARED, { name: share?.name })
     record('share.deleted', {
       actor: selfActor(),
       space: spaceRefOf(await getSpace(msg.spaceId)),

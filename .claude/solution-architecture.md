@@ -2647,18 +2647,33 @@ the offer or check card on Spaces (`BackupPromptCard.tsx`) and one restore dialo
 ## 16b-1. Feature tips (`src/shared/tips/`, `src/worker/tips-service.js`)
 
 A tip is a card on Spaces (`components/tips/TipCard.tsx`) naming one feature the person has not used.
-The worker decides which is due, on each read of `tips:due`, from pure rules (`tip-rules.js`, tested
-by `test/unit/tip-rules.test.js`) over a per-device record and live facts (spaces and favorites, own
-mirrors, the transfer limits). At most one a week, each tip once, none before there is a space or in
-the first week of use, and none while the backup question is due: the two cards share one slot and the
-backup question protects data, so it goes first.
+The worker decides which is due, on each read of `tips:due`, from pure rules over a per-device record
+and live facts (spaces, their members, roles, icons and download folders, own folders and mirrors, the
+profile picture, the transfer limits, the store's size measured at most daily in the background).
+`tip-conditions.js` says when each tip applies, `tip-rules.js` when one is offered (tested by
+`test/unit/tip-conditions.test.js` and `tip-rules.test.js`). At most one a week, each tip once, none
+before there is a space or in the first week of use, and none while the backup question is due: the
+two cards share one slot and the backup question protects data, so it goes first. The order of
+`TIP_ORDER` is the order of value: how Mirall differs from cloud storage first (files reachable only
+while Mirall runs, device to device, unsharing deletes nothing, a mirror keeps edits aside, a second
+owner), then sharing, downloads, people, getting around and comfort. At one a week the list lasts
+months, so a new tip is placed by its value, not appended. Two tips drawn from one signal (Check a File
+and Transfer Details both follow a large download) are kept four weeks apart, so they never read as
+one nag.
 
-**The record** is `tips-state.json` beside the store (`tips-state.js`): which tips were shown and
-dismissed, and the few things about the person's own use the conditions read (days of use, spaces
-opened, single downloads per folder, a large or long transfer, whether the palette, Check a File or a
-limit was ever used). The data layer reports those through `tip-hints.js` without importing the
-service; the two only a window sees (a space opened, the palette opened) arrive as `tips:space-opened`
-and `tips:palette-opened`. The Activity Log is not the source: the person can switch it off, it drops
+**The record** is `tips-state.json` beside the store (`tips-state.js`, shaped by `tip-record.js`):
+which tips were shown and dismissed, and what the conditions read about the person's own use, as flags,
+counts, day counts, times and space or folder ids only. A folder name or a file's folder on disk is
+reduced to a short key (`keyOf`) before it is kept, so the record never holds a name or a path. The
+data layer reports what it sees through `tip-hints.js` without importing the service; what only a
+window sees arrives as `tips:space-opened`, `tips:palette-opened` and `tips:noted` (one `TIP_NOTE`
+vocabulary in the contract). `test/invariants/tip-signals-wired.test.js` holds every hint and note to
+a sender and to the service. Two facts belong to the window process, whether Mirall starts at login and
+whether the "File delivered" alert is on: the window sends them with `tips:due`, and the service keeps
+the last ones for `tips:answer`, rather than the worker keeping a second copy of a main-process
+preference. "A member waited for you" has no record of its own, since an offline owner hears nothing:
+it is read as a member's copy of your file starting within ten minutes of Mirall starting, when queued
+downloads resume. The Activity Log is not the source: the person can switch it off, it drops
 rows past its rate cap, and what a tip knows must not depend on what is recorded. Nothing in the record
 is written to the Activity Log, backed up, or sent to an organization or to Mirall
 (`test/integration/tips.test.js`).

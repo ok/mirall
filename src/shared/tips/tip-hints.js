@@ -4,10 +4,29 @@ export const TIP_HINT = Object.freeze({
   FILE_CHECKED: 'file-checked',
   LIMIT_SET: 'limit-set',
   SINGLE_DOWNLOAD: 'single-download',
+  LOOSE_DOWNLOAD: 'loose-download',
+  MANY_DOWNLOADED: 'many-downloaded',
+  DOWNLOADS_AT_ONCE: 'downloads-at-once',
+  CANCELLED_WAITING: 'cancelled-waiting',
   TRANSFER: 'transfer',
+  FILE_ADDED: 'file-added',
+  UNSHARED: 'unshared',
+  FOLDER_SHARED: 'folder-shared',
+  FOLDER_UNSHARED: 'folder-unshared',
+  FOLDER_RELOCATED: 'folder-relocated',
+  MIRROR_EDITED: 'mirror-edited',
+  REVEALED: 'revealed',
+  DOWNLOAD_FOLDER_SET: 'download-folder-set',
+  INVITED: 'invited',
+  APPROVED: 'approved',
 })
 
-/** @typedef {{ spaceId?: string, shareId?: string, folder?: string, bytes?: number, activeMs?: number }} TipHintDetail */
+/**
+ * @typedef {{
+ *   spaceId?: string, shareId?: string, folder?: string, path?: string, name?: string,
+ *   bytes?: number, activeMs?: number, startedAt?: number, received?: boolean, autoAdmit?: boolean,
+ * }} TipHintDetail
+ */
 
 /** @type {((kind: string, detail: TipHintDetail) => void) | null} */
 let receiver = null

@@ -204,6 +204,7 @@ export function registerShares(ipc, { log, intents, mountOwnedShare, chooseFolde
       await publishOwnedShare(ipc, space, share)
       const result = await mountOwnedShare({ spaceId: msg.spaceId, share, validated, ignore: msg.ignore })
       await intents.complete(intentId)
+      tipHint(TIP_HINT.FOLDER_SHARED, { spaceId: msg.spaceId, name: msg.name })
       return { share, ...result }
     } catch (err) {
       // The live compensation. If THIS fails the intent stays and the next boot completes it. The
@@ -314,6 +315,7 @@ export function registerShares(ipc, { log, intents, mountOwnedShare, chooseFolde
   })
 
   ipc.handle('share:reveal-file', async (msg) => {
+    tipHint(TIP_HINT.REVEALED)
     const share = await loadShareDescriptor(msg.spaceId, msg.ownerKey, msg.shareId)
     const isOwn = share.owner === getLocalPublicKeyHex()
     let target

@@ -37,6 +37,7 @@ import { faultAwaitsOwner, faultCleared } from './download-faults.js'
 import { traceEvent } from '../trace/trace-sink.js'
 import { TRACE_EVENTS } from '../trace/trace-record.js'
 import { LAYOUT, landingRoot } from './download-job.js'
+import { tipHint, TIP_HINT } from '../../tips/tip-hints.js'
 
 const log = createLogger('overlay-download')
 
@@ -226,6 +227,19 @@ function abortFetch(slot, opts) {
   if (slot.fetching) getOverlay()?.cancelFetch(slot.contentHash, { ...opts, by: slot.job.transferId })
 }
 
+// The pending row this engine wrote for a transfer: the bee also holds rows it never wrote.
+async function ownedPendingRow(channel, transferId) {
+  const spaceId = transferId.split('|')[0]
+  for (const row of await listPendingForSpace(spaceId)) {
+    if (channel.ownsPendingRow(row) && channel.transferIdForRow(spaceId, row) === transferId) return { spaceId, row }
+  }
+  return null
+}
+
+function noteCancelWhileOwnerAway(ownerKey) {
+  if (ownerKey && !isOwnerOnline(ownerKey)) tipHint(TIP_HINT.CANCELLED_WAITING)
+}
+
 // job: { spaceId, pendingKey, path, relPath, shareId, transferId, contentHash, size, sourceSeq,
 //        ownerKey, verifyKey, finalPath, prevBytes, ... } — built by download-job.js.
 //
@@ -400,18 +414,16 @@ export function createOverlayDownloadEngine(channel, { fetchImpl = fetchContentT
   async function cancel(transferId) {
     const slot = registry.get(transferId)
     if (slot) {
+      noteCancelWhileOwnerAway(slot.job.ownerKey)
       await cancelByKey(slot.spaceId, slot.pendingKey, transferId)
       return true
     }
     if (typeof transferId !== 'string') return false
-    const spaceId = transferId.split('|')[0]
-    for (const row of await listPendingForSpace(spaceId)) {
-      if (!channel.ownsPendingRow(row)) continue // the bee also holds rows this engine never wrote
-      if (channel.transferIdForRow(spaceId, row) !== transferId) continue
-      await cancelByKey(spaceId, row.filePath, transferId)
-      return true
-    }
-    return memberWaits.cancel(transferId)
+    const found = await ownedPendingRow(channel, transferId)
+    if (!found) return memberWaits.cancel(transferId)
+    noteCancelWhileOwnerAway(found.row.ownerKey)
+    await cancelByKey(found.spaceId, found.row.filePath, transferId)
+    return true
   }
 
   // The source file changed under an in-flight transfer. Abort the stale fetch + discard the

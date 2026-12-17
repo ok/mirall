@@ -494,7 +494,18 @@ export const REQUESTS = Object.freeze({
     action: { type: ARG.string, max: ARG_MAX.name },
     tip: { type: ARG.string, max: ARG_MAX.name },
   } },
-  'tips:due': { kind: 'query', args: {} },
+  // What only the window process knows: whether Mirall starts at login and alerts a delivered file.
+  // Either may be absent while the window has not read it yet, and the tip that needs it then waits.
+  'tips:due': { kind: 'query', args: {
+    deliveredAlerts: { type: ARG.boolean, optional: true },
+    openAtLogin: { type: ARG.boolean, optional: true },
+  } },
+  // The place is absent for a note that is about no space or folder.
+  'tips:noted': { kind: 'command', args: {
+    note: { type: ARG.string, max: ARG_MAX.name },
+    shareId: { type: ARG.shareId, optional: true },
+    spaceId: { type: ARG.spaceId, optional: true },
+  } },
   'tips:palette-opened': { kind: 'command', args: {} },
   'tips:space-opened': { kind: 'command', args: { spaceId: { type: ARG.spaceId } } },
   'transfers:list': { kind: 'query', args: {} },

@@ -12,6 +12,7 @@ import { LAYOUT } from './download-job.js'
 import { CODES } from '../../contract/errors.js'
 import { memberWaits } from '../../network/share-wait.js'
 import { noteLandedFolders } from '../../core/paths.js'
+import { tipHint, TIP_HINT } from '../../tips/tip-hints.js'
 
 // A download's slot IS its registry entry: start() reserves it before any await, so a duplicate
 // trigger cannot open a second fetch on the same hash; the fetch task holds it; settling deletes
@@ -62,6 +63,7 @@ export function createStart({
 
     const slot = makeSlot(job)
     registry.set(transferId, slot)
+    if (registry.size > 1) tipHint(TIP_HINT.DOWNLOADS_AT_ONCE)
     try {
       // The row up front (carrying ownerKey + the content hash it is fetching) is what lets the
       // download survive an owner-offline gap and lets a later reconcile tell a re-added-identical

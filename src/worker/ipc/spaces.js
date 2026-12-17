@@ -6,6 +6,7 @@
 /** @import { Logger } from '../../shared/core/logger.js' */
 /** @import { FolderChooser } from '../download-folder-push.js' */
 import { AppError } from '../../shared/core/errors.js'
+import { tipHint, TIP_HINT } from '../../shared/tips/tip-hints.js'
 import { CODES } from '../../shared/contract/errors.js'
 import { joiningOf } from '../../shared/spaces/participation.js'
 import { TARGET_KIND } from '../../shared/contract/audit-kinds.js'
@@ -193,6 +194,7 @@ export function registerSpaces(ipc, { log, chooseFolder }) {
         subject: { autoAdmit: !!msg.autoAdmit, expiresAt },
       })
     }
+    tipHint(TIP_HINT.INVITED, { spaceId: space.spaceId, autoAdmit: !!msg.autoAdmit })
     return encodeInvite({
       topic: space.topic,
       name: space.name,
@@ -243,6 +245,7 @@ export function registerSpaces(ipc, { log, chooseFolder }) {
     }
     if (!folder) return updated
     const { spaceChanged } = await chooseFolder.commit(msg.spaceId, folder)
+    if (spaceChanged) tipHint(TIP_HINT.DOWNLOAD_FOLDER_SET)
     return spaceChanged ? { ...updated, downloadFolder: folder } : updated
   })
   ipc.handle('space:toggle-favorite', async (msg) => {
