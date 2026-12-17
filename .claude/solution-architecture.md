@@ -133,7 +133,11 @@ stays stopped. On Windows the task also starts every minute and skips while the 
 because the Task Scheduler's restart on failure never restarted a killed back end in the prototype
 runs; stopping it there disables the task first. An AppImage's files sit in a mount that moves with
 every start, so its service runs the AppImage itself with `--backend-service`, which
-`resources/linux/AppRun` turns into the bundled back end. Windows refuses to start a program inside
+`resources/linux/AppRun` turns into the bundled back end. The mount's process belongs to the unit,
+so the unit mounts at a path of its own (never the app's mount, which ends with the app), sends a
+stop to the AppImage runtime alone, which hands it to AppRun, which waits for the back end's
+shutdown, and unmounts what the runtime leaves after every stop: a stop sent to every process at
+once ended the mount under the shutdown, which then crashed. Windows refuses to start a program inside
 an MSIX's folder that the manifest does not name, so `resources/win32/AppxManifest.xml` declares
 `bare.exe` as a hidden second application with the alias `mirall-backend.exe`, and the task runs that
 alias from `%LOCALAPPDATA%\Microsoft\WindowsApps`. The manifest also declares both programs'

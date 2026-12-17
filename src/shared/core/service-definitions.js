@@ -22,6 +22,10 @@ export const APP_SERVICE = names('mirall-backend', 'app.mirall.backend', 'Mirall
 export const PROTOTYPE_SERVICE = names('mirall-backend-prototype', 'app.mirall.backend.prototype', 'Mirall Backend Prototype',
   'Mirall back end (service prototype, not shipped)')
 
+// An AppImage's first argument that makes its launcher (resources/linux/AppRun) start the bundled
+// back end instead of the app.
+export const APPIMAGE_BACKEND_ARG = '--backend-service'
+
 // The data folder is always named, so the service and the app it serves agree on it whatever the
 // environment the service manager starts the back end in.
 /** @param {{ launch: string[], dataDir: string }} input */
@@ -65,6 +69,17 @@ ${command.map((arg) => `    <string>${xml(arg)}</string>`).join('\n')}
 
 const systemdQuote = (text) => `"${String(text).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/%/g, '%%')}"`
 
+// An AppImage's back end runs from the image's FUSE mount, whose process belongs to the unit. The
+// mount gets a path of its own, so the service never runs from a mount the app started and outlives
+// it. A stop goes to the AppImage runtime alone, which hands it to the launcher, which waits for
+// the back end's shutdown: sent to every process at once it ended the mount under that shutdown. The
+// runtime leaves its mount behind when it exits, so every stop and crash ends with an unmount.
+/** @param {string} service */
+const appImageLines = (service) => `Environment=APPIMAGE_TARGET_DIR=%t/${service}
+KillMode=mixed
+ExecStopPost=-/bin/sh -c 'fusermount3 -uz "$$0" 2>/dev/null || fusermount -uz "$$0"' %t/${service}
+`
+
 // Restart=on-failure: a crash or a kill restarts it, a clean exit does not.
 // The log goes to the journal, which the back end detects and leaves the time stamps to.
 /** @param {{ names: ServiceNames, command: string[] }} input */
@@ -74,7 +89,7 @@ Description=${names.description}
 
 [Service]
 ExecStart=${command.map(systemdQuote).join(' ')}
-Restart=on-failure
+${command[1] === APPIMAGE_BACKEND_ARG ? appImageLines(names.service) : ''}Restart=on-failure
 RestartSec=5
 TimeoutStopSec=30
 
