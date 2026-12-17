@@ -91,7 +91,7 @@ class InstanceBase {
       this.main = await MainChannel.open(this.logPath)
       await this.main.focusEmulation()
     } else {
-      await ad(['focus-window', '--window-id', this.windowId], { allowError: true })
+      await ad(['focus-window', '--window-id', this.windowId], { allowError: true, headed: true })
     }
     await this._waitForAx()
     if (onboard) await this.onboard()

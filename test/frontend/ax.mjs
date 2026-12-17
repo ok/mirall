@@ -212,7 +212,7 @@ export const withAx = (Base) => class extends Base {
     if (this.total === 1) return
     const me = (await electronWindows()).find((w) => w.id === this.windowId)
     if (me?.is_focused) return
-    await ad(['focus-window', '--window-id', this.windowId], { allowError: true })
+    await ad(['focus-window', '--window-id', this.windowId], { allowError: true, headed: true })
   }
 
   async press(combo) {
@@ -313,7 +313,7 @@ export const withAx = (Base) => class extends Base {
     try {
       return await this._copyFrom(buttonSel, timeout)
     } finally {
-      if (saved != null) await ad(['clipboard-set', saved], { allowError: true })
+      if (saved != null) await ad(['clipboard-set', saved], { allowError: true, headed: true })
     }
   }
 
@@ -334,7 +334,7 @@ export const withAx = (Base) => class extends Base {
 
   async _copyOnce(buttonSel, timeout) {
     const sentinel = `__sentinel_${Date.now()}__`
-    await ad(['clipboard-set', sentinel])
+    await ad(['clipboard-set', sentinel], { headed: true })
     await this.focus()
     await this.click(buttonSel)
     const deadline = Date.now() + timeout

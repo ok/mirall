@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { Instance } from '../instance.mjs'
 import { makeReport, waitFor } from '../assert.mjs'
-import { allText } from '../tree.mjs'
+import { allText, findNode } from '../tree.mjs'
 
 // The spaces grid lists the most recently active space first, and each card says when it was last
 // active. Renaming the older space is activity in it, so it moves above the newer one.
@@ -28,6 +28,14 @@ export default async function s198({ runDir, bootstrap }) {
       await waitFor(() => above('Newer', 'Older'), 20000, 'Newer above Older')
       await A.waitText('Active now', 8000)
       await A.shot('s198-before', runDir)
+    })
+
+    await r.ok('REGRESSION (FIX-1: a space card describes its members, activity and faces to assistive tech)', async () => {
+      const card = findNode(await A.snap(), { role: 'button', name: 'Open Newer' })
+      const said = card?.description ?? ''
+      if (!said.includes('1 member') || !said.includes('Active now') || !said.includes('Alice')) {
+        throw new Error(`the card's description leaves out what it shows (saw ${JSON.stringify(said)})`)
+      }
     })
 
     await r.ok('activity in the older space moves it to the top', async () => {

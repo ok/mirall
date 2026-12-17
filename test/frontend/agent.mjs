@@ -28,8 +28,8 @@ export const ACTION_TIMEOUT_MS = process.env.AGENT_DESKTOP_ACTION_TIMEOUT_MS ?? 
 // agent-desktop 0.3.0+ takes --session / --headed as GLOBAL options that must
 // precede the subcommand. --session namespaces the persisted "latest snapshot"
 // so a ref resolves the same across the separate snapshot/act CLI processes this
-// harness makes; --headed lets cursor commands (hover, mouse-move) run instead of
-// returning POLICY_DENIED in the default headless mode. Hoist them here.
+// harness makes; --headed lets cursor commands (hover, mouse-move), clipboard writes and window
+// focus run instead of returning POLICY_DENIED in the default headless mode. Hoist them here.
 export function agentArgs(args, { session = null, headed = false } = {}) {
   const globals = []
   if (session) globals.push('--session', session)

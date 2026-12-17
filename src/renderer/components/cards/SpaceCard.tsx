@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Space } from '../../types/types.js'
 import { gradientForSpaceId } from '../../format/utils.js'
@@ -31,7 +32,11 @@ export default function SpaceCard({ space, now, shortcut, holdFaces = false, onC
   const memberCount = space.memberCount ?? (space.members?.length || 0)
   const age = relativeAge(now - space.lastActivity)
   const activeWhen = new Intl.RelativeTimeFormat(i18n.language, { numeric: 'auto' }).format(-age.value, age.unit)
+  const summaryId = useId()
+  const asideId = useId()
 
+  // A button's content is presentational, so the card names its summary line, badges and faces as its
+  // description: without it a screen reader hears only the space's name.
   // The facepile's rings are cut from THIS card, so the hover state hands them the lifted fill
   // alongside its own: pinned to the resting surface they read as a dark rim around every face the
   // moment the card lifts, in both themes.
@@ -44,6 +49,7 @@ export default function SpaceCard({ space, now, shortcut, holdFaces = false, onC
       aria-label={space.status === 'pending'
         ? t('spaceCard.openSpacePending', { name: space.name })
         : t('spaceCard.openSpace', { name: space.name })}
+      aria-describedby={`${summaryId} ${asideId}`}
       aria-keyshortcuts={shortcut ? ariaKeyShortcuts(shortcut) : undefined}
       className="group bg-surface-container-lowest hover:bg-surface-container-highest hover:[--avatar-ring:var(--color-surface-container-highest)] p-5 rounded-2xl flex items-center gap-6 transition-colors cursor-pointer focus-ring"
     >
@@ -52,11 +58,11 @@ export default function SpaceCard({ space, now, shortcut, holdFaces = false, onC
       </div>
       <div className="flex-grow min-w-0">
         <h3 className="text-xl font-headline font-bold text-accent truncate pb-0.5 mb-1">{space.name}</h3>
-        <p className="text-on-surface-variant text-sm truncate">
+        <p id={summaryId} className="text-on-surface-variant text-sm truncate">
           {t('spaces.memberCount', { count: memberCount })} • {t('spaces.activeLabel', { when: activeWhen })}
         </p>
       </div>
-      <div className="relative shrink-0 flex items-center gap-6">
+      <div id={asideId} className="relative shrink-0 flex items-center gap-6">
         {shortcut && (
           <Keycap
             spec={shortcut}
