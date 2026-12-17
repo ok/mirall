@@ -37,6 +37,7 @@ import { useLocateShare } from '../hooks/useLocateShare.js'
 import { useLocateFile } from '../hooks/useLocateFile.js'
 import { useSpaceBatch } from '../hooks/useSpaceBatch.js'
 import { useDownloadTo } from '../hooks/useDownloadTo.js'
+import { useShareTipNotes } from '../hooks/useShareTipNotes.js'
 
 interface SpaceViewProps {
   spaceId: string
@@ -76,9 +77,10 @@ export default function SpaceScreen({ spaceId, pendingAction, onActionConsumed, 
   const locateFile = useLocateFile(spaceId)
   const [dialog, setDialog] = useState<SpaceDialog | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const { pickFiles, pickFolder, dropFiles, dropFolder } = useShareTipNotes(spaceId, { addFiles, shareFolder: handleShareFolderRequest })
   const { dragKind, fileCount, folderName, dragActive, dragHandlers } = useDragShare({
-    onFiles: addFiles,
-    onFolder: handleShareFolderRequest,
+    onFiles: dropFiles,
+    onFolder: dropFolder,
     folderEnabled: true,
     onFolderUnsupported: () => toast.info(t('dropZone.folderComingSoon')),
   })
@@ -118,7 +120,7 @@ export default function SpaceScreen({ spaceId, pendingAction, onActionConsumed, 
 
   return (
     <div className="max-w-(--breakpoint-2xl) mx-auto px-8 flex flex-col h-[calc(100vh-5rem-var(--banner-h,0px))]">
-      <HiddenFileInput ref={fileInputRef} onFiles={addFiles} />
+      <HiddenFileInput ref={fileInputRef} onFiles={pickFiles} />
       <SpaceHeaderBar
         spaceName={spaceName}
         isPending={isPending}
@@ -163,9 +165,9 @@ export default function SpaceScreen({ spaceId, pendingAction, onActionConsumed, 
           members={members}
           isLegacy={isLegacy}
           pane={pane}
-          onFilesSelected={addFiles}
+          onFilesSelected={pickFiles}
           shareHeld={!hold.canShareIn(spaceId)}
-          onShareFolderRequest={handleShareFolderRequest}
+          onShareFolderRequest={pickFolder}
           drag={{ handlers: dragHandlers, active: dragActive, kind: dragKind, fileCount, folderName }}
           batch={batch}
           downloadTo={downloadTo}

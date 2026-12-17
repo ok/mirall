@@ -9,7 +9,8 @@ import { useTip } from '../../hooks/useTip.js'
 import { useMainQuery } from '../../store/useMainQuery.js'
 import { useRunAction } from '../../hooks/useRunAction.js'
 import { useKeyboard } from '../../keyboard/KeyboardProvider.js'
-import { tipView, TIP_ACTIONS, type TipView } from '../../model/tip-view.js'
+import { tipView, TIP_ACTIONS, type TipView, type TipActionKind } from '../../model/tip-view.js'
+import type { SpaceAction } from '../../shell/space-actions.js'
 import { TIP_ACTION } from '../../../shared/contract/tips.js'
 import Icon from '../primitives/Icon.js'
 import Button from '../primitives/Button.js'
@@ -17,14 +18,34 @@ import TextButton from '../primitives/TextButton.js'
 
 interface TipCardProps {
   onOpenSpace: (spaceId: string) => void
+  onOpenFolder: (spaceId: string, shareId: string) => void
+  onSpaceAction: (spaceId: string, action: SpaceAction) => void
 }
 
-export default function TipCard({ onOpenSpace }: TipCardProps) {
+const COMMANDS: Partial<Record<TipActionKind, string>> = {
+  [TIP_ACTIONS.SHORTCUTS]: 'shortcuts.show',
+  [TIP_ACTIONS.ACTIVITY_LOG]: 'activity.open',
+  [TIP_ACTIONS.TRANSFERS]: 'transfers.open',
+  [TIP_ACTIONS.PROFILE]: 'profile.open',
+  [TIP_ACTIONS.DOCS]: 'help.docs',
+  [TIP_ACTIONS.GENERAL_SETTINGS]: 'settings.general',
+  [TIP_ACTIONS.NETWORK_SETTINGS]: 'settings.network',
+  [TIP_ACTIONS.NOTIFICATION_SETTINGS]: 'settings.notifications',
+  [TIP_ACTIONS.STORAGE_SETTINGS]: 'settings.storage',
+}
+
+const SPACE_ACTIONS: Partial<Record<TipActionKind, SpaceAction>> = {
+  [TIP_ACTIONS.SHARE_FOLDER]: 'add-folder',
+  [TIP_ACTIONS.INVITE]: 'invite',
+  [TIP_ACTIONS.EDIT_SPACE]: 'edit',
+}
+
+export default function TipCard({ onOpenSpace, onOpenFolder, onSpaceAction }: TipCardProps) {
   const { t } = useTranslation()
   const runAction = useRunAction()
   const { openPalette, runCommand } = useKeyboard()
   const { data: prefs } = useMainQuery('main:prefs')
-  const tip = tipView(useTip(), prefs?.showTips)
+  const tip = tipView(useTip(prefs?.openAtLogin), prefs?.showTips)
   const tipId = tip?.id ?? null
 
   // A tip counts as shown once it has been on screen; its week runs from here.
@@ -40,11 +61,15 @@ export default function TipCard({ onOpenSpace }: TipCardProps) {
   // Following a tip answers it: the card leaves with the click that took its advice.
   async function follow(view: TipView) {
     await dismiss()
-    if (view.action === TIP_ACTIONS.FAVORITE && view.spaceId) await request('space:toggle-favorite', { spaceId: view.spaceId })
-    else if (view.action === TIP_ACTIONS.OPEN_SPACE && view.spaceId) onOpenSpace(view.spaceId)
+    const command = COMMANDS[view.action]
+    const spaceAction = SPACE_ACTIONS[view.action]
+    if (command) runCommand(command)
     else if (view.action === TIP_ACTIONS.PALETTE) openPalette()
-    else if (view.action === TIP_ACTIONS.ACTIVITY_LOG) runCommand('activity.open')
-    else if (view.action === TIP_ACTIONS.NETWORK_SETTINGS) runCommand('settings.network')
+    else if (!view.spaceId) return
+    else if (view.action === TIP_ACTIONS.FAVORITE) await request('space:toggle-favorite', { spaceId: view.spaceId })
+    else if (view.action === TIP_ACTIONS.OPEN_SPACE) onOpenSpace(view.spaceId)
+    else if (view.action === TIP_ACTIONS.OPEN_FOLDER && view.shareId) onOpenFolder(view.spaceId, view.shareId)
+    else if (spaceAction) onSpaceAction(view.spaceId, spaceAction)
   }
 
   return (
@@ -57,7 +82,7 @@ export default function TipCard({ onOpenSpace }: TipCardProps) {
           <h2 id="tip-title" className="font-headline font-bold text-accent mb-1">{t(tip.titleKey)}</h2>
           <p className="text-sm text-on-surface-variant leading-relaxed mb-4 max-w-2xl">{t(tip.bodyKey, tip.params)}</p>
           <div className="flex flex-wrap items-center gap-4">
-            <Button variant="secondary" onClick={() => runAction(() => follow(tip))}>{t(tip.actionKey, tip.params)}</Button>
+            {tip.actionKey && <Button variant="secondary" onClick={() => runAction(() => follow(tip))}>{t(tip.actionKey, tip.params)}</Button>}
             <TextButton onClick={() => runAction(dismiss)}>{t('tips.gotIt')}</TextButton>
           </div>
         </div>

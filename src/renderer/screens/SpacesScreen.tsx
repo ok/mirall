@@ -17,16 +17,19 @@ import { useHeldControl } from '../hooks/useHeldControl.js'
 import { inHeldOrder } from '../model/held-order.js'
 import { shortcutOrder } from '../model/space-shortcut-order.js'
 import { spaceDigitAccelerator } from '../keyboard/known-commands.js'
+import type { SpaceAction } from '../shell/space-actions.js'
 
 const LABEL_REFRESH_MS = 60000
 
 interface YourSpacesProps {
   onSelectSpace: (spaceId: string) => void
+  onOpenFolder: (spaceId: string, shareId: string) => void
+  onSpaceAction: (spaceId: string, action: SpaceAction) => void
   onShowCreate: () => void
   onShowJoin: () => void
 }
 
-export default function YourSpaces({ onSelectSpace, onShowCreate, onShowJoin }: YourSpacesProps) {
+export default function YourSpaces({ onSelectSpace, onOpenFolder, onSpaceAction, onShowCreate, onShowJoin }: YourSpacesProps) {
   const { t } = useTranslation()
   const createControl = useHeldControl(!useRestoreHold().canWriteProfile)
   const { spaces, loading } = useSpaces()
@@ -96,7 +99,7 @@ export default function YourSpaces({ onSelectSpace, onShowCreate, onShowJoin }: 
       </div>
 
       <BackupPromptCard />
-      <TipCard onOpenSpace={onSelectSpace} />
+      <TipCard onOpenSpace={onSelectSpace} onOpenFolder={onOpenFolder} onSpaceAction={onSpaceAction} />
 
       <div
         ref={listRef}

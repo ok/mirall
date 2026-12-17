@@ -14,6 +14,8 @@ import { getPrefs } from './prefs.js'
 import type { NotificationEventPrefs } from './prefs-shape.js'
 import { pausedBodyKey, pausedManyBodyKey } from './pausedToast.js'
 import { createCoalescer } from './coalesce.js'
+import { noteTipUse } from '../ipc/tip-notes.js'
+import { TIP_NOTE } from '../../shared/contract/tips.js'
 import { roleChangeKey, type RoleChangedMessage } from '../model/role-change.js'
 
 interface JoinRequestMessage {
@@ -106,6 +108,7 @@ async function present(spec: NotificationSpec): Promise<void> {
     ...spec,
     silent: spec.silent ?? !prefs.sound,
   })
+  noteTipUse(TIP_NOTE.NOTIFIED)
 }
 
 function close(id: string): void {

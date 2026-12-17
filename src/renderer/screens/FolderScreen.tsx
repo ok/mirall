@@ -34,6 +34,7 @@ import SelectionBar from '../components/batch/SelectionBar.js'
 import { useDownloadTo, type DownloadTo } from '../hooks/useDownloadTo.js'
 import type { ShareWithRole } from '../hooks/useShares.js'
 import type { ShareRole } from '../types/types.js'
+import { useFolderTipNotes } from '../hooks/useFolderTipNotes.js'
 
 interface FolderEyebrowProps {
   isYou: boolean
@@ -195,6 +196,8 @@ export default function FolderScreen({ spaceId, share, onBack, onMirror }: Folde
   const {
     revealFolder, deleteShare, setPaused, unmount, rename, relocateTo, onStripAction,
   } = useShareActions({ spaceId, share, isYou, onBack, locate, relocate, setForeignMountEnabled, unmountForeignMount })
+
+  useFolderTipNotes(spaceId, share.id, filterableTotal, listing.filter)
 
   const paused = isYou ? ownedPaused : !foreignEnabled
   // The same acts the header offers, reachable from the command palette while this folder is on

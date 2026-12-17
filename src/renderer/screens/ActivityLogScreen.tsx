@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useHasVerticalOverflow } from '../hooks/useHasVerticalOverflow.js'
 import { useActivityFilters } from '../hooks/useActivityFilters.js'
@@ -15,6 +15,8 @@ import { MANAGED_SCOPES } from '../store/scopes.js'
 import PageHeader from '../components/layout/PageHeader.js'
 import ActionRow, { ROW_GROUP } from '../components/layout/ActionRow.js'
 import { useRegisterCommand } from '../keyboard/KeyboardProvider.js'
+import { noteTipUse } from '../ipc/tip-notes.js'
+import { TIP_NOTE } from '../../shared/contract/tips.js'
 
 interface ActivityLogProps {
   onBack: () => void
@@ -26,6 +28,11 @@ export default function ActivityLog({ onBack, onOpenSettings, initialFilters }: 
   const { t } = useTranslation()
   const { ref, hasOverflow } = useHasVerticalOverflow<HTMLDivElement>()
   const f = useActivityFilters(initialFilters)
+  // Filters the log opened with are a preset; only a change the person makes counts as a search.
+  const openedWith = useRef(f.filters)
+  useEffect(() => {
+    if (f.active && f.filters !== openedWith.current) noteTipUse(TIP_NOTE.ACTIVITY_SEARCHED)
+  }, [f.active, f.filters])
   const { entries, loading, loadingMore, error, hasMore, loadMore } = useAuditLog(f.filters, f.searchKinds)
   const groups = useMemo(() => groupByDay(entries), [entries])
   const fileCheck = useFileCheck()

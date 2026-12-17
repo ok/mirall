@@ -13,6 +13,10 @@ changes do not appear here.
 
 ### Added
 
+- **Many more tips, starting with how Mirall differs from cloud storage.**
+  The tips on the Spaces screen now also say that your files are only
+  reachable while Mirall runs, that unsharing deletes nothing and that edits
+  in a mirror are kept, and point out invites, filters, alerts and more.
 - **Locate file… for a shared file whose folder is gone.** Like a missing
   folder, the file is marked missing on disk, and Locate file… points it at
   where it is now. Members see it as not available until it's back.

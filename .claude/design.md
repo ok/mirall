@@ -895,8 +895,9 @@ see `cards/JoinRequestCard.tsx`, which despite its name is a card, not a banner.
 the backup question (`backup/BackupPromptCard.tsx`) while one is due, otherwise at most one feature
 tip (`tips/TipCard.tsx`). Both are a `bg-surface-container-low rounded-xl p-6` section named by its
 title, with a 40px icon tile, a headline, one or two sentences and the actions. A tip's actions are a
-`secondary` `Button` that leads to the feature and one `TextButton`, "Got it"; it
-never carries a `primary` button, so it cannot outweigh Create Space.
+`secondary` `Button` that leads to the feature and one `TextButton`, "Got it"; a tip with nothing to
+open (a fact about how Mirall works) has "Got it" alone. It never carries a `primary` button, so it
+cannot outweigh Create Space.
 
 ### Cards — `components/cards/`
 Folder rows (`ShareCard`, `folder/FolderTree`) rest on
