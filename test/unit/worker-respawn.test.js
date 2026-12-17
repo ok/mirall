@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { exitDisposition, makeRespawnPolicy } from '../../src/renderer/ipc/worker-respawn.js'
+import { exitDisposition, makeRespawnPolicy, describeExit } from '../../src/renderer/ipc/worker-respawn.js'
 import {
   WORKER_EXIT_UNSTABLE, WORKER_EXIT_PROTOCOL_MISMATCH, WORKER_EXIT_ALREADY_RUNNING, WORKER_EXIT_LISTEN_FAILED,
 } from '../../src/shared/contract/exit-codes.js'
@@ -136,4 +136,12 @@ test('REGRESSION (FIX-405-1): a deliberate restart spends no respawn budget', (t
   }
   // A real crash afterwards still gets the full first delay, not the sixth.
   t.alike(p.onExit(0), { respawn: true, delayMs: 500 })
+})
+
+// Main reports a socket that closed with no process exit it could see (a back end it did not start,
+// killed or stopped) as code 0, so a 0 names no exit code of its own.
+test('REGRESSION (FIX-3: a killed back end the app did not start was logged as "exited with code 0"): 0 claims no exit code', (t) => {
+  t.is(describeExit(0), 'the back end stopped or its connection closed')
+  t.is(describeExit(137), 'the back end exited with code 137 (0x89)')
+  t.is(describeExit(-1073741819), 'the back end exited with code -1073741819 (0xc0000005)', 'a Windows status reads as its NTSTATUS')
 })

@@ -44,7 +44,7 @@ interface IpcEnvelope {
   [key: string]: unknown
 }
 
-import { exitDisposition, makeRespawnPolicy } from './worker-respawn.js'
+import { exitDisposition, makeRespawnPolicy, describeExit } from './worker-respawn.js'
 
 // Recreated on worker exit: a worker that died mid-multibyte UTF-8 chunk must not leave
 // continuation state that corrupts the next worker's first frame (main needs no reset — its reader
@@ -278,7 +278,7 @@ function bindHandlers(): void {
 // then let the policy decide whether to respawn — recovery is driven SOLELY from here so the
 // backoff/give-up budget can't be bypassed by an incidental request().
 function onWorkerExit(code: number): void {
-  console.warn('worker exited with code', code, '(0x' + code.toString(16) + ')')
+  console.warn(describeExit(code))
   workerGeneration += 1
   workerReady = false
   workerStarted = false

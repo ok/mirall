@@ -65,3 +65,11 @@ export function exitDisposition({ shuttingDown, restartInFlight }) {
   if (shuttingDown) return 'ignore'
   return restartInFlight ? 'restart' : 'respawn'
 }
+
+// Main reports a socket that closed with no process exit it could see (a back end it did not
+// start) as code 0 (window-connections.js), so a 0 is told as what it may be, not as an exit code.
+/** @param {number} code */
+export function describeExit(code) {
+  if (code === 0) return 'the back end stopped or its connection closed'
+  return `the back end exited with code ${code} (0x${(code >>> 0).toString(16)})`
+}
