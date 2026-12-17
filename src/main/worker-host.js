@@ -276,6 +276,7 @@ function getWorker(specifier) {
   //                                       hold a request on screen after a co-member settles it
   //     MIRALL_FREE_UP_MIN_BYTES          reclaimable bytes that bring up Storage's "Free up",
   //                                       lowered to reach it on a fresh profile
+  //     MIRALL_TEST_TIPS                  1 = offer every tip in turn, to show each one
   //     MIRALL_MANAGED_TEST_SIGNING_KEY   an extra organization signing key (hex) for a local fixture
   //     MIRALL_MANAGED_ALLOW_HTTP_LOOPBACK  1 = accept the local stack's http://127.0.0.1 API
   //     MIRALL_MANAGED_PREVIEW_TIMEOUT_MS, MIRALL_MANAGED_DRIVE_GRACE_MS, MIRALL_MANAGED_HTTPS_POLL_MS,
@@ -325,6 +326,8 @@ function getWorker(specifier) {
     // frontend suite can hold a reachable member's file list incomplete. Read raw by the drain,
     // where only a positive count truncates.
     testTruncatePeerDrainAfter: envNumber(envOverride('MIRALL_TEST_TRUNCATE_PEER_DRAIN_AFTER')),
+    // Every tip in turn, for the frontend suite to show each one (tips-service.js).
+    testTips: envOverride('MIRALL_TEST_TIPS') === '1' || undefined,
     // The mirror-walk skip's rollback lever: 1 restores the pre-skip cadence without a release.
     foreignFullWalkEvery: envNumber(process.env.MIRALL_FOREIGN_FULL_WALK_EVERY),
     // The files:list memo's rollback lever, the same way: 1 re-reads every catalog on every listing.

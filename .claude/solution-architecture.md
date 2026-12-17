@@ -2676,7 +2676,9 @@ it is read as a member's copy of your file starting within ten minutes of Mirall
 downloads resume. The Activity Log is not the source: the person can switch it off, it drops
 rows past its rate cap, and what a tip knows must not depend on what is recorded. Nothing in the record
 is written to the Activity Log, backed up, or sent to an organization or to Mirall
-(`test/integration/tips.test.js`).
+(`test/integration/tips.test.js`). `MIRALL_TEST_TIPS=1`, honoured only by an unpackaged build, offers
+every tip in order regardless of the record and the facts, so `s219` can show each one without
+bringing about its condition.
 
 **Why a card and nowhere else.** A dialog or a toast interrupts, the banner slot is the update's, and a
 desktop notification reaches people outside the app for something that is not news. A card on Spaces

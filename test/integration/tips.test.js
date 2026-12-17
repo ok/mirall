@@ -16,7 +16,7 @@ import { TIPS_STATE_FILE, loadTipsState } from '../../src/shared/tips/tips-state
 import { tipHint, TIP_HINT } from '../../src/shared/tips/tip-hints.js'
 import { DAY_MS, LARGE_FILE_BYTES } from '../../src/shared/tips/tip-record.js'
 import { SEVERAL_DAYS } from '../../src/shared/tips/tip-conditions.js'
-import { TIP, TIP_ACTION, TIP_NOTE } from '../../src/shared/contract/tips.js'
+import { TIP, TIP_ACTION, TIP_NOTE, TIP_ORDER } from '../../src/shared/contract/tips.js'
 import { offlineMemberRegistry } from '../helpers/store.js'
 import { createFakeIpc } from '../helpers/fake-ipc.js'
 import { tmpDir } from '../helpers/bare-tmp.js'
@@ -41,8 +41,8 @@ function seedRecord(d, extra = {}) {
   fs.writeFileSync(path.join(d.home, TIPS_STATE_FILE), JSON.stringify(record))
 }
 
-async function start(t, d, { masterSecret, profile = true } = {}) {
-  const config = { storage: d.storage, appVersion: '0.0.0-test', dev: true, verbose: false, downloadFolder: d.downloads, identityKEK: KEK, backupFolder: null, backupRepoId: null }
+async function start(t, d, { masterSecret, profile = true, testTips = false } = {}) {
+  const config = { storage: d.storage, appVersion: '0.0.0-test', dev: true, verbose: false, downloadFolder: d.downloads, identityKEK: KEK, backupFolder: null, backupRepoId: null, testTips }
   await loadSettings(config.storage)
   setRuntimeConfig(config)
   setDownloadFolder(d.downloads)
@@ -188,4 +188,20 @@ test('a note the tips do not know is refused, and no path or name is kept', asyn
   t.absent(kept.includes('Secret'), 'names and paths are reduced to keys')
   t.is(loadTipsState(d.storage).unshared, true)
   t.alike(loadTipsState(d.storage).places.largeFolder, { spaceId: space.spaceId, shareId: 'f1' })
+})
+
+test('the test lever offers every tip in order, on a new profile, each until it is dismissed', async (t) => {
+  const d = dirs(t, 'preview')
+  const { fake } = await start(t, d, { masterSecret: crypto.randomBytes(32), testTips: true })
+  t.is(await dueTip(fake), null, 'no space, nothing to name')
+  const space = await createSpace('Kept')
+  const first = await fake.call('tips:due', {})
+  t.is(first.tip, TIP_ORDER[0], 'no week of use, no backup answer, no condition')
+  t.alike(first.context, { spaceId: space.spaceId, spaceName: 'Kept' })
+  const seen = [first.tip]
+  for (let status = first; status.tip;) {
+    status = await fake.call('tips:answer', { tip: status.tip, action: TIP_ACTION.DISMISS })
+    if (status.tip) seen.push(status.tip)
+  }
+  t.alike(seen, TIP_ORDER)
 })

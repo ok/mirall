@@ -8,7 +8,7 @@ import { roleStanding } from '../shared/spaces/member-registry.js'
 import { getProfile, getLocalPublicKeyHex } from '../shared/spaces/profile.js'
 import { listForeignMounts, listOwnedMounts } from '../shared/folders/mount-store.js'
 import { storageBytes } from '../shared/storage/storage.js'
-import { getBandwidthLimits } from '../shared/core/runtime-config.js'
+import { getBandwidthLimits, isTipsPreview } from '../shared/core/runtime-config.js'
 import { AppError } from '../shared/core/errors.js'
 import { CODES } from '../shared/contract/errors.js'
 import { TIP_ACTION, TIP_ORDER, TIP_NOTE } from '../shared/contract/tips.js'
@@ -138,7 +138,7 @@ export function createTips({ storagePath, backupPromptDue, log }) {
   /** @returns {Promise<TipFacts>} */
   async function facts() {
     const self = getLocalPublicKeyHex()
-    const spaces = (await listSpaces()).filter((s) => s.status !== 'pending' && !s.left && !s.leaving)
+    const spaces = await liveSpaces()
     const limits = getBandwidthLimits()
     /** @type {TipSpace[]} */
     const tipSpaces = spaces.map((s) => ({
@@ -163,8 +163,23 @@ export function createTips({ storagePath, backupPromptDue, log }) {
     }
   }
 
+  async function liveSpaces() {
+    return (await listSpaces()).filter((s) => s.status !== 'pending' && !s.left && !s.leaving)
+  }
+
+  /** Every tip in order, each until it is dismissed, about the first space and its first own folder. @returns {Promise<TipStatus>} */
+  async function preview() {
+    const tip = TIP_ORDER.find((id) => !state.dismissed.includes(id))
+    const [space] = await liveSpaces()
+    if (!tip || !space) return NONE
+    const folder = (await listOwnedMounts()).find((m) => m.spaceId === space.spaceId)
+    const place = folder ? { shareId: folder.shareId, folder: path.basename(folder.mountPath) } : {}
+    return { tip, context: { spaceId: space.spaceId, spaceName: space.name, ...place } }
+  }
+
   /** @returns {Promise<TipStatus>} */
   async function due() {
+    if (isTipsPreview()) return preview()
     const now = Date.now()
     const current = await facts()
     const soleOwned = current.spaces.filter((s) => s.soleOwner && s.members >= LARGE_SPACE_MEMBERS).map((s) => s.spaceId)
