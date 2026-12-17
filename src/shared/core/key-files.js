@@ -36,24 +36,29 @@ export function readRelaySeed(storagePath, kekHex, log) {
   }
 }
 
-// The KEK kept as a file (key-store.js), always inside the store directory: it is written only once
-// the identity has opened, so the store exists. Owner-only, and in place by a rename, so a reader
-// never sees half a key.
+// The KEK kept as a file (key-store.js), where every device file lives: inside the store once the
+// store exists, beside it before, and after a set-aside emptied the store. A reader looks inside
+// first. Owner-only, and in place by a rename, so a reader never sees half a key; a write leaves one
+// copy.
 /** @param {string} storagePath */
 export function keyFile(storagePath) {
-  const file = path.join(storagePath, SECRET_FILE.KEK_FILE)
+  const inside = path.join(storagePath, SECRET_FILE.KEK_FILE)
+  const beside = path.join(path.dirname(storagePath), SECRET_FILE.KEK_FILE)
   return {
     /** @returns {string | null} */
     read() {
-      try {
-        const text = fs.readFileSync(file, 'utf8').trim()
-        return isKeyHex(text) ? text : null
-      } catch {
-        return null
+      for (const file of [inside, beside]) {
+        try {
+          const text = fs.readFileSync(file, 'utf8').trim()
+          if (isKeyHex(text)) return text
+        } catch {}
       }
+      return null
     },
     /** @param {string} kekHex */
     write(kekHex) {
+      const inStore = fs.existsSync(path.join(storagePath, STORE_MARKER))
+      const file = inStore ? inside : beside
       const tmp = file + '.tmp'
       const fd = fs.openSync(tmp, 'w', 0o600)
       try {
@@ -63,9 +68,11 @@ export function keyFile(storagePath) {
         fs.closeSync(fd)
       }
       fs.renameSync(tmp, file)
+      fs.rmSync(inStore ? beside : inside, { force: true })
     },
     remove() {
-      fs.rmSync(file, { force: true })
+      fs.rmSync(inside, { force: true })
+      fs.rmSync(beside, { force: true })
     },
   }
 }

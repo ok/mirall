@@ -2391,7 +2391,7 @@ is adopted, `identity.enc` is rewritten under the held KEK, and the profile is h
 the local data stays, newer than any backup. Otherwise it restores a snapshot, which sets the local
 data aside. Starting fresh moves the store's entries and its envelopes into
 `app-storage.locked-<stamp>/` beside it; nothing is deleted. The device's own files (`kek.enc`,
-`relay-ticket.enc`, `instance-key.json`) stay with the device, and one found inside the store moves
+`kek.key`, `relay-ticket.enc`, `instance-key.json`) stay with the device, and one found inside the store moves
 beside it: the emptied store has no `CORESTORE`, and hypercore-storage moves every entry it does not
 know out of such a directory into `db/` when the store next opens. Each recovery that changes what the held
 key opens then opens the identity in the same process, through the same path as an unlock (pending
@@ -2465,7 +2465,8 @@ needs Node's `process`. The rules, each of which a later change would be tempted
   the keyring's own unlock prompt on screen.
 - **On Linux only the Secret Service is a store**, GNOME's or KWallet's own; the library's fallback
   to the kernel keyring is turned off, since it does not outlive the session. Where no Secret
-  Service answers, the key is kept in `kek.key` inside the store, mode 0600: the weak protection the
+  Service answers, the key is kept in `kek.key`, mode 0600, a device file like `kek.enc` (inside
+  the store, beside it after a set-aside, never in the set-aside folder): the weak protection the
   app already reports there, and the reason the file is never written while a store answers, locked
   or not. Once a store takes the key the file is removed.
 - **A development build uses no store unless told to.** The item is keyed by the data folder, which a

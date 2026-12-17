@@ -31,6 +31,7 @@ test('the file names are fixed', (t) => {
   t.alike({ ...SECRET_FILE }, {
     IDENTITY: 'identity.enc',
     KEK: 'kek.enc',
+    KEK_FILE: 'kek.key',
     SPACE_KEYS: 'space-keys.enc',
     RELAY_TICKET: 'relay-ticket.enc',
     MANAGED: 'managed.enc',

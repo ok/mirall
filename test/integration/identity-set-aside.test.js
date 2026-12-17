@@ -53,7 +53,7 @@ test('a second set-aside in the same second gets its own folder', (t) => {
   t.ok(fs.existsSync(path.join(second, 'CORESTORE')))
 })
 
-const DEVICE = { 'kek.enc': 'kek', 'relay-ticket.enc': 'relay', 'instance-key.json': 'instance' }
+const DEVICE = { 'kek.enc': 'kek', 'kek.key': 'plain kek', 'relay-ticket.enc': 'relay', 'instance-key.json': 'instance' }
 
 function deviceFilesInside(t) {
   const { root, storage } = lockedProfile(t)
