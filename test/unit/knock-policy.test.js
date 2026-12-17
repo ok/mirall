@@ -38,6 +38,17 @@ test('the invite decides what the records could not', (t) => {
   t.is(knockInviteVerdict(invite()), 'review', 'a knock with no invite raises the banner')
 })
 
+test('REGRESSION (unread link): a member that cannot read the link yet leaves the knock for the next one', (t) => {
+  t.is(knockInviteVerdict(invite({ inviteVerdict: 'unread' })), 'defer',
+    'the link may admit them by itself, so nobody is asked to review it')
+  t.is(knockInviteVerdict(invite({ inviteVerdict: 'unread', hadLeft: true })), 'defer', 'a departed peer as well')
+  t.is(knockInviteVerdict(invite({ inviteVerdict: 'unread', isDenied: true })), 'deny-replay',
+    'a denial the joiner never received is still replayed')
+  t.is(knockInviteVerdict(invite({ inviteVerdict: 'unread', isRemoved: true, selfIsOwner: true })), 'review',
+    'a removed peer is an owner\'s to answer, whatever the link says')
+  t.is(knockInviteVerdict(invite({ inviteVerdict: 'unread', isRemoved: true })), 'carry')
+})
+
 test('an expired invite outranks a denial', (t) => {
   t.is(knockInviteVerdict(invite({ inviteVerdict: 'expired', isDenied: true })), 'deny-expired')
 })

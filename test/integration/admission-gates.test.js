@@ -8,6 +8,7 @@ import { setRuntimeConfig, getRuntimeConfig } from '../../src/shared/core/runtim
 import { createAdmissionGates } from '../../src/shared/network/admission-gates.js'
 import { getSpace, mutateMembers } from '../../src/shared/spaces/space.js'
 import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
+import { UNREAD_INVITE } from '../../src/shared/spaces/invites.js'
 
 // The approval gate asks the fold first, then every other member's bee concurrently under ONE
 // admission budget: an offline member costs at most that budget once, never once per member.
@@ -285,4 +286,30 @@ test('REGRESSION (MIR-44: an unverified invite seed authored an auto-approve inv
 test('a verified member\'s invite record resolves', async (t) => {
   const rec = await inviteFromPeer(t, (key) => ({ publicKey: key, displayName: 'Mia', avatar: null }))
   t.alike(rec, { autoApprove: true }, 'the fixture reaches the peer read')
+})
+
+async function linkSpaceWith(t, P, connected) {
+  const { spaceId } = await createSpace('Linked')
+  await mutateMembers(spaceId, () => [{ publicKey: P.key, displayName: 'Mia', avatar: null }])
+  const connectedPeers = new Map(connected ? [[P.key, { spaces: new Set([spaceId]) }]] : [])
+  return { g: gates({ connectedPeers }), space: await getSpace(spaceId) }
+}
+
+test('REGRESSION (unread link): a connected member that does not answer leaves the link unread', async (t) => {
+  await freshPeer(t)
+  withConfig(t, { peerReadTimeoutMs: 500 })
+  lookingForPeers(t)
+  const P = await makePeer(t)
+  const { g, space } = await linkSpaceWith(t, P, true)
+  t.is(await g.resolveInvite(space, 'inv-' + hex().slice(0, 8)), UNREAD_INVITE,
+    'a read that timed out says nothing about the link')
+})
+
+test('a link every member answers for without a record is absent, not unread', async (t) => {
+  await freshPeer(t)
+  withConfig(t, { peerReadTimeoutMs: 3000 })
+  const P = await makePeer(t)
+  replicate(getStore(), P.store, t)
+  const { g, space } = await linkSpaceWith(t, P, true)
+  t.is(await g.resolveInvite(space, 'inv-' + hex().slice(0, 8)), null)
 })

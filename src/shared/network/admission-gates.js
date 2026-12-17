@@ -13,7 +13,7 @@ import { recordJoinRequest } from '../spaces/join-requests.js'
 import { pinCreatorKey, markCreatorDivergence, clearCreatorDivergence } from '../spaces/creator-pin.js'
 import { getAdmissionReadTimeoutMs } from '../core/runtime-config.js'
 import { reconcileAssertedRoot } from '../spaces/creator-root.js'
-import { snapshotCandidates } from '../spaces/invites.js'
+import { snapshotCandidates, UNREAD_INVITE } from '../spaces/invites.js'
 import { isLeft, isRemoved, openMemberView, closeMemberView, isApprovedJoiner, keepVouchOnJoining } from '../spaces/member-registry.js'
 import { isParticipationId } from '../spaces/participation.js'
 import { someWithin } from '../core/concurrency.js'
@@ -68,8 +68,9 @@ export function createAdmissionGates({
   // The snapshot is gated on the author having no live connection, not merely on the read failing:
   // a read that TIMES OUT against a connected peer says nothing about the record, and trusting a
   // stale prefix there would auto-admit a link that peer has since revoked. Offline + a captured
-  // prefix is the only case we answer from local state; a connected-but-silent minter falls through
-  // to manual approval, as before. Prunes our own expired record.
+  // prefix is the only case we answer from local state. Null means every member answered and none
+  // holds the record; UNREAD_INVITE that a read failed and no snapshot stood in for it. Prunes our
+  // own expired record.
   async function resolveInvite(space, inviteId) {
     if (!inviteId) return null
     const me = getLocalPublicKeyHex()
@@ -90,7 +91,7 @@ export function createAdmissionGates({
       const snap = await readPeerInviteSnapshot(key, space.spaceId, inviteId)
       if (snap) return { ...snap, stale: true }
     }
-    return null
+    return live.every((rec) => rec?.resolved) ? null : UNREAD_INVITE
   }
 
   // Reconcile a connected member's authenticated creator-root assertion against our pin. Adopt

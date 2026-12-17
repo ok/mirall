@@ -22,7 +22,7 @@ import { getDeriveDebounceMs, getMembershipCaps } from '../../shared/core/runtim
 import { peerReadTimeoutMs } from '../../shared/core/with-timeout.js'
 import { sanitizeAvatar } from '../../shared/contract/identity-limits.js'
 import { reconcileAssertedRoot } from '../../shared/spaces/creator-root.js'
-import { classifyInvite } from '../../shared/spaces/invites.js'
+import { classifyInvite, UNREAD_INVITE } from '../../shared/spaces/invites.js'
 import { applyLocalApproval, applyLocalDenial, applyLocalReadmission, closeMemberView, dropTombstone, isApprovedJoiner, isDeniedJoiner, isLeft, isRemoved, keepVouchOnJoining, liftedRemovalsOf, openMemberView, recomputeMemberView, removalAppliedAt, removalOf, roleStanding } from '../../shared/spaces/member-registry.js'
 import { BLOCK, leaveBlock, removalBlock, roleChangeBlock } from '../../shared/spaces/membership/owner-actions.js'
 import { MAX_NAMED_REMOVALS, lentRecords, namedRemovals } from '../../shared/spaces/membership/removal-notice.js'
@@ -185,6 +185,7 @@ async function onJoinRequest(msg, ctx = {}) {
   }
 
   const verdict = await knockVerdict(space, msg, profileKey, { hadLeft, removed })
+  if (verdict === 'defer') return
   if (verdict === 'deny-expired' || verdict === 'deny-replay') {
     await sendVettableDeny(space, profileKey)
     return
@@ -212,7 +213,7 @@ async function knockVerdict(space, msg, profileKey, { hadLeft, removed }) {
   }
   return knockInviteVerdict({
     inviteVerdict,
-    hasInviteRecord: !!inviteRec,
+    hasInviteRecord: !!inviteRec && inviteRec !== UNREAD_INVITE,
     hadLeft,
     isDenied: isDeniedJoiner(spaceId, profileKey) || await ownDenialStands(spaceId, profileKey),
     isRemoved: removed,
