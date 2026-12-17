@@ -344,6 +344,8 @@ async function openIdentity({ kek, relaySeed }) {
     throw err
   }
   goLive(root)
+  // The counterpart of the wait below, at the same level, so a service's log shows when it went live.
+  ;(headless ? log.warn : log.info)('identity open, serving')
   return root
 }
 
