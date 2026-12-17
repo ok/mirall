@@ -153,6 +153,9 @@ test('SIGTERM and SIGINT stop a back end cleanly, waiting or unlocked', { skip: 
     t.absent(fs.existsSync(socket), 'and leaves no socket file')
     t.absent(fs.existsSync(path.join(dir, 'run', 'daemon.json')), 'and no run record')
   }
+  const kept = fs.readFileSync(path.join(dir, 'backend.log'), 'utf8')
+  t.is(kept.split('identity open, serving').length - 1, 2,
+    'REGRESSION (FIX-2: an unlock left no line in a service\'s log): each unlock is logged at the default level')
   const again = spawnHeadless(['--storage', dir, '--dev'])
   t.teardown(() => { again.child.kill('SIGKILL') })
   t.ok(await again.listening(scaled(20000)), 'the lock was released: the next start takes it')
