@@ -19,6 +19,8 @@ import RowLane from './RowLane.js'
 import ActionLane, { type ActionLaneProps } from './ActionLane.js'
 import PeerDownloadDropdown from './PeerDownloadDropdown.js'
 import SelectBox from '../batch/SelectBox.js'
+import { noteTipUse } from '../../ipc/tip-notes.js'
+import { TIP_NOTE } from '../../../shared/contract/tips.js'
 
 /** The row's box while the column is open: where it sits, whether it is ticked, and its name. */
 export interface RowSelectionBox {
@@ -260,7 +262,10 @@ function FileRow(props: FileRowProps) {
           downloadSummary={downloadSummary}
           recipients={holders}
           showDownloaders={showDownloaders}
-          onToggleDownloaders={() => setShowDownloaders((v) => !v)}
+          onToggleDownloaders={() => {
+            if (!showDownloaders) noteTipUse(TIP_NOTE.RECIPIENTS_OPENED)
+            setShowDownloaders((v) => !v)
+          }}
           dropdownId={dropdownId}
         />
         <ActionLane {...actionLane(props)} />

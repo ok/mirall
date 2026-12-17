@@ -65,7 +65,7 @@ One row per file in `scenarios/`; the id is the `run.mjs` argument (`node test/f
 | s80 | `s80-space-switch-roster.mjs` | Roster and online set are per-space: a solo space shows no trace of another space's roster; switching back re-derives both. |
 | s81 | `s81-space-card-facepile.mjs` | The spaces-grid card facepile shows a member's avatar (name only reachable through its accessible label) — the async full-roster path populates the card. |
 | s111 | `s111-space-card-state.mjs` | The Members card's fold and stack-vs-list choice persist per space for the session and are independent; Storage does not fold; a second space keeps its own defaults. |
-| s212 | `s212-tip-card.mjs` | A feature tip on Spaces: none beside the backup question or in the first week; after a while of use the tip shows with its two actions; switching tips off in General removes the tip and switching them on brings it back; "Got it" puts it away across a restart. |
+| s212 | `s212-tip-card.mjs` | A feature tip on Spaces: none beside the backup question or in the first week; after a while of use the tip shows with its two actions; switching tips off in General removes the tip and switching them on brings it back; "Got it" puts it away across a restart; a tip with nothing to open offers "Got it" alone. |
 
 ### D. Membership approval
 | ID | File | Covers |
@@ -147,6 +147,7 @@ One row per file in `scenarios/`; the id is the `run.mjs` argument (`node test/f
 | s104 | `s104-add-folder-over-limit.mjs` | A folder over the share file limit is refused in the preview step, naming count and limit, with the confirm disabled. |
 | s214 | `s214-add-folder-left-out.mjs` | A folder with a link in it: the Add Folder preview counts the files, says one entry is left out and why, and the Activity Log entry for sharing it carries the same number. |
 | s215 | `s215-folder-grows-past-limit.mjs` | A shared folder grows past the file limit: the folder screen says how many new files are waiting and does not list them; when files leave the folder the waiting ones are shared and the notice goes. |
+| s219 | `s219-tip-each.mjs` | Every feature tip as the Spaces card shows it, in order, through the `MIRALL_TEST_TIPS` lever: its title, its words with the space and folder filled in, its button or "Got it" alone, and a screenshot of each. |
 | s119 | `s119-folder-indexing-labels.mjs` | Dropped files are indexed, not transferred: the owner reads "Adding", the member "Preparing…", neither says downloading; both settle once indexed. |
 | s120 | `s120-folder-index-summary.mjs` | A batch dropped in is announced on both screens including the files still queued; the notice clears when the scan drains; an owner that quits takes its notice with it. |
 | s121 | `s121-index-pause-resume.mjs` | The index notice offers Pause; a paused folder says so and offers Resume; the pause is durable across a restart. |

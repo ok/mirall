@@ -45,6 +45,7 @@ import { conflictCopyName } from './path-keys.js'
 import { freeMirrorRel } from './mirror-state.js'
 import { mountRootAvailable } from './publish-service.js'
 import { shareLabel } from '../shares/share-label.js'
+import { tipHint, TIP_HINT } from '../tips/tip-hints.js'
 
 const log = createLogger('mirror-fetch')
 
@@ -144,6 +145,7 @@ async function preserveLocalEdit(mount, entry, { verifyKey, diskHash, abs, local
   try {
     await fs.promises.rename(abs, pathFromMount(mount.mountPath, conflictRel))
     log.warn('mirror conflict on', entry.relPath, '- the local copy was not the one we delivered; kept it as', conflictRel)
+    tipHint(TIP_HINT.MIRROR_EDITED, { spaceId: mount.spaceId, shareId: mount.shareId })
   } catch (err) {
     // Could not move it aside, so do not overwrite it either: leaving the mirror one file stale is
     // recoverable on the next tick, and destroying the edit is not.

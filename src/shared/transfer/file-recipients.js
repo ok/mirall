@@ -54,7 +54,7 @@ async function writeRecipient(key, note) {
   const timing = getAuditConfig().enabled ? note.timing ?? null : null
   await spacesMeta().put(key, { contentHash: note.contentHash, ts: Date.now(), durationMs: timing?.activeMs ?? null, rate: rateOf(timing) })
   ipc?.emit('event:recipients-updated', { spaceId: note.spaceId })
-  tipHint(TIP_HINT.TRANSFER, { activeMs: note.timing?.activeMs ?? 0 })
+  tipHint(TIP_HINT.TRANSFER, { activeMs: note.timing?.activeMs ?? 0, startedAt: note.timing?.startedAt })
   if (note.quiet) return true
   const space = await getSpace(note.spaceId)
   const member = rosterEntryOf(space, note.personKey)

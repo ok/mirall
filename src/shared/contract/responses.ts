@@ -829,7 +829,7 @@ export interface BackupStatus {
 /** The feature tip due on the Spaces screen, or none; `context` names the space or folder the tip is about. */
 export interface TipStatus {
   tip: (typeof TIP_ORDER)[number] | null
-  context: { spaceId?: string; spaceName?: string; folder?: string }
+  context: { spaceId?: string; spaceName?: string; folder?: string; shareId?: string }
 }
 
 /** What a backup folder shows before any passphrase: a backup, the date of the key it keeps, and its newest snapshot's time. */
@@ -1003,6 +1003,7 @@ interface Responses {
   'storage:measure': StorageInfo
   'tips:answer': TipStatus
   'tips:due': TipStatus
+  'tips:noted': Ack
   'tips:palette-opened': Ack
   'tips:space-opened': Ack
   'transfers:list': TransferSpace[]

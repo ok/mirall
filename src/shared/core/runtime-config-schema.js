@@ -35,8 +35,9 @@ const NULLABLE = ['storage', 'appVersion', 'downloadFolder', 'defaultDownloadFol
 
 // Dev toggles. A config that names none of them has them off. logTimestamps puts the time on each log line, for a worker
 // whose output nobody else stamps. transferTrace records what the transport, the transfer engine and
-// the host do each second of a transfer; only the test run file turns it on.
-const BOOLEAN = ['dev', 'verbose', 'identityWeak', 'managedAllowHttpLoopback', 'logTimestamps', 'transferTrace']
+// the host do each second of a transfer; only the test run file turns it on. testTips offers every
+// feature tip in order, for the frontend suite to show each one.
+const BOOLEAN = ['dev', 'verbose', 'identityWeak', 'managedAllowHttpLoopback', 'logTimestamps', 'transferTrace', 'testTips']
 
 // Keys production never sets, each defaulting to "off"; tests set them for a deterministic
 // reproduction.

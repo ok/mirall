@@ -1,13 +1,21 @@
 import test from 'brittle'
+import { dueTip, TIP_EVERY_MS, FIRST_USE_QUIET_MS, SPACED_MS } from '../../src/shared/tips/tip-rules.js'
 import {
-  dueTip, freshState, noteDay, noteSpaceOpened, noteSingleDownload, noteTransfer, noteUsed, tipShown, tipDismissed,
-  DAY_MS, TIP_EVERY_MS, FIRST_USE_QUIET_MS, SEVERAL_DAYS, MANY_SINGLE_DOWNLOADS, LARGE_FILE_BYTES, LONG_TRANSFER_MS,
-} from '../../src/shared/tips/tip-rules.js'
+  freshState, noteDay, noteSpaceOpened, noteSingleDownload, noteTransfer, noteUsed, tipShown, tipDismissed,
+  DAY_MS, LARGE_FILE_BYTES, LONG_TRANSFER_MS,
+} from '../../src/shared/tips/tip-record.js'
+import { SEVERAL_DAYS, MANY_SINGLE_DOWNLOADS } from '../../src/shared/tips/tip-conditions.js'
 import { TIP, TIP_ORDER } from '../../src/shared/contract/tips.js'
 
 const T0 = Date.UTC(2026, 9, 1, 12)
-const space = (n, extra = {}) => ({ spaceId: `s${n}`, name: `Space ${n}`, favorite: false, since: T0 - 100 * DAY_MS, ...extra })
-const facts = (extra = {}) => ({ backupPromptDue: false, spaces: [space(1)], mirrors: 0, limited: false, ...extra })
+const space = (n, extra = {}) => ({
+  spaceId: `s${n}`, name: `Space ${n}`, favorite: false, since: T0 - 100 * DAY_MS,
+  members: 1, soleOwner: false, defaultIcon: false, downloadFolder: '', ...extra,
+})
+const facts = (extra = {}) => ({
+  backupPromptDue: false, spaces: [space(1)], mirrors: 0, limited: false,
+  ownedFolders: 0, hasPicture: true, storageBytes: null, openAtLogin: null, deliveredAlerts: null, ...extra,
+})
 
 // A person who has used the app on enough days for the palette tip, and never opened the palette.
 function usedForDays(days = SEVERAL_DAYS, state = freshState()) {
@@ -98,7 +106,16 @@ test('check a file: a large file received, none checked', (t) => {
   t.is(dueTip({ now: T0, state: noteTransfer(freshState(), { bytes: LARGE_FILE_BYTES - 1, activeMs: 0 }), facts: facts() }), null)
   const state = noteTransfer(freshState(), { bytes: LARGE_FILE_BYTES, activeMs: 0 })
   t.is(idOf(dueTip({ now: T0, state, facts: facts() })), TIP.CHECK_FILE)
-  t.is(dueTip({ now: T0, state: noteUsed(state, 'fileChecked'), facts: facts() }), null)
+  t.is(idOf(dueTip({ now: T0, state: noteUsed(state, 'fileChecked'), facts: facts() })), TIP.TRANSFER_DETAILS, 'the same signal also leads to Transfer Details')
+  t.is(dueTip({ now: T0, state: noteUsed(noteUsed(state, 'fileChecked'), 'detailsOpened'), facts: facts() }), null)
+})
+
+test('two tips from the same signal are a month apart', (t) => {
+  let state = noteTransfer(freshState(), { bytes: LARGE_FILE_BYTES, activeMs: 0 })
+  state = tipShown(state, TIP.CHECK_FILE, T0)
+  t.is(dueTip({ now: T0 + TIP_EVERY_MS, state, facts: facts() }), null, 'a week later is too soon')
+  t.is(dueTip({ now: T0 + SPACED_MS - 1, state, facts: facts() }), null)
+  t.is(idOf(dueTip({ now: T0 + SPACED_MS, state, facts: facts() })), TIP.TRANSFER_DETAILS)
 })
 
 test('limits: a long transfer, and no limit ever set', (t) => {
@@ -120,5 +137,5 @@ test('tips come one a week, in order, each once', (t) => {
     seen.push(tip.id)
     state = tipShown(state, tip.id, now)
   }
-  t.alike(seen, [TIP.PALETTE, TIP.CHECK_FILE, TIP.LIMITS])
+  t.alike(seen, [TIP.CHECK_FILE, TIP.PALETTE, TIP.LIMITS, TIP.TRANSFER_DETAILS])
 })

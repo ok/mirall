@@ -11,6 +11,8 @@ import { useActorAvatar } from '../../hooks/useActorAvatar.js'
 import { formatDateTime } from '../../format/utils.js'
 import { actorInitials, avatarKind, denialReasonKey, metaParts, rowBadge, sentenceKey, sentenceValues, sentinelValues, splitSentence, systemIcon } from '../../model/audit-row.js'
 import type { AuditEntry } from '../../types/types.js'
+import { noteTipUse } from '../../ipc/tip-notes.js'
+import { TIP_NOTE } from '../../../shared/contract/tips.js'
 import type { emptyStateFor, groupByDay } from '../../model/audit-row.js'
 
 function timeOf(ts: number): string {
@@ -109,6 +111,10 @@ export default function ActivityFeed(props: ActivityFeedProps) {
   const { t } = useTranslation()
   const { groups, entries, loading, loadingMore, error, hasMore, loadMore, active, empty, onClearFilters, onCheckFile } = props
   const [details, setDetails] = useState<AuditEntry | null>(null)
+  const openDetails = (entry: AuditEntry) => {
+    noteTipUse(TIP_NOTE.DETAILS_OPENED)
+    setDetails(entry)
+  }
   const checkFile = () => {
     setDetails(null)
     onCheckFile()
@@ -157,7 +163,7 @@ export default function ActivityFeed(props: ActivityFeedProps) {
                   </h3>
                   <ul>
                     {group.entries.map((entry) => (
-                      <AuditRow key={entry.seq} entry={entry} onDetails={setDetails} />
+                      <AuditRow key={entry.seq} entry={entry} onDetails={openDetails} />
                     ))}
                   </ul>
                 </li>

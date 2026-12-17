@@ -170,6 +170,10 @@ export function getListFullReadEvery() {
   return read('listFullReadEvery')
 }
 
+export function isTipsPreview() {
+  return read('testTips') === true
+}
+
 export function getCaptureMemberRecordMs() {
   return read('captureMemberRecordMs')
 }

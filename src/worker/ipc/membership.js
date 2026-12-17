@@ -55,6 +55,7 @@ import { applyOwnRemoval } from './space-removed.js'
 import { createShareDiscovery } from '../../shared/shares/share-discovery.js'
 import b4a from 'b4a'
 import { assertProfileWritable } from '../../shared/core/restore-guard.js'
+import { tipHint, TIP_HINT } from '../../shared/tips/tip-hints.js'
 import { profileHeld } from '../../shared/core/restore-hold.js'
 import { isVerifiedMemberOf, rosterOf, verifiedMembersOf } from '../../shared/spaces/membership/read.js'
 /** @import { WorkerIpc } from '../../shared/core/ipc.js' */
@@ -929,6 +930,7 @@ function serve() {
     const space = await joinedSpace(msg.spaceId)
     const approved = await resolveJoinRequest(space, msg.publicKey, 'approve')
     if (approved) {
+      tipHint(TIP_HINT.APPROVED, { spaceId: msg.spaceId })
       record('membership.approved', {
         actor: selfActor(),
         space: spaceRefOf(space),

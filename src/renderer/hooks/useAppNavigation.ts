@@ -3,7 +3,15 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { AuditFilters } from '../types/types.js'
 import { backsThrough, parentOf, type BackTargets, type Screen } from '../shell/navigation.js'
 import type { SpaceAction, PendingSpaceAction } from '../shell/space-actions.js'
-import { noteSpaceOpened } from '../ipc/tip-notes.js'
+import { noteSpaceOpened, noteTipUse } from '../ipc/tip-notes.js'
+import { TIP_NOTE, type TipNote } from '../../shared/contract/tips.js'
+
+const SCREEN_NOTES: Partial<Record<Screen, TipNote>> = {
+  'transfers': TIP_NOTE.TRANSFERS_OPENED,
+  'activity-log': TIP_NOTE.ACTIVITY_OPENED,
+  'notification-settings': TIP_NOTE.NOTIFICATION_SETTINGS_OPENED,
+  'storage-settings': TIP_NOTE.STORAGE_SETTINGS_OPENED,
+}
 
 export interface AppNavigation {
   currentScreen: Screen
@@ -123,6 +131,11 @@ export function useAppNavigation(): AppNavigation {
     if (!backsThrough('transfers', 'network-settings', backTargets)) setSettingsPageBackTarget('transfers')
     setCurrentScreen('network-settings')
   }, [backTargets])
+
+  useEffect(() => {
+    const note = SCREEN_NOTES[currentScreen]
+    if (note) noteTipUse(note)
+  }, [currentScreen])
 
   const navigateToSpace = useCallback((spaceId: string) => {
     noteSpaceOpened(spaceId)

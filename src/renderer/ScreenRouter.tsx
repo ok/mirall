@@ -178,6 +178,8 @@ export default function ScreenRouter({ nav, profile, onSaveProfile, openDialog }
       ) : (
         <SpacesScreen
           onSelectSpace={nav.navigateToSpace}
+          onOpenFolder={nav.openFolder}
+          onSpaceAction={(spaceId, action) => { nav.navigateToSpace(spaceId); nav.requestSpaceAction(action) }}
           onShowCreate={() => openDialog({ kind: 'create' })}
           onShowJoin={() => openDialog({ kind: 'join' })}
         />

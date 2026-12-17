@@ -39,6 +39,30 @@ function getDirSize(dirPath, { skip = null } = {}) {
   return size
 }
 
+// The same count as getDirSize, yielding between folders so a large store does not hold up the worker.
+async function dirBytes(dirPath) {
+  let entries
+  try {
+    entries = await fs.promises.readdir(dirPath)
+  } catch {
+    return 0
+  }
+  let size = 0
+  for (const entry of entries) {
+    const full = path.join(dirPath, entry)
+    try {
+      const stat = await fs.promises.lstat(full)
+      size += stat.isDirectory() ? await dirBytes(full) : stat.size
+    } catch {}
+  }
+  return size
+}
+
+/** @returns {Promise<number>} */
+export function storageBytes() {
+  return dirBytes(getStoragePath())
+}
+
 const ACTIVITY_LOG_BEES = ['audit-log']
 const DOWNLOAD_HISTORY_BEES = ['downloads-meta', 'pending-transfers']
 // Bees whose own row already carries their history in its estimate.

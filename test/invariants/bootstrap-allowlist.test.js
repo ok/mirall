@@ -15,7 +15,7 @@ const source = readFileSync(path.join(here, '..', '..', 'src', 'main', 'worker-h
 const HOST_FACTS = ['type', 'storage', 'appVersion', 'upgradeKey', 'dev', 'verbose', 'identityWeak', 'defaultDownloadFolder']
 const NEVER_ON_THE_BOOTSTRAP = ['identityKEK', 'relaySeed']
 const LEVERS = [
-  'downloadFolder', 'featureFlags', 'dhtBootstrap', 'listFilesCap', 'testTruncatePeerDrainAfter',
+  'downloadFolder', 'featureFlags', 'dhtBootstrap', 'listFilesCap', 'testTruncatePeerDrainAfter', 'testTips',
   'maxFilesPerShare', 'deriveDebounceMs', 'freeUpMinBytes', 'foreignFullWalkEvery', 'listFullReadEvery',
   'managedTestSigningKey', 'managedAllowHttpLoopback', 'managedPreviewTimeoutMs', 'managedDriveGraceMs', 'managedHttpsPollMs', 'managedReportDelayMs',
   'managedForwardDelayMs',

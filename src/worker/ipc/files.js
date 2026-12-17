@@ -17,6 +17,7 @@ import { overlayBackend } from '../../shared/transfer/overlay/index.js'
 import { cancelShareDownload, looseShareOfOwner, pauseShareDownload } from '../../shared/transfer/overlay/share-downloads.js'
 import { looseCancelPublish, looseRelocateFile } from '../../shared/transfer/overlay/loose-publish.js'
 import { LOOSE_SHARE_ID, looseRelPath, transferIdParts } from '../../shared/transfer/transfer-id.js'
+import { tipHint, TIP_HINT } from '../../shared/tips/tip-hints.js'
 import { subscribeServeDetail, unsubscribeServeDetail, dropServeDetailClient, listServeSummaries } from '../../shared/transfer/serve-ledger.js'
 import { listFileRecipients } from '../../shared/transfer/file-recipients.js'
 import { rescueStalledTransfers } from '../../shared/network/convergence-tick.js'
@@ -53,6 +54,7 @@ export function registerFiles(ipc, { log, chooseFolder }) {
   ipc.handle('files:remove', async (msg) => {
     await assertCatalogWritable(msg.spaceId)
     await removeFile(msg.spaceId, msg.path)
+    tipHint(TIP_HINT.UNSHARED)
     record('file.unshared', {
       actor: selfActor(),
       space: spaceRefOf(await getSpace(msg.spaceId)),
@@ -63,7 +65,10 @@ export function registerFiles(ipc, { log, chooseFolder }) {
     ipc.emit('event:share-files-updated', { spaceId: msg.spaceId, shareId: LOOSE_SHARE_ID })
     return { ok: true }
   })
-  ipc.handle('files:reveal', async (msg) => revealFile(msg.spaceId, msg.path))
+  ipc.handle('files:reveal', async (msg) => {
+    tipHint(TIP_HINT.REVEALED)
+    return revealFile(msg.spaceId, msg.path)
+  })
   ipc.handle('files:add', async (msg) => {
     await assertCatalogWritable(msg.spaceId)
     log.info('adding file:', msg.fileName, 'from', msg.filePath)
@@ -86,6 +91,7 @@ export function registerFiles(ipc, { log, chooseFolder }) {
     }
     // A file cancelled before it finished was never shared.
     if (added?.outcome !== 'cancelled') {
+      tipHint(TIP_HINT.FILE_ADDED, { spaceId: msg.spaceId, path: msg.filePath })
       record('file.shared', {
         actor: selfActor(),
         space: spaceRefOf(await getSpace(msg.spaceId)),
@@ -102,6 +108,7 @@ export function registerFiles(ipc, { log, chooseFolder }) {
     const { share } = await looseShareOfOwner(msg.spaceId, msg.ownerKey)
     const destDir = await chooseFolder.validate(msg.destDir)
     const res = await overlayBackend.requestDownload(msg.spaceId, share, looseRelPath(msg.path), { destDir })
+    tipHint(TIP_HINT.LOOSE_DOWNLOAD, { spaceId: msg.spaceId })
     // Only a folder share is refused as mirrored or answered as already owned; a loose one never is.
     if ('ok' in res) throw new Error('files:download: a loose download was answered as a folder share')
     // Couldn't start: the owner may simply be unreachable on the bulk plane. Don't make the user
@@ -113,6 +120,7 @@ export function registerFiles(ipc, { log, chooseFolder }) {
     const { share } = await looseShareOfOwner(msg.spaceId, msg.ownerKey)
     const destDir = await chooseFolder.validate(msg.destDir)
     const res = await overlayBackend.requestDownloads(msg.spaceId, share, msg.paths.map(looseRelPath), { destDir })
+    tipHint(TIP_HINT.MANY_DOWNLOADED)
     if ('waitingOnOwner' in res && res.waitingOnOwner > 0) rescueStalledTransfers().catch((err) => log.debug('stalled-transfer rescue failed:', errorMessage(err)))
     return await chooseFolder.commitDownload(msg.spaceId, destDir, res)
   })

@@ -16,7 +16,8 @@ import { GLOBAL_HOTKEYS } from './registry.js'
 import { createCommandContext, matchAccelerator, shouldIgnore } from './accelerator.js'
 import { acceleratorFor } from './known-commands.js'
 import { CLOSE_MODALS_EVENT } from '../components/primitives/Modal.js'
-import { notePaletteOpened } from '../ipc/tip-notes.js'
+import { notePaletteOpened, noteTipUse } from '../ipc/tip-notes.js'
+import { TIP_NOTE } from '../../shared/contract/tips.js'
 
 interface KeyboardApi {
   registerCommand: (cmd: Command) => () => void
@@ -139,6 +140,9 @@ export function KeyboardProvider({ currentScreen, selectedSpaceId, children }: P
   useEffect(() => {
     if (paletteOpen) notePaletteOpened()
   }, [paletteOpen])
+  useEffect(() => {
+    if (cheatsheetOpen) noteTipUse(TIP_NOTE.SHORTCUTS_OPENED)
+  }, [cheatsheetOpen])
 
   const api: KeyboardApi = {
     registerCommand,

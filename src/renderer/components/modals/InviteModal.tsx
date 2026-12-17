@@ -13,6 +13,8 @@ import { useErrorText } from '../../hooks/useErrorText.js'
 import CopyButton from '../primitives/CopyButton.js'
 import { useSettings } from '../../hooks/useSettings.js'
 import { DEFAULT_WEB_LINK_BASE, toWebInviteLink } from '../../../shared/contract/invite-envelope.js'
+import { TIP_NOTE } from '../../../shared/contract/tips.js'
+import { noteTipUse } from '../../ipc/tip-notes.js'
 
 const EXPIRY = [
   { id: '2h', labelKey: 'invite.expiry.2h', ms: 2 * 60 * 60 * 1000 },
@@ -99,7 +101,10 @@ export default function InviteModal({ isOpen, onClose, onCreate }: InviteModalPr
                   label={t('invite.webLink')}
                   description={t('invite.webLinkDesc')}
                   checked={webLink}
-                  onChange={setWebLink}
+                  onChange={(on) => {
+                    if (on) noteTipUse(TIP_NOTE.WEB_LINK_MADE)
+                    setWebLink(on)
+                  }}
                 />
               </div>
 

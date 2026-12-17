@@ -13,6 +13,10 @@ changes do not appear here.
 
 ### Added
 
+- **Many more tips, starting with how Mirall differs from cloud storage.**
+  The tips on the Spaces screen now also say that your files are only
+  reachable while Mirall runs, that unsharing deletes nothing and that edits
+  in a mirror are kept, and point out invites, filters, alerts and more.
 - **Locate file… for a shared file whose folder is gone.** Like a missing
   folder, the file is marked missing on disk, and Locate file… points it at
   where it is now. Members see it as not available until it's back.
@@ -21,6 +25,10 @@ changes do not appear here.
   traced even when it ran without the window.
 
 ### Changed
+
+- **Mirror to Disk says that your edits are kept.** Its warning now explains
+  that a file you change in a mirror is kept beside the owner's version as a
+  conflicted copy, rather than only that it is reverted.
 
 - **Mirall now needs macOS 13 Ventura or later.** Apple has not updated
   macOS 12 Monterey since 2024. On a Mac that stays on Monterey, keep Mirall
