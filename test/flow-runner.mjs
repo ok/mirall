@@ -8,7 +8,7 @@
 //   3. Every registered top-level test is accounted for at exit. A run that ends with
 //      registered tests unexecuted is a truncated run, and a truncated run fails.
 //
-// Usage: node test/flow-runner.mjs <file|dir/*.suffix> ...
+// Usage: node test/flow-runner.mjs [<file|dir/*.suffix> ...] — with no files, the whole suite.
 import { writeSync } from 'fs'
 import path from 'path'
 import { pathToFileURL } from 'url'
@@ -112,11 +112,13 @@ process.on('uncaughtException', onFatal('uncaught exception'))
 process.on('unhandledRejection', onFatal('unhandled rejection'))
 process.on('exit', reportAccounting)
 
+// No file arguments means the whole suite, so `npm run test:flow -- <file>` runs only that file.
 const args = process.argv.slice(2)
-if (args.length === 0 || args.some((a) => a.startsWith('-'))) {
-  console.error('usage: node test/flow-runner.mjs <file|dir/*.suffix> ...')
+if (args.some((a) => a.startsWith('-'))) {
+  console.error('usage: node test/flow-runner.mjs [<file|dir/*.suffix> ...]')
   process.exit(1)
 }
+if (args.length === 0) args.push('test/flow/*.test.js')
 
 // Before a test file loads: a helper may name a temp dir at import, and every peer started later
 // inherits these. Registered after the accounting, so the folder goes once the run has reported.
