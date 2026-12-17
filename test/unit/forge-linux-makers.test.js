@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { loadConfig } from '../helpers/forge-config.js'
 
 const require = createRequire(import.meta.url)
@@ -70,7 +70,18 @@ test('REGRESSION (FIX-1: the AppImage shipped app-builder\'s stock AppRun): our 
 })
 
 // AppRun beside a stand-in `bare` that kills itself when its first argument after the entry is
-// --die, and otherwise exits 3.
+// --die; with --slow <file> writes its pid to <file>.pid and, on SIGTERM, takes a moment to shut
+// down, writes <file> and exits 0; and otherwise exits 3.
+const FAKE_BARE = `#!/bin/sh
+[ "$2" = "--die" ] && kill -KILL $$
+if [ "$2" = "--slow" ]; then
+  trap 'sleep 0.3; echo done > "$3"; exit 0' TERM
+  echo $$ > "$3.pid"
+  while :; do sleep 0.05; done
+fi
+exit 3
+`
+
 function fakeAppDir() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apprun-'))
   fs.copyFileSync(new URL('../../resources/linux/AppRun', import.meta.url), path.join(dir, 'AppRun'))
@@ -78,7 +89,7 @@ function fakeAppDir() {
   for (const arch of ['x64', 'arm64']) {
     const prebuilds = path.join(dir, 'resources/app.asar.unpacked/node_modules/bare-sidecar/prebuilds', `linux-${arch}`)
     fs.mkdirSync(prebuilds, { recursive: true })
-    fs.writeFileSync(path.join(prebuilds, 'bare'), '#!/bin/sh\n[ "$2" = "--die" ] && kill -KILL $$\nexit 3\n', { mode: 0o755 })
+    fs.writeFileSync(path.join(prebuilds, 'bare'), FAKE_BARE, { mode: 0o755 })
   }
   return dir
 }
@@ -93,6 +104,23 @@ onUnix('REGRESSION (FIX-2: systemd never restarted a killed back end): the servi
   t.is(killed.signal, null, 'AppRun itself is not killed: the AppImage runtime reports that as a clean exit')
   t.is(killed.status, 137, 'a killed back end becomes exit 137, which Restart=on-failure restarts')
   t.is(run('--storage', '/x').status, 3, 'an ordinary exit code passes through')
+})
+
+onUnix('REGRESSION (FIX-3: a service stop killed the back end mid-shutdown): the launcher hands a stop on and waits for it', async (t) => {
+  const dir = fakeAppDir()
+  const marker = path.join(dir, 'stopped')
+  t.teardown(() => {
+    try { process.kill(Number(fs.readFileSync(marker + '.pid', 'utf8')), 'SIGKILL') } catch {}
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+  const child = spawn(path.join(dir, 'AppRun'), ['--backend-service', '--slow', marker], { stdio: 'ignore' })
+  const exited = new Promise((resolve) => child.on('exit', (code, signal) => resolve({ code, signal })))
+  for (let i = 0; i < 100 && !fs.existsSync(marker + '.pid'); i++) await new Promise((r) => setTimeout(r, 20))
+  child.kill('SIGTERM')
+  const { code, signal } = await exited
+  t.is(signal, null, 'the launcher outlives the stop: the runtime unmounts as soon as it exits')
+  t.ok(fs.existsSync(marker), 'the back end finished its shutdown before the launcher exited')
+  t.is(code, 0, 'and its clean exit is the launcher\'s')
 })
 
 test('AppRun reads as a Go template unchanged and keeps Chromium\'s sandbox on', (t) => {
