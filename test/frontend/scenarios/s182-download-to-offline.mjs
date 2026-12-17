@@ -61,7 +61,7 @@ export default async function s182({ runDir, bootstrap }) {
     })
 
     await r.ok('the strip\'s main half is inert and the sentence names the folder', async () => {
-      await B.click({ role: 'checkbox', contains: 'Select all' })
+      await B.selectAllFiles('Select all 3 files')
       await B.waitText('selected', 20000)
       await B.waitText(`${gone()}: drive not connected`, 10000)
       const main = { role: 'button', contains: ` to ${gone()}` }

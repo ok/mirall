@@ -37,7 +37,9 @@ export default async function s157({ runDir, bootstrap }) {
       for (const name of ['Restore from a backup', 'Try again', 'Start fresh and create a new identity']) {
         if (!(await A.has({ role: 'button', name }))) throw new Error(`no button named ${name}`)
       }
-      if (!readdirSync(path.dirname(kek)).some((n) => n.startsWith('kek.enc.unreadable-'))) throw new Error('the unreadable key was not kept')
+      // The key moves into the store on the next start before it is read, so it is set aside where
+      // the newly minted one is, not where it was corrupted.
+      if (!readdirSync(path.dirname(findKek(A.store))).some((n) => n.startsWith('kek.enc.unreadable-'))) throw new Error('the unreadable key was not kept')
       lockedPid = workerPid(A.store)
       await A.shot('s157-locked', runDir)
     })
