@@ -36,6 +36,26 @@ function stampLinuxLicense({ buildPath, platform }) {
   fs.copyFileSync(path.join(__dirname, 'LICENSE'), electronLicense)
 }
 
+// The back end reads the identity key from the system store through one native module, shipped as a
+// package per system and processor. npm installs only the build machine's, so a build for another
+// processor would carry a module its back end cannot load, and a service started at login would
+// never unlock. The bundle keeps the target's package and no other, and a build without it fails.
+function keepTargetKeyring({ buildPath, platform, arch }) {
+  const { keyringPackage } = require('./src/shared/core/keyring-package.js')
+  const scope = path.join(buildPath, 'node_modules', '@napi-rs')
+  const wanted = keyringPackage(platform, arch).split('/')[1]
+  const shipped = fs.existsSync(scope) ? fs.readdirSync(scope).filter((name) => name.startsWith('keyring-')) : []
+  if (!shipped.includes(wanted) || !fs.readdirSync(path.join(scope, wanted)).some((file) => file.endsWith('.node'))) {
+    throw new Error(
+      `@napi-rs/${wanted} is not installed, so this ${platform}-${arch} build could not read the system store. ` +
+      `Install it beside the build machine's own: node scripts/build/install-target-keyring.mjs ${platform} ${arch}`
+    )
+  }
+  for (const name of shipped) {
+    if (name !== wanted) fs.rmSync(path.join(scope, name), { recursive: true, force: true })
+  }
+}
+
 // appdmg only hides .background/ and .VolumeIcon.icns by leading dot. Finder
 // renders both as soon as the user has "Show hidden files" on (Cmd+Shift+. or
 // AppleShowAllFiles=YES). create-dmg / electron-builder also chflags them so
@@ -175,6 +195,7 @@ let packagerConfig = {
       fs.unlinkSync(pkgPath)
       fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
     },
+    keepTargetKeyring,
   ],
   afterComplete: [stampLinuxLicense],
   ignore: [
