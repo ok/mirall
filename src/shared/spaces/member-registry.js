@@ -124,7 +124,7 @@ export async function openMemberView(spaceId) {
   // Claim the slot SYNCHRONOUSLY before any await so two concurrent opens can't both build a view
   // (the second would orphan the first's live bee-follow downloads). On any failure below we delete
   // the slot again, so a read throw never strands a poisoned `{view:null}` entry.
-  const entry = { view: null, members: new Set(), pending: new Map(), prior: new Map(), unread: new Set(), creatorKey: null, removalsApplied: new Map(), lifted: new Map(), seenOwners: null }
+  const entry = { view: null, members: new Set(), pending: new Map(), prior: new Map(), unread: new Set(), creatorKey: null, removalsApplied: new Map(), lifted: new Map(), seenOwners: null, ownApprovals: new Map() }
   views.set(spaceId, entry)
   try {
     const space = await getSpace(spaceId)
@@ -165,7 +165,7 @@ export async function openMemberView(spaceId) {
       spaceId,
       creatorKey: space.creatorKey,
       selfKey: getLocalPublicKeyHex(),
-      onMembers: ({ members, considered, approved, vouchedJoinings, requests, denied, memberTs, inactive, unread, departedTs, ...folded }) => {
+      onMembers: ({ members, considered, approved, vouchedJoinings, requests, denied, memberTs, inactive, unread, departedTs, foldStartedAt, ...folded }) => {
         entry.unread = unread || new Set()
         const roles = keptThroughUnread({ roles: withLocalLifts(entry, folded), unread: entry.unread, applied: entry.removalsApplied, before: entry.roles?.removals })
         entry.vouchedJoinings = vouchedJoinings || null
@@ -189,7 +189,7 @@ export async function openMemberView(spaceId) {
         if (settled) deps.rolesSettled(spaceId, roles)
         if (settled) noteRoleChanges(spaceId, entry, roles)
         reconcile(spaceId, eff, considered, settled, roles.removed).catch((err) => log.warn('reconcile failed:', spaceId, err.message))
-        reconcilePending(spaceId, entry, { requests, denied, members: eff, approved, lefts: left })
+        reconcilePending(spaceId, entry, { requests, denied, members: eff, approved: withOwnApprovals(entry, approved, foldStartedAt), lefts: left })
         noteOwnRemoval(spaceId, entry, roles)
       },
       onError: (err) => log.warn('member view error:', spaceId, err.message),
@@ -643,6 +643,7 @@ export function applyLocalDenial(spaceId, key, ts) {
 export function applyLocalApproval(spaceId, key) {
   const entry = views.get(spaceId)
   if (!entry) return
+  entry.ownApprovals.set(key, Date.now())
   entry.approved = new Set([...(entry.approved || EMPTY), key])
   forgetPending(spaceId, entry, key)
 }
@@ -651,9 +652,21 @@ export function applyLocalApproval(spaceId, key) {
 // set at once, and the re-fold puts it back only if another member's vouch still stands.
 export function applyLocalRevocation(spaceId, key) {
   const entry = views.get(spaceId)
+  entry?.ownApprovals.delete(key)
   if (!entry?.approved?.has(key)) return
   entry.approved = new Set([...entry.approved].filter((k) => k !== key))
   entry.view?.recompute()
+}
+
+// A fold that started before one of our own approvals was written read our bee without it, so it
+// does not take that approval back. The first fold that started after it has read it, and decides.
+function withOwnApprovals(entry, approved, foldStartedAt) {
+  const kept = []
+  for (const [key, at] of entry.ownApprovals) {
+    if (at >= foldStartedAt) kept.push(key)
+    else entry.ownApprovals.delete(key)
+  }
+  return kept.length ? new Set([...(approved || EMPTY), ...kept]) : approved
 }
 
 function forgetPending(spaceId, entry, key) {

@@ -33,6 +33,8 @@ changes do not appear here.
 
 ### Fixed
 
+- **A request to join that you approved stays approved.** Right after you
+  approved it, the request could come back and ask you again.
 - **Members are not asked about someone a join link may let in.** When
   Mirall could not yet check the link, every member was asked to review
   the request. It now waits until a member who can check it is online.
