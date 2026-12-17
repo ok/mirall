@@ -63,3 +63,19 @@ test('a clean run reports full accounting and exits zero', async (t) => {
   t.absent(out.includes('not ok'), 'nothing is reported as failed')
   t.is(status, 0, 'the run exits zero')
 })
+
+// `npm run test:flow -- <file>` appends the file to the script's own arguments, so a script that
+// names the suite glob itself runs the whole flow suite plus the file. The glob is the runner's
+// default instead, used only when no file is named.
+test('REGRESSION (RUNNER-3: npm run test:flow with a file runs only that file)', async (t) => {
+  const r = spawnSync('npm run test:flow -- test/fixtures/flow-runner/clean.test.js', {
+    cwd: repo,
+    encoding: 'utf8',
+    shell: true,
+    timeout: 60000,
+  })
+  const out = `${r.stdout}${r.stderr}`
+
+  t.ok(out.includes('# flow accounting: 2/2 registered test(s) executed'), 'only the named file ran')
+  t.is(r.status, 0, 'the run exits zero')
+})
