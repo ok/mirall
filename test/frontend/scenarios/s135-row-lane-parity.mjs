@@ -1,4 +1,5 @@
-import { mkdirSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { sparseFile } from '../../helpers/fixtures.js'
 import path from 'node:path'
 import { Instance } from '../instance.mjs'
 import { connectInSpace } from '../helpers.mjs'
@@ -52,7 +53,8 @@ export default async function s135({ runDir, bootstrap }) {
     })
 
     await r.ok('a loose file being hashed shows an indexing bar before any frame', async () => {
-      writeFileSync(loose, Buffer.alloc(SIZE, 7))
+      // Sparse, so it takes no disk and hashes for seconds: written bytes are hashed before a poll.
+      sparseFile(dir, 'reel.bin', 4 * 1024 ** 3)
       await A.addFile(loose)
       // The bar exists to fill the gap BEFORE the first frame, so it must be up from the moment
       // the row appears — no decoration required.
@@ -117,6 +119,8 @@ export default async function s135({ runDir, bootstrap }) {
     })
 
     console.log(`s135: named sending badge caught — loose: ${sawLooseSending}, share: ${sawShareSending}`)
-  } catch {}
+  } catch {} finally {
+    rmSync(loose, { force: true })
+  }
   return { pass: r.summary(), instances: [A, B] }
 }

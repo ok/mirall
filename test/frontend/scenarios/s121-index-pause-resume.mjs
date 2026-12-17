@@ -1,4 +1,5 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { sparseFile } from '../../helpers/fixtures.js'
 import path from 'node:path'
 import { Instance } from '../instance.mjs'
 import { makeReport, assert, waitFor } from '../assert.mjs'
@@ -30,9 +31,9 @@ export default async function s121({ runDir }) {
       await A.addOwnedFolder(ownDir)
       await A.waitText('Archive', 60000)
       await A.openFolder('Archive')
-      for (let i = 0; i < 8; i++) {
-        writeFileSync(path.join(ownDir, `vol-0${i}.bin`), Buffer.alloc(256 * 1024 * 1024, 11 + i))
-      }
+      // Sparse, so they take no disk: 32 GiB keeps the index busy through a restart and a second
+      // pause, where written bytes are indexed before the steps can reach them.
+      for (let i = 0; i < 8; i++) sparseFile(ownDir, `vol-0${i}.bin`, 4 * 1024 ** 3)
       await A.waitText('Adding', 90000)
       assert(!(await A.hasText('Adding files is paused')), 'precondition: the index is running, not paused')
       await A.shot('s121-A-indexing', runDir)
@@ -81,6 +82,9 @@ export default async function s121({ runDir }) {
       assert(!buttons.some((b) => /^stop$/i.test(b.label)), 'no Stop control exists in either role')
       await A.shot('s121-A-paused-again', runDir)
     })
-  } catch {}
+  } catch {} finally {
+    // Sparse files read as many GiB of zeros to whatever scans the work folder later.
+    rmSync(ownDir, { recursive: true, force: true })
+  }
   return { pass: r.summary(), instances: [A] }
 }

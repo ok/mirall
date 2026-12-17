@@ -1,4 +1,5 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { sparseFile } from '../../helpers/fixtures.js'
 import path from 'node:path'
 import { Instance } from '../instance.mjs'
 import { connectInSpace } from '../helpers.mjs'
@@ -53,9 +54,9 @@ export default async function s120({ runDir, bootstrap }) {
     })
 
     await r.ok('a batch dropped in is announced on both screens, including the files still waiting', async () => {
-      for (let i = 0; i < 10; i++) {
-        writeFileSync(path.join(ownDir, `vol-0${i}.bin`), Buffer.alloc(256 * 1024 * 1024, 11 + i))
-      }
+      // Sparse, so they take no disk: 20 GiB keeps the scan busy for seconds, where written bytes
+      // are indexed faster than the notice can be watched.
+      for (let i = 0; i < 10; i++) sparseFile(ownDir, `vol-0${i}.bin`, 2 * 1024 ** 3)
       const [aText, bText] = await Promise.all([
         // The watcher picks the batch up as the writes land, so the first notice on either screen can
         // count only the files seen so far; wait for one that includes queued work, which a notice
@@ -102,10 +103,8 @@ export default async function s120({ runDir, bootstrap }) {
       // construction — liveness is part of the hook's reset key, so the value is dropped, never hidden.
       //
       // A smaller second wave — six is already past the lane's three slots, which is all this step
-      // needs, and the suite pays for every byte twice (fixture plus what the owner publishes).
-      for (let i = 0; i < 6; i++) {
-        writeFileSync(path.join(ownDir, `wave2-0${i}.bin`), Buffer.alloc(128 * 1024 * 1024, 41 + i))
-      }
+      // needs.
+      for (let i = 0; i < 6; i++) sparseFile(ownDir, `wave2-0${i}.bin`, 1024 ** 3)
       await catchWindow(B, (t) => /alice is adding \d+ files? to this folder/i.test(t),
         'the member sees the second wave before the owner leaves')
       await A.quit()
@@ -115,6 +114,9 @@ export default async function s120({ runDir, bootstrap }) {
       }, 120000, "the member's notice clears once its owner is gone")
       await B.shot('s120-B-owner-gone', runDir)
     })
-  } catch {}
+  } catch {} finally {
+    // Sparse files read as many GiB of zeros to whatever scans the work folder later.
+    rmSync(ownDir, { recursive: true, force: true })
+  }
   return { pass: r.summary(), instances: [A, B] }
 }
