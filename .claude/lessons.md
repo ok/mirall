@@ -366,6 +366,12 @@ replaces mid-press (a row re-rendering on every progress tick) does nothing. Con
 (the request in the instance log, the state change), and use `pointerClick` for such controls —
 pointer events hit whatever sits at that point, as a user's click does.
 
+**A button's content is invisible to macOS accessibility from Electron 45 on; what it shows beyond its
+name goes in `aria-describedby`.** Chromium 156 prunes a button's children (native or `role="button"`), so a
+status dot, a summary line or a facepile inside one reaches neither VoiceOver nor the harness. The described
+text travels as `AXCustomContent`, not `AXDescription`; agent-desktop reports it as `description` only with
+custom-content support, and a scenario reads it from the button's `description`, never from child nodes.
+
 **A menu trigger is not a `button` in the AX tree.** react-aria's `aria-haspopup` makes it a pop-up
 button (`role: "combobox"`). Match menu triggers by name only.
 

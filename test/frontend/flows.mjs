@@ -127,7 +127,7 @@ export const withFlows = (Base) => class extends Base {
       if (!trigger) break
     }
     if (!openWin) throw new Error(`${this.name}: native Open panel not found`)
-    await ad(['focus-window', '--window-id', openWin.id], { allowError: true })
+    await ad(['focus-window', '--window-id', openWin.id], { allowError: true, headed: true })
     await ad(['press', 'cmd+shift+g'])
     await new Promise((r) => setTimeout(r, 250))
     // Re-resolve the field each attempt and set it in a single op (set-value is
@@ -158,7 +158,7 @@ export const withFlows = (Base) => class extends Base {
         (w) => w.app_name === 'Electron' && w.title === 'Open' && w.pid === this.pid,
       )
       if (!still) return
-      await ad(['focus-window', '--window-id', still.id], { allowError: true })
+      await ad(['focus-window', '--window-id', still.id], { allowError: true, headed: true })
       await ad(['press', 'return'])
       await new Promise((r) => setTimeout(r, 400))
     }

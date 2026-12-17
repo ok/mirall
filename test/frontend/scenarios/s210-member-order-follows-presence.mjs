@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { Instance } from '../instance.mjs'
 import { connectInSpace } from '../helpers.mjs'
 import { makeReport, waitFor } from '../assert.mjs'
-import { flatten } from '../tree.mjs'
+import { findNode, flatten } from '../tree.mjs'
 
 // Every row of faces and the member list share one order: who is online first, owners ahead of
 // members. The viewer has no place of their own, and the order follows a member going offline, on
@@ -21,7 +21,13 @@ export default async function s210({ runDir, bootstrap }) {
     }
     return seen.join(',')
   }
+  // The card's faces reach assistive tech in its description, in the order the card shows them.
+  const cardOrder = async (inst) => {
+    const said = findNode(await inst.snap(), { role: 'button', name: 'Open Aurora' })?.description ?? ''
+    return ['Alice', 'Bob'].filter((n) => said.includes(n)).sort((a, b) => said.indexOf(a) - said.indexOf(b)).join(',')
+  }
   const waitOrder = (inst, want, what) => waitFor(async () => (await order(inst)) === want, 60000, what)
+  const waitCardOrder = (inst, want, what) => waitFor(async () => (await cardOrder(inst)) === want, 60000, what)
 
   try {
     await r.ok('in the space the owner is listed first, on both sides', async () => {
@@ -40,13 +46,13 @@ export default async function s210({ runDir, bootstrap }) {
       await B.focus()
       await B.back()
       await B.waitText('Create Space', 20000)
-      await waitOrder(B, 'Alice,Bob', 'the card shows the owner first')
+      await waitCardOrder(B, 'Alice,Bob', 'the card shows the owner first')
       await B.shot('s210-B-card-both-online', runDir)
     })
 
     await r.ok('when the owner goes offline, whoever is online comes first, on the card and in the space', async () => {
       await A.quit()
-      await waitOrder(B, 'Bob,Alice', 'the card shows the online member before the offline owner')
+      await waitCardOrder(B, 'Bob,Alice', 'the card shows the online member before the offline owner')
       await B.shot('s210-B-card-owner-offline', runDir)
       await B.click({ name: 'Open Aurora' })
       await B.waitText('Drop to Share', 20000)

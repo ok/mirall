@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { Instance } from '../instance.mjs'
 import { connectInSpace } from '../helpers.mjs'
 import { makeReport } from '../assert.mjs'
+import { findNode } from '../tree.mjs'
 
 // Profile edit: A changes its display name and saves; the new name broadcasts and B sees it on
 // A's member card. (Avatar upload goes through a native picker + crop and isn't asserted here; the
@@ -22,8 +23,11 @@ export default async function s14({ runDir, bootstrap }) {
     await r.ok('A renames itself in Profile and saves', async () => {
       await A.openAccount()
       await A.waitText('This Device', 8000)
-      if (!(await A.has({ role: 'image', name: 'Online' })) && !(await A.has({ role: 'image', name: 'Connecting…' }))) {
-        throw new Error('the connection row carries no connectivity state badge')
+      // The status dot sits inside the row's button, whose content is presentational; the state
+      // reaches assistive tech as the row's description.
+      const row = findNode(await A.snap(), { role: 'button', name: 'Connection' })
+      if (!/^(Online|Connecting…)/.test(row?.description ?? '')) {
+        throw new Error(`the connection row describes no connectivity state (saw ${JSON.stringify(row?.description)})`)
       }
       await A.type({ role: 'textfield' }, 'Alice Cooper')
       await A.click({ role: 'button', name: 'Save Changes' })

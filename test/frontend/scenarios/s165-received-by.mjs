@@ -50,7 +50,7 @@ export default async function s165({ runDir, bootstrap }) {
     await r.ok('notification settings are grouped, with the new defaults', async () => {
       await A.gotoSettings('Notifications')
       for (const heading of ['People', 'Shared with you', 'Your shared files', 'Your downloads']) await A.waitText(heading, 8000)
-      assert((await A.nodeValue({ name: 'Join requests' })) === '1', 'join requests on by default')
+      assert((await A.nodeValue({ name: 'Members and join requests' })) === '1', 'join requests on by default')
       assert((await A.nodeValue({ name: 'Online status changes' })) === '0', 'presence off by default')
       const before = await A.nodeValue({ name: 'File delivered' })
       await A.click({ name: 'File delivered' })
