@@ -31,8 +31,8 @@ test('the host going stops the worker even with a socket client attached', { tim
   const peer = await launchPeer(t, { bootstrap, displayName: 'Alice', transport: 'socket' })
   const pid = peer.sidecar._process.pid
   const exited = new Promise((resolve) => peer.sidecar.once('exit', resolve))
-  // The host's end of the spawn pipe closing, as when main dies without a word. The sidecar's own
-  // end() does not reach the pipe.
+  // The host's end of the spawn pipe closing, as when main dies without a word: neither the orderly
+  // close the sidecar's end() sends nor the signal its destroy() does.
   peer.sidecar._ipc.destroy()
   t.is(await within(exited, 20000, 'worker exit'), WORKER_EXIT_ORPHANED)
   t.ok(await waitForWorkerExit(pid, 8000), 'and the process is gone')

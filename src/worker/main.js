@@ -68,7 +68,7 @@ import {
   WORKER_EXIT_LISTEN_FAILED, WORKER_EXIT_BOOT_FAILED,
 } from '../shared/contract/exit-codes.js'
 import { CODES } from '../shared/contract/errors.js'
-import { bindConnectionLifecycle } from './connection-lifecycle.js'
+import { bindConnectionLifecycle, claimPipeClose } from './connection-lifecycle.js'
 import { startListener } from './listener.js'
 import { MAIN_REQUEST_FRAME, MAIN_REQUEST } from '../shared/contract/main-requests.js'
 import {
@@ -90,6 +90,7 @@ installDataDirTripwire()
 // A host spawns the worker with its pipe on fd 3 and no arguments. Without that pipe, or with a
 // command line, nothing spawned it: it was started on its own and stays up until it is asked to
 // stop (headless-entry.js).
+claimPipeClose(Bare.IPC)
 const headless = Bare.IPC === null || Bare.argv.length > 2
 if (headless) releaseUnusedPipe(Bare.IPC)
 // A listing a reader follows hears of every poke, to know which it cannot follow across.

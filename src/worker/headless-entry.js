@@ -63,13 +63,13 @@ export function announceListening(socketPath) {
 }
 
 // The sidecar build of bare — the one the desktop app ships — opens fd 3 as its host pipe whatever
-// is there, and exits when that pipe closes. Started from a command line, the pipe is nobody's: it is
-// closed here, with listeners that keep its close from ending the process.
+// is there. Started from a command line, the pipe is nobody's: it is closed here. That close does not
+// end the process only because the entry took the runtime's close listener off first
+// (connection-lifecycle.js, claimPipeClose).
 /** @param {{ on: Function, destroy: Function } | null} pipe */
 export function releaseUnusedPipe(pipe) {
   if (!pipe) return
   pipe.on('error', () => {})
-  pipe.on('close', () => {})
   pipe.destroy()
 }
 
