@@ -90,7 +90,7 @@ function isPreferenceScreen(screen: Screen): screen is PreferenceScreen {
 function preferenceRoute(screen: PreferenceScreen, nav: AppNavigation) {
   switch (screen) {
     case 'appearance-settings':
-      return <AppearanceSettings onBack={nav.goBack} />
+      return <AppearanceSettings onBack={nav.goBack} focusTheme={nav.themeChoiceRequested} onThemeFocused={nav.clearThemeChoiceRequest} />
     case 'notification-settings':
       return <NotificationSettings onBack={nav.goBack} />
     case 'general-settings':

@@ -357,6 +357,16 @@ An MSIX-packaged install has its AppData redirected by Windows; that path is not
   notifications, `ui`. `src/main/config-store.js` is its only writer (debounced atomic writes,
   merge-over-defaults). The renderer reads a sync snapshot and adopts the sanitized snapshot main
   returns from each patch.
+- **Theme.** The choice is two values in `config.json`, per device: `appearance.theme` (the mode)
+  and `appearance.family`. The families, and which are offered today, are data in
+  `contract/themes.js`, read by main and renderer alike. Main resolves the stored family to the one
+  in effect — in the renderer snapshot, so the first paint (`assets/theme-bootstrap.js`) needs no
+  rule of its own, and for the native window background, which must match the page before it loads.
+  A seasonal family carries its last day in that data, so it gives way to the family it stands in
+  for on a date, **without a release**: the app already holds both. Whoever had the seasonal family
+  picked falls back to the default family rather than to its replacement, which they never chose;
+  the stored value is left alone. The renderer resolves again when the window regains focus, so the
+  date can pass while the app is open.
 - **Settings.** `settings.json`, beside `config.json`, holds what the data layer acts on — the
   download folder new spaces start in, this device's recent download folders (`downloads.recent`,
   as many as the `recentDownloadFolders` runtime-config row allows), the bandwidth caps, the relay

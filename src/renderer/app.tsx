@@ -29,6 +29,8 @@ import TwinBanner from './components/layout/TwinBanner.js'
 import RestoreToastBridge from './components/toast/bridges/RestoreToastBridge.js'
 import ScreenRouter from './ScreenRouter.js'
 import TopNav from './components/layout/TopNav.js'
+import SnowLayer from './components/layout/SnowLayer.js'
+import { useThemeFamily } from './hooks/useThemeFamily.js'
 import AppDialogs, { type AppDialog } from './components/modals/AppDialogs.js'
 import { KeyboardProvider } from './keyboard/KeyboardProvider.js'
 import CommandPalette from './keyboard/CommandPalette.js'
@@ -117,6 +119,7 @@ function AppShell({ nav, profile, onSaveProfile, deepLinks, identity }: AppShell
   const closeDialog = useCallback(() => setDialog(null), [])
   const canGoBack = useCanGoBack(nav.currentScreen)
   const { mainRef, announcement } = useRouteAnnouncer(nav.currentScreen)
+  const themeFamily = useThemeFamily()
   const onSkipLinkFocus = useSkipLinkFocusGuard()
 
   useAppCommands({ nav, spaces, canGoBack, openDialog: setDialog })
@@ -166,6 +169,7 @@ function AppShell({ nav, profile, onSaveProfile, deepLinks, identity }: AppShell
       <RestoreToastBridge active={hold.active} />
       <RelayRestartToastBridge />
       <div className="min-h-screen bg-surface">
+        {themeFamily.effect === 'snow' && <SnowLayer />}
         <a
           href="#main-content"
           onFocus={onSkipLinkFocus}

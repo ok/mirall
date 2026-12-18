@@ -170,7 +170,7 @@ export interface MirallBridge {
   setZoom(factor: number): Promise<number>
   onZoomChanged(listener: (factor: number) => void): () => void
 
-  setTheme(mode: 'light' | 'dark' | 'system'): Promise<boolean>
+  setTheme(mode: 'light' | 'dark' | 'system', family: string): Promise<boolean>
 
   browseDownloadFolder(defaultPath?: string): Promise<string | null>
   browseShareFolder(): Promise<string | null>

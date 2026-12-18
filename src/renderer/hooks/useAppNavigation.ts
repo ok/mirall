@@ -22,6 +22,7 @@ export interface AppNavigation {
   storageBackTarget: 'settings' | 'space-view'
   activityLogPreset: Partial<AuditFilters> | null
   pendingSpaceAction: PendingSpaceAction | null
+  themeChoiceRequested: boolean
   setCurrentScreen: Dispatch<SetStateAction<Screen>>
   setSelectedShareId: Dispatch<SetStateAction<string | null>>
   navigateToSpace: (spaceId: string) => void
@@ -32,6 +33,8 @@ export interface AppNavigation {
   openSettings: () => void
   openAccount: () => void
   openStorageSettings: (from: 'settings' | 'space-view') => void
+  openThemeChoice: () => void
+  clearThemeChoiceRequest: () => void
   openFromSettings: (screen: Screen) => void
   openActivityLog: (preset?: Partial<AuditFilters> | null) => void
   openActivityLogSettings: () => void
@@ -54,6 +57,8 @@ export function useAppNavigation(): AppNavigation {
   const [selectedShareId, setSelectedShareId] = useState<string | null>(null)
   const [activityLogPreset, setActivityLogPreset] = useState<Partial<AuditFilters> | null>(null)
   const [pendingSpaceAction, setPendingSpaceAction] = useState<PendingSpaceAction | null>(null)
+  // Set by the command that opens Appearance to choose a theme; the screen clears it once focus is there.
+  const [themeChoiceRequested, setThemeChoiceRequested] = useState(false)
   // The viewer hangs off Account, but the connectivity screens now cross-link into it too, so Back
   // has to return where the user came from rather than always to Account.
   const [activityLogBackTarget, setActivityLogBackTarget] = useState<Screen>('account')
@@ -90,6 +95,12 @@ export function useAppNavigation(): AppNavigation {
     setStorageBackTarget(from)
     setCurrentScreen('storage-settings')
   }, [])
+
+  const openThemeChoice = useCallback(() => {
+    setThemeChoiceRequested(true)
+    setCurrentScreen('appearance-settings')
+  }, [])
+  const clearThemeChoiceRequest = useCallback(() => setThemeChoiceRequested(false), [])
 
   // A row on the Settings list: Storage remembers that it was opened from here.
   const openFromSettings = useCallback((screen: Screen) => {
@@ -194,6 +205,7 @@ export function useAppNavigation(): AppNavigation {
     storageBackTarget,
     activityLogPreset,
     pendingSpaceAction,
+    themeChoiceRequested,
     setCurrentScreen,
     setSelectedShareId,
     navigateToSpace,
@@ -204,6 +216,8 @@ export function useAppNavigation(): AppNavigation {
     openSettings,
     openAccount,
     openStorageSettings,
+    openThemeChoice,
+    clearThemeChoiceRequest,
     openFromSettings,
     openActivityLog,
     openActivityLogSettings,
