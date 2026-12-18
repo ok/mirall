@@ -207,7 +207,7 @@ initUpdater({
   config,
 })
 initSettings({ config, installKind })
-initWorkerHost({ getPear, isDev, identityKEK: () => identityKEKHex, identityWeak: () => identityProtection === 'weak', restartService: () => loginService().restart() })
+initWorkerHost({ getPear, isDev, identityKEK: () => identityKEKHex, identityWeak: () => identityProtection === 'weak', restartService: () => loginService().restart(), serviceInstalled: () => loginService().installed() })
 initMenus({ revealWindow, targetWindow, zoomByDirection, appName, isDev })
 initWindow({
   config,

@@ -304,14 +304,18 @@ An MSIX-packaged install has its AppData redirected by Windows; that path is not
   relay seed, never during a quit; an unlock refused because another client's key opened it
   meanwhile is success. It is never sent a bootstrap, so it keeps its own download folder, dev mode
   and levers. Main reads none of its output and never ends it: quit and the pre-update stop only
-  close its window connections, `process.on('exit')` signals only spawned children, and
-  `pear:restartWorker` resolves `{ ok: false, code: WORKER_STARTED_ELSEWHERE }` and leaves it as it
-  is. An action that ends in a restart asks `pear:workerRestartable` (`assertRestartable` in
+  close its window connections, and `process.on('exit')` signals only spawned children. A restart
+  (`pear:restartWorker`) depends on whose it is. With this build's login service installed it is
+  the service's: main lets go of it, restarts the service (`restartServed`), tells the windows it
+  ended and attaches to the new one, or spawns its own when none comes up, so Free up, Start fresh,
+  a restore and a relay identity change work with the service on. Any attached back end counts as
+  the service's then: telling a hand-started one apart would need a query to each system's service
+  manager, and the restart ends with the service's back end either way. With no service installed
+  the restart resolves `{ ok: false, code: WORKER_STARTED_ELSEWHERE }` and the back end is left as
+  it is: an action that ends in a restart asks `pear:workerRestartable` (`assertRestartable` in
   `src/renderer/ipc/ipc.ts`) before its first step that cannot be undone, and shows that code's
-  sentence instead of starting: Free up, Start fresh, a restore onto an unlocked identity, and the
-  restart after a released restore (whose banner then names the owner instead of offering Retry).
-  A relay identity change is saved and applies when the owner restarts the back end and main hands
-  the new one the relay seed with the key. Reveal roots are asked of it (`folders:reveal-roots`)
+  sentence instead of starting, and a relay identity change is saved and applies when the owner
+  restarts the back end, which reads the stored relay seed itself. Reveal roots are asked of it (`folders:reveal-roots`)
   when a reveal outside home is authorized, since only a spawning host is pushed them.
   Main trusts a cached attached back end only while some window holds an open connection to it
   (one to a back end that ended closes); a start with none looks for it afresh and opens it again,
@@ -2364,10 +2368,10 @@ not await async listeners.
   protects the data folder as the desktop app does (`prepareStorageDir`, `src/shared/core/owner-acl.js`):
   `app-storage/` at 0700, and on Windows the owner-and-SYSTEM ACL, once. The desktop app uses a running
   back end of the same user, data folder and exact version instead of spawning (§2 Main process,
-  "A running back end is used, not duplicated"), but cannot restart it or change its spawn-time
-  settings: Free up, Start fresh and a restore onto an unlocked identity are not started, a relay
-  identity change waits for the owner's restart, and its settings are whatever it was started
-  with. It does not check the back end's release channel: a packaged app uses a `--dev` back end of
+  "A running back end is used, not duplicated"), but cannot change its spawn-time settings, and
+  restarts it only as its own login service's: for one started by hand, Free up, Start fresh and a
+  restore onto an unlocked identity are not started, a relay identity change waits for the owner's
+  restart, and its settings are whatever it was started with. It does not check the back end's release channel: a packaged app uses a `--dev` back end of
   the same version text. On Windows it
   does not use a back end that was started elevated: that pipe's owner is the Administrators group,
   not the user, and the app shows that Mirall is already running, as it does for any other version.
