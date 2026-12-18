@@ -88,8 +88,8 @@ function reconcileService({ command, control = require('./service-control.js'), 
  * the system stops the service, so the stop is clean on Windows too. Each answers false where this
  * build has no service installed; a failure is logged, never thrown.
  *
- * `hold` is "Stop Sharing and Quit": the back end stops and the system is told not to start the
- * service again, at sign-in either, while it stays installed (S-30). After it nothing here stops or
+ * `hold` is "Stop Sharing and Quit": the system is told not to start the service again, at sign-in
+ * either, and the back end stops, while the service stays installed (S-30). After it nothing here stops or
  * starts the service in this run, so the quit's update step cannot bring it back. `resume` is what
  * the next start of the app does: the system may start it again, and it is started.
  * @param {{ command: string[] | null, askStop: () => Promise<unknown>, control?: object, log?: Pick<Console, 'log' | 'error'> }} input
@@ -116,8 +116,7 @@ function createLoginService({ command, askStop, control = require('./service-con
   })
   const start = guarded('start', () => control.startService({ names }))
   const holdOff = guarded('hold', async () => {
-    await askStop()
-    await control.holdService({ names })
+    await control.holdService({ names, beforeStop: askStop })
     return true
   })
   const hold = async () => {
@@ -125,7 +124,10 @@ function createLoginService({ command, askStop, control = require('./service-con
     held ||= done
     return done
   }
+  // The definition is brought in step with this build first: after an update it may still name the
+  // version that was replaced, and starting that starts nothing.
   const resume = guarded('resume', async () => {
+    reconcileService({ command, control, log })
     await control.resumeService({ names })
     return true
   })
