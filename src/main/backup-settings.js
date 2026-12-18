@@ -3,10 +3,12 @@
 // The backup's main-process side: what a picked or typed folder is — whether it shares a disk with
 // Mirall's own data (the failure a backup is meant to survive) and whether it holds files a backup may
 // not start beside — and putting back the host's groups of the settings a restored backup carried. The
-// worker puts back its own groups (downloads, network) when it stages the restore.
+// worker puts back its own groups (downloads, network) when it stages the restore, and leaves the
+// host's in a file beside the data: a window that made the restore applies them from the answer, and
+// a start of the app applies what a restore made without it left behind.
 const fs = require('fs')
 const path = require('path')
-const { BACKUP_SETTING_GROUPS } = require('../shared/contract/backup-settings.js')
+const { RESTORED_APP_SETTINGS_FILE, restoredAppGroups } = require('../shared/contract/backup-settings.js')
 const { fitsNewBackup } = require('../shared/contract/backup-folder.js')
 
 function sameDisk(a, b) {
@@ -39,22 +41,37 @@ async function describeFolder(folder, dataDir) {
   return { folder, sameDisk: sameDisk(folder, dataDir), otherFiles: await otherFiles(folder) }
 }
 
-const isPlainObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value)
-
-function restoredGroups(json) {
-  let parsed
-  try {
-    parsed = JSON.parse(json)
-  } catch {
-    return {}
-  }
-  if (!isPlainObject(parsed)) return {}
-  return Object.fromEntries(BACKUP_SETTING_GROUPS.filter((group) => isPlainObject(parsed[group])).map((group) => [group, parsed[group]]))
+function applyRestoredSettings(json, { store }) {
+  const { appearance, notifications } = restoredAppGroups(json)
+  store.setRenderer({ appearance, notifications })
 }
 
-function applyRestoredSettings(json, { store }) {
-  const { appearance, notifications } = restoredGroups(json)
-  store.setRenderer({ appearance, notifications })
+const leftFile = (dataDir) => path.join(dataDir, RESTORED_APP_SETTINGS_FILE)
+
+// The groups are on disk in config.json before the file goes, so a crash between the two leaves the
+// file for the next start instead of losing them. A file that is not a settings object is removed
+// unapplied; one that cannot be read stays.
+function adoptLeftSettings({ store, dataDir }) {
+  let json
+  try {
+    json = fs.readFileSync(leftFile(dataDir), 'utf-8')
+  } catch {
+    return false
+  }
+  applyRestoredSettings(json, { store })
+  store.flush()
+  fs.rmSync(leftFile(dataDir), { force: true })
+  return true
+}
+
+// The window applied the same groups from the restore's answer. A file that stays would be applied
+// again at the next start, over whatever was chosen since.
+function dropLeftSettings(dataDir) {
+  try {
+    fs.rmSync(leftFile(dataDir), { force: true })
+  } catch (err) {
+    console.warn('[backup] could not remove the restored settings file:', err && err.message ? err.message : err)
+  }
 }
 
 function registerBackupIpc({ ipcMain, config, pickDirectory, dataDir }) {
@@ -68,8 +85,10 @@ function registerBackupIpc({ ipcMain, config, pickDirectory, dataDir }) {
   ipcMain.handle('backup:apply-settings', (_evt, json) => {
     if (typeof json !== 'string') throw new Error('Settings must be a string')
     applyRestoredSettings(json, { store: config() })
+    config().flush()
+    dropLeftSettings(dataDir())
     return config().rendererSnapshot()
   })
 }
 
-module.exports = { applyRestoredSettings, registerBackupIpc }
+module.exports = { applyRestoredSettings, adoptLeftSettings, registerBackupIpc }

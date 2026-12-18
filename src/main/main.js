@@ -71,6 +71,7 @@ electronProtocol.registerSchemesAsPrivileged([{
 const { isMac, isLinux, isWindows } = require('which-runtime')
 const { parseBootArgv, extractDeepLinks } = require('./boot-argv.js')
 const { ConfigStore } = require('./config-store.js')
+const { adoptLeftSettings } = require('./backup-settings.js')
 const { initDebugGate, setVerbose } = require('./debug-gate.js')
 const { integrateXdgLinux, retireXdgAppImageEntry } = require('./xdg-integration.js')
 const { linuxInstallKind, updatesOffReason } = require('./install-kind.js')
@@ -167,6 +168,7 @@ let configStore = null
 function config() {
   if (!configStore) {
     configStore = new ConfigStore(getDataDir()).load()
+    adoptLeftSettings({ store: configStore, dataDir: getDataDir() })
   }
   return configStore
 }
