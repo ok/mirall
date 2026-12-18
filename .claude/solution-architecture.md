@@ -142,7 +142,16 @@ shutdown, and unmounts what the runtime leaves after every stop: a stop sent to 
 once ended the mount under the shutdown, which then crashed. Windows refuses to start a program inside
 an MSIX's folder that the manifest does not name, so `resources/win32/AppxManifest.xml` declares
 `bare.exe` as a hidden second application with the alias `mirall-backend.exe`, and the task runs that
-alias from `%LOCALAPPDATA%\Microsoft\WindowsApps`. The manifest also declares both programs'
+alias from `%LOCALAPPDATA%\Microsoft\WindowsApps`. `bare.exe` is published as a console program, and
+Windows gives a console program a console: a window on the desktop for as long as the back end runs,
+since the task starts it in the signed-in session, which is the only place the system store can be
+read. The task's `Hidden` setting hides the task in the scheduler's list, not the program's window,
+and a hiding wrapper is what the scheduler would end in place of the back end. So packaging declares
+the bundled copy a windowed program (`windowBackEnd` in `forge.config.js`; the build checks the
+artifact): it gets no console whoever starts it, and its pipes and message channel to the app work
+as before. Started by hand from a terminal it therefore prints nothing unless its output is
+redirected; `backend.log` is unaffected, and so is a source checkout. The back end must hide every
+program it starts itself (`windowsHide`), or that program's console is a window of its own. The manifest also declares both programs'
 firewall rules (incoming, private networks only): rules the firewall prompt creates are keyed to the
 versioned path, so every update would ask again, and a back end started at login would ask with no
 window to explain it. An MSIX's folder carries its version, so every start of a packaged app compares the installed definition with the one it would write and

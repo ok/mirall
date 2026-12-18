@@ -322,6 +322,14 @@ jobs:
           esac
           node scripts/ci/check-fuses.mjs "$APP"
 
+      # A console back end opens a window at every sign-in once the login service starts it.
+      - name: Check the back end opens no console (Windows)
+        if: matrix.platform == 'win32'
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: node scripts/ci/check-backend-subsystem.mjs "out/Mirall-win32-$ARCH/resources/app.asar.unpacked/node_modules/bare-sidecar/prebuilds/win32-$ARCH/bare.exe"
+
       - name: Locate artifact (macOS)
         if: matrix.platform == 'darwin'
         shell: bash

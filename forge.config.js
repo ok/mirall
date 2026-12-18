@@ -56,6 +56,27 @@ function keepTargetKeyring({ buildPath, platform, arch }) {
   }
 }
 
+// The back end is published as a console program, and Windows gives every console program a console:
+// a visible window when the login service's task starts it on the desktop at sign-in, open for as
+// long as it runs. The task has no setting that hides it, and a hiding wrapper is what the Task
+// Scheduler would end in place of the back end. So the packaged copy is declared a windowed
+// program, which gets no console whoever starts it; its pipes to the app are unaffected. The staged
+// file may be a hard link to the working tree's, hence the unlink before the write.
+function windowBackEnd({ buildPath, platform, arch }) {
+  if (platform !== 'win32') return
+  const { SUBSYSTEM, readSubsystem, isSigned, withSubsystem } = require('./scripts/build/pe-subsystem.mjs')
+  const relative = path.join('node_modules', 'bare-sidecar', 'prebuilds', `win32-${arch}`, 'bare.exe')
+  const file = path.join(buildPath, relative)
+  if (!fs.existsSync(file)) throw new Error(`${relative} is not in the build, so this build has no back end to start`)
+  const bytes = fs.readFileSync(file)
+  const subsystem = readSubsystem(bytes)
+  if (subsystem === SUBSYSTEM.WINDOWED) return
+  if (isSigned(bytes)) throw new Error(`${relative} is signed: declaring it windowed would break its signature`)
+  if (subsystem !== SUBSYSTEM.CONSOLE) throw new Error(`${relative} declares subsystem ${subsystem}, neither console nor windowed`)
+  fs.unlinkSync(file)
+  fs.writeFileSync(file, withSubsystem(bytes, SUBSYSTEM.WINDOWED), { mode: 0o755 })
+}
+
 // appdmg only hides .background/ and .VolumeIcon.icns by leading dot. Finder
 // renders both as soon as the user has "Show hidden files" on (Cmd+Shift+. or
 // AppleShowAllFiles=YES). create-dmg / electron-builder also chflags them so
@@ -196,6 +217,7 @@ let packagerConfig = {
       fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
     },
     keepTargetKeyring,
+    windowBackEnd,
   ],
   afterComplete: [stampLinuxLicense],
   ignore: [
