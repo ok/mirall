@@ -194,17 +194,19 @@ service to run, and shows the switch disabled.
 it is a command of its own in the tray and the app menu, directly above Quit and shown only while
 the service is on (`buildTrayTemplate`, `buildAppMenuTemplate` in `src/main/menu.js`). It is the one
 app menu item in the app's language, taken from the tray's labels, because the fault screen's advice
-names it and must name what the menu shows. It asks the back end to shut down and then *holds* the
-service (`holdService`, `src/main/service-control.js`): the system is told not to start it, at
-sign-in either, and on Windows not on the minute, while the definition and the stored key stay, so
-the switch still reads on (S-30). Disabling is the system's own switch on each (`launchctl disable`,
-`systemctl --user disable --now`, the task disabled), told before the stop so nothing starts the
-back end in between. After a hold nothing in that run stops or starts the service, so the quit's
+names it and must name what the menu shows. It *holds* the service
+(`holdService`, `src/main/service-control.js`): the system is told not to start it, at sign-in
+either, and on Windows not on the minute, while the definition and the stored key stay, so the
+switch still reads on (S-30). Disabling is the system's own switch on each (`launchctl disable`,
+`systemctl --user disable`, the task disabled), and it comes first: only then is the back end asked
+to shut down and the service stopped, so nothing starts the back end again while it shuts down. After a hold nothing in that run stops or starts the service, so the quit's
 update step cannot bring it back. Opening the app ends the hold: with the service installed and no
 back end running, the app resumes the service and waits for its back end instead of spawning
 (`fromService`, `src/main/worker-host.js`), because a spawn would take the profile and the service,
 starting a moment later, would find it taken and end. Only when that back end does not come up does
-the app serve the profile itself. launchd keeps a held service's entry beyond its definition's
+the app serve the profile itself. A resume rewrites a stale definition before it starts the service
+(`createLoginService`, `src/main/backend-service.js`): on Windows the definition names the installed
+version's folder, so after an update the old one starts nothing. launchd keeps a held service's entry beyond its definition's
 removal and refuses to load it, so an install enables it first. The fault screen's advice follows
 the same fact (`src/renderer/model/worker-fault-copy.js`): with the service on it names this
 command, since "quit and open again" would leave the back end running.

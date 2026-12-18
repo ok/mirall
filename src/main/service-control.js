@@ -165,8 +165,9 @@ const LAUNCHD_GONE_MS = 35000
 // end to shut down first (S-17).
 //
 // `hold` stops it and keeps the system from starting it again, at the next sign-in as on Windows
-// within the minute, while the definition stays installed; `resume` undoes that and starts it. Each
-// tells the system to hold it off before stopping it, so nothing starts it in between.
+// within the minute, while the definition stays installed; `resume` undoes that and starts it. A
+// hold tells the system first, then runs `beforeStop` (the caller's request to the back end to shut
+// down), then stops it, so nothing starts it again while it shuts down.
 const switches = {
   darwin: {
     async stop({ names }, ask = attempt) {
@@ -175,8 +176,9 @@ const switches = {
       for (let waited = 0; waited < LAUNCHD_GONE_MS && await ask(LAUNCHCTL, ['print', service]) !== null; waited += 100) await pause(100)
     },
     start: ({ files }, ask = attempt) => ask(LAUNCHCTL, ['bootstrap', launchdTarget(), files.definition]),
-    async hold(service, ask) {
+    async hold(service, ask, beforeStop) {
       await ask(LAUNCHCTL, ['disable', `${launchdTarget()}/${service.names.label}`])
+      await beforeStop()
       await switches.darwin.stop(service, ask)
     },
     async resume(service, ask) {
@@ -187,7 +189,11 @@ const switches = {
   linux: {
     stop: ({ names }, ask = attempt) => ask(systemctl(), ['--user', 'stop', names.unit]),
     start: ({ names }, ask = attempt) => ask(systemctl(), ['--user', 'start', names.unit]),
-    hold: ({ names }, ask) => ask(systemctl(), ['--user', 'disable', '--now', names.unit]),
+    async hold(service, ask, beforeStop) {
+      await ask(systemctl(), ['--user', 'disable', service.names.unit])
+      await beforeStop()
+      await switches.linux.stop(service, ask)
+    },
     async resume(service, ask) {
       await ask(systemctl(), ['--user', 'enable', service.names.unit])
       await switches.linux.start(service, ask)
@@ -196,8 +202,9 @@ const switches = {
   win32: {
     stop: ({ names }, ask = attempt) => ask(windowsTool('schtasks.exe'), ['/End', '/TN', names.task]),
     start: ({ names }, ask = attempt) => ask(windowsTool('schtasks.exe'), ['/Run', '/TN', names.task]),
-    async hold(service, ask) {
+    async hold(service, ask, beforeStop) {
       await ask(windowsTool('schtasks.exe'), ['/Change', '/TN', service.names.task, '/DISABLE'])
+      await beforeStop()
       await switches.win32.stop(service, ask)
     },
     async resume(service, ask) {
@@ -220,12 +227,13 @@ async function startService({ names, platform = process.platform }) {
 }
 
 /**
- * Stops the service and holds it off until `resumeService`. `ask` runs one system tool.
- * @param {{ names: ServiceNames, platform?: string, ask?: typeof attempt }} input
+ * Stops the service and holds it off until `resumeService`. `ask` runs one system tool;
+ * `beforeStop` runs once the system holds the service off and before it stops it.
+ * @param {{ names: ServiceNames, platform?: string, ask?: typeof attempt, beforeStop?: () => Promise<unknown> }} input
  */
-async function holdService({ names, platform = process.platform, ask = attempt }) {
+async function holdService({ names, platform = process.platform, ask = attempt, beforeStop = async () => {} }) {
   systemFor(platform)
-  await switches[platform].hold({ names, files: filesFor({ names, platform }) }, ask)
+  await switches[platform].hold({ names, files: filesFor({ names, platform }) }, ask, beforeStop)
 }
 
 /**

@@ -111,12 +111,14 @@ test('a start that finds the definition out of date rewrites it with this build\
 
 const quiet = { log: () => {}, error: () => {} }
 
-function recordedControl(calls, { installed = true, starts = true } = {}) {
+function recordedControl(calls, { installed = true, starts = true, definition = 'current' } = {}) {
   return {
     isInstalled: () => installed,
+    compare: () => ({ installed: installed ? definition : null, wanted: 'current' }),
+    installService: () => { calls.push('rewrite') },
     stopService: async () => { calls.push('stop') },
     startService: async () => { calls.push('start'); return starts },
-    holdService: async () => { calls.push('hold') },
+    holdService: async ({ beforeStop }) => { calls.push('hold'); await beforeStop() },
     resumeService: async () => { calls.push('resume') },
   }
 }
@@ -233,14 +235,14 @@ test('a service that did not come up is removed again, and the switch answers of
   t.alike(rig.calls.at(-1), ['remove'])
 })
 
-test('holding the service asks its back end to shut down first, and nothing stops or starts it afterwards in this run', async (t) => {
+test('holding the service tells the system first, asks its back end to shut down, and nothing stops or starts it afterwards in this run', async (t) => {
   const calls = []
   const service = createLoginService({ command: ['/b'], askStop: async () => { calls.push('ask') }, control: recordedControl(calls), log: quiet })
   t.is(await service.hold(), true)
-  t.alike(calls, ['ask', 'hold'], 'the clean stop comes before the system is told')
+  t.alike(calls, ['hold', 'ask'], 'the system holds it off before the back end is asked, so nothing starts it in between')
   t.is(await service.start(), false, 'the quit that follows does not start it again')
   t.is(await service.restart(), false)
-  t.alike(calls, ['ask', 'hold'])
+  t.alike(calls, ['hold', 'ask'])
 })
 
 test('the quit\'s update step leaves a held service off', async (t) => {
@@ -249,6 +251,14 @@ test('the quit\'s update step leaves a held service off', async (t) => {
   await service.hold()
   await applyUpdateWithService({ staged: true, applied: false, apply: async () => { calls.push('apply') }, getService: () => service, log: quiet })
   t.alike(calls, ['hold', 'apply'])
+})
+
+// On Windows the definition names the installed version's folder, which an update moves away.
+test('REGRESSION (FIX-817: a resume after an update started the old version\'s definition): a resume rewrites a stale definition before it starts the service', async (t) => {
+  const calls = []
+  const stale = createLoginService({ command: ['/b'], askStop: async () => {}, control: recordedControl(calls, { definition: 'previous version' }), log: quiet })
+  t.is(await stale.resume(), true)
+  t.alike(calls, ['rewrite', 'resume'])
 })
 
 test('resuming lets the system start the service again; with none installed nothing is held or resumed', async (t) => {
