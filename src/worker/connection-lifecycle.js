@@ -20,6 +20,15 @@ export function afterLastClient({ clients, bootComplete, canAcceptClients }) {
   return canAcceptClients ? 'linger' : 'stop'
 }
 
+// The sidecar runtime puts a close listener of its own on the host pipe that exits the process at
+// once, ahead of any listener added later. What a closed pipe means is decided here, and a stop it
+// leads to closes the store and exits with a code the host reads, so that listener comes off before
+// anything else touches the pipe.
+/** @param {{ removeAllListeners: (name: string) => unknown } | null} pipe */
+export function claimPipeClose(pipe) {
+  pipe?.removeAllListeners('close')
+}
+
 export function bindConnectionLifecycle({ pipe, ipc, client, isBootComplete, canAcceptClients = false, stop }) {
   let gone = false
   // end, close and error all describe the same event and routinely arrive together.

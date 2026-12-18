@@ -86,7 +86,7 @@ function frameLines(onFrame) {
 // A worker started on `storage` and given its handshake, and nothing else — not even its key: for a
 // test about what a worker does when it cannot have the profile. Resolves with the code it exits with.
 export function spawnBareWorker(t, { storage, downloads = tmp('dl'), flags = {} }) {
-  const sidecar = new Sidecar(WORKER_ENTRY)
+  const sidecar = new Sidecar(WORKER_ENTRY, { stdio: 'pipe' })
   installExitBackstop()
   const child = sidecar._process
   if (child) liveChildren.add(child)
@@ -167,7 +167,7 @@ export async function launchPeer(t, {
   if (headless && keyOnBootstrap) throw new Error('a headless worker has no bootstrap frame to carry its key')
   const { identityKEK: _kek, relaySeed: _seed, ...keyless } = flags
   const run = headless ? spawnHeadless(headlessArgs({ storage, downloads, bootstrap, flags })) : null
-  const sidecar = headless ? null : new Sidecar(WORKER_ENTRY)
+  const sidecar = headless ? null : new Sidecar(WORKER_ENTRY, { stdio: 'pipe' })
   installExitBackstop()
   const child = headless ? run.child : sidecar._process
   if (child) {
