@@ -27,6 +27,8 @@ const {
   registerWorkerHost,
   stopWorkers,
   stopServedBackend,
+  handToService,
+  takeFromService,
   revealRoots,
   workerIsLocal,
   isAttached,
@@ -269,6 +271,21 @@ ipcMain.handle('app:setVerbose', (_evt, on) => setVerbose(on))
 
 registerWorkerHost()
 
+// The login service's switch in settings (backend-service.js).
+let serviceSwitchHandle = null
+function serviceSwitch() {
+  serviceSwitchHandle ??= require('./backend-service.js').createServiceSwitch({
+    command: loginServiceCommand(),
+    host: {
+      handToService: (service) => handToService(MAIN_WORKER_SPEC, service),
+      takeFromService: (service) => takeFromService(MAIN_WORKER_SPEC, service),
+    },
+  })
+  return serviceSwitchHandle
+}
+ipcMain.handle('service:status', () => serviceSwitch().status())
+ipcMain.handle('service:set', (_evt, on) => serviceSwitch().set(on === true))
+
 registerWindow()
 
 registerSettingsIpc({ createTray, destroyTray, applyAppMenuVisibility, targetWindow })
@@ -344,9 +361,9 @@ if (!lock) {
     dispatchDeepLink(url).catch((err) => console.error('dispatchDeepLink failed:', err))
   }
 
-  // The login service follows this build and MIRALL_SERVICE (backend-service.js).
+  // An installed login service follows this build (backend-service.js).
   function syncLoginService() {
-    require('./backend-service.js').reconcileService({ command: loginServiceCommand(), lever: process.env.MIRALL_SERVICE })
+    require('./backend-service.js').reconcileService({ command: loginServiceCommand() })
   }
 
   app.whenReady().then(async () => {

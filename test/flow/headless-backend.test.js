@@ -155,6 +155,36 @@ test('a back end stores the key a client handed it, and the next start opens wit
   for (const [form, text] of Object.entries(keyForms(kek))) t.absent(printed.includes(text.slice(0, 12)), `no ${form} form of the key is logged`)
 })
 
+test('a back end told to forget its stored key keeps running, and the next start waits for a client again', { timeout: scaled(120000) }, async (t) => {
+  const dir = dataDir(t)
+  const kek = kekHex()
+  const keyFile = path.join(dir, 'app-storage', 'kek.key')
+  const first = spawnHeadless(['--storage', dir, '--dev', '--key-store', 'file'])
+  t.teardown(() => { first.child.kill('SIGKILL') })
+  const firstSocket = await first.listening(scaled(20000))
+  const a = connectClient(firstSocket)
+  t.alike((await a.call('identity:unlock', { kek })).data, { ok: true })
+  await waitFor(() => fs.existsSync(keyFile), 10000)
+  t.alike((await a.call('identity:forget-key')).data, { removed: true })
+  t.absent(fs.existsSync(keyFile), 'the stored key is gone')
+  t.ok(Array.isArray((await a.call('spaces:list')).data), 'and the back end still serves with the key it holds')
+  a.close()
+  await stopCleanly(first.child, firstSocket)
+
+  const second = spawnHeadless(['--storage', dir, '--dev', '--key-store', 'file'])
+  t.teardown(() => { second.child.kill('SIGKILL') })
+  const b = connectClient(await second.listening(scaled(20000)))
+  await waitFor(() => (second.stdout() + second.stderr()).includes('no stored key, waiting for the app'), 10000)
+  t.is((await b.call('identity:status')).data.code, 'IDENTITY_AWAITING_KEY', 'a start with no client finds no key')
+  b.close()
+
+  const none = spawnHeadless(['--storage', dataDir(t), '--dev'])
+  t.teardown(() => { none.child.kill('SIGKILL') })
+  const c = connectClient(await none.listening(scaled(20000)))
+  t.alike((await c.call('identity:forget-key')).data, { removed: false }, 'a back end that keeps no key has none to remove')
+  c.close()
+})
+
 test('a stored key that no longer fits locks the back end; the client\'s key opens it and replaces the stored one', { timeout: scaled(120000) }, async (t) => {
   const dir = dataDir(t)
   const kek = kekHex()

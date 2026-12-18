@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { bareBinary, serviceCommand, serviceAction, reconcileService, createLoginService, applyUpdateWithService, msixAliasPath, MSIX_BACKEND_ALIAS } = require('../../src/main/backend-service.js')
+const { bareBinary, serviceCommand, reconcileService, createLoginService, createServiceSwitch, applyUpdateWithService, msixAliasPath, MSIX_BACKEND_ALIAS } = require('../../src/main/backend-service.js')
 const { APPIMAGE_BACKEND_ARG } = require('../../src/shared/core/service-definitions.js')
 
 // The installed app's login service: the command it runs for each kind of install, and what a start
@@ -81,30 +81,21 @@ test('bare is found by bare-sidecar\'s own rule: this processor, then macOS\'s u
   t.is(bareBinary({ root: '/r', platform: 'linux', arch: 'x64', exists: () => false }), null)
 })
 
-test('a start installs or removes on the lever, and otherwise keeps what is installed in step with this build', (t) => {
-  const wanted = 'definition for this build'
-  t.is(serviceAction({ lever: 'on', installed: null, wanted }), 'install')
-  t.is(serviceAction({ lever: 'on', installed: wanted, wanted }), null, 'already as it should be')
-  t.is(serviceAction({ lever: 'off', installed: wanted, wanted }), 'remove')
-  t.is(serviceAction({ lever: 'off', installed: null, wanted }), null)
-  t.is(serviceAction({ installed: null, wanted }), null, 'nothing is installed unasked')
-  t.is(serviceAction({ installed: 'definition for the build before', wanted }), 'rewrite',
-    'an update moved the back end (Windows) or the AppImage moved: the definition follows this build')
-  t.is(serviceAction({ lever: 'on', installed: 'definition for the build before', wanted }), 'rewrite')
-})
-
-test('a failure to update the service is logged and never stops the app', (t) => {
+test('a start never turns the service on or off, and a failure to rewrite it is logged and never stops the app', (t) => {
   const errors = []
   const log = { log: () => {}, error: (...a) => errors.push(a.join(' ')) }
-  const control = {
-    compare: () => ({ installed: null, wanted: 'x' }),
-    installService: () => { throw new Error('launchctl bootstrap failed') },
-    removeService: () => {},
-  }
-  t.is(reconcileService({ command: ['/b'], lever: 'on', control, log }), null)
+  const calls = []
+  const control = (installed) => ({
+    compare: () => ({ installed, wanted: 'new' }),
+    installService: () => { calls.push('install'); throw new Error('launchctl bootstrap failed') },
+    removeService: () => calls.push('remove'),
+  })
+  t.is(reconcileService({ command: ['/b'], control: control(null), log }), null, 'nothing is installed unasked')
+  t.is(reconcileService({ command: ['/b'], control: control('new'), log }), null, 'already as it should be')
+  t.is(reconcileService({ command: null, control: control('old'), log }), null, 'a source checkout leaves an installed app\'s service alone')
+  t.alike(calls, [])
+  t.is(reconcileService({ command: ['/b'], control: control('old'), log }), null)
   t.ok(errors[0].includes('launchctl bootstrap failed'))
-  t.is(reconcileService({ command: null, lever: 'on', control, log }), null, 'a source checkout ignores the lever')
-  t.ok(errors[1].includes('not an installed build'))
 })
 
 test('a start that finds the definition out of date rewrites it with this build\'s command', (t) => {
@@ -185,4 +176,57 @@ test('a quit with no update, or no service, leaves the service alone', async (t)
   const unreadable = applyUpdateWithService({ staged: true, applied: false, apply: () => Promise.resolve('swapped'), getService: () => { throw new Error('no bare') }, log: quiet })
   t.is(await unreadable, 'swapped', 'a service that cannot be read never costs the update')
   t.alike(calls, [])
+})
+
+// A system whose service is installed or not, and a host that records what it was asked to do and
+// runs the steps it was given, as the worker host does.
+function switchRig({ installed = false, comesUp = true } = {}) {
+  const calls = []
+  const state = { installed }
+  const control = {
+    isInstalled: () => state.installed,
+    installService: ({ command }) => { calls.push(['install', command]); state.installed = true },
+    removeService: () => { calls.push(['remove']); state.installed = false },
+  }
+  const host = {
+    async handToService({ start, undo }) {
+      calls.push(['hand to service'])
+      await start()
+      if (comesUp) return { ok: true }
+      await undo()
+      return { ok: false, code: 'SERVICE_NOT_STARTED' }
+    },
+    async takeFromService({ remove }) {
+      calls.push(['take from service'])
+      await remove()
+      return { ok: true }
+    },
+  }
+  return { calls, control, host }
+}
+
+test('the switch is on exactly when the service is installed, and a build with nothing to run has none', async (t) => {
+  const off = switchRig()
+  t.alike(createServiceSwitch({ command: ['/b'], ...off }).status(), { available: true, on: false })
+  t.alike(createServiceSwitch({ command: ['/b'], ...switchRig({ installed: true }) }).status(), { available: true, on: true })
+  const checkout = switchRig({ installed: true })
+  const none = createServiceSwitch({ command: null, ...checkout })
+  t.alike(none.status(), { available: false, on: false }, 'an installed app\'s service is not this checkout\'s')
+  t.alike(await none.set(true), { ok: false, available: false, on: false })
+  t.alike(checkout.calls, [])
+})
+
+test('turning the switch on installs the service inside the hand-over, and off removes it inside the take-back', async (t) => {
+  const rig = switchRig()
+  const service = createServiceSwitch({ command: ['/b'], ...rig })
+  t.alike(await service.set(true), { ok: true, available: true, on: true })
+  t.alike(await service.set(true), { ok: true, available: true, on: true }, 'already on')
+  t.alike(await service.set(false), { ok: true, available: true, on: false })
+  t.alike(rig.calls, [['hand to service'], ['install', ['/b']], ['take from service'], ['remove']])
+})
+
+test('a service that did not come up is removed again, and the switch answers off with the reason', async (t) => {
+  const rig = switchRig({ comesUp: false })
+  t.alike(await createServiceSwitch({ command: ['/b'], ...rig }).set(true), { ok: false, code: 'SERVICE_NOT_STARTED', available: true, on: false })
+  t.alike(rig.calls.at(-1), ['remove'])
 })

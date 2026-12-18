@@ -4,6 +4,8 @@ import type { Lockable } from '../../types/ui.js'
 interface ToggleProps extends Lockable {
   label: string
   description?: string
+  /** A second line under the description, for why the switch cannot be used right now. */
+  note?: string
   checked: boolean
   disabled?: boolean
   onChange: (next: boolean) => void
@@ -11,16 +13,17 @@ interface ToggleProps extends Lockable {
 
 // The full-width row form: the whole control is one button, so it cannot sit in a row
 // beside other buttons.
-export default function Toggle({ label, description, checked, disabled, locked, describedBy, onChange }: ToggleProps) {
+export default function Toggle({ label, description, note, checked, disabled, locked, describedBy, onChange }: ToggleProps) {
   const labelId = useId()
   const descId = useId()
+  const noteId = useId()
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-labelledby={labelId}
-      aria-describedby={[description ? descId : null, describedBy].filter(Boolean).join(' ') || undefined}
+      aria-describedby={[description ? descId : null, note ? noteId : null, describedBy].filter(Boolean).join(' ') || undefined}
       aria-disabled={locked || undefined}
       disabled={disabled}
       onClick={locked ? undefined : () => onChange(!checked)}
@@ -31,6 +34,7 @@ export default function Toggle({ label, description, checked, disabled, locked, 
       <div className="pr-6">
         <p id={labelId} className="font-semibold text-accent">{label}</p>
         {description && <p id={descId} className="text-sm text-on-surface-variant mt-1">{description}</p>}
+        {note && <p id={noteId} className="text-sm text-on-surface-variant mt-1">{note}</p>}
       </div>
       <ToggleSwitch checked={checked} />
     </button>

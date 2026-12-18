@@ -625,6 +625,15 @@ function socketServer(t, { unlock: answer = () => ({ data: { ok: true } }), hold
           sock.write(JSON.stringify({ id: frame.id, type: 'response', data: { roots, host: 'daemon' } }) + '\n')
           continue
         }
+        if (frame.type === 'identity:forget-key') {
+          sock.write(JSON.stringify({ id: frame.id, type: 'response', data: { removed: true } }) + '\n')
+          continue
+        }
+        if (frame.type === 'shutdown') {
+          sock.write(JSON.stringify({ id: frame.id, type: 'response', data: { ok: true } }) + '\n')
+          setImmediate(close)
+          continue
+        }
         if (frame.type !== 'identity:unlock') continue
         unlocks.push(frame)
         void (async () => {
@@ -1121,4 +1130,75 @@ attachTest('REGRESSION (FIX-ATTACH-9: an action stopped halfway when its restart
   spawned.worker.emit('data', announce(server.socketPath))
   await starting
   t.is(await spawned.electron.ipcMain.handlers.get('pear:workerRestartable')({ sender: other }), true, 'spawned: restartable')
+})
+
+// === The profile changing hands between the app's own back end and its login service's ===
+
+attachTest('turning the service on stops the app’s back end first, then uses the service’s, and a window starting meanwhile spawns nothing', async (t) => {
+  const service = await runningBackend(t, { status: AWAITING, withRecord: false })
+  const spawned = []
+  const spawn = () => { spawned.push(stubWorker({ exitsOnShutdown: true })); return spawned.at(-1) }
+  const { host, electron } = load({ flags: { identityKEK: KEK }, storage: service.storage, spawn })
+  host.registerWorkerHost()
+  host.getWorker(MAIN_WORKER_SPEC)
+  const sender = fakeSender(7)
+  let stoppedFirst = null
+  let window = null
+  const start = async () => {
+    stoppedFirst = frames(spawned[0]).some((f) => f.type === 'shutdown')
+    window = startFor(electron, sender)
+    await new Promise((r) => setTimeout(r, 20))
+    service.writeRecord()
+  }
+  t.alike(await host.handToService(MAIN_WORKER_SPEC, { start, undo: () => t.fail('nothing to undo') }), { ok: true })
+  t.is(stoppedFirst, true, 'the app’s own back end was asked to stop before the service started')
+  t.is(await window, true, 'the window that started meanwhile is on the service’s back end')
+  t.is(spawned.length, 1, 'and nothing was spawned beside the service')
+  t.ok(service.requests.includes('identity:unlock'), 'the service’s back end was handed the key, which it then keeps')
+  t.ok(host.isAttached(MAIN_WORKER_SPEC))
+})
+
+attachTest('a service whose back end does not come up is taken away again, and the app’s own back end returns', async (t) => {
+  const { spawned, spawn } = spawnCounter()
+  const { host } = load({ flags: { identityKEK: KEK }, spawn })
+  const steps = []
+  const answer = await host.handToService(MAIN_WORKER_SPEC, { start: () => { steps.push('start') }, undo: () => { steps.push('undo') } })
+  t.alike(answer, { ok: false, code: 'SERVICE_NOT_STARTED' })
+  t.alike(steps, ['start', 'undo'])
+  t.is(spawned.length, 1, 'the app serves the profile itself again')
+})
+
+attachTest('a back end started outside the app is not handed to the service', async (t) => {
+  const backend = await runningBackend(t, { status: OPEN })
+  const { host, electron } = load({ flags: { identityKEK: KEK }, storage: backend.storage, spawn: spawnCounter().spawn })
+  host.registerWorkerHost()
+  t.is(await startFor(electron, fakeSender(7)), true)
+  const answer = await host.handToService(MAIN_WORKER_SPEC, { start: () => t.fail('not started'), undo: () => t.fail('not undone') })
+  t.alike(answer, { ok: false, code: 'WORKER_STARTED_ELSEWHERE' })
+  t.absent(backend.requests.includes('shutdown'), 'and it is left running')
+})
+
+socketFileTest('turning the service off has its back end forget the key and stop before the service goes, then the app’s own starts', async (t) => {
+  const service = await runningBackend(t, { status: OPEN })
+  const { spawned, spawn } = spawnCounter()
+  const { host, electron } = load({ flags: { identityKEK: KEK }, storage: service.storage, spawn })
+  host.registerWorkerHost()
+  const sender = fakeSender(7)
+  t.is(await startFor(electron, sender), true)
+  let askedBeforeRemoval = null
+  const remove = () => { askedBeforeRemoval = service.requests.slice(-2) }
+  t.alike(await host.takeFromService(MAIN_WORKER_SPEC, { remove }), { ok: true })
+  t.alike(askedBeforeRemoval, ['identity:forget-key', 'shutdown'], 'the key is removed while its back end still runs, and the stop is a clean one')
+  t.alike(exits(sender), [0], 'the window heard its back end end')
+  t.is(spawned.length, 1, 'the app serves the profile itself')
+})
+
+attachTest('a back end the app spawned beside an installed service is left running when the service goes', async (t) => {
+  const worker = stubWorker()
+  const { host } = load({ flags: { identityKEK: KEK }, worker })
+  host.getWorker(MAIN_WORKER_SPEC)
+  let removed = 0
+  t.alike(await host.takeFromService(MAIN_WORKER_SPEC, { remove: () => { removed++ } }), { ok: true })
+  t.is(removed, 1)
+  t.absent(frames(worker).some((f) => f.type === 'shutdown'), 'the app’s own back end was not stopped')
 })

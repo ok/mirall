@@ -922,6 +922,7 @@ interface Responses {
   'identity:unlock-from-backup': { unlocked: boolean }
   'identity:status': IdentityStatus
   'identity:unlock': Ack
+  'identity:forget-key': { removed: boolean }
   'members:online': string[]
   'members:reach': MembersReach
   'mounts:list-all': AnyMount[]

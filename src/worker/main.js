@@ -317,7 +317,7 @@ registerIdentity(ipc, {
 registerBackupRestore(ipc, {
   storagePath: bootstrap.storage, identityKEK: heldKEK, log, lockedBy: () => keyWait.code, recover: keyWait.recover, openRecovery,
 })
-registerIdentityUnlock(ipc, { unlock: keyWait.unlock })
+registerIdentityUnlock(ipc, { unlock: keyWait.unlock, keyStore, log })
 
 // The root constructs everything it needs; the membership collaborators and publishRevealRoots
 // are passed in because they close over state that belongs here.

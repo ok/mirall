@@ -13,6 +13,10 @@ changes do not appear here.
 
 ### Added
 
+- **Keep sharing when Mirall is closed.** A new switch in Settings → General
+  starts Mirall's sharing when you log in and keeps it running after you
+  quit, so your files stay reachable without the window. It is off by
+  default.
 - **Many more tips, starting with how Mirall differs from cloud storage.**
   The tips on the Spaces screen now also say that your files are only
   reachable while Mirall runs, that unsharing deletes nothing and that edits

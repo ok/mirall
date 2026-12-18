@@ -1,5 +1,5 @@
-// General settings: minimize-to-tray and open-at-login toggles persisted via main's app prefs, and
-// the update mode.
+// General settings: minimize-to-tray and open-at-login toggles persisted via main's app prefs, the
+// login service's switch, and the update mode.
 import { useTranslation } from 'react-i18next'
 import { useHasVerticalOverflow } from '../../hooks/useHasVerticalOverflow.js'
 import { useMainQuery } from '../../store/useMainQuery.js'
@@ -8,6 +8,7 @@ import PageHeader from '../../components/layout/PageHeader.js'
 import SectionHeading from '../../components/layout/SectionHeading.js'
 import Toggle from '../../components/primitives/Toggle.js'
 import { useUpdates } from '../../hooks/useUpdates.js'
+import { useServiceSwitch } from '../../hooks/useServiceSwitch.js'
 import { setUpdateMode } from '../../platform/updates.js'
 import UpdateModeCard from './UpdateModeCard.js'
 
@@ -20,11 +21,17 @@ export default function GeneralSettings({ onBack }: GeneralSettingsProps) {
   const { data: prefs, patch: update } = useMainQuery('main:prefs')
   const runAction = useRunAction()
   const { status } = useUpdates()
+  const service = useServiceSwitch()
   const { ref, hasOverflow } = useHasVerticalOverflow<HTMLDivElement>()
   const isMac = window.bridge.getPlatform() === 'darwin'
   const introKey = isMac ? 'generalSettings.introMac' : 'generalSettings.intro'
   const minimizeKey = isMac ? 'generalSettings.minimizeToTrayMac' : 'generalSettings.minimizeToTray'
   const minimizeDescKey = isMac ? 'generalSettings.minimizeToTrayDescMac' : 'generalSettings.minimizeToTrayDesc'
+  // Why the service's switch cannot be used: a hand-over in flight, or a build with no installed
+  // back end for a service to run.
+  const serviceNote = service.switching
+    ? t('generalSettings.keepSharingSwitching')
+    : service.status && !service.status.available ? t('generalSettings.keepSharingUnavailable') : undefined
 
   return (
     <div
@@ -54,6 +61,15 @@ export default function GeneralSettings({ onBack }: GeneralSettingsProps) {
                 checked={prefs?.openAtLogin ?? false}
                 disabled={!prefs}
                 onChange={(v) => runAction(() => update({ openAtLogin: v }))}
+              />
+              <Toggle
+                label={t('generalSettings.keepSharing')}
+                description={t('generalSettings.keepSharingDesc')}
+                note={serviceNote}
+                checked={service.status?.on ?? false}
+                disabled={!service.status?.available}
+                locked={service.switching}
+                onChange={(v) => runAction(() => service.set(v))}
               />
             </div>
           </section>

@@ -669,6 +669,10 @@
     "minimizeToTrayDescMac": "Beim Schließen des Fensters wird das Dock-Symbol ausgeblendet und Mirall bleibt in der Menüleiste.",
     "openAtLogin": "Beim Anmelden starten",
     "openAtLoginDesc": "Mirall automatisch starten, sobald du dich am Computer anmeldest.",
+    "keepSharing": "Weiter freigeben, wenn Mirall geschlossen ist",
+    "keepSharingDesc": "Die Freigabe von Mirall startet bei der Anmeldung und läuft weiter, nachdem du Mirall beendet hast.",
+    "keepSharingSwitching": "Wird umgestellt … Die Freigabe pausiert einen Moment.",
+    "keepSharingUnavailable": "Benötigt ein installiertes Mirall.",
     "updates": "Updates",
     "updateMode": {
       "label": "Updates installieren",

@@ -166,9 +166,26 @@ version that is still there afterwards is not the service's (a second copy of Mi
 already-running screen stands. Every such stop first asks the back end to shut down over its socket
 (`stopServing`, `src/main/backend-discovery.js`), because ending a task on Windows ends the process
 with no shutdown; the system's own stop follows as the backstop. A source checkout never restarts an
-installed app's service. The service applying updates itself comes later. It is turned on and off by
-`MIRALL_SERVICE=on|off` at the app's start, a lever a release honours, until the settings switch
-replaces it.
+installed app's service. The service applying updates itself comes later.
+
+The service is turned on and off by the switch in Settings → General (`service:status`,
+`service:set`; `createServiceSwitch` in `src/main/backend-service.js`). It is on exactly when its
+definition is installed: that is read from the system each time and stored nowhere, so a service
+removed with the system's own tools is off in the app too, and a start of the app never turns one on
+or off, it only rewrites an installed definition that no longer matches the build. One back end holds
+a profile, so the switch is a hand-over whose order is fixed in `src/main/worker-host.js`. Turning it
+on (`handToService`) stops the app's own back end, installs and starts the service, and attaches to
+its back end, which hands it the key that it then stores for a start with no app; a service whose
+back end does not come up is removed again and the app's own back end returns
+(`SERVICE_NOT_STARTED`). Turning it off (`takeFromService`) asks the service's back end to remove
+the stored key (`identity:forget-key`) while it still runs, because only that back end reads and
+writes the item, then stops it cleanly, removes the service and starts the app's own. A window that
+starts during a hand-over waits for it: a spawn in the gap would take the profile from the service.
+The renderer runs the switch as a deliberate restart (`switchService` in `src/renderer/ipc/ipc.ts`),
+so it spends no respawn budget. Known limitation: when the service is installed and the app runs a
+back end of its own, turning the switch off removes the service and leaves the stored key, since
+the back end that could remove it is not running. A source checkout has no installed back end for a
+service to run, and shows the switch disabled.
 
 **Default data folder.** Started without `--storage`, a headless worker opens the folder the desktop
 app uses: Electron's `userData` is `<appData>/<productName>` — `productName` is "Mirall", not the npm

@@ -669,6 +669,10 @@
     "minimizeToTrayDescMac": "Al cerrar la ventana, se oculta el icono del Dock y Mirall permanece en la barra de menús.",
     "openAtLogin": "Iniciar al iniciar sesión",
     "openAtLoginDesc": "Iniciar Mirall automáticamente al iniciar sesión en tu equipo.",
+    "keepSharing": "Seguir compartiendo cuando Mirall está cerrado",
+    "keepSharingDesc": "El uso compartido de Mirall se inicia al iniciar sesión y sigue funcionando después de salir.",
+    "keepSharingSwitching": "Cambiando… El uso compartido se detiene un momento.",
+    "keepSharingUnavailable": "Requiere una versión instalada de Mirall.",
     "updates": "Actualizaciones",
     "updateMode": {
       "label": "Instalar actualizaciones",

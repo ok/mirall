@@ -443,6 +443,70 @@ const restartSpawned = createWorkerRestart({
   isQuitting,
 })
 
+// The profile changes hands between this app's own back end and its login service's, in an order
+// that is load-bearing: one back end holds a profile, so the old one has ended before the new one
+// starts, and a window that starts meanwhile waits (resolveBackend) instead of spawning into the gap.
+const switching = new Map()
+
+function switchBackend(specifier, run) {
+  const running = switching.get(specifier)
+  if (running) return running
+  const done = run().finally(() => switching.delete(specifier))
+  switching.set(specifier, done)
+  return done
+}
+
+// The app's own back end stops, `start` starts the login service, and the service's back end is
+// attached, which hands it the key it then stores for a start with no app. When it does not come
+// up, `undo` takes the service away again and the app's own back end returns.
+/** @param {string} specifier @param {{ start: () => unknown, undo: () => unknown }} service */
+function handToService(specifier, { start, undo }) {
+  return switchBackend(specifier, async () => {
+    const own = workers.get(specifier)
+    if (own?.attached) return { ok: false, code: CODES.WORKER_STARTED_ELSEWHERE }
+    if (own) await stopWorker(own)
+    if (isQuitting()) return { ok: false, code: CODES.WORKER_UNAVAILABLE }
+    try {
+      await start()
+      const holder = await awaitHolder(specifier, serviceLooksMs, { replace: false })
+      if (!holder) throw new Error('its back end did not start')
+      await started.get(holder)
+      return { ok: true }
+    } catch (err) {
+      console.error('[service] not turned on:', err.code || err.message)
+      const attached = workers.get(specifier)
+      if (attached?.attached) forgetAttached(attached)
+      try { await undo() } catch (failed) { console.error('[service] not removed:', failed?.message ?? failed) }
+      if (!isQuitting()) getWorker(specifier)
+      return { ok: false, code: CODES.SERVICE_NOT_STARTED }
+    }
+  })
+}
+
+// The service's back end removes the key it kept and stops, `remove` takes the service away, and
+// the app's own back end starts. A back end this app spawned while the service was installed is
+// not the service's: it is left running, and only the service goes.
+/** @param {string} specifier @param {{ remove: () => unknown }} service */
+function takeFromService(specifier, { remove }) {
+  return switchBackend(specifier, async () => {
+    const backend = workers.get(specifier)
+    if (backend?.attached) {
+      try {
+        const { removed } = await askAttached(backend)(backend.socketPath, 'identity:forget-key', {})
+        if (!removed) console.warn('[service] its back end did not remove the stored key')
+      } catch (err) {
+        console.warn('[service] its back end was not asked to remove the stored key:', err.code || err.message)
+      }
+      forgetAttached(backend)
+      await stopServedBackend()
+      windowConnections.workerExited(backend, 0)
+    }
+    await remove()
+    if (!isQuitting()) getWorker(specifier)
+    return { ok: true }
+  })
+}
+
 // A back end this process did not start is not its to replace: the restart is refused with a code
 // the renderer words, and the back end is left exactly as it is. Resolved rather than thrown, because
 // a rejection loses its code on the way to the renderer.
@@ -570,6 +634,9 @@ async function acquire(specifier) {
 // spawn that exits as already running lost the lock to a back end that started meanwhile, which is
 // looked for a few more times before that exit stands.
 async function resolveBackend(specifier) {
+  // Only when one is in flight: with none, a spawn still happens in the caller's turn.
+  const change = switching.get(specifier)
+  if (change) await change.catch(() => {})
   stopIfQuitting()
   let backend = workers.get(specifier)
   if (backend?.attached && !windowConnections.connectedTo(backend)) {
@@ -672,6 +739,8 @@ module.exports = {
   stopWorkers,
   stopServedBackend,
   restartWorker,
+  handToService,
+  takeFromService,
   retryUnlock,
   workerStatus,
   sendToWorker,

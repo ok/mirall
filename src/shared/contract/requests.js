@@ -244,6 +244,9 @@ export const REQUESTS = Object.freeze({
     kek: { type: ARG.string, max: ARG_MAX.key },
     relaySeed: { type: ARG.string, optional: true, max: ARG_MAX.key },
   } },
+  // The key a back end kept for a start with no host, removed from where it is kept. The back end
+  // goes on running with the key it holds.
+  'identity:forget-key': { kind: 'command', args: {} },
   'members:online': { kind: 'query', args: { spaceId: { type: ARG.spaceId } } },
   'members:reach': { kind: 'query', args: { spaceId: { type: ARG.spaceId } } },
   'mounts:list-all': { kind: 'query', args: {} },
