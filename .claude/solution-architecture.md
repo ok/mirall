@@ -316,7 +316,12 @@ An MSIX-packaged install has its AppData redirected by Windows; that path is not
   download folder new spaces start in, this device's recent download folders (`downloads.recent`,
   as many as the `recentDownloadFolders` runtime-config row allows), the bandwidth caps, the relay
   slot, `downloadConcurrency` (file-only, no UI) and the backup folder and repository id. The worker is its only writer
-  (`src/shared/core/settings-store.js`, write-through, atomic); main never reads it. A
+  (`src/shared/core/settings-store.js`, write-through, atomic); main never reads it. The file is read
+  once at start, so it is never edited while the worker runs: the edit would be overwritten by the
+  next change, and re-reading the file on change would lose whichever of the two came first. A
+  setting changes through its own request, never a whole-settings write, so two clients cannot
+  overwrite each other. The two settings with no request, `downloadConcurrency` and `links.baseUrl`,
+  are operator levers, edited in the file while the worker is stopped. A
   `settings.json` that exists but cannot be read is kept, and the worker runs on defaults until a
   change the user makes replaces it; the recent folders are this device's bookkeeping, held in
   memory only while the file is broken. The recent list's configured length applies from boot's
@@ -1925,7 +1930,10 @@ there. The rules:
 - **Main is the sole writer of `config.json`, the worker of `settings.json`.** The renderer caches
   main's snapshot (`src/renderer/platform/config-client.ts`) and reads the worker's settings through
   `settings:get` (`hooks/useSettings.ts`), which every write (`settings:set-bandwidth`,
-  `settings:set-download-folder`, `network:set-relay`) pokes through the `settings` reconcile scope.
+  `settings:set-download-folder`, `network:set-relay`, a restore) pokes through the `settings`
+  reconcile scope. The event carries no values: a client told to read again cannot hold a stale one,
+  and a new client reads at start. `test/invariants/settings-writers-notify.test.js` lists every
+  writer with the event it emits.
   A relay change writes the member seed to main's vault first (`relay:set`), then the slot to the
   worker.
 - `showInFolder({ host, path, exists })` is an authorization check (`src/main/notifications.js`).
@@ -2674,7 +2682,13 @@ anything is held (restore mode, or a catalog still waiting for its space); the s
 due one gets a short cutoff and writes nothing if it misses it. The folder and repository id live in the worker's `settings.json` under `backup`.
 A restore puts the carried `downloads` folder and `network` caps back into `settings.json` itself
 (never the relay, nor the recent download folders: paths on the device that made the backup) and hands the json to the renderer, which gives main its `appearance` and
-`notifications` groups (`backup:apply-settings`). Requests:
+`notifications` groups (`backup:apply-settings`). Those two groups are the app's and the worker never
+stores them as settings: it leaves them in `restored-app-settings.json` beside the data
+(`contract/backup-settings.js`), so a restore made with no app running loses nothing. Main applies
+that file when it loads `config.json` and removes it, after `config.json` is on disk; a window that
+applied the answer itself removes it at once, since a file that stayed would be applied again at the
+next start over a later choice. Making a backup, the worker reads the same two groups from the app's
+`config.json`: the one file it reads that it does not own. Requests:
 `backup:status`, `backup:configure`, `backup:turn-off`, `backup:run`; a status change pokes
 `event:storage-updated`.
 

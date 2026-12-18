@@ -2,7 +2,8 @@ import test from 'brittle'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { applyRestoredSettings, registerBackupIpc } from '../../src/main/backup-settings.js'
+import { applyRestoredSettings, adoptLeftSettings, registerBackupIpc } from '../../src/main/backup-settings.js'
+import { RESTORED_APP_SETTINGS_FILE, restoredAppGroups } from '../../src/shared/contract/backup-settings.js'
 import { ConfigStore } from '../../src/main/config-store.js'
 
 function freshStore(t) {
@@ -91,4 +92,58 @@ test('a typed path that is not an existing folder is no backup folder', async (t
   for (const typed of [path.join(dir, 'missing'), file, 'relative/folder', '', 42, undefined]) {
     t.is(await ipc.inspect(typed), null, String(typed))
   }
+})
+
+const leftFile = (dir) => path.join(dir, RESTORED_APP_SETTINGS_FILE)
+
+function storeIn(t, dir) {
+  const store = new ConfigStore(dir).load()
+  t.teardown(() => store.flush())
+  return store
+}
+
+test('only the app\'s groups of a backup\'s settings are the app\'s to apply', (t) => {
+  const json = JSON.stringify({ version: 2, appearance: { theme: 'dark' }, notifications: { enabled: false }, network: { downloadKBps: 5 }, downloads: { folder: '/d' } })
+  t.alike(restoredAppGroups(json), { appearance: { theme: 'dark' }, notifications: { enabled: false } })
+  for (const none of [null, 'not json', '[1]', JSON.stringify({ network: { downloadKBps: 5 } }), JSON.stringify({ appearance: 'dark' })]) {
+    t.alike(restoredAppGroups(none), {}, String(none))
+  }
+})
+
+test('settings a restore left without the app are applied at the next start, once', (t) => {
+  const dir = tmpDir(t)
+  fs.writeFileSync(leftFile(dir), JSON.stringify({ appearance: { theme: 'dark', locale: 'de' }, notifications: { enabled: false } }))
+  const store = storeIn(t, dir)
+  t.is(adoptLeftSettings({ store, dataDir: dir }), true)
+  t.is(store.get('appearance.theme'), 'dark')
+  t.alike(store.get('notifications'), { enabled: false })
+  t.absent(fs.existsSync(leftFile(dir)), 'the file is gone')
+  const onDisk = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf-8'))
+  t.is(onDisk.appearance.theme, 'dark', 'config.json holds them before the file goes')
+
+  store.setRenderer({ appearance: { theme: 'light' } })
+  t.is(adoptLeftSettings({ store, dataDir: dir }), false, 'nothing is left to apply')
+  t.is(store.get('appearance.theme'), 'light', 'a later choice stands')
+})
+
+test('a left file that holds no settings is removed and changes nothing', (t) => {
+  const dir = tmpDir(t)
+  fs.writeFileSync(leftFile(dir), 'not json')
+  const store = storeIn(t, dir)
+  t.is(adoptLeftSettings({ store, dataDir: dir }), true)
+  t.is(store.get('appearance.theme'), 'system')
+  t.absent(fs.existsSync(leftFile(dir)))
+})
+
+test('a window that applies a restore\'s settings itself leaves none for the next start', async (t) => {
+  const dir = tmpDir(t)
+  const json = JSON.stringify({ appearance: { theme: 'dark' } })
+  fs.writeFileSync(leftFile(dir), json)
+  const store = storeIn(t, dir)
+  const handlers = new Map()
+  registerBackupIpc({ ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) }, config: () => store, pickDirectory: async () => null, dataDir: () => dir })
+  const snapshot = await handlers.get('backup:apply-settings')({}, json)
+  t.is(snapshot.appearance.theme, 'dark')
+  t.absent(fs.existsSync(leftFile(dir)), 'the back end\'s copy is removed')
+  t.is(JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf-8')).appearance.theme, 'dark')
 })

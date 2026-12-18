@@ -11,6 +11,8 @@
 /** @import { IdentityLockCode } from '../../shared/contract/errors.js' */
 /** @import { Recover } from '../key-wait.js' */
 import fs from 'bare-fs'
+import path from 'bare-path'
+import b4a from 'b4a'
 import { requireHost } from '../../shared/core/client-trust.js'
 import { wipeSecret } from '../../shared/core/identity-recovery.js'
 import { sealPendingAdoption } from '../../shared/core/identity.js'
@@ -27,6 +29,9 @@ import { AppError } from '../../shared/core/errors.js'
 import { CODES } from '../../shared/contract/errors.js'
 import { isUnclaimed, isRecoverableLock } from './identity.js'
 import { getManagedOverlay } from '../../shared/core/managed-overlay.js'
+import { writeFileAtomic } from '../../shared/core/atomic-file.js'
+import { RESTORED_APP_SETTINGS_FILE, restoredAppGroups } from '../../shared/contract/backup-settings.js'
+import { Scope } from '../../shared/contract/scope.js'
 
 /** @param {string} folder */
 function isFolder(folder) {
@@ -69,6 +74,16 @@ export function registerBackupRestore(ipc, { storagePath, identityKEK, log, lock
     }
   }
 
+  // The app's own groups are not this worker's to apply: they wait beside the data for the app, so a
+  // restore made with no app running keeps them. A backup that carried none clears an earlier file.
+  /** @param {string | null} settings */
+  async function leaveAppSettings(settings) {
+    const file = path.join(path.dirname(storagePath), RESTORED_APP_SETTINGS_FILE)
+    const groups = restoredAppGroups(settings)
+    if (Object.keys(groups).length > 0) await writeFileAtomic(file, b4a.from(JSON.stringify(groups)))
+    else fs.rmSync(file, { force: true })
+  }
+
   /** @param {string} folder @param {string} snapshot @param {Uint8Array} masterSecret */
   async function restore(folder, snapshot, masterSecret) {
     cancelPendingRestore(storagePath)
@@ -80,9 +95,14 @@ export function registerBackupRestore(ipc, { storagePath, identityKEK, log, lock
     await sealPendingAdoption({ storagePath, provider: unlockProviderFor({ identityKEK: identityKEK() }), masterSecret })
     // Before the restore request: a settings write that fails then fails the restore before anything
     // is staged for the next boot, instead of after.
+    await leaveAppSettings(settings)
     // A folder an organization set is not the person's: restoring from it keeps their own setting.
     const own = getManagedOverlay()?.backup?.folder === folder ? null : { folder, repoId: repo.repoId }
     await updateSettings((s) => ({ ...applyRestoredSettings(s, settings, { folderUsable }), ...(own ? { backup: own } : {}) }))
+    // The caps and the download folder under the settings scope, the backup folder under the one its
+    // status listens to.
+    ipc.emit('event:reconcile', { scope: Scope.settings() })
+    ipc.emit('event:storage-updated', {})
     await requestRestore(storagePath, { hold })
     log.info('backup: snapshot', snapshot, 'staged')
     return settings
