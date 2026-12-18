@@ -214,8 +214,15 @@ back end running, the app resumes the service and waits for its back end instead
 starting a moment later, would find it taken and end. Only when that back end does not come up does
 the app serve the profile itself. A resume rewrites a stale definition before it starts the service
 (`createLoginService`, `src/main/backend-service.js`): on Windows the definition names the installed
-version's folder, so after an update the old one starts nothing. launchd keeps a held service's entry beyond its definition's
-removal and refuses to load it, so an install enables it first. The fault screen's advice follows
+version's folder, so after an update the old one starts nothing. Any start of the app ends the hold,
+the one "open at login" makes included: a running app needs a back end and any back end shares, so
+keeping the hold would mean skipping a start the person asked for; the switch is what keeps sharing
+off across logins. launchd keeps a held service's entry beyond its definition's removal and refuses
+to load it, so an install enables it first. Known limitation: on Windows an install or update with
+the service on takes about half a minute longer, because the back end has neither a window nor a
+console and so cannot be asked to close; the installer ends it after its wait, which the store
+survives. Deferring updates while the package is in use is not the remedy: it would hold every
+update back for as long as the service runs. The fault screen's advice follows
 the same fact (`src/renderer/model/worker-fault-copy.js`): with the service on it names this
 command, since "quit and open again" would leave the back end running.
 
