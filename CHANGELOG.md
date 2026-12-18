@@ -13,6 +13,12 @@ changes do not appear here.
 
 ### Added
 
+- **Themes.** Settings → Appearance now offers a choice of themes — Mirall,
+  Solarized, Catppuccin, Gruvbox and High contrast — each in a light and a
+  dark version. Every one meets the same contrast bar as Mirall.
+- **Winter, until 6 January.** A seasonal theme in which it snows in the
+  window and the snow settles on the controls. It lies still when your system
+  asks for less motion. After 6 January Rosé Pine takes its place.
 - **Keep sharing when Mirall is closed.** A new switch in Settings → General
   starts Mirall's sharing when you log in and keeps it running after you
   quit, so your files stay reachable without the window. It is off by

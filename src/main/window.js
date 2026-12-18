@@ -98,22 +98,22 @@ function writeWindowBounds(bounds) {
 // pixels during a fast OS-driven resize before the renderer has a chance
 // to repaint, so it must match the rendered body background — otherwise
 // you get a flash of the wrong color along the resize edges.
-const BG_LIGHT = '#fbf9f5'
-const BG_DARK = '#282c34'
-
 function readStoredTheme() {
   const mode = config().get('appearance.theme')
   if (mode === 'light' || mode === 'dark' || mode === 'system') return mode
   return 'system'
 }
 
-function writeStoredTheme(mode) {
-  config().set('appearance.theme', mode)
-}
-
+// The colour follows the theme family as well as the mode. Required here, not at the top: see the
+// note on the contract require in createWindow.
 function resolveBackgroundColor(mode) {
-  const effective = mode === 'system' ? (nativeTheme.shouldUseDarkColors ? 'dark' : 'light') : mode
-  return effective === 'dark' ? BG_DARK : BG_LIGHT
+  const { windowBackground } = require('../shared/contract/themes.js')
+  return windowBackground({
+    family: config().get('appearance.family'),
+    mode,
+    systemDark: nativeTheme.shouldUseDarkColors,
+    now: new Date(),
+  })
 }
 
 // === Tray, autostart, window reveal ===
@@ -345,8 +345,8 @@ async function createWindow() {
 }
 
 // Renderer pushes its theme choice so the BrowserWindow's native background tracks it across
-// launches and OS theme changes. This is also the persistence path — the mode is written to
-// config.json (appearance.theme).
+// launches and OS theme changes. This is also the persistence path — the mode and the family are
+// written to config.json (appearance.theme, appearance.family).
 function applyBackgroundColor(mode) {
   const color = resolveBackgroundColor(mode)
   for (const w of BrowserWindow.getAllWindows()) {
@@ -375,9 +375,12 @@ function registerWindow() {
     win.setBounds(bounds)
   })
 
-  ipcMain.handle('theme:set', (_evt, mode) => {
+  ipcMain.handle('theme:set', (_evt, mode, family) => {
+    const { offeredFamilies } = require('../shared/contract/themes.js')
     if (mode !== 'light' && mode !== 'dark' && mode !== 'system') return false
-    writeStoredTheme(mode)
+    if (!offeredFamilies(new Date()).some((f) => f.id === family)) return false
+    config().set('appearance.theme', mode)
+    config().set('appearance.family', family)
     applyBackgroundColor(mode)
     return true
   })

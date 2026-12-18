@@ -1,8 +1,10 @@
-// Appearance settings: theme (light/dark/system), language, and UI zoom.
-import { useState } from 'react'
+// Appearance settings: theme mode (light/dark/system), theme family, language, and UI zoom.
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import i18n, { setLocale, SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../platform/i18n.js'
-import { applyTheme, getStoredTheme, type ThemeMode } from '../../platform/theme.js'
+import { applyTheme, applyThemeFamily, getStoredTheme, getThemeFamily, type ThemeMode } from '../../platform/theme.js'
+import { themeChoiceView } from '../../model/theme-choice.js'
+import ThemePicker, { themeFamilyName } from '../../components/cards/ThemePicker.js'
 import { useHasVerticalOverflow } from '../../hooks/useHasVerticalOverflow.js'
 import { useMainQuery } from '../../store/useMainQuery.js'
 import { useZoom, ZOOM_LEVELS, nearestZoomLevel } from '../../hooks/useZoom.js'
@@ -14,20 +16,26 @@ import SectionHeading from '../../components/layout/SectionHeading.js'
 import SegmentedControl, { Segment } from '../../components/primitives/SegmentedControl.js'
 import Toggle from '../../components/primitives/Toggle.js'
 
-// The three theme choices as data, so the selector reads as one map like the zoom row beside it.
-const THEME_MODES: Array<{ mode: ThemeMode; icon: IconName; labelKey: string }> = [
-  { mode: 'light', icon: 'light_mode', labelKey: 'appearanceSettings.themeLight' },
-  { mode: 'system', icon: 'computer', labelKey: 'appearanceSettings.themeSystem' },
-  { mode: 'dark', icon: 'dark_mode', labelKey: 'appearanceSettings.themeDark' },
-]
+// How each theme mode is drawn in the selector; the order is the contract's.
+const MODE_LOOK: Record<ThemeMode, { icon: IconName; labelKey: string }> = {
+  light: { icon: 'light_mode', labelKey: 'appearanceSettings.themeLight' },
+  system: { icon: 'computer', labelKey: 'appearanceSettings.themeSystem' },
+  dark: { icon: 'dark_mode', labelKey: 'appearanceSettings.themeDark' },
+}
 
 interface AppearanceSettingsProps {
   onBack: () => void
+  // The screen was opened to choose a theme: focus goes to the picked family.
+  focusTheme?: boolean
+  onThemeFocused?: () => void
 }
 
-export default function AppearanceSettings({ onBack }: AppearanceSettingsProps) {
+export default function AppearanceSettings({ onBack, focusTheme, onThemeFocused }: AppearanceSettingsProps) {
   const { t } = useTranslation()
   const [theme, setTheme] = useState<ThemeMode>(() => getStoredTheme())
+  const [family, setFamily] = useState<string>(() => getThemeFamily().id)
+  const view = themeChoiceView({ mode: theme, family, now: new Date() })
+  const modeNoteId = useId()
   const { zoom, setZoom } = useZoom()
   const runAction = useRunAction()
   const selectedZoomKey = nearestZoomLevel(zoom).key
@@ -49,6 +57,17 @@ export default function AppearanceSettings({ onBack }: AppearanceSettingsProps) 
     })
   }
 
+  function handleFamily(next: string) {
+    setFamily(next)
+    runAction(async () => {
+      try {
+        await applyThemeFamily(next)
+      } finally {
+        setFamily(getThemeFamily().id)
+      }
+    })
+  }
+
   return (
     <div
       ref={ref}
@@ -66,15 +85,24 @@ export default function AppearanceSettings({ onBack }: AppearanceSettingsProps) 
             <SectionHeading>{t('appearanceSettings.lookAndFeel')}</SectionHeading>
             <div className="bg-surface-container-low rounded-xl p-6 space-y-6">
               <div className="flex items-center justify-between">
-                <p className="font-semibold text-accent">{t('appearanceSettings.themeMode')}</p>
+                <div className="pr-6">
+                  <p className="font-semibold text-accent">{t('appearanceSettings.themeMode')}</p>
+                  {view.only && (
+                    <p id={modeNoteId} className="text-sm text-on-surface-variant mt-1">
+                      {t(view.only === 'dark' ? 'appearanceSettings.themeOnlyDark' : 'appearanceSettings.themeOnlyLight', { family: themeFamilyName(view.selected, t) })}
+                    </p>
+                  )}
+                </div>
                 <SegmentedControl>
-                  {THEME_MODES.map((m) => (
+                  {view.segments.map((s) => (
                     <Segment
-                      key={m.mode}
-                      icon={m.icon}
-                      label={t(m.labelKey)}
-                      selected={theme === m.mode}
-                      onSelect={() => handleTheme(m.mode)}
+                      key={s.mode}
+                      icon={MODE_LOOK[s.mode].icon}
+                      label={t(MODE_LOOK[s.mode].labelKey)}
+                      selected={s.selected}
+                      locked={s.locked}
+                      describedBy={view.only ? modeNoteId : undefined}
+                      onSelect={() => handleTheme(s.mode)}
                     />
                   ))}
                 </SegmentedControl>
@@ -94,6 +122,8 @@ export default function AppearanceSettings({ onBack }: AppearanceSettingsProps) 
               </div>
             </div>
           </section>
+
+          <ThemePicker families={view.families} selected={view.selected} onSelect={handleFamily} focus={focusTheme} onFocused={onThemeFocused} />
 
           {showMenuBarToggle && (
             <section>

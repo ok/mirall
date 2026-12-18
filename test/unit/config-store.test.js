@@ -200,3 +200,21 @@ test('the update mode starts automatic and the renderer holds no copy of it', (t
   t.is(store.get('updates.mode'), 'automatic')
   t.absent('updates' in store.rendererSnapshot())
 })
+
+test('the theme family: stored when known, and the snapshot gives the one in effect', (t) => {
+  const store = new ConfigStore(tmpDir()).load()
+  t.is(store.get('appearance.family'), 'mirall', 'the default family')
+  t.is(store.rendererSnapshot().appearance.only, null, 'a family with both versions locks none')
+
+  store.setRenderer({ appearance: { family: 'gruvbox' } })
+  t.is(store.get('appearance.family'), 'gruvbox')
+  t.is(store.rendererSnapshot().appearance.family, 'gruvbox')
+
+  store.setRenderer({ appearance: { family: 'no-such-theme' } })
+  t.is(store.get('appearance.family'), 'gruvbox', 'an unknown family is ignored')
+
+  // A family the file holds but the app does not know reads as the default, and stays in the file.
+  store.set('appearance.family', 'retired')
+  t.is(store.rendererSnapshot().appearance.family, 'mirall')
+  t.is(store.get('appearance.family'), 'retired')
+})

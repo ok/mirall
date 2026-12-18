@@ -1,6 +1,7 @@
 import test from 'brittle'
 import { readFileSync } from 'fs'
 import { fileURLToPath } from 'url'
+import { themeTokenSets } from '../helpers/theme-tokens.js'
 
 const root = new URL('../../', import.meta.url)
 const read = (p) => readFileSync(fileURLToPath(new URL(p, root)), 'utf8')
@@ -18,13 +19,9 @@ const contrast = (a, b) => {
 }
 
 const css = read('src/renderer/styles/tailwind.css')
-const tokensFor = (selector) => {
-  const start = css.indexOf(selector + ' {')
-  const block = css.slice(start, css.indexOf('}', start))
-  const out = {}
-  for (const m of block.matchAll(/--(color-[\w-]+):\s*(#[0-9a-fA-F]{6})/g)) out[m[1]] = m[2]
-  return out
-}
+// Every family in both versions: a theme is held to the same pairs as Mirall.
+const THEMES = themeTokenSets()
+const tokensFor = (set) => set.prefixed
 const classBlock = (name) => {
   const start = css.indexOf('.' + name)
   return css.slice(start, css.indexOf('}', start))
@@ -38,8 +35,8 @@ const BARS = [
 ]
 
 test('REGRESSION (FIX-1): on-info fill clears 3:1 vs track AND both hover lifts, both themes', (t) => {
-  for (const theme of [':root', '.dark']) {
-    const k = tokensFor(theme)
+  for (const set of THEMES) {
+    const k = tokensFor(set), theme = set.label
     const cTrack = contrast(k['color-on-info'], k['color-progress-track'])
     const cPill = contrast(k['color-on-info'], k['color-surface-container-high'])
     const cRow = contrast(k['color-on-info'], k['color-surface-container-highest'])
@@ -102,8 +99,8 @@ const HOST_SURFACES = [
 const TRACK_MIN = 1.2
 
 test('REGRESSION (FIX-6): track token clears every host surface, both themes', (t) => {
-  for (const theme of [':root', '.dark']) {
-    const k = tokensFor(theme)
+  for (const set of THEMES) {
+    const k = tokensFor(set), theme = set.label
     t.ok(k['color-progress-track'], `${theme}: --color-progress-track is defined`)
     if (!k['color-progress-track']) continue
     for (const s of HOST_SURFACES) {
@@ -142,14 +139,13 @@ test('peer dropdown pills stand off the card at rest and under its hover lift, b
   for (const f of ['src/renderer/components/cards/RecipientRow.tsx', 'src/renderer/components/cards/PeerDownloadRow.tsx']) {
     t.ok(read(f).includes(PILL), `${f}: the pill swaps its fill with the card's hover lift`)
   }
-  const light = tokensFor(':root')
-  const dark = tokensFor('.dark')
-  const states = [
-    ['light rest', light['color-surface-container-high'], light['color-surface-container-lowest'], light],
-    ['light hover', light['color-surface-container-lowest'], light['color-surface-container-highest'], light],
-    ['dark rest', dark['color-surface-container-high'], dark['color-surface-container-low'], dark],
-    ['dark hover', dark['color-surface-container-high'], dark['color-surface-container-highest'], dark],
-  ]
+  const states = THEMES.flatMap((set) => {
+    const k = tokensFor(set)
+    const at = (name) => k[`color-surface-container-${name}`]
+    return set.version === 'dark'
+      ? [[`${set.label} rest`, at('high'), at('low'), k], [`${set.label} hover`, at('high'), at('highest'), k]]
+      : [[`${set.label} rest`, at('high'), at('lowest'), k], [`${set.label} hover`, at('lowest'), at('highest'), k]]
+  })
   for (const [state, pill, card, k] of states) {
     const off = contrast(pill, card)
     const text = contrast(k['color-on-surface-variant'], pill)
@@ -179,8 +175,8 @@ const blend = (fg, bg, a) => '#' + [0, 2, 4].map((i) => {
 }).join('')
 
 test('REGRESSION (FIX-STRIP): the info strip stands off the page and its lane reads on it, both themes', (t) => {
-  for (const theme of [':root', '.dark']) {
-    const k = tokensFor(theme)
+  for (const set of THEMES) {
+    const k = tokensFor(set), theme = set.label
     const strip = k['color-info-container'], fg = k['color-on-info-container']
     t.ok(strip && fg, `${theme}: the info-container pair is defined`)
     if (!strip || !fg) continue

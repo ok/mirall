@@ -70,6 +70,7 @@ const APP_COMMANDS: readonly AppCommandRow[] = [
   { id: 'palette.open', labelKey: 'shortcuts.openPalette', group: 'system', hiddenInPalette: true, run: (t) => t.openPalette() },
   { id: 'shortcuts.show', labelKey: 'shortcuts.showShortcuts', keywordsKey: 'shortcuts.keywords.shortcuts', group: 'system', run: (t) => t.openCheatsheet() },
   ...Object.values(SCREEN_COMMANDS),
+  { id: 'settings.theme', labelKey: 'shortcuts.changeTheme', keywordsKey: 'shortcuts.keywords.theme', group: 'navigation', run: (t) => t.nav.openThemeChoice() },
   { id: 'network.history', labelKey: 'shortcuts.showConnectionHistory', keywordsKey: 'shortcuts.keywords.connectionHistory', group: 'navigation', run: (t) => t.nav.openActivityLog({ categories: ['network'] }) },
   { id: 'space.new', labelKey: 'shortcuts.newSpace', group: 'actions', run: (t) => t.openDialog({ kind: 'create' }) },
   { id: 'space.join', labelKey: 'shortcuts.joinSpace', group: 'actions', run: (t) => t.openDialog({ kind: 'join' }) },
