@@ -669,6 +669,10 @@
     "minimizeToTrayDescMac": "Alla chiusura della finestra l'icona del Dock viene nascosta e Mirall resta nella barra dei menu.",
     "openAtLogin": "Avvia all'accesso",
     "openAtLoginDesc": "Avvia Mirall automaticamente quando accedi al computer.",
+    "keepSharing": "Continua a condividere quando Mirall è chiuso",
+    "keepSharingDesc": "La condivisione di Mirall si avvia all'accesso e continua dopo l'uscita dall'app.",
+    "keepSharingSwitching": "Cambio in corso… La condivisione si interrompe per un momento.",
+    "keepSharingUnavailable": "Richiede una versione installata di Mirall.",
     "updates": "Aggiornamenti",
     "updateMode": {
       "label": "Installa aggiornamenti",

@@ -2,7 +2,8 @@
 // (Keychain, Credential Manager, Secret Service), one per data folder. It is a second place for the
 // os-keychain provider's key, never another secret, so the envelope's provider name is unchanged.
 // The back end is the only reader and the only writer: it stores the key a host handed over once
-// that key has opened the identity, and never mints one.
+// that key has opened the identity, never mints one, and removes it when a host says the key is no
+// longer to be kept.
 //
 // The store's class is injected, so the policy runs under any runtime: `Entry(service, account,
 // options)` with promise-returning getPassword and setPassword, as @napi-rs/keyring's AsyncEntry.
@@ -24,8 +25,9 @@ const NO_ACCESS = 'NoStorageAccess'
 
 /** @typedef {{ kek: string, state: null } | { kek: null, state: string }} KeyRead */
 /** @typedef {{ stored: true, weak?: boolean } | { stored: false, state: string, reason: string }} KeyWrite */
+/** @typedef {{ removed: true } | { removed: false, state: string, reason: string }} KeyRemoval */
 /**
- * @typedef {{ read: () => Promise<KeyRead>, write: (kekHex: string) => Promise<KeyWrite> }} KeyStore
+ * @typedef {{ read: () => Promise<KeyRead>, write: (kekHex: string) => Promise<KeyWrite>, remove: () => Promise<KeyRemoval> }} KeyStore
  */
 
 /** @param {unknown} err */
@@ -35,7 +37,7 @@ function refusal(err) {
 }
 
 /**
- * @param {{ Entry: new (service: string, account: string, options?: object) => { getPassword: () => Promise<string | null>, setPassword: (value: string) => Promise<void> },
+ * @param {{ Entry: new (service: string, account: string, options?: object) => { getPassword: () => Promise<string | null>, setPassword: (value: string) => Promise<void>, deletePassword: () => Promise<boolean> },
  *   account: string, service?: string }} deps
  * @returns {KeyStore}
  */
@@ -57,6 +59,16 @@ export function systemKeyStore({ Entry, account, service = KEY_STORE_SERVICE }) 
         return { stored: true }
       } catch (err) {
         return { stored: false, ...refusal(err) }
+      }
+    },
+    // The library answers false for an item that was not there, and throws only for one it could
+    // not delete.
+    async remove() {
+      try {
+        await entry().deletePassword()
+        return { removed: true }
+      } catch (err) {
+        return { removed: false, ...refusal(err) }
       }
     },
   }
@@ -88,10 +100,16 @@ export function withKeyFile(system, file) {
       file.write(kekHex)
       return { stored: true, weak: true }
     },
+    // The file goes whatever the store answers; with no store it was the only copy.
+    async remove() {
+      file.remove()
+      const gone = await system.remove()
+      return gone.removed || gone.state !== KEY_STORE_STATE.NONE ? gone : { removed: true }
+    },
   }
 }
 
-/** @param {{ read: () => string | null, write: (kekHex: string) => void }} file @returns {KeyStore} */
+/** @param {{ read: () => string | null, write: (kekHex: string) => void, remove: () => void }} file @returns {KeyStore} */
 export function keyFileStore(file) {
   return {
     async read() {
@@ -101,6 +119,10 @@ export function keyFileStore(file) {
     async write(kekHex) {
       file.write(kekHex)
       return { stored: true, weak: true }
+    },
+    async remove() {
+      file.remove()
+      return { removed: true }
     },
   }
 }

@@ -70,6 +70,7 @@ export const ERROR_I18N_KEY_BY_CODE = {
   TIMEOUT: 'requestTimedOut',
   WORKER_UNAVAILABLE: 'workerUnavailable',
   WORKER_STARTED_ELSEWHERE: 'workerStartedElsewhere',
+  SERVICE_NOT_STARTED: 'serviceNotStarted',
 }
 
 /** @param {string | null | undefined} code @param {string} fallbackKey */

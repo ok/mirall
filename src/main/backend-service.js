@@ -3,10 +3,12 @@
 // app accepts it as its own and "already running" ends it cleanly. How a definition is installed is
 // service-control.js; what it says is shared/core/service-definitions.js.
 //
-// Turned on and off by MIRALL_SERVICE=on|off at start until the switch in settings replaces it.
-// Whatever turned it on, every start of a packaged app checks the installed definition against the
-// one this build would write and rewrites it when they differ: on Windows the back end's path carries
-// the version and moves with every update, and an AppImage may have been moved (S-21).
+// The switch in settings turns it on and off, and the service is on exactly when its definition is
+// installed: that is read from the system each time and kept nowhere else, so a service removed with
+// the system's own tools is off here too. Every start of a packaged app checks an installed
+// definition against the one this build would write and rewrites it when they differ: on Windows the
+// back end's path carries the version and moves with every update, and an AppImage may have been
+// moved (S-21).
 //
 // A running service keeps the version it was started from, and the app uses only a back end of its
 // own version. So the service is stopped and started around an update the app applies (S-5), and
@@ -61,34 +63,20 @@ function serviceCommand({ isPackaged, installKind, appImage, msixAlias, bare, en
 }
 
 /**
- * What a start does with the service. `lever` is MIRALL_SERVICE; `installed` and `wanted` are the
- * definition on disk (null when there is none) and the one this build would write.
- * @param {{ lever?: string, installed: string | null, wanted: string }} input
- * @returns {'install' | 'remove' | 'rewrite' | null}
+ * A start keeps an installed service in step with this build and never turns one on or off.
+ * Errors are logged, never thrown: the app works without its service.
+ * @param {{ command: string[] | null, control?: object, log?: Pick<Console, 'log' | 'error'> }} input
+ * @returns {'rewrite' | null}
  */
-function serviceAction({ lever, installed, wanted }) {
-  if (lever === 'off') return installed === null ? null : 'remove'
-  if (installed === null) return lever === 'on' ? 'install' : null
-  return installed === wanted ? null : 'rewrite'
-}
-
-/**
- * Runs the start's decision. Errors are logged, never thrown: the app works without its service.
- * @param {{ command: string[] | null, lever?: string, control?: object, log?: Pick<Console, 'log' | 'error'> }} input
- */
-function reconcileService({ command, lever, control = require('./service-control.js'), log = console }) {
+function reconcileService({ command, control = require('./service-control.js'), log = console }) {
   const names = definitions().APP_SERVICE
   try {
-    if (!command) {
-      if (lever) log.error(`[service] MIRALL_SERVICE=${lever} ignored: not an installed build`)
-      return null
-    }
+    if (!command) return null
     const { installed, wanted } = control.compare({ names, command })
-    const action = serviceAction({ lever, installed, wanted })
-    if (action === 'remove') control.removeService({ names })
-    if (action === 'install' || action === 'rewrite') control.installService({ names, command })
-    if (action) log.log(`[service] ${action}: ${path.basename(command[0])}`)
-    return action
+    if (installed === null || installed === wanted) return null
+    control.installService({ names, command })
+    log.log(`[service] rewrite: ${path.basename(command[0])}`)
+    return 'rewrite'
   } catch (err) {
     log.error('[service] could not update the login service:', err?.message ?? err)
     return null
@@ -125,6 +113,33 @@ function createLoginService({ command, askStop, control = require('./service-con
 }
 
 /**
+ * The switch in settings. `host` moves the profile between the app's own back end and the service's
+ * (worker-host.js), around the install and the removal given here. A build with no installed back
+ * end to run has no service, and says so in `available`. Every answer carries the state as the
+ * system has it after the call, which is what the switch then shows.
+ * @param {{ command: string[] | null, host: { handToService: (service: { start: () => unknown, undo: () => unknown }) => Promise<{ ok: boolean, code?: string }>, takeFromService: (service: { remove: () => unknown }) => Promise<{ ok: boolean, code?: string }> }, control?: object }} input
+ */
+function createServiceSwitch({ command, host, control = require('./service-control.js') }) {
+  const names = definitions().APP_SERVICE
+  const status = () => {
+    const available = Boolean(command)
+    return { available, on: available && control.isInstalled({ names }) }
+  }
+  const remove = () => control.removeService({ names })
+  /** @param {boolean} on */
+  async function set(on) {
+    const now = status()
+    if (!now.available) return { ok: false, ...now }
+    if (now.on === on) return { ok: true, ...now }
+    const done = on
+      ? await host.handToService({ start: () => control.installService({ names, command }), undo: remove })
+      : await host.takeFromService({ remove })
+    return { ...done, ...status() }
+  }
+  return { status, set }
+}
+
+/**
  * The quit's update step with the service in step (S-5): the service is stopped before the app is
  * swapped and started after, and one whose update this run already put in place is restarted, so it
  * never keeps running a version that is no longer installed. Null when the quit has nothing to wait
@@ -152,4 +167,4 @@ function applyUpdateWithService({ staged, applied, apply, getService, log = cons
   })()
 }
 
-module.exports = { bareBinary, msixAliasPath, serviceCommand, serviceAction, reconcileService, createLoginService, applyUpdateWithService, MSIX_BACKEND_ALIAS }
+module.exports = { bareBinary, msixAliasPath, serviceCommand, reconcileService, createLoginService, createServiceSwitch, applyUpdateWithService, MSIX_BACKEND_ALIAS }

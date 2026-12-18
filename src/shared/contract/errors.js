@@ -63,6 +63,7 @@ export const CODES = Object.freeze({
   RECOVERY_FILE_INVALID: 'RECOVERY_FILE_INVALID',
   REMOVABLE_OR_NETWORK: 'REMOVABLE_OR_NETWORK',
   REVEAL_REFUSED: 'REVEAL_REFUSED',  // the client's shell gate declined a path the worker answered
+  SERVICE_NOT_STARTED: 'SERVICE_NOT_STARTED',  // the login service was turned on and its back end did not come up
   SHARE_FILE_LIMIT: 'SHARE_FILE_LIMIT',
   SHARE_NAME_COLLISION: 'SHARE_NAME_COLLISION',
   SHARE_NAME_INVALID: 'SHARE_NAME_INVALID',

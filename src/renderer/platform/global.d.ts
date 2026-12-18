@@ -110,6 +110,7 @@ export interface DeepLinkLicense {
 export type DeepLinkPayload = DeepLinkJoin | DeepLinkLicense
 
 export type IdentityProtection = 'protected' | 'weak' | 'disabled'
+export interface ServiceStatus { available: boolean, on: boolean }
 // The app-update store in the data folder: its size on disk, the part that is a copy of the running
 // version, and about how much a prune would free.
 export interface UpdateCacheInfo {
@@ -144,6 +145,12 @@ export interface MirallBridge {
   onNetOnlineChange(listener: (online: boolean) => void): () => void
   onMainLog(listener: (entry: { level: 'log' | 'warn' | 'error'; text: string }) => void): () => void
 
+  // The login service as the system has it. `available` is false in a build with no installed back
+  // end for a service to run.
+  getServiceStatus(): Promise<ServiceStatus>
+  // Moves the profile to the service's back end or back to this app's own; the answer carries the
+  // state after the call, and a code when it did not happen.
+  setService(on: boolean): Promise<ServiceStatus & { ok: boolean, code?: string }>
   startWorker(specifier: string): Promise<boolean>
   // False when this window's back end was not started by this app, so a restart would be refused.
   workerRestartable(): Promise<boolean>

@@ -4,6 +4,8 @@ import { makeReport, waitFor } from '../assert.mjs'
 
 // Settings toggles (role=switch, aria-checked) round-trip: "Launch at login" in
 // General and "Play sound" in Notifications flip when clicked.
+// The login service's switch is shown and cannot be used here: the suite runs a source checkout,
+// which has no installed back end for a service to run.
 export default async function s16({ runDir, bootstrap }) {
   mkdirSync(runDir, { recursive: true })
   const r = makeReport()
@@ -16,6 +18,11 @@ export default async function s16({ runDir, bootstrap }) {
       const before = await A.nodeValue({ name: 'Launch at login' })
       await A.click({ name: 'Launch at login' })
       await waitFor(async () => (await A.nodeValue({ name: 'Launch at login' })) !== before, 8000, 'login switch flips')
+    })
+    await r.ok('General: the keep-sharing switch is shown, disabled, and says it needs an installed Mirall', async () => {
+      await A.waitText('Keep sharing when Mirall is closed', 8000)
+      await A.waitText('Needs an installed Mirall.', 8000)
+      await waitFor(async () => A.isDisabled({ name: 'Keep sharing when Mirall is closed' }), 8000, 'keep-sharing switch disabled')
       await A.shot('s16-general', runDir)
     })
     await r.ok('Notifications: the play-sound switch flips', async () => {

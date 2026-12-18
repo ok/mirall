@@ -323,6 +323,28 @@ export async function restartWorker(): Promise<void> {
   }
 }
 
+// The login service turned on or off. The profile changes hands between this app's back end and the
+// service's, so this window's back end ends and another takes its place: a restart in everything
+// but who runs the next one. Main answers with the state the system is in afterwards, and a refusal
+// carries its code to the caller once the window is connected again.
+export async function switchService(on: boolean): Promise<{ available: boolean, on: boolean }> {
+  if (restartInFlight) throw codedError('the back end is being replaced', CODES.WORKER_UNAVAILABLE)
+  restartInFlight = true
+  try {
+    const { ok, code, ...status } = await window.bridge.setService(on)
+    // A switch main refused before it stopped anything left this window's back end as it was; one
+    // that ended it told this window so before it answered.
+    if (!workerStarted) await spawnWorker()
+    if (!ok) throw codedError('the login service was not switched', code ?? CODES.UNKNOWN)
+    return status
+  } catch (err) {
+    if (!workerStarted) scheduleRespawn(0)
+    throw err
+  } finally {
+    restartInFlight = false
+  }
+}
+
 // Refuses, with the code a refused restart carries, when this window's back end was not started by
 // this app. An action that ends in a restart asks this before its first step that cannot be undone,
 // so it never stops halfway.

@@ -16,7 +16,7 @@ const noStore = () => failure('PlatformFailure', 'Platform failure: DBus error: 
 // failure a test sets thrown where the real store throws it.
 function fakeSystem() {
   const items = new Map()
-  const state = { items, opened: [], failCtor: null, failGet: null, failSet: null }
+  const state = { items, opened: [], failCtor: null, failGet: null, failSet: null, failDelete: null }
   state.Entry = class {
     constructor(service, account, options) {
       if (state.failCtor) throw state.failCtor()
@@ -32,6 +32,11 @@ function fakeSystem() {
     async setPassword(value) {
       if (state.failSet) throw state.failSet()
       items.set(this.id, value)
+    }
+
+    async deletePassword() {
+      if (state.failDelete) throw state.failDelete()
+      return items.delete(this.id)
     }
   }
   return state
@@ -128,4 +133,43 @@ test('the key that opened the identity is stored when missing or different, and 
   sys.failGet = locked
   sys.failSet = locked
   t.is((await rememberKey(counted, KEK)).stored, false, 'a locked store reports, never throws')
+})
+
+test('a removed key is gone from the store, and removing none is no failure', async (t) => {
+  const sys = fakeSystem()
+  const store = systemKeyStore({ Entry: sys.Entry, account: 'x' })
+  await store.write(KEK)
+  t.alike(await store.remove(), { removed: true })
+  t.alike(await store.read(), { kek: null, state: KEY_STORE_STATE.MISSING })
+  t.alike(await store.remove(), { removed: true }, 'nothing was there')
+  await store.write(KEK)
+  sys.failDelete = locked
+  const refused = await store.remove()
+  t.is(refused.removed, false)
+  t.is(refused.state, KEY_STORE_STATE.LOCKED, 'a locked store says so and never throws')
+  sys.failDelete = null
+  t.alike(await store.read(), { kek: KEK, state: null }, 'and still holds the key')
+})
+
+test('removing the key takes the file with it, wherever the key was kept', async (t) => {
+  const sys = fakeSystem()
+  const kept = fakeFile(KEK)
+  sys.items.set(KEY_STORE_SERVICE + '\nx', KEK)
+  t.alike(await withKeyFile(systemKeyStore({ Entry: sys.Entry, account: 'x' }), kept).remove(), { removed: true })
+  t.is(kept.held, null)
+  t.is(sys.items.size, 0)
+
+  const none = fakeSystem()
+  none.failCtor = noStore
+  const only = fakeFile(KEK)
+  t.alike(await withKeyFile(systemKeyStore({ Entry: none.Entry, account: 'x' }), only).remove(), { removed: true }, 'with no store the file was the only copy')
+  t.is(only.held, null)
+
+  const shut = fakeSystem()
+  shut.failDelete = locked
+  t.is((await withKeyFile(systemKeyStore({ Entry: shut.Entry, account: 'x' }), fakeFile()).remove()).removed, false, 'a locked store is reported')
+
+  const alone = fakeFile(KEK)
+  t.alike(await keyFileStore(alone).remove(), { removed: true })
+  t.is(alone.held, null)
 })

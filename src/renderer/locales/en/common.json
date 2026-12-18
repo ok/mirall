@@ -699,6 +699,10 @@
     "minimizeToTrayDescMac": "Closing the window hides the Dock icon and keeps Mirall in the menu bar.",
     "openAtLogin": "Launch at login",
     "openAtLoginDesc": "Start Mirall automatically when you sign in to your computer.",
+    "keepSharing": "Keep sharing when Mirall is closed",
+    "keepSharingDesc": "Mirall's sharing starts when you log in and keeps running after you quit.",
+    "keepSharingSwitching": "Switching… Sharing pauses for a moment.",
+    "keepSharingUnavailable": "Needs an installed Mirall.",
     "updates": "Updates",
     "updateMode": {
       "label": "Install updates",

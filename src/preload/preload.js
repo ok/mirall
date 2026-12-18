@@ -135,6 +135,8 @@ contextBridge.exposeInMainWorld('bridge', {
 
   getPrefs: () => ipcRenderer.invoke('prefs:get'),
   setPrefs: (partial) => ipcRenderer.invoke('prefs:set', partial),
+  getServiceStatus: () => ipcRenderer.invoke('service:status'),
+  setService: (on) => ipcRenderer.invoke('service:set', on),
   getConfig: () => ipcRenderer.sendSync('config:get'),
   setConfig: (patch) => ipcRenderer.invoke('config:set', patch),
   parseRelayInput: (input) => ipcRenderer.invoke('relay:parse', input),
