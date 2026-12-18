@@ -725,6 +725,12 @@ path. Declare the program windowed (subsystem 2 in its header), then hide every 
 starts itself. A copy made to test this must sit beside its own modules: a program outside an MSIX
 cannot load native modules from inside the package.
 
+**A local test DHT answers at once; the public one takes about half a second a request.** A wait
+on the network that is free in every test can spend a whole budget in production: the back end's
+stop passed all flow tests while skipping every close step on real machines. Tell: a step that
+"exceeded the shutdown budget" only outside tests. To see it, run the flow harness once with no
+bootstrap on a scratch folder; to pin it in a test, slow the call to what the real network costs.
+
 **A login service keeps running the version it was started from.** Replacing the app's files, by an
 update or by hand, restarts nothing, so the new app meets a back end of the old version and reports
 "already running". Tell: the service's start time predates the install. Whoever changes the files
