@@ -76,6 +76,7 @@ function pushTrayLabels(): void {
   window.bridge?.setTrayLabels?.({
     show: i18n.t('tray.show'),
     settings: i18n.t('tray.settings'),
+    stopSharingQuit: i18n.t('tray.stopSharingQuit'),
     quit: i18n.t('tray.quit'),
     tooltip: i18n.t('tray.tooltip'),
   })?.catch((err) => console.error('tray labels failed:', err))

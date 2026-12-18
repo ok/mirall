@@ -51,6 +51,7 @@ const {
   createTray,
   destroyTray,
   refreshAppMenu,
+  refreshTrayMenu,
   applyAppMenuVisibility,
   sendKeyboardCommand,
 } = require('./menus.js')
@@ -207,8 +208,8 @@ initUpdater({
   config,
 })
 initSettings({ config, installKind })
-initWorkerHost({ getPear, isDev, identityKEK: () => identityKEKHex, identityWeak: () => identityProtection === 'weak', restartService: () => loginService().restart(), serviceInstalled: () => loginService().installed() })
-initMenus({ revealWindow, targetWindow, zoomByDirection, appName, isDev })
+initWorkerHost({ getPear, isDev, identityKEK: () => identityKEKHex, identityWeak: () => identityProtection === 'weak', restartService: () => loginService().restart(), serviceInstalled: () => loginService().installed(), resumeService: () => loginService().resume() })
+initMenus({ revealWindow, targetWindow, zoomByDirection, appName, isDev, sharingService: { on: () => serviceSwitch().status().on, stopAndQuit: stopSharingAndQuit } })
 initWindow({
   config,
   refreshAppMenu,
@@ -286,7 +287,22 @@ function serviceSwitch() {
   return serviceSwitchHandle
 }
 ipcMain.handle('service:status', () => serviceSwitch().status())
-ipcMain.handle('service:set', (_evt, on) => serviceSwitch().set(on === true))
+// Both menus offer "Stop Sharing and Quit" only while the service is on, so they follow the switch.
+ipcMain.handle('service:set', async (_evt, on) => {
+  try {
+    return await serviceSwitch().set(on === true)
+  } finally {
+    refreshAppMenu()
+    refreshTrayMenu()
+  }
+})
+
+// "Stop Sharing and Quit" (backend-service.js), from the tray and the app menu.
+let stopSharingHandle = null
+function stopSharingAndQuit() {
+  stopSharingHandle ??= require('./backend-service.js').createStopSharingAndQuit({ markQuitting, hold: () => loginService().hold(), quit: () => app.quit() })
+  return stopSharingHandle()
+}
 
 registerWindow()
 

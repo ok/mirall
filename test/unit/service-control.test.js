@@ -5,7 +5,7 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { readDefinition } = require('../../src/main/service-control.js')
+const { readDefinition, holdService, resumeService } = require('../../src/main/service-control.js')
 
 // What is installed is read back from the definition file, to compare with what this build would
 // write: the Task Scheduler's copy is UTF-16 with a byte order mark, the others plain UTF-8.
@@ -21,4 +21,31 @@ test('a stored definition reads back as the text it was written from, in either 
   fs.writeFileSync(unit, '[Service]\nExecStart="/a"\n')
   t.is(readDefinition(unit), '[Service]\nExecStart="/a"\n')
   t.is(readDefinition(path.join(dir, 'missing')), null, 'nothing installed')
+})
+
+// Holding the service off is the system's own switch, on every system: told first, so nothing starts
+// the service again between that and its stop, and undone before the start.
+const names = { label: 'app.mirall.test', unit: 'mirall-test.service', task: 'Mirall Test' }
+
+async function asked(step, platform) {
+  const calls = []
+  const ask = async (file, args) => { calls.push([path.basename(file).replace(/\.exe$/i, ''), ...args].join(' ')); return null }
+  const before = process.env.SystemRoot
+  process.env.SystemRoot = 'C:\\Windows'
+  try { await step({ names, platform, ask }) } finally { if (before === undefined) delete process.env.SystemRoot; else process.env.SystemRoot = before }
+  return calls.map((line) => line.replace(/gui\/\d+/, 'gui/UID').replace(/C:\\Windows\\System32\\/i, ''))
+}
+
+test('a held service is told to stay off before it is stopped, and allowed again before it is started', async (t) => {
+  t.alike((await asked(holdService, 'linux')), ['systemctl --user disable --now mirall-test.service'])
+  t.alike((await asked(resumeService, 'linux')), ['systemctl --user enable mirall-test.service', 'systemctl --user start mirall-test.service'])
+
+  const held = await asked(holdService, 'darwin')
+  t.alike(held.slice(0, 3), ['launchctl disable gui/UID/app.mirall.test', 'launchctl bootout gui/UID/app.mirall.test', 'launchctl print gui/UID/app.mirall.test'])
+  const resumed = await asked(resumeService, 'darwin')
+  t.is(resumed[0], 'launchctl enable gui/UID/app.mirall.test')
+  t.ok(resumed[1].startsWith('launchctl bootstrap gui/UID '))
+
+  t.alike((await asked(holdService, 'win32')).map((l) => l.split('\\').pop()), ['schtasks /Change /TN Mirall Test /DISABLE', 'schtasks /End /TN Mirall Test'])
+  t.alike((await asked(resumeService, 'win32')).map((l) => l.split('\\').pop()), ['schtasks /Change /TN Mirall Test /ENABLE', 'schtasks /Run /TN Mirall Test'])
 })

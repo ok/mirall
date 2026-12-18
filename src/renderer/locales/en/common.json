@@ -720,6 +720,7 @@
   "tray": {
     "show": "Show Mirall",
     "settings": "Settings…",
+    "stopSharingQuit": "Stop Sharing and Quit",
     "quit": "Quit Mirall",
     "tooltip": "Mirall",
     "firstHide": {
@@ -1672,8 +1673,10 @@
   "workerFault": {
     "protocolTitle": "Mirall needs to be restarted",
     "protocolBody": "Parts of Mirall were updated and no longer match. Quit Mirall completely and open it again. If this keeps happening, reinstall the latest version.",
+    "protocolBodyService": "Parts of Mirall were updated and no longer match. Choose \"Stop Sharing and Quit\" from Mirall's menu or its tray icon, then open Mirall again. If this keeps happening, reinstall the latest version.",
     "budgetTitle": "Mirall's background service stopped",
     "budgetBody": "It stopped several times in a row and was not restarted. Quit Mirall completely and open it again.",
+    "budgetBodyService": "It stopped several times in a row and was not restarted. Choose \"Stop Sharing and Quit\" from Mirall's menu or its tray icon, then open Mirall again.",
     "alreadyRunningTitle": "Mirall is already running",
     "alreadyRunningBody": "Another copy of Mirall is using the same data. Quit the other copy, then quit this one and open it again."
   },

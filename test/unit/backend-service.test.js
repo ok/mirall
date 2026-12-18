@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { bareBinary, serviceCommand, reconcileService, createLoginService, createServiceSwitch, applyUpdateWithService, msixAliasPath, MSIX_BACKEND_ALIAS } = require('../../src/main/backend-service.js')
+const { bareBinary, serviceCommand, reconcileService, createLoginService, createStopSharingAndQuit, createServiceSwitch, applyUpdateWithService, msixAliasPath, MSIX_BACKEND_ALIAS } = require('../../src/main/backend-service.js')
 const { APPIMAGE_BACKEND_ARG } = require('../../src/shared/core/service-definitions.js')
 
 // The installed app's login service: the command it runs for each kind of install, and what a start
@@ -116,6 +116,8 @@ function recordedControl(calls, { installed = true, starts = true } = {}) {
     isInstalled: () => installed,
     stopService: async () => { calls.push('stop') },
     startService: async () => { calls.push('start'); return starts },
+    holdService: async () => { calls.push('hold') },
+    resumeService: async () => { calls.push('resume') },
   }
 }
 
@@ -229,4 +231,49 @@ test('a service that did not come up is removed again, and the switch answers of
   const rig = switchRig({ comesUp: false })
   t.alike(await createServiceSwitch({ command: ['/b'], ...rig }).set(true), { ok: false, code: 'SERVICE_NOT_STARTED', available: true, on: false })
   t.alike(rig.calls.at(-1), ['remove'])
+})
+
+test('holding the service asks its back end to shut down first, and nothing stops or starts it afterwards in this run', async (t) => {
+  const calls = []
+  const service = createLoginService({ command: ['/b'], askStop: async () => { calls.push('ask') }, control: recordedControl(calls), log: quiet })
+  t.is(await service.hold(), true)
+  t.alike(calls, ['ask', 'hold'], 'the clean stop comes before the system is told')
+  t.is(await service.start(), false, 'the quit that follows does not start it again')
+  t.is(await service.restart(), false)
+  t.alike(calls, ['ask', 'hold'])
+})
+
+test('the quit\'s update step leaves a held service off', async (t) => {
+  const calls = []
+  const service = createLoginService({ command: ['/b'], askStop: async () => {}, control: recordedControl(calls), log: quiet })
+  await service.hold()
+  await applyUpdateWithService({ staged: true, applied: false, apply: async () => { calls.push('apply') }, getService: () => service, log: quiet })
+  t.alike(calls, ['hold', 'apply'])
+})
+
+test('resuming lets the system start the service again; with none installed nothing is held or resumed', async (t) => {
+  const calls = []
+  const service = createLoginService({ command: ['/b'], askStop: async () => {}, control: recordedControl(calls), log: quiet })
+  t.is(await service.resume(), true)
+  t.alike(calls, ['resume'])
+  const none = createLoginService({ command: ['/b'], askStop: async () => { calls.push('ask') }, control: recordedControl(calls, { installed: false }), log: quiet })
+  t.is(await none.hold(), false)
+  t.is(await none.resume(), false)
+  t.alike(calls, ['resume'])
+})
+
+test('"Stop Sharing and Quit" marks the app quitting, holds the service, then quits; once, and also when the hold fails', async (t) => {
+  const calls = []
+  const stop = createStopSharingAndQuit({
+    markQuitting: () => calls.push('quitting'),
+    hold: async () => { calls.push('hold'); await new Promise((r) => setTimeout(r, 5)) },
+    quit: () => calls.push('quit'),
+  })
+  await Promise.all([stop(), stop()])
+  t.alike(calls, ['quitting', 'hold', 'quit'], 'a second click while it runs does nothing')
+
+  const failed = []
+  const failing = createStopSharingAndQuit({ markQuitting: () => {}, hold: async () => { throw new Error('no service manager') }, quit: () => failed.push('quit'), log: { error: (...line) => failed.push(line.join(' ')) } })
+  await failing()
+  t.alike(failed, ['[service] not held off: no service manager', 'quit'], 'it is logged, and the app quits all the same')
 })

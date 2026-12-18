@@ -66,6 +66,9 @@ const systems = {
     install({ names, files, text }) {
       write(files.definition, text)
       launchdRemove(names)
+      // launchd remembers a service it was told to hold off beyond the definition's removal, and
+      // refuses to load one it holds off.
+      run(LAUNCHCTL, ['enable', `${launchdTarget()}/${names.label}`], { quiet: true })
       run(LAUNCHCTL, ['bootstrap', launchdTarget(), files.definition])
     },
     remove({ names, files }) {
@@ -160,22 +163,47 @@ const LAUNCHD_GONE_MS = 35000
 // What stops and starts an installed service where it stands. A stop is the system's own: SIGTERM
 // and a wait on macOS and Linux, the end of the process on Windows, where the caller asks the back
 // end to shut down first (S-17).
+//
+// `hold` stops it and keeps the system from starting it again, at the next sign-in as on Windows
+// within the minute, while the definition stays installed; `resume` undoes that and starts it. Each
+// tells the system to hold it off before stopping it, so nothing starts it in between.
 const switches = {
   darwin: {
-    async stop({ names }) {
+    async stop({ names }, ask = attempt) {
       const service = `${launchdTarget()}/${names.label}`
-      await attempt(LAUNCHCTL, ['bootout', service])
-      for (let waited = 0; waited < LAUNCHD_GONE_MS && await attempt(LAUNCHCTL, ['print', service]) !== null; waited += 100) await pause(100)
+      await ask(LAUNCHCTL, ['bootout', service])
+      for (let waited = 0; waited < LAUNCHD_GONE_MS && await ask(LAUNCHCTL, ['print', service]) !== null; waited += 100) await pause(100)
     },
-    start: ({ files }) => attempt(LAUNCHCTL, ['bootstrap', launchdTarget(), files.definition]),
+    start: ({ files }, ask = attempt) => ask(LAUNCHCTL, ['bootstrap', launchdTarget(), files.definition]),
+    async hold(service, ask) {
+      await ask(LAUNCHCTL, ['disable', `${launchdTarget()}/${service.names.label}`])
+      await switches.darwin.stop(service, ask)
+    },
+    async resume(service, ask) {
+      await ask(LAUNCHCTL, ['enable', `${launchdTarget()}/${service.names.label}`])
+      await switches.darwin.start(service, ask)
+    },
   },
   linux: {
-    stop: ({ names }) => attempt(systemctl(), ['--user', 'stop', names.unit]),
-    start: ({ names }) => attempt(systemctl(), ['--user', 'start', names.unit]),
+    stop: ({ names }, ask = attempt) => ask(systemctl(), ['--user', 'stop', names.unit]),
+    start: ({ names }, ask = attempt) => ask(systemctl(), ['--user', 'start', names.unit]),
+    hold: ({ names }, ask) => ask(systemctl(), ['--user', 'disable', '--now', names.unit]),
+    async resume(service, ask) {
+      await ask(systemctl(), ['--user', 'enable', service.names.unit])
+      await switches.linux.start(service, ask)
+    },
   },
   win32: {
-    stop: ({ names }) => attempt(windowsTool('schtasks.exe'), ['/End', '/TN', names.task]),
-    start: ({ names }) => attempt(windowsTool('schtasks.exe'), ['/Run', '/TN', names.task]),
+    stop: ({ names }, ask = attempt) => ask(windowsTool('schtasks.exe'), ['/End', '/TN', names.task]),
+    start: ({ names }, ask = attempt) => ask(windowsTool('schtasks.exe'), ['/Run', '/TN', names.task]),
+    async hold(service, ask) {
+      await ask(windowsTool('schtasks.exe'), ['/Change', '/TN', service.names.task, '/DISABLE'])
+      await switches.win32.stop(service, ask)
+    },
+    async resume(service, ask) {
+      await ask(windowsTool('schtasks.exe'), ['/Change', '/TN', service.names.task, '/ENABLE'])
+      await switches.win32.start(service, ask)
+    },
   },
 }
 
@@ -191,6 +219,25 @@ async function startService({ names, platform = process.platform }) {
   return await switches[platform].start({ names, files: filesFor({ names, platform }) }) !== null
 }
 
+/**
+ * Stops the service and holds it off until `resumeService`. `ask` runs one system tool.
+ * @param {{ names: ServiceNames, platform?: string, ask?: typeof attempt }} input
+ */
+async function holdService({ names, platform = process.platform, ask = attempt }) {
+  systemFor(platform)
+  await switches[platform].hold({ names, files: filesFor({ names, platform }) }, ask)
+}
+
+/**
+ * Lets the system start the service again and starts it. A service that was never held off and is
+ * running is left as it is: each tool refuses what is already so.
+ * @param {{ names: ServiceNames, platform?: string, ask?: typeof attempt }} input
+ */
+async function resumeService({ names, platform = process.platform, ask = attempt }) {
+  systemFor(platform)
+  await switches[platform].resume({ names, files: filesFor({ names, platform }) }, ask)
+}
+
 /** @param {{ names: ServiceNames, platform?: string }} input */
 function isInstalled({ names, platform = process.platform }) {
   return fs.existsSync(filesFor({ names, platform }).definition)
@@ -203,4 +250,4 @@ function serviceStatus({ names, platform = process.platform }) {
   return run(windowsTool('schtasks.exe'), ['/Query', '/TN', names.task, '/V', '/FO', 'LIST'], { quiet: true })
 }
 
-module.exports = { installService, removeService, stopService, startService, isInstalled, serviceStatus, compare, readDefinition }
+module.exports = { installService, removeService, stopService, startService, holdService, resumeService, isInstalled, serviceStatus, compare, readDefinition }

@@ -118,6 +118,8 @@ let restartService = async () => false
 // Whether this build's login service is installed: a back end the app attached to is then the
 // service's, and the app's to restart.
 let serviceInstalled = () => false
+// Lets the system start the login service again and starts it; false when there is none.
+let resumeService = async () => false
 // Unset: the discovery module's own bound for a holder that accepted and has not answered.
 let busyAnswerMs = 0
 
@@ -132,6 +134,7 @@ function initWorkerHost(d) {
   keyAskStartMs = d.keyAskStartMs ?? keyAskStartMs
   restartService = d.restartService ?? restartService
   serviceInstalled = d.serviceInstalled ?? serviceInstalled
+  resumeService = d.resumeService ?? resumeService
   busyAnswerMs = d.busyAnswerMs ?? 0
 }
 
@@ -668,7 +671,19 @@ async function acquire(specifier) {
   }
   const found = readRunRecord(getPear().storage)
   const running = found ? await findRunning(specifier, found) : null
-  return running ?? workers.get(specifier) ?? getWorker(specifier)
+  const known = running ?? workers.get(specifier)
+  if (known) return known
+  // Asked only where a service is installed: with none, the spawn stays in the caller's turn.
+  return (serviceInstalled() ? await fromService(specifier) : null) ?? getWorker(specifier)
+}
+
+// With the login service installed and no back end running, the service is the one to serve the
+// profile: it is resumed, which also ends the hold "Stop Sharing and Quit" left (S-30), and its back
+// end is waited for. A spawn here would take the profile, and the service starting a moment later
+// would find it taken and end. Null where there is no service, or its back end did not come up.
+async function fromService(specifier) {
+  if (!await resumeService()) return null
+  return awaitHolder(specifier, serviceLooksMs, { replace: false })
 }
 
 // The back end a window connects to, once started. An attached back end no window is connected to

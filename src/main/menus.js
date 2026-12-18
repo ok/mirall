@@ -9,9 +9,9 @@ const { app, Menu, Tray, ipcMain, nativeImage } = require('electron')
 const { isMac, isWindows } = require('which-runtime')
 const { getPrefs } = require('./prefs.js')
 const { markQuitting } = require('./quit-state.js')
-const { buildAppMenuTemplate } = require('./menu.js')
+const { buildAppMenuTemplate, buildTrayTemplate, STOP_SHARING_LABEL } = require('./menu.js')
 
-const trayLabels = { show: 'Show Mirall', settings: 'Settings…', quit: 'Quit Mirall', tooltip: 'Mirall' }
+const trayLabels = { show: 'Show Mirall', settings: 'Settings…', stopSharingQuit: STOP_SHARING_LABEL, quit: 'Quit Mirall', tooltip: 'Mirall' }
 let tray = null
 let menuCtx = { inSpace: false, spaces: [], organization: null }
 
@@ -20,8 +20,12 @@ let targetWindow = null
 let zoomByDirection = null
 let appName = null
 let isDev = false
+// The login service as the menus need it: whether it is on, and the command that stops sharing and
+// quits. Both menus show that command only while it is on.
+let sharingService = { on: () => false, stopAndQuit: () => {} }
 
 function initMenus(deps) {
+  sharingService = deps.sharingService ?? sharingService
   revealWindow = deps.revealWindow
   targetWindow = deps.targetWindow
   zoomByDirection = deps.zoomByDirection
@@ -36,21 +40,20 @@ function trayIconPath() {
 }
 
 function buildTrayMenu() {
-  return Menu.buildFromTemplate([
-    { label: trayLabels.show, click: () => { revealWindow().catch((err) => console.error('revealWindow failed:', err)) } },
-    {
-      label: trayLabels.settings,
-      accelerator: 'CmdOrCtrl+,',
-      registerAccelerator: false,
-      click: () => {
+  return Menu.buildFromTemplate(buildTrayTemplate({
+    labels: trayLabels,
+    sharingService: sharingService.on(),
+    handlers: {
+      show: () => { revealWindow().catch((err) => console.error('revealWindow failed:', err)) },
+      openSettings: () => {
         revealWindow()
           .then(() => sendKeyboardCommand('settings.open'))
           .catch((err) => console.error('settings reveal failed:', err))
       },
+      stopSharingAndQuit: () => sharingService.stopAndQuit(),
+      quit: () => { markQuitting(); app.quit() },
     },
-    { type: 'separator' },
-    { label: trayLabels.quit, click: () => { markQuitting(); app.quit() } },
-  ])
+  }))
 }
 
 function createTray() {
@@ -94,8 +97,11 @@ function buildAppMenu() {
     inSpace: menuCtx.inSpace,
     spaces: menuCtx.spaces,
     organization: menuCtx.organization,
+    sharingService: sharingService.on(),
+    stopSharingLabel: trayLabels.stopSharingQuit,
     appName,
     handlers: {
+      stopSharingAndQuit: () => sharingService.stopAndQuit(),
       openAbout: send('about.open'),
       openProfile: send('profile.open'),
       openActivityLog: send('activity.open'),
@@ -156,6 +162,11 @@ function registerMenus() {
     if (typeof labels.show === 'string' && labels.show.length > 0) trayLabels.show = labels.show
     if (typeof labels.settings === 'string' && labels.settings.length > 0) trayLabels.settings = labels.settings
     if (typeof labels.quit === 'string' && labels.quit.length > 0) trayLabels.quit = labels.quit
+    // The app menu shows this one label too, so it follows the language with the tray.
+    if (typeof labels.stopSharingQuit === 'string' && labels.stopSharingQuit.length > 0 && labels.stopSharingQuit !== trayLabels.stopSharingQuit) {
+      trayLabels.stopSharingQuit = labels.stopSharingQuit
+      refreshAppMenu()
+    }
     if (typeof labels.tooltip === 'string' && labels.tooltip.length > 0) trayLabels.tooltip = labels.tooltip
     refreshTrayMenu()
   })

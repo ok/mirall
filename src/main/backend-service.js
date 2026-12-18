@@ -87,13 +87,19 @@ function reconcileService({ command, control = require('./service-control.js'), 
  * The installed service while the app runs. `stop` asks the back end to shut down (`askStop`) before
  * the system stops the service, so the stop is clean on Windows too. Each answers false where this
  * build has no service installed; a failure is logged, never thrown.
+ *
+ * `hold` is "Stop Sharing and Quit": the back end stops and the system is told not to start the
+ * service again, at sign-in either, while it stays installed (S-30). After it nothing here stops or
+ * starts the service in this run, so the quit's update step cannot bring it back. `resume` is what
+ * the next start of the app does: the system may start it again, and it is started.
  * @param {{ command: string[] | null, askStop: () => Promise<unknown>, control?: object, log?: Pick<Console, 'log' | 'error'> }} input
  */
 function createLoginService({ command, askStop, control = require('./service-control.js'), log = console }) {
   const names = definitions().APP_SERVICE
+  let held = false
   const installed = () => Boolean(command) && control.isInstalled({ names })
   const guarded = (name, step) => async () => {
-    if (!installed()) return false
+    if (held || !installed()) return false
     try {
       const done = await step()
       log.log(`[service] ${name}: ${done ? 'done' : 'failed'}`)
@@ -109,7 +115,44 @@ function createLoginService({ command, askStop, control = require('./service-con
     return true
   })
   const start = guarded('start', () => control.startService({ names }))
-  return { installed, stop, start, restart: async () => (await stop()) && start() }
+  const holdOff = guarded('hold', async () => {
+    await askStop()
+    await control.holdService({ names })
+    return true
+  })
+  const hold = async () => {
+    const done = await holdOff()
+    held ||= done
+    return done
+  }
+  const resume = guarded('resume', async () => {
+    await control.resumeService({ names })
+    return true
+  })
+  return { installed, stop, start, hold, resume, restart: async () => (await stop()) && start() }
+}
+
+/**
+ * "Stop Sharing and Quit" (S-30): the back end stops and the service is held off, at sign-in too,
+ * until the app is next opened. The app is marked quitting first, so a window that loses its back
+ * end here starts no other. It quits whether or not the hold took: the failure is in the service's
+ * log, and there is no window left to say it in. A second call while one runs does nothing.
+ * @param {{ markQuitting: () => void, hold: () => Promise<unknown>, quit: () => void, log?: Pick<Console, 'error'> }} input
+ */
+function createStopSharingAndQuit({ markQuitting, hold, quit, log = console }) {
+  let running = false
+  return async () => {
+    if (running) return
+    running = true
+    markQuitting()
+    try {
+      await hold()
+    } catch (err) {
+      log.error('[service] not held off:', err?.message ?? err)
+    } finally {
+      quit()
+    }
+  }
 }
 
 /**
@@ -167,4 +210,4 @@ function applyUpdateWithService({ staged, applied, apply, getService, log = cons
   })()
 }
 
-module.exports = { bareBinary, msixAliasPath, serviceCommand, reconcileService, createLoginService, createServiceSwitch, applyUpdateWithService, MSIX_BACKEND_ALIAS }
+module.exports = { bareBinary, msixAliasPath, serviceCommand, reconcileService, createLoginService, createStopSharingAndQuit, createServiceSwitch, applyUpdateWithService, MSIX_BACKEND_ALIAS }

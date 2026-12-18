@@ -17,6 +17,9 @@ changes do not appear here.
   starts Mirall's sharing when you log in and keeps it running after you
   quit, so your files stay reachable without the window. It is off by
   default.
+- **Stop Sharing and Quit.** With that switch on, the tray and the Mirall
+  menu offer a command that also stops sharing, until you next open
+  Mirall.
 - **Many more tips, starting with how Mirall differs from cloud storage.**
   The tips on the Spaces screen now also say that your files are only
   reachable while Mirall runs, that unsharing deletes nothing and that edits

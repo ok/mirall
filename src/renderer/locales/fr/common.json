@@ -690,6 +690,7 @@
   "tray": {
     "show": "Ouvrir Mirall",
     "settings": "Paramètres…",
+    "stopSharingQuit": "Arrêter le partage et quitter",
     "quit": "Quitter Mirall",
     "tooltip": "Mirall",
     "firstHide": {
@@ -1672,8 +1673,10 @@
   "workerFault": {
     "protocolTitle": "Mirall doit être redémarré",
     "protocolBody": "Certaines parties de Mirall ont été mises à jour et ne correspondent plus. Quittez complètement Mirall puis rouvrez-le. Si cela persiste, réinstallez la dernière version.",
+    "protocolBodyService": "Certaines parties de Mirall ont été mises à jour et ne correspondent plus. Choisissez « Arrêter le partage et quitter » dans le menu de Mirall ou sur son icône de la barre d'état, puis rouvrez Mirall. Si cela persiste, réinstallez la dernière version.",
     "budgetTitle": "Le service en arrière-plan de Mirall s'est arrêté",
     "budgetBody": "Il s'est arrêté plusieurs fois de suite et n'a pas redémarré. Quittez complètement Mirall puis rouvrez-le.",
+    "budgetBodyService": "Il s'est arrêté plusieurs fois de suite et n'a pas redémarré. Choisissez « Arrêter le partage et quitter » dans le menu de Mirall ou sur son icône de la barre d'état, puis rouvrez Mirall.",
     "alreadyRunningTitle": "Mirall est déjà ouvert",
     "alreadyRunningBody": "Une autre copie de Mirall utilise les mêmes données. Quittez l'autre copie, puis quittez celle-ci et rouvrez-la."
   },
