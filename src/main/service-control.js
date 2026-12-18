@@ -5,7 +5,7 @@
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
-const { execFileSync } = require('child_process')
+const { execFileSync, execFile } = require('child_process')
 
 /** @typedef {import('../shared/core/service-definitions.js').ServiceNames} ServiceNames */
 
@@ -144,6 +144,53 @@ function removeService({ names, platform = process.platform }) {
   systemFor(platform).remove({ names, files: filesFor({ names, platform }) })
 }
 
+// A stop waits for a back end's shutdown, so stopping and starting never block the caller's process.
+// Resolves with the tool's output, or null when it failed: stopping what is not running fails.
+/** @param {string} file @param {string[]} args @returns {Promise<string | null>} */
+function attempt(file, args) {
+  return new Promise((resolve) => {
+    execFile(file, args, { encoding: 'utf-8', windowsHide: true }, (err, stdout) => resolve(err ? null : stdout))
+  })
+}
+
+const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
+// A little over the 30 s each definition gives its back end to stop in.
+const LAUNCHD_GONE_MS = 35000
+
+// What stops and starts an installed service where it stands. A stop is the system's own: SIGTERM
+// and a wait on macOS and Linux, the end of the process on Windows, where the caller asks the back
+// end to shut down first (S-17).
+const switches = {
+  darwin: {
+    async stop({ names }) {
+      const service = `${launchdTarget()}/${names.label}`
+      await attempt(LAUNCHCTL, ['bootout', service])
+      for (let waited = 0; waited < LAUNCHD_GONE_MS && await attempt(LAUNCHCTL, ['print', service]) !== null; waited += 100) await pause(100)
+    },
+    start: ({ files }) => attempt(LAUNCHCTL, ['bootstrap', launchdTarget(), files.definition]),
+  },
+  linux: {
+    stop: ({ names }) => attempt(systemctl(), ['--user', 'stop', names.unit]),
+    start: ({ names }) => attempt(systemctl(), ['--user', 'start', names.unit]),
+  },
+  win32: {
+    stop: ({ names }) => attempt(windowsTool('schtasks.exe'), ['/End', '/TN', names.task]),
+    start: ({ names }) => attempt(windowsTool('schtasks.exe'), ['/Run', '/TN', names.task]),
+  },
+}
+
+/** @param {{ names: ServiceNames, platform?: string }} input */
+async function stopService({ names, platform = process.platform }) {
+  systemFor(platform)
+  await switches[platform].stop({ names })
+}
+
+/** Whether the system took the start. @param {{ names: ServiceNames, platform?: string }} input */
+async function startService({ names, platform = process.platform }) {
+  systemFor(platform)
+  return await switches[platform].start({ names, files: filesFor({ names, platform }) }) !== null
+}
+
 /** @param {{ names: ServiceNames, platform?: string }} input */
 function isInstalled({ names, platform = process.platform }) {
   return fs.existsSync(filesFor({ names, platform }).definition)
@@ -156,4 +203,4 @@ function serviceStatus({ names, platform = process.platform }) {
   return run(windowsTool('schtasks.exe'), ['/Query', '/TN', names.task, '/V', '/FO', 'LIST'], { quiet: true })
 }
 
-module.exports = { installService, removeService, isInstalled, serviceStatus, compare, readDefinition }
+module.exports = { installService, removeService, stopService, startService, isInstalled, serviceStatus, compare, readDefinition }

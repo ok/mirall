@@ -12,8 +12,9 @@
 //
 // A back end of this user's that already serves the profile at this build's version is used instead
 // of a spawn (backend-discovery.js). Main did not start it, so it never writes it a frame, never
-// signals it, never stops or replaces it, and reads none of its output: it is handed the key if it
-// waits for one, its windows connect to it, and on quit main only lets go of it.
+// signals it, and reads none of its output: it is handed the key if it waits for one, its windows
+// connect to it, and on quit main only lets go of it. The one back end main replaces is its own
+// login service's at another version, by restarting the service (backend-service.js).
 
 const { app, ipcMain } = require('electron')
 const { StringDecoder } = require('string_decoder')
@@ -29,7 +30,7 @@ const { holdOwnedPipe } = require('./pipe-owner.js')
 const { createWorkerFrameReader } = require('./ipc-frame.js')
 const { createWindowConnections } = require('./window-connections.js')
 const { requestOverSocket, helloFrame } = require('./worker-request.js')
-const { readRunRecord, probeRunRecord, openIdentity, handKey } = require('./backend-discovery.js')
+const { readRunRecord, probeRunRecord, stopServing, openIdentity, handKey } = require('./backend-discovery.js')
 const { envJson } = require('./env-json.js')
 const { envOverride } = require('./env-overrides.js')
 const { isVerbose } = require('./debug-gate.js')
@@ -85,6 +86,9 @@ const HOLDER_LOOKS_MS = Object.freeze([250, 500, 1000])
 // in all, on top of the window's own respawn delay, covering an owner who stops it (a close runs for
 // up to 4 s before the lock is free) and starts it again by hand.
 const RETURN_LOOKS_MS = Object.freeze([0, 500, 1000, 1500, 2000, 3000])
+// After the login service was restarted, the looks for its new back end: 20 s in all, which covers
+// an AppImage mounting itself and the Task Scheduler starting the task.
+const SERVICE_LOOKS_MS = Object.freeze([500, 500, 1000, 1000, 2000, 2000, 3000, 5000, 5000])
 
 function socketPathOf(worker) {
   const announced = listening.get(worker)
@@ -105,6 +109,9 @@ let identityKEK = () => null
 let identityWeak = () => false
 let holderLooksMs = HOLDER_LOOKS_MS
 let returnLooksMs = RETURN_LOOKS_MS
+let serviceLooksMs = SERVICE_LOOKS_MS
+// Restarts this build's login service; false when there is none to restart.
+let restartService = async () => false
 // Unset: the discovery module's own bound for a holder that accepted and has not answered.
 let busyAnswerMs = 0
 
@@ -115,6 +122,8 @@ function initWorkerHost(d) {
   identityWeak = d.identityWeak ?? (() => false)
   holderLooksMs = d.holderLooksMs ?? HOLDER_LOOKS_MS
   returnLooksMs = d.returnLooksMs ?? RETURN_LOOKS_MS
+  serviceLooksMs = d.serviceLooksMs ?? SERVICE_LOOKS_MS
+  restartService = d.restartService ?? restartService
   busyAnswerMs = d.busyAnswerMs ?? 0
 }
 
@@ -453,9 +462,13 @@ function ownVersion() {
 // One path for every look at the profile's run record: the back end it names is used when it is
 // this user's, serves this data folder and runs this build's version. One that serves the profile
 // and cannot be used (another version, or one that accepted and did not answer within a boot's
-// bound) is neither used nor replaced: the window is told the profile is already served, as a spawn
-// holding no lock would tell it. Null when there is no back end to use.
-async function findRunning(specifier, found) {
+// bound) is not used: the window is told the profile is already served, as a spawn holding no lock
+// would tell it. Null when there is no back end to use.
+//
+// One at another version is what the login service still runs after the app was updated under it,
+// so with `replace` the service is restarted and its new back end looked for. One that is still
+// there afterwards is not the service's, and is left alone.
+async function findRunning(specifier, found, { replace = true } = {}) {
   const verdict = await probeRunRecord(found, { version: ownVersion(), channel: deriveChannel({ dev: isDev, appVersion: version }), holdPipe, ...(busyAnswerMs ? { busyAnswerMs } : {}) })
   // A pipe verdict comes with main's own connection to the pipe (backend-discovery.js): it is kept
   // for as long as the back end is used, and ended here when it is not.
@@ -464,6 +477,10 @@ async function findRunning(specifier, found) {
     stopIfQuitting()
     if (verdict.verdict === 'other-version') console.warn('a back end of another version serves this profile:', verdict.version)
     if (verdict.verdict === 'busy') console.warn('the back end serving this profile does not answer')
+    if (verdict.verdict === 'other-version' && replace && await restartService()) {
+      console.log('restarted the login service to run this version')
+      return awaitHolder(specifier, serviceLooksMs, { replace: false })
+    }
     if (verdict.verdict === 'other-version' || verdict.verdict === 'busy') throw exitFailure(WORKER_EXIT_ALREADY_RUNNING)
     if (verdict.verdict !== 'attach') return null
   } catch (err) {
@@ -491,13 +508,19 @@ function holdPipe(pipeName) {
   return holdOwnedPipe(pipeName, { run: (name) => getPear().run(pipeOwnerProbeEntrypoint(), [name], { stdio: 'ignore' }) })
 }
 
+// Asks whichever back end serves this profile to shut down, and waits for it: the login service's
+// clean stop (backend-service.js).
+function stopServedBackend() {
+  return stopServing(getPear().storage, { holdPipe })
+}
+
 // Looks again at each interval for a back end that holds, or has retaken, the profile.
-async function awaitHolder(specifier, intervalsMs) {
+async function awaitHolder(specifier, intervalsMs, looking = {}) {
   for (const delayMs of intervalsMs) {
     await sleep(delayMs)
     stopIfQuitting()
     const found = readRunRecord(getPear().storage)
-    const holder = found ? await findRunning(specifier, found) : null
+    const holder = found ? await findRunning(specifier, found, looking) : null
     if (holder) return holder
   }
   return null
@@ -647,6 +670,7 @@ module.exports = {
   getWorker,
   stopWorker,
   stopWorkers,
+  stopServedBackend,
   restartWorker,
   retryUnlock,
   workerStatus,

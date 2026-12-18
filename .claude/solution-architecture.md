@@ -155,8 +155,18 @@ program it starts itself (`windowsHide`), or that program's console is a window 
 firewall rules (incoming, private networks only): rules the firewall prompt creates are keyed to the
 versioned path, so every update would ask again, and a back end started at login would ask with no
 window to explain it. An MSIX's folder carries its version, so every start of a packaged app compares the installed definition with the one it would write and
-rewrites it when they differ: after an update the service runs the new build once the app has been
-opened (the service applying updates itself comes later). It is turned on and off by
+rewrites it when they differ. A running service keeps the version it was started from, whatever is
+installed since, and the app uses only a back end of its own version, so the two are kept in step in
+two places (`createLoginService`, `applyUpdateWithService` in `src/main/backend-service.js`). At
+quit, an update the app applies happens between the service's stop and its start, and one already
+put in place during the run (Windows, Linux) restarts it. At start, an app that finds a back end of
+another version on its profile restarts the service once and uses the back end that comes up: this
+covers a build installed by hand, where no quit of the app applied anything. A back end of another
+version that is still there afterwards is not the service's (a second copy of Mirall), and the
+already-running screen stands. Every such stop first asks the back end to shut down over its socket
+(`stopServing`, `src/main/backend-discovery.js`), because ending a task on Windows ends the process
+with no shutdown; the system's own stop follows as the backstop. A source checkout never restarts an
+installed app's service. The service applying updates itself comes later. It is turned on and off by
 `MIRALL_SERVICE=on|off` at the app's start, a lever a release honours, until the settings switch
 replaces it.
 
@@ -243,8 +253,9 @@ An MSIX-packaged install has its AppData redirected by Windows; that path is not
   takes test levers and the staging signing key, so an installed app never uses one). A socket that refuses or is gone
   is stale within a 1 s connect bound, and main spawns as without a record, as it does for an owner
   or folder that does not match. A socket that accepted but has not answered within 60 s is a busy
-  holder (a boot can hold its loop that long, `ipc-liveness.js`): like another version, it is
-  neither used nor stopped, and the window gets exit 73, the already-running screen. A spawn that
+  holder (a boot can hold its loop that long, `ipc-liveness.js`): it is neither used nor stopped,
+  and the window gets exit 73, the already-running screen. So does a back end of another version,
+  unless it is the login service's, which main restarts (§ "The login service"). A spawn that
   exits 73 is followed by three more looks for the holder over 1.75 s (it took the lock between
   the look and the spawn) before the 73 stands.
   **The Windows owner check.** Main runs on Node and cannot read a pipe's owner, so

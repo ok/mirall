@@ -21,11 +21,12 @@ const { registerRelaySlot } = require('./relay-slot.js')
 const { hardenStorageDirs } = require('./storage-perms.js')
 const { registerNetOnline, startNetOnlineWatch } = require('./net-online.js')
 const { parseDeepLink } = require('./deeplink')
-const { initUpdater, registerUpdater, getPear, applyPendingUpdate, onUpdateStatus } = require('./updater.js')
+const { initUpdater, registerUpdater, getPear, applyPendingUpdate, updateAtQuit, onUpdateStatus } = require('./updater.js')
 const {
   initWorkerHost,
   registerWorkerHost,
   stopWorkers,
+  stopServedBackend,
   revealRoots,
   workerIsLocal,
   isAttached,
@@ -170,6 +171,30 @@ function config() {
   return configStore
 }
 
+// The command this build's login service runs, or null where there is no installed build.
+function loginServiceCommand() {
+  const { bareBinary, msixAliasPath, serviceCommand } = require('./backend-service.js')
+  const { fixAsarPath } = require('./asar-spawn.js')
+  const { entrypointFor } = require('./worker-entrypoints.js')
+  const root = fixAsarPath(path.dirname(require.resolve('bare-sidecar')))
+  const bare = bareBinary({ root, platform: process.platform, arch: process.arch, exists: fs.existsSync })
+  return serviceCommand({
+    isPackaged: app.isPackaged,
+    installKind,
+    appImage: process.env.APPIMAGE,
+    msixAlias: msixAliasPath({ windowsStore: process.windowsStore, localAppData: process.env.LOCALAPPDATA }),
+    bare,
+    entry: entrypointFor(MAIN_WORKER_SPEC),
+    dataDir: getDataDir(),
+  })
+}
+
+let loginServiceHandle = null
+function loginService() {
+  loginServiceHandle ??= require('./backend-service.js').createLoginService({ command: loginServiceCommand(), askStop: stopServedBackend })
+  return loginServiceHandle
+}
+
 initUpdater({
   getDataDir,
   updatesEnabled,
@@ -178,7 +203,7 @@ initUpdater({
   config,
 })
 initSettings({ config, installKind })
-initWorkerHost({ getPear, isDev, identityKEK: () => identityKEKHex, identityWeak: () => identityProtection === 'weak' })
+initWorkerHost({ getPear, isDev, identityKEK: () => identityKEKHex, identityWeak: () => identityProtection === 'weak', restartService: () => loginService().restart() })
 initMenus({ revealWindow, targetWindow, zoomByDirection, appName, isDev })
 initWindow({
   config,
@@ -262,8 +287,9 @@ app.on('before-quit', createQuitSequence({
   // Promote any staged OTA bundle on the user's next clean quit. Returning the
   // promise defers the quit, because Electron does not await async listeners and
   // the swap must finish before the process exits — macOS/Linux: fsx.swap (fast);
-  // Windows: MSIXManager.addPackage (seconds).
-  applyUpdate: applyPendingUpdate,
+  // Windows: MSIXManager.addPackage (seconds). With the login service on, it is stopped before the
+  // swap and started after (backend-service.js).
+  applyUpdate: () => require('./backend-service.js').applyUpdateWithService({ ...updateAtQuit(), apply: applyPendingUpdate, getService: loginService }),
   quit: () => app.quit(),
   onStepError: (step, err) => console.error('quit teardown step failed:', step, err),
 }))
@@ -320,21 +346,7 @@ if (!lock) {
 
   // The login service follows this build and MIRALL_SERVICE (backend-service.js).
   function syncLoginService() {
-    const { bareBinary, msixAliasPath, serviceCommand, reconcileService } = require('./backend-service.js')
-    const { fixAsarPath } = require('./asar-spawn.js')
-    const { entrypointFor } = require('./worker-entrypoints.js')
-    const root = fixAsarPath(path.dirname(require.resolve('bare-sidecar')))
-    const bare = bareBinary({ root, platform: process.platform, arch: process.arch, exists: fs.existsSync })
-    const command = serviceCommand({
-      isPackaged: app.isPackaged,
-      installKind,
-      appImage: process.env.APPIMAGE,
-      msixAlias: msixAliasPath({ windowsStore: process.windowsStore, localAppData: process.env.LOCALAPPDATA }),
-      bare,
-      entry: entrypointFor(MAIN_WORKER_SPEC),
-      dataDir: getDataDir(),
-    })
-    reconcileService({ command, lever: process.env.MIRALL_SERVICE })
+    require('./backend-service.js').reconcileService({ command: loginServiceCommand(), lever: process.env.MIRALL_SERVICE })
   }
 
   app.whenReady().then(async () => {
