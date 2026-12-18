@@ -38,6 +38,7 @@ import { FileRecipients } from '../shared/transfer/file-recipients.js'
 import { sweepOrphanedJournals } from '../shared/transfer/overlay/overlay-journals.js'
 import { cleanupOrphanedPartials, discardRowPartials } from '../shared/transfer/partial-sweep.js'
 import { Swarm } from '../shared/network/swarm.js'
+import { beginGoodbye } from '../shared/network/swarm-goodbye.js'
 import { joinSpaceTopic } from '../shared/network/space-topics.js'
 import {
   broadcastDeparture,
@@ -218,6 +219,9 @@ export async function boot(bootstrap, {
     closing = true
     try { supervisor?.pause() } catch {}
     if (swarm) { try { broadcastDeparture() } catch {} }
+    // The swarms start leaving their topics now, beside the closes below that need no network; the
+    // control swarm's close waits for them, bounded (swarm-goodbye.js).
+    try { beginGoodbye() } catch {}
     try { fileWatchers?.halt() } catch {}
     try { abortInFlightPublishes() } catch {}
     try { publishService?.halt() } catch {}

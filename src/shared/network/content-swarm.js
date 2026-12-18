@@ -20,6 +20,7 @@ import { createContentPeerSockets } from './content-peer-sockets.js'
 import { memberAmong } from './swarm-registries.js'
 import { trackConnection } from './relayed-connections.js'
 import { clearForcedRelaying } from './relay.js'
+import { addGoodbye, beginGoodbye } from './swarm-goodbye.js'
 import { createLogger } from '../core/logger.js'
 import { Subsystem } from '../core/subsystem.js'
 
@@ -219,13 +220,10 @@ export function getContentPlaneStatus() {
 async function destroyContentSwarm() {
   if (!contentSwarm) return
   // We SHARE the control swarm's DHT node; hyperswarm.destroy() would destroy that shared node
-  // (via dht.destroy()) and tear the control plane down with us. So leave topics + close our
-  // server + drop EVERY connection ourselves (destroy() would have relied on dht.destroy() for
-  // that), and let destroySwarm() own the DHT teardown.
-  for (const topic of contentSpaceTopics.values()) {
-    try { await contentSwarm.leave(topic) } catch {}
-  }
-  try { await contentSwarm.server?.close?.() } catch {}
+  // (via dht.destroy()) and tear the control plane down with us. So drop EVERY connection ourselves
+  // (destroy() would have relied on dht.destroy() for that), and let destroySwarm() own the DHT
+  // teardown. Neither the topics are left nor the server closed here: both wait on the network, and
+  // the control swarm waits for both swarms' leave-taking at once (swarm-goodbye.js).
   for (const socket of contentSwarm.connections) { try { socket.destroy() } catch {} }
   contentSpaceTopics.clear()
   contentDiscoveries.clear()
@@ -244,13 +242,16 @@ export class ContentSwarm extends Subsystem {
     contentAttachHook = (mux, socket) => this.deps.overlayBackend.attach(mux, socket)
     contentResumeHook = (ownerKey) => this.deps.overlayBackend.resumeForOwnerAllSpaces(ownerKey)
     contentBoundHook = this.deps.onPeerBound ?? null
-    initContentSwarm(this.deps.swarm.dht)
+    const built = initContentSwarm(this.deps.swarm.dht)
+    if (built) addGoodbye(() => Promise.allSettled([built.clear(), built.server.close()]))
   }
 
   async _close() {
     // With the separate content plane on, the overlay channel rides THESE sockets — so the
     // protocol has to come down before they do, or the serve-end frames never leave.
     this.deps.overlayBackend.detach()
+    // Begun before the swarm is forgotten below; the root has usually begun it already.
+    beginGoodbye()
     await destroyContentSwarm()
     contentAttachHook = null
     contentResumeHook = null

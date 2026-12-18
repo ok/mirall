@@ -9,6 +9,7 @@
 // Nothing here runs at import. Every collaborator is wired in _open and released in _close, so a
 // worker that never starts a swarm carries none of this state.
 import DHT from 'hyperdht'
+import { openGoodbye, destroyAfterGoodbye } from './swarm-goodbye.js'
 import Hyperswarm from 'hyperswarm'
 import b4a from 'b4a'
 import { getRuntimeConfig, getConnectionCaps, getRelayConfig } from '../core/runtime-config.js'
@@ -136,9 +137,7 @@ async function destroySwarm() {
   overlayRedriveHook = null
   revokeServesForSpaceHook = null
   stalledOwnersHook = null
-  try {
-    await swarm.destroy()
-  } catch {}
+  await destroyAfterGoodbye(swarm, log)
   swarm = undefined
   // A compaction reads cores the durable tier closes right after this. Bounded on its own: it
   // runs under the runtime tier's shared budget, and a full-range compactRange the user just
@@ -169,6 +168,7 @@ export class Swarm extends Subsystem {
     // Not in require(): a null seed is the normal case — no relay, or an open one. The relay in force
     // includes an organization's lock, which ManagedConfig has published before this runs.
     swarm = buildSwarm(this.deps.relaySeedHex ?? null)
+    openGoodbye(swarm)
     // The matched lane's cap follows the topics we joined (read per take, so joins and leaves
     // need no re-plumbing) — see createDualRateLimiter.
     createFrameLimiters()

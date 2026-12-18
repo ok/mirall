@@ -468,7 +468,15 @@ does the same. `safeShutdown` keeps the first reason's exit code, aborts in-flig
 runs `root.close()` under a 4 s hard deadline. `close()` pauses the supervisor, broadcasts departure,
 stops the file watchers and halts publishing before anything closes (the departure datagram must
 leave UDX before sockets drop, and no file event may reach a closing data layer). It then waits a **ref'd** 150 ms (an unref'd timer would empty the loop for an in-process
-caller) and closes the runtime tier and then the durable tier, each within its own budget. `Store`
+caller) and closes the runtime tier and then the durable tier, each within its own budget. The one
+part of a stop that waits on the network is the swarms' leave-taking: withdrawing each topic's
+announcement from the DHT and closing the swarm servers, about half a second a topic on the public
+DHT. It is a courtesy (connected peers were told by the departure broadcast, and an announcement
+nobody withdrew lapses by itself), so both swarms' leaves start together as the stop begins and are
+waited for once, for at most a second, by the control swarm's close; past that the DHT node is
+destroyed under them (`src/shared/network/swarm-goodbye.js`). Left one topic after another inside
+the content swarm's close, three spaces spent the whole runtime budget and every subsystem after it
+was skipped, so the store closed under hundreds of open sessions. `Store`
 close names any Corestore session still open. Downloads need no suspend step: pending rows (§3.4)
 rebuild resume state.
 
