@@ -112,6 +112,9 @@ let returnLooksMs = RETURN_LOOKS_MS
 let serviceLooksMs = SERVICE_LOOKS_MS
 // Restarts this build's login service; false when there is none to restart.
 let restartService = async () => false
+// Whether this build's login service is installed: a back end the app attached to is then the
+// service's, and the app's to restart.
+let serviceInstalled = () => false
 // Unset: the discovery module's own bound for a holder that accepted and has not answered.
 let busyAnswerMs = 0
 
@@ -124,6 +127,7 @@ function initWorkerHost(d) {
   returnLooksMs = d.returnLooksMs ?? RETURN_LOOKS_MS
   serviceLooksMs = d.serviceLooksMs ?? SERVICE_LOOKS_MS
   restartService = d.restartService ?? restartService
+  serviceInstalled = d.serviceInstalled ?? serviceInstalled
   busyAnswerMs = d.busyAnswerMs ?? 0
 }
 
@@ -507,12 +511,33 @@ function takeFromService(specifier, { remove }) {
   })
 }
 
-// A back end this process did not start is not its to replace: the restart is refused with a code
-// the renderer words, and the back end is left exactly as it is. Resolved rather than thrown, because
-// a rejection loses its code on the way to the renderer.
+// The login service's back end is restarted by restarting the service, which is what would start it
+// again anyway (on Windows within the minute). The windows hear the old one end and connect to the
+// one found here. With none found the app serves the profile itself, so a restart never leaves the
+// profile unserved; false, as for a spawned one, when the app is quitting.
+function restartServed(specifier, backend) {
+  return switchBackend(specifier, async () => {
+    forgetAttached(backend)
+    const restarted = await restartService()
+    windowConnections.workerExited(backend, 0)
+    try {
+      stopIfQuitting()
+      if (!await awaitHolder(specifier, serviceLooksMs, { replace: false })) getWorker(specifier)
+    } catch {
+      return false
+    }
+    return restarted ? true : { ok: false, code: CODES.SERVICE_NOT_STARTED }
+  })
+}
+
+// A back end this process did not start is its to replace only as its login service's. Any other is
+// refused with a code the renderer words, and left exactly as it is. Resolved rather than thrown,
+// because a rejection loses its code on the way to the renderer.
 function restartWorker(specifier) {
-  if (workers.get(specifier)?.attached) return Promise.resolve({ ok: false, code: CODES.WORKER_STARTED_ELSEWHERE })
-  return restartSpawned(specifier)
+  const backend = workers.get(specifier)
+  if (!backend?.attached) return restartSpawned(specifier)
+  if (serviceInstalled()) return restartServed(specifier, backend)
+  return Promise.resolve({ ok: false, code: CODES.WORKER_STARTED_ELSEWHERE })
 }
 
 const exitFailure = (code) => Object.assign(new Error('worker exited with code ' + code), { exitCode: code })
@@ -727,7 +752,7 @@ function registerWorkerHost() {
   ipcMain.handle('pear:restartWorker', (_evt, specifier) => restartWorker(specifier))
   // Whether a restart of this window's back end is this app's to make, asked before an action that
   // ends in one takes its first step that cannot be undone.
-  ipcMain.handle('pear:workerRestartable', (evt) => !windowConnections.workerOf(evt.sender.id)?.attached)
+  ipcMain.handle('pear:workerRestartable', (evt) => !windowConnections.workerOf(evt.sender.id)?.attached || serviceInstalled())
 }
 
 module.exports = {

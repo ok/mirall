@@ -63,7 +63,7 @@ function stubProbe(answer) {
   return probe
 }
 
-function load({ worker = stubWorker(), spawn = () => worker, probeAnswer = 'owned', config = {}, flags = {}, isPackaged = false, storage = unusedStorage(), holderLooksMs = [5, 5], returnLooksMs = [1, 1], busyAnswerMs = 500, restartService = undefined } = {}) {
+function load({ worker = stubWorker(), spawn = () => worker, probeAnswer = 'owned', config = {}, flags = {}, isPackaged = false, storage = unusedStorage(), holderLooksMs = [5, 5], returnLooksMs = [1, 1], busyAnswerMs = 500, restartService = undefined, serviceInstalled = undefined } = {}) {
   const { electron, modules } = loadWithFakeElectron(
     ['src/main/env-overrides.js', 'src/main/settings-ipc.js', 'src/main/worker-host.js'],
     { app: { isPackaged, getPath: () => '/tmp/mirall-test-downloads' } },
@@ -88,6 +88,7 @@ function load({ worker = stubWorker(), spawn = () => worker, probeAnswer = 'owne
     returnLooksMs,
     busyAnswerMs,
     restartService,
+    serviceInstalled,
     serviceLooksMs: [5, 5, 5],
   })
   return { host, worker, electron, probes }
@@ -1130,6 +1131,77 @@ attachTest('REGRESSION (FIX-ATTACH-9: an action stopped halfway when its restart
   spawned.worker.emit('data', announce(server.socketPath))
   await starting
   t.is(await spawned.electron.ipcMain.handlers.get('pear:workerRestartable')({ sender: other }), true, 'spawned: restartable')
+})
+
+// === Restarting the login service's back end from the app ===
+
+// What the service manager does on a restart: the old back end ends and a new one takes the profile.
+function restartingService(t, old, { comesBack = true } = {}) {
+  const service = { restarts: 0, current: null }
+  service.restart = async () => {
+    service.restarts++
+    await old.close()
+    if (comesBack) service.current = await socketServer(t, { dir: path.dirname(old.recordFile), dataDir: fs.realpathSync.native(old.dataDir), status: OPEN })
+    return true
+  }
+  return service
+}
+
+attachTest('REGRESSION (FIX-813: with the login service on, Free up, Start fresh, a restore and a relay change were refused as "started outside Mirall"): the service’s back end is restarted through the service', async (t) => {
+  const old = await runningBackend(t, { status: OPEN })
+  const { spawned, spawn } = spawnCounter()
+  const service = restartingService(t, old)
+  const { host, electron } = load({ flags: { identityKEK: KEK }, storage: old.storage, spawn, restartService: service.restart, serviceInstalled: () => true })
+  host.registerWorkerHost()
+  const sender = fakeSender(7)
+  await startFor(electron, sender)
+  t.is(await electron.ipcMain.handlers.get('pear:workerRestartable')({ sender }), true, 'an action that ends in a restart may start')
+
+  t.is(await electron.ipcMain.handlers.get('pear:restartWorker')({}, MAIN_WORKER_SPEC), true)
+  t.is(service.restarts, 1)
+  t.alike(exits(sender), [0], 'the window heard its back end end, once')
+  t.is(spawned.length, 0, 'nothing was spawned beside the service')
+  t.is(await startFor(electron, sender), true, 'and the window is on the service’s new back end')
+  t.ok(service.current.requests.includes('identity:status'))
+})
+
+attachTest('a service whose back end does not come back leaves the app serving the profile itself', async (t) => {
+  const old = await runningBackend(t, { status: OPEN })
+  const { spawned, spawn } = spawnCounter()
+  const service = restartingService(t, old, { comesBack: false })
+  const { host, electron } = load({ flags: { identityKEK: KEK }, storage: old.storage, spawn, restartService: service.restart, serviceInstalled: () => true })
+  host.registerWorkerHost()
+  await startFor(electron, fakeSender(7))
+  t.is(await electron.ipcMain.handlers.get('pear:restartWorker')({}, MAIN_WORKER_SPEC), true)
+  t.is(spawned.length, 1)
+})
+
+attachTest('a service that could not be restarted says so, and a back end still serves the profile', async (t) => {
+  const backend = await runningBackend(t, { status: OPEN })
+  const { spawned, spawn } = spawnCounter()
+  const { host, electron } = load({ flags: { identityKEK: KEK }, storage: backend.storage, spawn, restartService: async () => false, serviceInstalled: () => true })
+  host.registerWorkerHost()
+  const sender = fakeSender(7)
+  await startFor(electron, sender)
+  t.alike(await electron.ipcMain.handlers.get('pear:restartWorker')({}, MAIN_WORKER_SPEC), { ok: false, code: 'SERVICE_NOT_STARTED' })
+  t.is(spawned.length, 0, 'the one that never stopped is used again')
+  t.ok(host.isAttached(MAIN_WORKER_SPEC))
+})
+
+attachTest('a quit during the service’s restart spawns nothing in its place', async (t) => {
+  const old = await runningBackend(t, { status: OPEN })
+  const { spawned, spawn } = spawnCounter()
+  const quitPath = requireCjs.resolve('../../src/main/quit-state.js')
+  delete requireCjs.cache[quitPath]
+  t.teardown(() => { delete requireCjs.cache[quitPath] })
+  let quitState = null
+  const restartService = async () => { await old.close(); quitState.markQuitting(); return true }
+  const { host, electron } = load({ flags: { identityKEK: KEK }, storage: old.storage, spawn, restartService, serviceInstalled: () => true })
+  quitState = requireCjs(quitPath)
+  host.registerWorkerHost()
+  await startFor(electron, fakeSender(7))
+  t.is(await electron.ipcMain.handlers.get('pear:restartWorker')({}, MAIN_WORKER_SPEC), false)
+  t.is(spawned.length, 0)
 })
 
 // === The profile changing hands between the app's own back end and its login service's ===
