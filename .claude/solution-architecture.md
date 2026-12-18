@@ -2447,10 +2447,17 @@ needs Node's `process`. The rules, each of which a later change would be tempted
   that wrote it: `bare` reads what `bare` wrote without a prompt, across updates signed by the same
   team, and the Electron app reading it would prompt. Main never touches the item; it keeps reading
   `kek.enc` and handing the key over, which is also what lets the app start a back end by itself.
+- **Only the login service's back end uses the store** (`keyStoreFor` in
+  `src/worker/headless-args.js`). A back end the app started is handed the key at every start and
+  needs no item, and a read of a locked Linux keyring can put the keyring's unlock prompt on
+  screen: someone who never turned the service on must not meet it. So with the service off the
+  store is never read or written, and no item exists.
 - **The item is written from the key that opened the identity**, after every opening, when it is
-  missing or differs (`storeOpenedKey` in `src/worker/main.js`). That is the whole migration: an
-  install from before the item existed gets it the first time the app hands its key over. A failed
-  write is logged and never fails the opening.
+  missing or differs (`storeOpenedKey` in `src/worker/main.js`). That is the whole migration: the
+  service's back end gets the item the first time the app attaches and hands its key over, which
+  is the first start of the app while the service's back end is the one running. Until then a
+  login finds no item and the back end waits for the app. A failed write is logged and never
+  fails the opening.
 - **The back end never mints a key.** With no item it waits for the app, as it always did. One
   process mints (main), so two can never seal one identity under different keys.
 - **The provider name stays `os-keychain`.** The name is sealed into every envelope and checked on

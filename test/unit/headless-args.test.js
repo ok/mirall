@@ -97,8 +97,10 @@ test('--service marks a start by the login service, and only that start ends cle
   t.is(alreadyRunningExitCode({ service: false }), 73, 'a terminal and the app keep "already running"')
 })
 
-test('an installed build keeps its key in the system store; a checkout keeps none unless told to', (t) => {
-  t.is(run([], { installed: true }).keyStore, 'system')
+test('only the login service keeps the key in the system store; a checkout keeps none unless told to', (t) => {
+  t.is(run(['--service'], { installed: true }).keyStore, 'system')
+  t.is(run([], { installed: true }).keyStore, null, 'an installed back end started any other way leaves the store alone')
+  t.is(run(['--service']).keyStore, null, 'and so does a checkout\'s service')
   t.is(run([]).keyStore, null, 'a checkout never touches the item an installed app wrote')
   t.is(run(['--dev', '--key-store', 'file']).keyStore, 'file')
   t.is(run(['--dev', '--key-store', 'system']).keyStore, 'system')

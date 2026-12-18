@@ -67,11 +67,13 @@ function devLevers(flags) {
   return { levers }
 }
 
-// An installed build keeps its key in the system store. A checkout keeps none unless told to, so it
-// never touches the item an installed app wrote for the same data folder.
+// Only an installed build's login service keeps its key in the system store: a back end started any
+// other way has a host to hand it the key, and a read of a locked store can put the system's unlock
+// prompt in front of someone who never turned the service on. A checkout keeps none unless told to,
+// so it never touches the item an installed app wrote for the same data folder.
 /** @returns {{ keyStore: string | null, refusal?: undefined } | { refusal: string }} */
 function keyStoreFor(flags, installed) {
-  if (installed) return { keyStore: 'system' }
+  if (installed) return { keyStore: flags.service ? 'system' : null }
   if (!flags.keyStore) return { keyStore: null }
   if (!KEY_STORES.includes(flags.keyStore)) return { refusal: `--key-store is ${KEY_STORES.join(' or ')}` }
   return { keyStore: flags.keyStore }
