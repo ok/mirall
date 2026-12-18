@@ -1,19 +1,33 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ChannelFault } from '../ipc/ipc.js'
+import { workerFaultCopy } from '../model/worker-fault-copy.js'
+
+// Whether the login service is on, asked of main once. Null until it answers, so the advice is not
+// announced in one wording and then in the other; an unanswered question reads as off.
+function useServiceOn(): boolean | null {
+  const [on, setOn] = useState<boolean | null>(null)
+  useEffect(() => {
+    let current = true
+    // Inside the chain: this screen is what is left when the rest failed, so a bridge that throws
+    // must read as "off" too.
+    Promise.resolve()
+      .then(() => window.bridge.getServiceStatus())
+      .then((status) => { if (current) setOn(status?.on === true) })
+      .catch(() => { if (current) setOn(false) })
+    return () => { current = false }
+  }, [])
+  return on
+}
 
 // The worker is terminally unreachable. Nothing on this screen can fix that, so it offers no action
 // that pretends to — and it renders ABOVE the boot gate, because the alternative is onboarding
 // opening over an identity the app simply cannot read.
-const COPY = {
-  protocol: { title: 'workerFault.protocolTitle', body: 'workerFault.protocolBody' },
-  budget: { title: 'workerFault.budgetTitle', body: 'workerFault.budgetBody' },
-  'already-running': { title: 'workerFault.alreadyRunningTitle', body: 'workerFault.alreadyRunningBody' },
-} as const satisfies Record<ChannelFault, { title: string, body: string }>
-
 export default function WorkerFaultScreen({ kind }: { kind: ChannelFault }) {
   const { t } = useTranslation()
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const serviceOn = useServiceOn()
+  const copy = workerFaultCopy(kind, serviceOn === true)
 
   useEffect(() => {
     headingRef.current?.focus()
@@ -27,10 +41,10 @@ export default function WorkerFaultScreen({ kind }: { kind: ChannelFault }) {
           tabIndex={-1}
           className="text-4xl font-headline font-extrabold text-accent tracking-tight focus:outline-none"
         >
-          {t(COPY[kind].title)}
+          {t(copy.title)}
         </h1>
         <p className="mt-4 text-lg text-on-surface-variant leading-relaxed">
-          {t(COPY[kind].body)}
+          {serviceOn === null ? null : t(copy.body)}
         </p>
       </div>
     </main>

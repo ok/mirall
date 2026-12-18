@@ -81,6 +81,7 @@ export interface AppPrefs {
 export interface TrayLabels {
   show: string
   settings: string
+  stopSharingQuit: string
   quit: string
   tooltip: string
 }

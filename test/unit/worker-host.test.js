@@ -63,7 +63,7 @@ function stubProbe(answer) {
   return probe
 }
 
-function load({ worker = stubWorker(), spawn = () => worker, probeAnswer = 'owned', config = {}, flags = {}, isPackaged = false, storage = unusedStorage(), holderLooksMs = [5, 5], returnLooksMs = [1, 1], busyAnswerMs = 500, restartService = undefined, serviceInstalled = undefined } = {}) {
+function load({ worker = stubWorker(), spawn = () => worker, probeAnswer = 'owned', config = {}, flags = {}, isPackaged = false, storage = unusedStorage(), holderLooksMs = [5, 5], returnLooksMs = [1, 1], busyAnswerMs = 500, restartService = undefined, serviceInstalled = undefined, resumeService = undefined } = {}) {
   const { electron, modules } = loadWithFakeElectron(
     ['src/main/env-overrides.js', 'src/main/settings-ipc.js', 'src/main/worker-host.js'],
     { app: { isPackaged, getPath: () => '/tmp/mirall-test-downloads' } },
@@ -89,6 +89,7 @@ function load({ worker = stubWorker(), spawn = () => worker, probeAnswer = 'owne
     busyAnswerMs,
     restartService,
     serviceInstalled,
+    resumeService,
     serviceLooksMs: [5, 5, 5],
     keyAskStartMs: 30,
   })
@@ -1132,6 +1133,33 @@ attachTest('REGRESSION (FIX-ATTACH-9: an action stopped halfway when its restart
   spawned.worker.emit('data', announce(server.socketPath))
   await starting
   t.is(await spawned.electron.ipcMain.handlers.get('pear:workerRestartable')({ sender: other }), true, 'spawned: restartable')
+})
+
+// === Starting with the login service installed and no back end running ===
+
+attachTest('with the service installed and nothing running, the app resumes the service and uses its back end instead of spawning', async (t) => {
+  const service = await runningBackend(t, { status: OPEN, withRecord: false })
+  const { spawned, spawn } = spawnCounter()
+  let resumes = 0
+  const resumeService = async () => { resumes++; setTimeout(() => service.writeRecord(), 8); return true }
+  const { host, electron } = load({ flags: { identityKEK: KEK }, storage: service.storage, spawn, serviceInstalled: () => true, resumeService })
+  host.registerWorkerHost()
+  t.is(await startFor(electron, fakeSender(7)), true)
+  t.is(resumes, 1, 'which also ends the hold a "Stop Sharing and Quit" left')
+  t.is(spawned.length, 0, 'the profile was left for the service')
+  t.ok(host.isAttached(MAIN_WORKER_SPEC))
+})
+
+attachTest('a resumed service whose back end does not come up leaves the app serving the profile itself', async (t) => {
+  const worker = stubWorker()
+  const { host, electron } = load({ flags: { identityKEK: KEK }, worker, serviceInstalled: () => true, resumeService: async () => true })
+  host.registerWorkerHost()
+  const server = await socketServer(t)
+  const starting = startFor(electron, fakeSender(7))
+  await new Promise((r) => setTimeout(r, 60))
+  worker.emit('data', announce(server.socketPath))
+  t.is(await starting, true)
+  t.absent(host.isAttached(MAIN_WORKER_SPEC))
 })
 
 // === Restarting the login service's back end from the app ===

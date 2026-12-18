@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { buildAppMenuTemplate } from '../../src/main/menu.js'
+import { buildAppMenuTemplate, buildTrayTemplate } from '../../src/main/menu.js'
 
 const noop = () => {}
 const allHandlers = {
@@ -300,4 +300,38 @@ test('the Organization items run their handlers, and an ampersand in the name is
   t.is(submenu[0].label, 'Managed by R&&D…')
   for (const item of submenu) item.click()
   t.alike(ran, ['page', 'console'])
+})
+
+// With the login service on, a plain quit leaves sharing running, so stopping it is a command of its
+// own, where Quit is found.
+const labelsOf = (template, top) => template.find((t) => (t.label || t.role) === top).submenu.map((i) => i.label || i.role || i.type)
+
+test('"Stop Sharing and Quit" sits directly above Quit while the login service is on, and nowhere without it', (t) => {
+  for (const [platform, top] of [['darwin', 'Mirall'], ['linux', 'File'], ['win32', 'File']]) {
+    let stopped = 0
+    const on = buildAppMenuTemplate({ ...baseOpts, platform, handlers: { ...allHandlers, stopSharingAndQuit: () => { stopped++ } }, sharingService: true })
+    const items = labelsOf(on, top)
+    t.is(items.at(-2), 'Stop Sharing and Quit', platform)
+    t.ok(/quit/i.test(items.at(-1)), platform + ': Quit stays last')
+    on.find((x) => (x.label || x.role) === top).submenu.at(-2).click()
+    t.is(stopped, 1)
+    const off = buildAppMenuTemplate({ ...baseOpts, platform, handlers: allHandlers })
+    t.absent(labelsOf(off, top).includes('Stop Sharing and Quit'), platform + ': not shown with the service off')
+  }
+})
+
+// The fault screen's advice names this command in the app's language, so both menus show it in that
+// language: the one item of the app menu that is not English everywhere.
+test('the app menu shows "Stop Sharing and Quit" under the label it is given, and the tray shows it above Quit only with the service on', (t) => {
+  const german = buildAppMenuTemplate({ ...baseOpts, platform: 'win32', handlers: allHandlers, sharingService: true, stopSharingLabel: 'Freigabe stoppen und beenden' })
+  t.is(labelsOf(german, 'File').at(-2), 'Freigabe stoppen und beenden')
+
+  const labels = { show: 'Show Mirall', settings: 'Settings…', stopSharingQuit: 'Stop Sharing and Quit', quit: 'Quit Mirall' }
+  let stopped = 0
+  const handlers = { show: noop, openSettings: noop, quit: noop, stopSharingAndQuit: () => { stopped++ } }
+  const on = buildTrayTemplate({ labels, sharingService: true, handlers })
+  t.alike(on.map((i) => i.label || i.type), ['Show Mirall', 'Settings…', 'separator', 'Stop Sharing and Quit', 'Quit Mirall'])
+  on.at(-2).click()
+  t.is(stopped, 1)
+  t.alike(buildTrayTemplate({ labels, handlers }).map((i) => i.label || i.type), ['Show Mirall', 'Settings…', 'separator', 'Quit Mirall'])
 })

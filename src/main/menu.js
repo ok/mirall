@@ -6,6 +6,20 @@
 // Windows menus read a lone '&' as a mnemonic marker; '&&' renders one.
 const menuLabel = (name) => String(name ?? '').replace(/&/g, '&&')
 
+const STOP_SHARING_LABEL = 'Stop Sharing and Quit'
+
+// The tray's menu. "Stop Sharing and Quit" sits directly above Quit, as in the app menu, and only
+// while the login service is on.
+function buildTrayTemplate({ labels, sharingService = false, handlers }) {
+  return [
+    { label: labels.show, click: handlers.show },
+    { label: labels.settings, accelerator: 'CmdOrCtrl+,', registerAccelerator: false, click: handlers.openSettings },
+    { type: 'separator' },
+    ...(sharingService ? [{ label: labels.stopSharingQuit, click: handlers.stopSharingAndQuit }] : []),
+    { label: labels.quit, click: handlers.quit },
+  ]
+}
+
 // Only while an organization manages this install, beside Preferences on every platform. A menu
 // item has no description, so the labels name the organization and who the Console is for.
 function organizationItems(organization, handlers) {
@@ -15,8 +29,13 @@ function organizationItems(organization, handlers) {
   return [{ label: 'Organization', submenu }]
 }
 
-function buildAppMenuTemplate({ platform, isDev, inSpace, spaces = [], organization = null, appName, handlers }) {
+function buildAppMenuTemplate({ platform, isDev, inSpace, spaces = [], organization = null, sharingService = false, stopSharingLabel = STOP_SHARING_LABEL, appName, handlers }) {
   const isMac = platform === 'darwin'
+  // Only while the login service is on: a plain quit then leaves sharing running, and this is the
+  // command that stops it. With the service off, Quit already does.
+  // The one item of this menu that carries the app's language: the fault screen's advice names it,
+  // and must name what the menu shows.
+  const stopSharing = sharingService ? [{ label: menuLabel(stopSharingLabel), click: handlers.stopSharingAndQuit }] : []
   const template = []
 
   if (isMac) {
@@ -34,6 +53,7 @@ function buildAppMenuTemplate({ platform, isDev, inSpace, spaces = [], organizat
         { role: 'hideOthers' },
         { role: 'unhide' },
         { type: 'separator' },
+        ...stopSharing,
         { role: 'quit' },
       ],
     })
@@ -56,9 +76,7 @@ function buildAppMenuTemplate({ platform, isDev, inSpace, spaces = [], organizat
   }
   fileSubmenu.push(
     { type: 'separator' },
-    isMac
-      ? { role: 'close' }
-      : { role: 'quit', label: `Quit ${appName}`, accelerator: 'CmdOrCtrl+Q' },
+    ...(isMac ? [{ role: 'close' }] : [...stopSharing, { role: 'quit', label: `Quit ${appName}`, accelerator: 'CmdOrCtrl+Q' }]),
   )
   template.push({ label: 'File', submenu: fileSubmenu })
 
@@ -130,4 +148,4 @@ function buildAppMenuTemplate({ platform, isDev, inSpace, spaces = [], organizat
   return template
 }
 
-module.exports = { buildAppMenuTemplate }
+module.exports = { buildAppMenuTemplate, buildTrayTemplate, STOP_SHARING_LABEL }

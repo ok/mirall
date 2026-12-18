@@ -190,6 +190,25 @@ key never outlives the service. A checkout opens no store. The cost is that a lo
 can prompt here, for someone who had turned the service on and is turning it off. A source checkout has no installed back end for a
 service to run, and shows the switch disabled.
 
+**Stop Sharing and Quit.** With the service on, quitting the app leaves sharing running, so stopping
+it is a command of its own in the tray and the app menu, directly above Quit and shown only while
+the service is on (`buildTrayTemplate`, `buildAppMenuTemplate` in `src/main/menu.js`). It is the one
+app menu item in the app's language, taken from the tray's labels, because the fault screen's advice
+names it and must name what the menu shows. It asks the back end to shut down and then *holds* the
+service (`holdService`, `src/main/service-control.js`): the system is told not to start it, at
+sign-in either, and on Windows not on the minute, while the definition and the stored key stay, so
+the switch still reads on (S-30). Disabling is the system's own switch on each (`launchctl disable`,
+`systemctl --user disable --now`, the task disabled), told before the stop so nothing starts the
+back end in between. After a hold nothing in that run stops or starts the service, so the quit's
+update step cannot bring it back. Opening the app ends the hold: with the service installed and no
+back end running, the app resumes the service and waits for its back end instead of spawning
+(`fromService`, `src/main/worker-host.js`), because a spawn would take the profile and the service,
+starting a moment later, would find it taken and end. Only when that back end does not come up does
+the app serve the profile itself. launchd keeps a held service's entry beyond its definition's
+removal and refuses to load it, so an install enables it first. The fault screen's advice follows
+the same fact (`src/renderer/model/worker-fault-copy.js`): with the service on it names this
+command, since "quit and open again" would leave the back end running.
+
 **Default data folder.** Started without `--storage`, a headless worker opens the folder the desktop
 app uses: Electron's `userData` is `<appData>/<productName>` — `productName` is "Mirall", not the npm
 name `mirall`, which on Linux would be another folder — and the store is `app-storage` inside it

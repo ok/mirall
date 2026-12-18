@@ -690,6 +690,7 @@
   "tray": {
     "show": "Mirall öffnen",
     "settings": "Einstellungen…",
+    "stopSharingQuit": "Freigabe stoppen und beenden",
     "quit": "Mirall beenden",
     "tooltip": "Mirall",
     "firstHide": {
@@ -1672,8 +1673,10 @@
   "workerFault": {
     "protocolTitle": "Mirall muss neu gestartet werden",
     "protocolBody": "Teile von Mirall wurden aktualisiert und passen nicht mehr zusammen. Beende Mirall vollständig und öffne es erneut. Wenn das weiterhin auftritt, installiere die neueste Version neu.",
+    "protocolBodyService": "Teile von Mirall wurden aktualisiert und passen nicht mehr zusammen. Wähle im Menü von Mirall oder an seinem Symbol im Infobereich „Freigabe stoppen und beenden“ und öffne Mirall erneut. Wenn das weiterhin auftritt, installiere die neueste Version neu.",
     "budgetTitle": "Der Hintergrunddienst von Mirall wurde beendet",
     "budgetBody": "Er wurde mehrmals hintereinander beendet und nicht neu gestartet. Beende Mirall vollständig und öffne es erneut.",
+    "budgetBodyService": "Er wurde mehrmals hintereinander beendet und nicht neu gestartet. Wähle im Menü von Mirall oder an seinem Symbol im Infobereich „Freigabe stoppen und beenden“ und öffne Mirall erneut.",
     "alreadyRunningTitle": "Mirall läuft bereits",
     "alreadyRunningBody": "Eine andere Mirall-Instanz verwendet dieselben Daten. Beende die andere Instanz, danach beende diese und öffne sie erneut."
   },
