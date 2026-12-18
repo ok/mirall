@@ -6,6 +6,7 @@ import path from 'path'
 import { FuseV1Options, FuseVersion } from '@electron/fuses'
 import { loadConfig } from '../helpers/forge-config.js'
 import { matchesIntegrity, lockedTarball } from '../../scripts/build/install-target-keyring.mjs'
+import { SUBSYSTEM, readSubsystem } from '../../scripts/build/pe-subsystem.mjs'
 
 test('REGRESSION (MIR-54: the packaged binary could run as a generic Node): packaged builds flip the fuses', (t) => {
   const fuses = loadConfig().plugins.find((p) => p.name === '@electron-forge/plugin-fuses')
@@ -81,4 +82,56 @@ test('the target\'s system-store module is installed only as the lockfile names 
     t.ok(locked.resolved.startsWith('https://registry.npmjs.org/@napi-rs/') && locked.integrity.startsWith('sha512-'), name)
   }
   t.exception(() => lockedTarball(lock, '@napi-rs/keyring-plan9-mips'), /is not in package-lock.json/)
+})
+
+// The least of a Windows program a reader of its header needs: the DOS stub's pointer to the PE
+// header, the signature, the 64-bit optional header with its subsystem, and the certificate table's
+// size in the data directories.
+function windowsProgram({ subsystem = SUBSYSTEM.CONSOLE, certificateBytes = 0 } = {}) {
+  const bytes = Buffer.alloc(0x200)
+  bytes.write('MZ', 0, 'latin1')
+  bytes.writeUInt32LE(0x80, 0x3c)
+  bytes.write('PE\0\0', 0x80, 'latin1')
+  bytes.writeUInt16LE(0x20b, 0x80 + 24)
+  bytes.writeUInt16LE(subsystem, 0x80 + 24 + 68)
+  bytes.writeUInt32LE(certificateBytes, 0x80 + 24 + 112 + 4 * 8 + 4)
+  return bytes
+}
+
+test('REGRESSION (FIX-810: the login service opened a console window at every Windows sign-in): the packaged back end is a windowed program', (t) => {
+  const hook = loadConfig({ UPGRADE_KEY: 'none' }).packagerConfig.afterCopy.find((fn) => fn.name === 'windowBackEnd')
+  t.ok(hook, 'the packager runs it on the staged tree')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-backend-'))
+  t.teardown(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const buildPath = path.join(dir, 'staged')
+  const staged = (arch) => path.join(buildPath, 'node_modules', 'bare-sidecar', 'prebuilds', `win32-${arch}`, 'bare.exe')
+  const stage = (arch, bytes) => {
+    fs.mkdirSync(path.dirname(staged(arch)), { recursive: true })
+    fs.rmSync(staged(arch), { force: true })
+    fs.writeFileSync(staged(arch), bytes)
+  }
+
+  // The packager may stage a hard link to the working tree's file, which must stay as it was.
+  const source = path.join(dir, 'source-bare.exe')
+  fs.writeFileSync(source, windowsProgram())
+  fs.mkdirSync(path.dirname(staged('x64')), { recursive: true })
+  fs.linkSync(source, staged('x64'))
+  hook({ buildPath, platform: 'win32', arch: 'x64' })
+  t.is(readSubsystem(fs.readFileSync(staged('x64'))), SUBSYSTEM.WINDOWED, 'Windows opens no console for it, whoever starts it')
+  t.is(readSubsystem(fs.readFileSync(source)), SUBSYSTEM.CONSOLE, 'the working tree keeps the program as it was published')
+  hook({ buildPath, platform: 'win32', arch: 'x64' })
+  t.is(readSubsystem(fs.readFileSync(staged('x64'))), SUBSYSTEM.WINDOWED, 'and a second pass leaves it windowed')
+
+  stage('x64', windowsProgram())
+  hook({ buildPath, platform: 'linux', arch: 'x64' })
+  hook({ buildPath, platform: 'darwin', arch: 'x64' })
+  t.is(readSubsystem(fs.readFileSync(staged('x64'))), SUBSYSTEM.CONSOLE, 'a build for another system touches nothing')
+
+  t.exception(() => hook({ buildPath, platform: 'win32', arch: 'arm64' }), /bare\.exe is not in the build/, 'a build without the back end fails')
+  stage('arm64', Buffer.from('not a program'))
+  t.exception(() => hook({ buildPath, platform: 'win32', arch: 'arm64' }), /not a Windows program/)
+  stage('arm64', windowsProgram({ certificateBytes: 4096 }))
+  t.exception(() => hook({ buildPath, platform: 'win32', arch: 'arm64' }), /is signed/, 'a signed program is not edited: the change would break its signature')
+  stage('arm64', windowsProgram({ subsystem: 9 }))
+  t.exception(() => hook({ buildPath, platform: 'win32', arch: 'arm64' }), /subsystem 9/, 'nor one that is neither console nor windowed')
 })

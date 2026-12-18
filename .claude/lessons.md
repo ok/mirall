@@ -718,6 +718,13 @@ declare it as an `Application` (hidden with `AppListEntry="none"`) and start it 
 execution alias. Firewall rules from the prompt are keyed to the versioned path, so every update asks
 again unless the manifest declares them.
 
+**A console program started by a Task Scheduler task in the signed-in session opens a visible
+window.** Windows allocates a console for it, and the task's `Hidden` setting only hides the task in
+the scheduler's list. Tell: a `conhost.exe` child and a terminal window titled with the program's
+path. Declare the program windowed (subsystem 2 in its header), then hide every console program it
+starts itself. A copy made to test this must sit beside its own modules: a program outside an MSIX
+cannot load native modules from inside the package.
+
 **Over SSH, Windows reaches neither Credential Manager nor MSIX deployment.** Both fail as access
 denied in a network logon; run the step in the signed-in session as a one-off `/IT` scheduled task
 that writes its result to a file. Send PowerShell a script file, not `-Command -` on stdin, which
