@@ -22,6 +22,7 @@ import { noteCatalogCore } from './catalog-spaces.js'
 const log = createLogger('own-catalog')
 
 const ownCatalogs = new Map()   // spaceId -> Hyperbee (writable)
+const opening = new Map()       // spaceId -> the open in flight
 
 // Notified with (spaceId) whenever OUR OWN catalog core appends, so the owner's listing refreshes
 // when a batched flush lands rather than when publish is called. Installed by the overlay backend
@@ -47,9 +48,20 @@ export function catalogNameForSpace(spaceId, space) {
   return plaintextCatalogName(spaceId, space) + ENC_SUFFIX
 }
 
-export async function ownCatalog(spaceId) {
+// One open per space at a time: a caller that finds none open while another is opening it waits for
+// that one. Each opening its own left the earlier session held by nobody, and so never closed.
+export function ownCatalog(spaceId) {
   const cached = ownCatalogs.get(spaceId)
-  if (cached) return cached
+  if (cached) return Promise.resolve(cached)
+  let open = opening.get(spaceId)
+  if (!open) {
+    open = openOwnCatalog(spaceId).finally(() => opening.delete(spaceId))
+    opening.set(spaceId, open)
+  }
+  return open
+}
+
+async function openOwnCatalog(spaceId) {
   const space = await getSpace(spaceId)
   // A pre-encryption space can never obtain an SCK, so say that rather than report a missing key:
   // callers surface a code the UI can explain instead of a raw Error out of the IPC handler.
@@ -66,8 +78,8 @@ export async function ownCatalog(spaceId) {
   ownCatalogs.set(spaceId, bee)
   // Attached at creation, so no writer or reader can forget it, and read through `ownAppendHook`
   // at fire time, so a bee opened before the backend installed the hook still reports. The guard
-  // silences a session that is no longer this space's catalog: two concurrent misses build two
-  // sessions of one core, and a dropped catalog would otherwise keep reporting.
+  // silences a session that is no longer this space's catalog: a dropped one would otherwise keep
+  // reporting.
   bee.core.on('append', () => { if (ownCatalogs.get(spaceId) === bee) ownAppendHook?.(spaceId) })
   return bee
 }
