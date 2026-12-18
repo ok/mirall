@@ -17,6 +17,7 @@ const Corestore = require('corestore')
 const debounceify = require('debounceify')
 const { isMac, isWindows, isLinux } = require('which-runtime')
 const { isDebug } = require('./debug-gate.js')
+const { relaunchArgs } = require('./boot-argv.js')
 const { loadRedactLine } = require('./logging.js')
 const applyErrors = require('./apply-error.js')
 const updateCache = require('./update-cache.js')
@@ -372,7 +373,8 @@ function registerUpdater() {
   // process starts the new bundle.
   ipcMain.handle('app:relaunch', () => {
     if (!updateStatus.get().canRestart) return false
-    app.relaunch(isLinux ? { execPath: process.env.APPIMAGE, args: process.argv.slice(1) } : undefined)
+    const args = relaunchArgs(process.argv)
+    app.relaunch(isLinux ? { execPath: process.env.APPIMAGE, args } : { args })
     app.quit()
     return true
   })

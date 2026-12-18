@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { parseBootArgv, extractDeepLinks } from '../../src/main/boot-argv.js'
+import { parseBootArgv, extractDeepLinks, relaunchArgs } from '../../src/main/boot-argv.js'
 
 const OPTS = { name: 'Mirall', protocol: 'mirall' }
 // A real v1 envelope link: base64url JSON, no '/' in it, so nothing about the
@@ -76,4 +76,12 @@ test('extractDeepLinks ignores lookalikes and a missing protocol', (t) => {
   t.alike(extractDeepLinks(['mirallx://join/a', 'https://mirall.app/join/b', 'mirall:join/c'], 'mirall'), [])
   t.alike(extractDeepLinks(['mirall://join/a'], ''), [])
   t.alike(extractDeepLinks(['mirall://join/a'], undefined), [])
+})
+
+// REGRESSION (FIX-816: an app the system started hidden at login relaunched itself hidden after an
+// update the user had just asked it to install, and no window came back.)
+test('REGRESSION (FIX-816): a relaunch keeps the start arguments except the hidden start', (t) => {
+  t.alike(relaunchArgs(['/opt/Mirall', '--hidden']), [])
+  t.alike(relaunchArgs(['/opt/Mirall', '--storage', '/data', '--hidden', '--no-updates']), ['--storage', '/data', '--no-updates'])
+  t.alike(relaunchArgs(['/opt/Mirall']), [])
 })

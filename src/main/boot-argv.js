@@ -49,4 +49,11 @@ function parseBootArgv(argv, { name = 'app', protocol = null } = {}) {
   return { flags: cmd.flags || {}, deepLinks, warnings }
 }
 
-module.exports = { parseBootArgv, extractDeepLinks }
+// The arguments a relaunch passes on. `--hidden` belongs to the start at login that carried it: a
+// relaunch is asked for by someone looking at the app, who expects its window back.
+/** @param {string[]} argv the process's own, executable first */
+function relaunchArgs(argv) {
+  return argv.slice(1).filter((arg) => arg !== '--hidden')
+}
+
+module.exports = { parseBootArgv, extractDeepLinks, relaunchArgs }
