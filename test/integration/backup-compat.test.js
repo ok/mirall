@@ -138,7 +138,7 @@ for (const release of RELEASES) {
     t.alike(snapshots.map((s) => s.appVersion), [release, release])
     t.is(snapshots[0].spaces, 1)
 
-    const restored = await device.fake.call('backup:restore', { folder, snapshot: snapshots[0].name, passphrase: PASS })
+    const restored = await device.fake.call('backup:restore', { folder, snapshot: snapshots[0].name, passphrase: PASS, oldComputerGone: true })
     t.alike(restored, { ok: true, settings: CARRIED }, 'every core rebuilt to its recorded length and tree hash, and the settings came back')
     const own = JSON.parse(fs.readFileSync(path.join(device.h.root, 'settings.json'), 'utf-8'))
     t.is(own.network.downloadKBps, 333, 'the carried caps land in the worker\'s settings')
@@ -185,7 +185,7 @@ for (const release of RELEASES) {
 
     const device = await newDevice(t)
     const { snapshots } = await device.fake.call('backup:inspect', { folder, passphrase: PASS })
-    t.is(await codeOf(device.fake.call('backup:restore', { folder, snapshot: snapshots[0].name, passphrase: PASS })), 'BACKUP_CORRUPT')
+    t.is(await codeOf(device.fake.call('backup:restore', { folder, snapshot: snapshots[0].name, passphrase: PASS, oldComputerGone: true })), 'BACKUP_CORRUPT')
     t.absent(fs.existsSync(path.join(device.h.root, 'restore-pending.json')), 'nothing is waiting for the next boot')
   })
 }

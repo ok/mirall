@@ -51,6 +51,12 @@ export default async function s161({ runDir, bootstrap }) {
       await B.waitText('Latest', 8000)
       await B.shot('s161-snapshots', runDir)
     })
+    await r.ok('the restore waits for the old computer to be confirmed gone', async () => {
+      await B.waitText('Another computer backed up into this folder', 8000)
+      if (!(await B.isDisabled({ role: 'button', name: 'Restore' }))) throw new Error('Restore is offered before the old computer is confirmed gone')
+      await B.click({ role: 'checkbox', name: 'My old computer no longer runs Mirall' })
+      await waitFor(async () => !(await B.isDisabled({ role: 'button', name: 'Restore' })), 8000, 'Restore available')
+    })
     await r.ok('the restored identity opens with its space', async () => {
       await B.click({ role: 'button', name: 'Restore' })
       await B.waitText('Aurora', 120000)

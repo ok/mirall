@@ -20,6 +20,10 @@ changes do not appear here.
 - **Stop Sharing and Quit.** With that switch on, the tray and the Mirall
   menu offer a command that also stops sharing, until you next open
   Mirall.
+- **Mirall stops changes when your identity runs on two computers at once.**
+  Both would sign their own history and break your spaces for everyone you
+  share with, so each says so and waits until you choose the computer to
+  keep. A restore now asks you to confirm the old computer is gone.
 - **Many more tips, starting with how Mirall differs from cloud storage.**
   The tips on the Spaces screen now also say that your files are only
   reachable while Mirall runs, that unsharing deletes nothing and that edits

@@ -53,6 +53,7 @@ export default async function s193({ runDir, bootstrap }) {
       await B.shot('s193-snapshots', runDir)
     })
     await r.ok('restoring it opens that identity in the same worker', async () => {
+      await B.click({ role: 'checkbox', name: 'My old computer no longer runs Mirall' })
       await B.click({ role: 'button', name: 'Restore' })
       await B.waitText('Aurora', 120000)
       if (await B.hasText('Welcome to Mirall')) throw new Error('onboarding is showing over a restored identity')

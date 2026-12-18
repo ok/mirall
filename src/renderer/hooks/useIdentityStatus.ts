@@ -9,7 +9,7 @@ import { refetchQuery, setQueryData } from '../store/query-store.js'
 import { assertRestartable, restartWorker, resyncOpenedWorker } from '../ipc/ipc.js'
 import { errorCodeOf } from '../errors/error-text.js'
 import { CODES } from '../../shared/contract/errors.js'
-import type { IdentityStatus, RestoreStatus } from '../../shared/contract/responses.js'
+import type { IdentityStatus, RestoreStatus, TwinStatus } from '../../shared/contract/responses.js'
 import { RESTORE_SCOPES } from '../store/scopes.js'
 import type { IdentityLockCode } from '../../shared/contract/errors.js'
 
@@ -20,6 +20,7 @@ export interface IdentityStatusView {
   locked: boolean
   code: IdentityLockCode | null
   restore: RestoreStatus | null
+  twin: TwinStatus | null
   restartFailed: boolean
   // The restart is not this app's to make: retrying cannot help, the back end's owner restarts it.
   restartElsewhere: boolean
@@ -65,6 +66,7 @@ export function useIdentityStatus(): IdentityStatusView {
     locked: data?.locked === true,
     code: data?.code ?? null,
     restore: data?.restore ?? null,
+    twin: data?.twin ?? null,
     restartFailed,
     restartElsewhere,
     retryRestart,

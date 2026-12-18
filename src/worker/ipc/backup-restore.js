@@ -3,8 +3,10 @@
 // replace this device's data. Offered where a recovery key is — a locked identity, or one nobody has
 // used yet — and never over an identity in use. A locked worker puts the staged restore in place and
 // opens it before it answers (key-wait.js); an unused identity's store is open, so its restore is put
-// in place when the worker restarts. The old installation is taken to be gone: its lease is cleared
-// so this device can keep backing up into the same folder.
+// in place when the worker restarts. The user confirms that the old installation is gone, since two
+// running one identity split it for everyone they share with; the snapshot list says when another
+// computer last backed up here, and the restore clears that lease so this device can keep backing up
+// into the same folder.
 
 /** @import { WorkerIpc } from '../../shared/core/ipc.js' */
 /** @import { Logger } from '../../shared/core/logger.js' */
@@ -22,6 +24,7 @@ import { openBackup, listRestorable, stageRestore } from '../../shared/storage/b
 import { FolderTarget } from '../../shared/storage/backup/folder-target.js'
 import { readFolderKey } from '../../shared/storage/backup/folder-key.js'
 import { peekRepo } from '../../shared/storage/backup/repo.js'
+import { getInstallId } from '../../shared/telemetry/install-id.js'
 import { updateSettings } from '../../shared/core/settings-store.js'
 import { probeDownloadFolder } from '../../shared/folders/mount-validate.js'
 import { applyRestoredSettings } from '../../shared/core/settings-rules.js'
@@ -141,14 +144,17 @@ export function registerBackupRestore(ipc, { storagePath, identityKEK, log, lock
     await assertAllowed()
     const { masterSecret } = await openRecovery(await keyContent(folder), passphrase)
     try {
-      return { snapshots: await listRestorable(await openBackup(folder, masterSecret)) }
+      const repo = await openBackup(folder, masterSecret)
+      const lease = await repo.otherWriter(await getInstallId(storagePath))
+      return { snapshots: await listRestorable(repo), otherComputerAt: lease?.lastRunAt ?? null }
     } finally {
       wipeSecret(masterSecret)
     }
   })
 
-  ipc.handle('backup:restore', async ({ folder, snapshot, passphrase }, ctx) => {
+  ipc.handle('backup:restore', async ({ folder, snapshot, passphrase, oldComputerGone }, ctx) => {
     requireHost(ctx.client, 'only the host may restore a backup')
+    if (!oldComputerGone) throw new AppError(CODES.NOT_AUTHORIZED, 'a backup is restored only once the old computer is confirmed gone')
     await assertAllowed()
     const { masterSecret } = await openRecovery(await keyContent(folder), passphrase)
     try {

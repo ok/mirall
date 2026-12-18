@@ -35,8 +35,7 @@ import { disconnectPeersFromSpace, leaveSpaceTopic } from '../../shared/network/
 import { awaitLeaveAcks, hasPendingCancel, hasPendingLeave, isSpaceLeaving, joinPendingCancelTopic, joinPendingLeaveTopic, markSpaceLeaving, registerPendingCancel, registerPendingLeave, sendLeaveFrameToConnectedPeers, sendPendingCancelToConnected, takeLeaveAckedKeys, unmarkSpaceLeaving } from '../../shared/network/leave-protocol.js'
 import { compactStore } from '../../shared/storage/compaction.js'
 import { AppError, errorMessage } from '../../shared/core/errors.js'
-import { assertProfileWritable } from '../../shared/core/restore-guard.js'
-import { profileHeld } from '../../shared/core/restore-hold.js'
+import { assertProfileWritable, profileWritesPaused } from '../../shared/core/restore-guard.js'
 import { rosterOf } from '../../shared/spaces/membership/read.js'
 
 // Persist a pending-leave marker BEFORE the record purge erases the topic, so the swarm can
@@ -254,7 +253,7 @@ export function registerSpaceLeave(ipc, { log, mounts, overlayBackend, discardPe
     const pending = await getSpace(msg.spaceId)
     // Leaving lowers the co-members a held profile waits for: leaving every space would release it with
     // nobody having confirmed it. A pending request writes nothing to the profile and may be withdrawn.
-    if (pending && pending.status !== 'pending' && profileHeld()) {
+    if (pending && pending.status !== 'pending' && profileWritesPaused()) {
       unmarkSpaceLeaving(msg.spaceId)
       assertProfileWritable()
     }

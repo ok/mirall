@@ -1719,6 +1719,15 @@
     "bannerKeyLead": "Vos données sont déverrouillées",
     "bannerKeyDetail": "Mirall vérifie auprès des personnes avec qui vous partagez avant que vous puissiez modifier quoi que ce soit."
   },
+  "twin": {
+    "lead": "Votre identité fonctionne sur un autre ordinateur",
+    "splitLead": "Vos données se sont scindées entre deux ordinateurs",
+    "detailConnected": "Les modifications sont suspendues ici pour ne pas abîmer vos espaces. Quittez Mirall sur l’autre ordinateur pour continuer sur celui-ci.",
+    "detailGone": "Les modifications sont suspendues ici. Si Mirall ne fonctionne plus sur l’autre ordinateur, continuez sur celui-ci.",
+    "detailSplit": "Les deux ordinateurs ont modifié vos données, et vos contacts ne peuvent plus les suivre. Mirall ne peut pas réparer cela ; n’utilisez plus qu’un seul ordinateur.",
+    "keepHere": "Continuer sur cet ordinateur",
+    "heldReason": "Suspendu tant que votre identité fonctionne sur un autre ordinateur."
+  },
   "backup": {
     "title": "Sauvegarde",
     "running": "Sauvegarde en cours…",
@@ -1781,6 +1790,8 @@
     "flagged": "contient moins qu’une sauvegarde précédente",
     "none": "Ce dossier ne contient aucune sauvegarde que cette phrase secrète ouvre.",
     "caution": "Ne restaurez que si votre ancienne installation n’existe plus — la même identité sur deux appareils à la fois la rend inutilisable pour vos contacts. Après la restauration, Mirall récupère d’abord votre profil le plus récent auprès d’eux avant que vous puissiez modifier quoi que ce soit.",
+    "cautionRecent": "Un autre ordinateur a sauvegardé dans ce dossier le {{when}}. Si Mirall y fonctionne encore, quittez-le d’abord — la même identité sur deux ordinateurs à la fois la rend inutilisable pour vos contacts.",
+    "oldComputerGone": "Mirall ne fonctionne plus sur mon ancien ordinateur",
     "restore": "Restaurer",
     "opening": "Ouverture de la sauvegarde…",
     "restoring": "Restauration de la sauvegarde…",

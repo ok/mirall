@@ -67,6 +67,8 @@
   "backupTargetOffline": "The backup folder isn't available. Connect the drive or network share, then try again.",
   "backupKeyMissing": "This backup can't be opened — its folder is incomplete.",
   "restoreHeld": "Available once Mirall has checked with the people you share with.",
+  "twinStopped": "Paused while your identity runs on another computer.",
+  "twinConnected": "Quit Mirall on the other computer first. It is still connected.",
   "managedLocked": "This setting is managed by your organization.",
   "managedUnavailable": "Your organization's configuration couldn't be read. Try again."
 }

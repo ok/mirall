@@ -9,7 +9,7 @@ import { reclaimMetaBee } from '../shared/storage/reclaim-journal.js'
 import { sweepExpiredInvites } from '../shared/spaces/profile.js'
 import { pruneAudit } from '../shared/audit/audit-reclaim.js'
 import { measureHistory } from '../shared/storage/storage-history.js'
-import { profileHeld } from '../shared/core/restore-hold.js'
+import { profileWritesPaused } from '../shared/core/restore-guard.js'
 import { timedJob } from '../shared/core/job-timing.js'
 
 const PRESENCE_SWEEP_INTERVAL_MS = 60_000
@@ -44,7 +44,7 @@ export async function compactIndexIfDue() {
 // Prune our own expired invite links (reusable-until-expiry records are never consumed).
 // Best-effort: enforcement is by timestamp regardless, so a missed run only defers cleanup.
 async function sweepAllExpiredInvites() {
-  if (profileHeld()) return
+  if (profileWritesPaused()) return
   for (const s of await listSpaces()) await sweepExpiredInvites(s.spaceId)
 }
 

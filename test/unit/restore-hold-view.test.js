@@ -30,6 +30,15 @@ test('after the profile, a held catalog holds sharing in its space only', (t) =>
   t.ok(view.canShareIn('s2'))
 })
 
+test('a twin holds every profile write and sharing everywhere, with no restore banner', (t) => {
+  const view = restoreHoldView(null, { reason: 'seen', since: 1, connected: false })
+  t.absent(view.active)
+  t.ok(view.twin)
+  t.absent(view.canWriteProfile)
+  t.absent(view.canShareIn('s1'))
+  t.absent(restoreHoldView(null).twin, 'no twin without a stop')
+})
+
 test('the banner names the restore by its source, and says when nobody is there to ask', (t) => {
   const backup = restoreBannerCopy(restoreHoldView({ source: 'backup', profile: PROFILE, heldSpaceIds: [] }))
   t.alike(backup, { lead: 'restore.bannerBackupLead', detail: 'restore.bannerBackupDetail', waiting: true })

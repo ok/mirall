@@ -3,7 +3,7 @@ import b4a from 'b4a'
 import crypto from 'hypercore-crypto'
 import {
   clampDisplayName, validSenderFrame, signNoiseBinding, verifyIdentityBinding, checkInboundSender,
-  leaveFrameBound, frameEpoch, checkControlSender, rosterPathOf, MAX_ROSTER_PATH,
+  leaveFrameBound, frameEpoch, checkControlSender, rosterPathOf, MAX_ROSTER_PATH, isTwinFrame,
 } from '../../src/shared/network/handshake-guard.js'
 import { boundSender as boundIdentity } from '../helpers/identity-binding.js'
 
@@ -202,4 +202,16 @@ test('rosterPathOf accepts only a bounded chain of person keys from the creator 
   const long = [creatorKey, ...Array.from({ length: MAX_ROSTER_PATH - 1 }, () => hex()), denierKey]
   t.is(rosterPathOf({ rosterPath: long }, facts), null, 'longer than the cap')
   t.is(rosterPathOf({ rosterPath: [creatorKey, denierKey] }, { creatorKey: null, denierKey }), null, 'no creator to root it')
+})
+
+test('a bound frame naming our own profile key on another Noise key is a twin', (t) => {
+  const own = hex()
+  const local = hex()
+  const frame = { bound: true, profileKey: own, ownProfileKey: own, remoteNoiseKey: hex(), localNoiseKey: local }
+  t.ok(isTwinFrame(frame))
+  t.absent(isTwinFrame({ ...frame, bound: false }), 'an unbound frame proves nothing')
+  t.absent(isTwinFrame({ ...frame, profileKey: hex() }), 'another member')
+  t.absent(isTwinFrame({ ...frame, remoteNoiseKey: local }), 'our own connection')
+  t.absent(isTwinFrame({ ...frame, ownProfileKey: null }), 'no profile open')
+  t.absent(isTwinFrame({ ...frame, remoteNoiseKey: null }), 'no remote key')
 })

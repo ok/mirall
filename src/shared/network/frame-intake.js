@@ -9,7 +9,9 @@ import b4a from 'b4a'
 import { createLogger } from '../core/logger.js'
 import { PEER_FRAME, IDENTITY_ASSERTING, MEMBERSHIP_CONTROL_FRAMES } from '../contract/peer-frames.js'
 import { getPeerFrameMaxBytes, getPeerFrameLimits, getHandshakeRateLimit, getConnectionCaps, getIdentityFrameDropWindow, getConvergenceConfig } from '../core/runtime-config.js'
-import { checkInboundSender, createDualRateLimiter, createRateLimiter, validFrameShape } from './handshake-guard.js'
+import { checkInboundSender, createDualRateLimiter, createRateLimiter, validFrameShape, isTwinFrame } from './handshake-guard.js'
+import { getLocalPublicKeyHex } from '../spaces/profile.js'
+import { meetTwin, isTwinSocket } from '../core/twin-stop.js'
 import { handlePresenceFrame, handleShareIndexProgressFrame, handleSharePrepareProgressFrame } from './presence-broadcast.js'
 import { handleLeaveFrame, handleLeaveAckFrame, handleMembershipCancelAck, sendPendingCancelFrames, sendPendingLeaveFrames } from './leave-protocol.js'
 import { sendSingleHandshake } from './identity-frames.js'
@@ -60,6 +62,7 @@ export { getDroppedFrameCounters }
 // One inbound frame, start to finish.
 export function receiveFrame(conn, str) {
   const { socket, peerInfo, remoteKey, noiseHex } = conn
+  if (isTwinSocket(socket)) return
   // Charged BEFORE the decode: the point of a frame budget is to bound the work an
   // unauthenticated peer can make us do, and JSON.parse is that work. Every type is metered
   // here — the identity lanes below cover only handshake and membership:request, so without
@@ -191,6 +194,11 @@ function admitIdentityFrame(conn, msg, spaceId) {
   const verdict = checkInboundSender(peerInfo, msg)
   if (!verdict.ok) {
     log.warn('rejected', msg.type, 'from', remoteKey + '... -', verdict.reason)
+    return null
+  }
+  const localNoiseKey = socket.publicKey ? b4a.toString(socket.publicKey, 'hex') : null
+  if (isTwinFrame({ bound: verdict.bound, profileKey: msg.profileKey, ownProfileKey: getLocalPublicKeyHex(), remoteNoiseKey: noiseHex, localNoiseKey })) {
+    meetTwin(socket)
     return null
   }
   if (verdict.bound) boundSignerKeys.set(msg.profileKey, msg.signerKey)

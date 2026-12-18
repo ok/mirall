@@ -1719,6 +1719,15 @@
     "bannerKeyLead": "Your data is unlocked",
     "bannerKeyDetail": "Mirall is checking with the people you share with before you can make changes."
   },
+  "twin": {
+    "lead": "Your identity is running on another computer",
+    "splitLead": "Your records split between two computers",
+    "detailConnected": "Changes are paused here so your spaces don't break. Quit Mirall on the other computer to keep using this one.",
+    "detailGone": "Changes are paused here. If Mirall no longer runs on the other computer, keep using this one.",
+    "detailSplit": "Both computers changed your records, and the people you share with can no longer follow them. Mirall can't repair this; keep using only one computer.",
+    "keepHere": "Keep using this computer",
+    "heldReason": "Paused while your identity runs on another computer."
+  },
   "backup": {
     "title": "Backup",
     "running": "Backing up…",
@@ -1781,6 +1790,8 @@
     "flagged": "holds less than an earlier backup",
     "none": "This folder holds no backup that this passphrase opens.",
     "caution": "Restore only when your old installation is gone — the same identity on two devices at once breaks it for the people you share with. After the restore, Mirall fetches your newest profile from them before you can change anything.",
+    "cautionRecent": "Another computer backed up into this folder on {{when}}. If it still runs Mirall, quit Mirall there first — the same identity on two computers at once breaks it for the people you share with.",
+    "oldComputerGone": "My old computer no longer runs Mirall",
     "restore": "Restore",
     "opening": "Opening the backup…",
     "restoring": "Restoring the backup…",

@@ -40,6 +40,7 @@ export default async function s164({ runDir, bootstrap }) {
       await B.setRaw({ role: 'textfield', name: 'Passphrase' }, PASS)
       await B.click({ role: 'button', name: 'Show backups' })
       await B.waitText('Choose the backup to restore.', 60000)
+      await B.click({ role: 'checkbox', name: 'My old computer no longer runs Mirall' })
       await B.click({ role: 'button', name: 'Restore' })
       await B.waitText('Your data is restored', 120000)
       await B.waitText('Aurora', 15000)

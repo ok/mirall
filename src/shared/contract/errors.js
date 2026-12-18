@@ -60,6 +60,8 @@ export const CODES = Object.freeze({
   PUBLISH_STALLED: 'PUBLISH_STALLED',
   PROTOCOL_MISMATCH: 'PROTOCOL_MISMATCH',  // internal: the host's wire version is outside this build's window
   RESTORE_HELD: 'RESTORE_HELD',
+  TWIN_STOPPED: 'TWIN_STOPPED',
+  TWIN_CONNECTED: 'TWIN_CONNECTED',
   RECOVERY_FILE_INVALID: 'RECOVERY_FILE_INVALID',
   REMOVABLE_OR_NETWORK: 'REMOVABLE_OR_NETWORK',
   REVEAL_REFUSED: 'REVEAL_REFUSED',  // the client's shell gate declined a path the worker answered

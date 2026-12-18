@@ -41,6 +41,7 @@ const TAXONOMY = {
   'event:audit-updated': 'poke',
   'event:storage-updated': 'poke',
   'event:restore-updated': 'poke',
+  'event:twin-updated': 'poke',
   'event:recipients-updated': 'poke',
   'event:transfers-updated': 'poke',
   'event:decoration': 'decoration',

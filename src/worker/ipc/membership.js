@@ -54,9 +54,8 @@ import { peerActorIn, spaceRefOf } from '../audit-refs.js'
 import { applyOwnRemoval } from './space-removed.js'
 import { createShareDiscovery } from '../../shared/shares/share-discovery.js'
 import b4a from 'b4a'
-import { assertProfileWritable } from '../../shared/core/restore-guard.js'
+import { assertProfileWritable, profileWritesPaused } from '../../shared/core/restore-guard.js'
 import { tipHint, TIP_HINT } from '../../shared/tips/tip-hints.js'
-import { profileHeld } from '../../shared/core/restore-hold.js'
 import { isVerifiedMemberOf, rosterOf, verifiedMembersOf } from '../../shared/spaces/membership/read.js'
 /** @import { WorkerIpc } from '../../shared/core/ipc.js' */
 /** @import { Logger } from '../../shared/core/logger.js' */
@@ -192,7 +191,7 @@ async function onJoinRequest(msg, ctx = {}) {
     return
   }
   // Approving writes the profile, so a held one records the knock and answers it after the release.
-  if (verdict === 'auto-approve' && !profileHeld()) {
+  if (verdict === 'auto-approve' && !profileWritesPaused()) {
     await resolveJoinRequest(space, profileKey, 'approve', joining)
     return
   }
@@ -244,7 +243,7 @@ async function recordKnock(spaceId, profileKey, msg, { hadLeft, joining, shown }
   // re-knock still replays a lost grant/deny.
   // A held profile cannot take the receipt; the knock repeats on a heartbeat and the first one after the
   // restore is confirmed writes it.
-  if (!profileHeld()) await markRequest(spaceId, profileKey, { displayName, avatar, refresh: hadLeft, joining, newerThan: removalAppliedAt(spaceId, profileKey) })
+  if (!profileWritesPaused()) await markRequest(spaceId, profileKey, { displayName, avatar, refresh: hadLeft, joining, newerThan: removalAppliedAt(spaceId, profileKey) })
   if (!shown) return
   if (changed || hadLeft) ipc.emit('event:member-join-request', { spaceId, publicKey: profileKey, displayName, avatar })
   // Every knock, not only a changed one: the audit dedupes itself, and a row the log did not take is
@@ -732,7 +731,7 @@ const keepingStandIns = new Set()
 
 /** @param {string} spaceId @param {{ ownerless?: { owners: Set<string>, removals: Map<string, { length: number, fork: number | null }> } | null, owners: Set<string>, joinings: Map<string, string | null> }} roles */
 async function keepStandIns(spaceId, roles) {
-  if (keepingStandIns.has(spaceId) || profileHeld()) return
+  if (keepingStandIns.has(spaceId) || profileWritesPaused()) return
   const space = await getSpace(spaceId)
   if (!space?.keepStandIns) return
   keepingStandIns.add(spaceId)

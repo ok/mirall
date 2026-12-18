@@ -145,6 +145,12 @@ export function rosterPathOf(msg, { creatorKey, denierKey }) {
   return path
 }
 
+// A frame that proves our own profile key on a Noise key that is not ours comes from another
+// installation holding this identity's secret: no third party can sign that binding.
+export function isTwinFrame({ bound, profileKey, ownProfileKey, remoteNoiseKey, localNoiseKey }) {
+  return bound && !!ownProfileKey && profileKey === ownProfileKey && !!remoteNoiseKey && remoteNoiseKey !== localNoiseKey
+}
+
 // One decision for the swarm onmessage choke point: a well-formed frame whose identity binding
 // verifies. peerInfo == null marks a locally-originated replay (trusted, never bound).
 export function checkInboundSender(peerInfo, msg) {

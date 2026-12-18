@@ -21,7 +21,6 @@ import {
   LEGACY_SPACE_MESSAGE,
 } from '../../shared/spaces/space.js'
 import { createSpace, joinSpace } from '../../shared/spaces/space-lifecycle.js'
-import { profileHeld } from '../../shared/core/restore-hold.js'
 import { clearPendingLeave } from '../../shared/spaces/leave-records.js'
 import { getConnectedPeers } from '../../shared/network/presence-leases.js'
 import { joinSpaceTopic } from '../../shared/network/space-topics.js'
@@ -44,7 +43,7 @@ import { fullRoster, stripWorkerFields, slimSpaces } from '../space-projection.j
 
 import { openMemberView } from '../../shared/spaces/member-registry.js'
 import { dropRemovedNotice } from '../../shared/spaces/removed-notice.js'
-import { assertProfileWritable } from '../../shared/core/restore-guard.js'
+import { assertProfileWritable, profileWritesPaused } from '../../shared/core/restore-guard.js'
 
 // Joining a space this device does not hold is coming back to it. A notice that an owner removed us
 // from it has been answered by asking again. And when it is the creator coming back to its own, what
@@ -132,7 +131,7 @@ export function registerSpaces(ipc, { log, chooseFolder }) {
     setSpaceDownloadRoot(space.spaceId, space.downloadFolder)
     // A restored profile records the membership once it has caught up: the next boot's backfill, which
     // the flag tells to stamp it newer than any tombstone co-members hold.
-    if (profileHeld()) await mutateSpace(space.spaceId, (s) => ({ ...s, membershipRefresh: true }))
+    if (profileWritesPaused()) await mutateSpace(space.spaceId, (s) => ({ ...s, membershipRefresh: true }))
     else await markOwnMembership(space.spaceId, { refresh: true, joining: joiningOf(space.spaceId, space) })
     if (comingBack) await noteComingBack(space)
     // A genuine rejoin supersedes any pending outbound leave: the fresh member/<S> record (strictly

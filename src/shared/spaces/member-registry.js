@@ -10,7 +10,7 @@ import { foldPendingSet } from './membership/fold.js'
 import { tombstoneActive, observedLeavers, voucheesToAdopt, departureAlreadyApplied } from './membership/fold.js'
 import { getMembershipCaps } from '../core/runtime-config.js'
 import { createLogger } from '../core/logger.js'
-import { profileHeld } from '../core/restore-hold.js'
+import { profileWritesPaused } from '../core/restore-guard.js'
 import { createKeyedLock } from '../core/concurrency.js'
 import { Subsystem } from '../core/subsystem.js'
 import { recordResolved } from '../audit/audit-log.js'
@@ -612,7 +612,7 @@ export function isApprovedJoiner(spaceId, key) {
 // another joining than the one the peer announces, this device vouches for the announced one, so
 // the gate and the fold agree. A peer nobody vouches for gets nothing here.
 export async function keepVouchOnJoining(spaceId, key, joining) {
-  if (typeof joining !== 'string' || profileHeld()) return false
+  if (typeof joining !== 'string' || profileWritesPaused()) return false
   const named = views.get(spaceId)?.vouchedJoinings?.get(key)
   if (!named || !named.size || named.has(null) || named.has(joining)) return false
   await markApproval(spaceId, key, joining)

@@ -1,10 +1,11 @@
 // @ts-check
-// The identity's own surface: whether this worker could open it and whether a restore is still
-// catching up, unlocking a locked identity with the key its backup folder keeps, and setting a locked
-// or restoring one aside. The plaintext master secret never crosses this boundary — a passphrase goes
-// in, nothing secret comes out. These handlers are the
-// only ones a locked worker serves (with the worker-process ones, the restore and the unlock). A
-// recovery on a locked worker opens the identity in place before it answers (key-wait.js).
+// The identity's own surface: whether this worker could open it, whether a restore is still
+// catching up and whether another installation stopped its writes, unlocking a locked identity with
+// the key its backup folder keeps, setting a locked or restoring one aside, and resuming writes on the
+// computer the user keeps. The plaintext master secret never crosses this boundary — a passphrase
+// goes in, nothing secret comes out. These handlers are the only ones a locked worker serves (with
+// the worker-process ones, the restore and the unlock). A recovery on a locked worker opens the
+// identity in place before it answers (key-wait.js).
 
 /** @import { WorkerIpc } from '../../shared/core/ipc.js' */
 /** @import { Logger } from '../../shared/core/logger.js' */
@@ -18,11 +19,12 @@ import { setAsideLockedData } from '../../shared/core/identity-set-aside.js'
 import { requestSetAside } from '../../shared/core/identity-adopt.js'
 import { writeRestoreHold, profileHeld, PROFILE_BEE } from '../../shared/core/restore-hold.js'
 import { getProfile } from '../../shared/spaces/profile.js'
+import { twinStatus, resumeFromTwin } from '../../shared/core/twin-stop.js'
 import { listSpaces } from '../../shared/spaces/space.js'
 import { unlockProviderFor } from '../../shared/core/unlock-provider.js'
 import { FolderTarget } from '../../shared/storage/backup/folder-target.js'
 import { readFolderKey } from '../../shared/storage/backup/folder-key.js'
-import { AppError } from '../../shared/core/errors.js'
+import { AppError, errorMessage } from '../../shared/core/errors.js'
 import { CODES, isIdentityLock } from '../../shared/contract/errors.js'
 
 // A lock is recoverable when a key was tried and could not open the identity: that key is held, and
@@ -40,11 +42,25 @@ export async function isUnclaimed() {
 
 /**
  * @param {WorkerIpc} ipc
- * @param {{ storagePath: string, identityKEK: () => string | null | undefined, log: Logger, lockedBy: () => IdentityLockCode | null, recover: Recover, openRecovery: (text: string, passphrase: string) => Promise<{ masterSecret: Uint8Array }>, restoreStatus?: () => RestoreStatus | null }} deps
+ * @param {{ storagePath: string, identityKEK: () => string | null | undefined, log: Logger, lockedBy: () => IdentityLockCode | null, recover: Recover, openRecovery: (text: string, passphrase: string) => Promise<{ masterSecret: Uint8Array }>, restoreStatus?: () => RestoreStatus | null, rescanSpace?: (spaceId: string) => Promise<void> }} deps
  */
-export function registerIdentity(ipc, { storagePath, identityKEK, log, lockedBy, recover, openRecovery, restoreStatus = () => null }) {
+export function registerIdentity(ipc, { storagePath, identityKEK, log, lockedBy, recover, openRecovery, restoreStatus = () => null, rescanSpace = async () => {} }) {
 
-  ipc.handle('identity:status', () => ({ locked: lockedBy() !== null, code: lockedBy(), restore: restoreStatus() }))
+  ipc.handle('identity:status', () => ({ locked: lockedBy() !== null, code: lockedBy(), restore: restoreStatus(), twin: twinStatus() }))
+
+  // The user names this computer the one to keep, which only holds once the other installation is
+  // gone: while it is connected the stop stays. Own folders are scanned again, so what the stop
+  // refused to publish is published.
+  ipc.handle('identity:twin-resume', async (_msg, ctx) => {
+    requireHost(ctx.client, 'only the host may resume writing')
+    if (await resumeFromTwin()) {
+      log.info('identity: this computer was chosen to keep the identity; writing resumes')
+      for (const space of await listSpaces()) {
+        await rescanSpace(space.spaceId).catch((err) => log.warn('owned folders of', space.spaceId, 'not rescanned:', errorMessage(err)))
+      }
+    }
+    return /** @type {const} */ ({ ok: true })
+  })
 
   // On a locked device the backup folder's key opens this device's own data in place: the data stays,
   // newer than any backup, and is held until the people the user shares with confirm it. Data that is

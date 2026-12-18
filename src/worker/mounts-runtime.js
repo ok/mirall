@@ -272,8 +272,8 @@ export class MountsRuntime extends Subsystem {
     })
   }
 
-  // Publishes what a held catalog dropped while a restore was being confirmed: every owned folder of
-  // the space takes its catch-up pass.
+  // Publishes what an own catalog refused while a restore held it or a twin stopped it: every owned
+  // folder of the space takes its catch-up pass.
   async rescanSpace(spaceId) {
     for (const mount of await listOwnedMounts()) {
       if (mount.spaceId !== spaceId || mount.indexPaused) continue

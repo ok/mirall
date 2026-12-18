@@ -17,7 +17,7 @@ import { setForeignEnabled } from '../../shared/folders/foreign-verbs.js'
 import { mirrorMayFetch } from '../../shared/folders/mirror-policy.js'
 import { readOwnMirror } from '../../shared/folders/mirror-records.js'
 import { getLocalPublicKeyHex } from '../../shared/spaces/profile.js'
-import { profileHeld } from '../../shared/core/restore-hold.js'
+import { profileWritesPaused } from '../../shared/core/restore-guard.js'
 import { isOwnerOnline } from '../../shared/network/presence-leases.js'
 import { ownerSourceMissing } from '../../shared/network/source-availability.js'
 import { listSharesForSpace } from '../../shared/shares/share-registry.js'
@@ -101,7 +101,7 @@ async function listedMirrors() {
 // record write, so the folders are skipped then and the downloads still go.
 /** @param {(state: TransferMirror['state']) => boolean} wanted @param {boolean} enabled @param {Logger} log */
 async function setMirrorsEnabled(wanted, enabled, log) {
-  if (profileHeld()) return 0
+  if (profileWritesPaused()) return 0
   let count = 0
   for (const { spaceId, mirror } of await listedMirrors()) {
     if (!wanted(mirror.state)) continue

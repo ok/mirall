@@ -84,6 +84,7 @@ import { RestoreCatchUp } from './restore-catch-up.js'
 import { Backup } from './backup-service.js'
 import { ManagedConfig } from './managed/managed-config.js'
 import { loadRestoreHold, profileHeld, heldNames } from '../shared/core/restore-hold.js'
+import { initTwinStop } from '../shared/core/twin-stop.js'
 import { rosterOf } from '../shared/spaces/membership/read.js'
 
 // Apply the configured relay to BOTH swarms. Exported through the root because the
@@ -115,6 +116,7 @@ export async function bootDurable(bootstrap, { ipc, log, masterSecret = undefine
     : masterSecret)
   moveKeyFilesIntoStore(bootstrap.storage)
   await loadRestoreHold(bootstrap.storage)
+  await initTwinStop({ storagePath: bootstrap.storage, onChange: () => ipc?.emit('event:twin-updated', {}) })
   const durableMigrations = await runMigrations('durable', { log })
   // Rewrites local bees in place, so it runs before anything holds one.
   const localBees = await maintainLocalBees({ log })

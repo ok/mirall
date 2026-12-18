@@ -1,0 +1,110 @@
+import test from 'brittle'
+import fs from 'bare-fs'
+import path from 'bare-path'
+import crypto from 'hypercore-crypto'
+import { setRuntimeConfig, setDownloadFolder } from '../../src/shared/core/runtime-config.js'
+import { boot } from '../../src/worker/boot.js'
+import { setProfile, getProfile, getProfileBee } from '../../src/shared/spaces/profile.js'
+import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
+import { listSpaces } from '../../src/shared/spaces/space.js'
+import { meetTwin, TWIN_STOP_FILE } from '../../src/shared/core/twin-stop.js'
+import { registerProfile } from '../../src/worker/ipc/profile.js'
+import { registerSpaces } from '../../src/worker/ipc/spaces.js'
+import { registerIdentity } from '../../src/worker/ipc/identity.js'
+import { createPassphraseThrottle } from '../../src/shared/core/identity-recovery.js'
+import { offlineMemberRegistry } from '../helpers/store.js'
+import { createFakeIpc } from '../helpers/fake-ipc.js'
+import { tmpDir } from '../helpers/bare-tmp.js'
+import { waitFor } from '../helpers/bare-poll.js'
+import { createFolderChooser } from '../../src/worker/download-folder-push.js'
+
+const quiet = { debug() {}, info() {}, warn() {}, error() {} }
+
+function dirs(t) {
+  const home = tmpDir('twin-stop')
+  const storage = path.join(home, 'app-storage')
+  fs.mkdirSync(storage, { recursive: true })
+  const downloads = tmpDir('twin-stop-dl')
+  t.teardown(() => {
+    for (const dir of [home, downloads]) { try { fs.rmSync(dir, { recursive: true, force: true }) } catch {} }
+  }, { order: 2 })
+  return { home, storage, downloads }
+}
+
+async function start(t, d, masterSecret) {
+  const config = { storage: d.storage, appVersion: 't', dev: true, verbose: false, downloadFolder: d.downloads }
+  setRuntimeConfig(config)
+  setDownloadFolder(d.downloads)
+  const fake = createFakeIpc()
+  const root = await boot(config, { ipc: fake.ipc, log: quiet, swarm: false, masterSecret, memberRegistry: offlineMemberRegistry })
+  t.teardown(async () => { try { await root.close() } catch {} }, { order: 1 })
+  registerProfile(fake.ipc, { log: quiet })
+  registerSpaces(fake.ipc, { log: quiet, chooseFolder: createFolderChooser({ ipc: fake.ipc, publishRevealRoots: () => {} }) })
+  registerIdentity(fake.ipc, { storagePath: d.storage, identityKEK: () => null, log: quiet, lockedBy: () => null, openRecovery: createPassphraseThrottle(), rescanSpace: (spaceId) => root.mounts.rescanSpace(spaceId) })
+  return { root, fake }
+}
+
+function twinSocket() {
+  let onClose = () => {}
+  return { once(_event, fn) { onClose = fn }, close() { onClose() } }
+}
+
+async function codeOf(promise) {
+  try {
+    await promise
+    return null
+  } catch (err) {
+    return err.code
+  }
+}
+
+test('a twin stops every write to the identity until this computer is chosen, across a restart', async (t) => {
+  const d = dirs(t)
+  const masterSecret = crypto.randomBytes(32)
+  const first = await start(t, d, masterSecret)
+  await setProfile({ displayName: 'Original' })
+  await createSpace('Kept')
+
+  const socket = twinSocket()
+  meetTwin(socket)
+  await waitFor(() => fs.existsSync(path.join(d.home, TWIN_STOP_FILE)), 5000, { interval: 50, label: 'the stop is kept beside the store' })
+  t.ok(first.fake.emitted('event:twin-updated').length > 0, 'the stop was pushed')
+  t.alike((await first.fake.call('identity:status', {})).twin, { reason: 'seen', since: (await first.fake.call('identity:status', {})).twin.since, connected: true })
+
+  t.is(await codeOf(first.fake.call('profile:set', { displayName: 'Changed', avatar: null })), 'TWIN_STOPPED')
+  t.is(await codeOf(first.fake.call('space:create', { name: 'Another' })), 'TWIN_STOPPED')
+  t.is(await codeOf(setProfile({ displayName: 'Direct' })), 'TWIN_STOPPED', 'a writer that skips the request guard is refused by the bee')
+  const batch = getProfileBee().batch()
+  await batch.put('scratch', true)
+  t.is(await codeOf(batch.flush()), 'TWIN_STOPPED', 'a batch is refused at its flush')
+  t.is(await codeOf(getProfileBee().put('after-batch', true)), 'TWIN_STOPPED', 'and the refused batch left no lock behind')
+  t.is((await getProfile()).displayName, 'Original', 'the profile is untouched')
+  t.is((await listSpaces()).length, 1, 'no space was created')
+
+  t.is(await codeOf(first.fake.call('identity:twin-resume', {})), 'TWIN_CONNECTED', 'nobody resumes while the other installation is connected')
+  socket.close()
+  t.is((await first.fake.call('identity:status', {})).twin.connected, false)
+  await first.root.close()
+
+  const second = await start(t, d, masterSecret)
+  t.is((await second.fake.call('identity:status', {})).twin?.reason, 'seen', 'a restart keeps the stop')
+  t.is(await codeOf(second.fake.call('profile:set', { displayName: 'Changed', avatar: null })), 'TWIN_STOPPED')
+
+  await second.fake.call('identity:twin-resume', {})
+  t.is((await second.fake.call('identity:status', {})).twin, null)
+  t.absent(fs.existsSync(path.join(d.home, TWIN_STOP_FILE)), 'the kept stop is gone')
+  await second.fake.call('profile:set', { displayName: 'Changed', avatar: null })
+  t.is((await getProfile()).displayName, 'Changed', 'writing works again')
+})
+
+test('two signatures at one length on an own core stop writes as a split', async (t) => {
+  const d = dirs(t)
+  const { fake } = await start(t, d, crypto.randomBytes(32))
+  await setProfile({ displayName: 'Original' })
+
+  getProfileBee().core.emit('conflict', 1, 0, null)
+  await waitFor(async () => (await fake.call('identity:status', {})).twin?.reason === 'split', 5000, { interval: 50, label: 'the split is recorded' })
+  meetTwin(twinSocket())
+  t.is((await fake.call('identity:status', {})).twin.reason, 'split', 'a later sighting does not hide the split')
+  t.is(await codeOf(fake.call('profile:set', { displayName: 'Changed', avatar: null })), 'TWIN_STOPPED')
+})

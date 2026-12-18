@@ -1719,6 +1719,15 @@
     "bannerKeyLead": "Deine Daten sind entsperrt",
     "bannerKeyDetail": "Mirall stimmt sich mit den Personen ab, mit denen du teilst, bevor du etwas ändern kannst."
   },
+  "twin": {
+    "lead": "Deine Identität läuft auf einem anderen Computer",
+    "splitLead": "Deine Daten haben sich zwischen zwei Computern aufgespalten",
+    "detailConnected": "Änderungen sind hier pausiert, damit deine Spaces nicht kaputtgehen. Beende Mirall auf dem anderen Computer, um diesen weiter zu nutzen.",
+    "detailGone": "Änderungen sind hier pausiert. Wenn Mirall auf dem anderen Computer nicht mehr läuft, nutze diesen weiter.",
+    "detailSplit": "Beide Computer haben deine Daten geändert, und deine Kontakte können ihnen nicht mehr folgen. Mirall kann das nicht reparieren; nutze nur noch einen Computer.",
+    "keepHere": "Diesen Computer weiter nutzen",
+    "heldReason": "Pausiert, solange deine Identität auf einem anderen Computer läuft."
+  },
   "backup": {
     "title": "Backup",
     "running": "Backup läuft…",
@@ -1781,6 +1790,8 @@
     "flagged": "enthält weniger als ein früheres Backup",
     "none": "Dieser Ordner enthält kein Backup, das diese Passphrase öffnet.",
     "caution": "Stelle nur wieder her, wenn deine alte Installation nicht mehr existiert – dieselbe Identität auf zwei Geräten gleichzeitig macht sie für deine Kontakte unbrauchbar. Nach der Wiederherstellung holt Mirall zuerst dein neuestes Profil von ihnen, bevor du etwas ändern kannst.",
+    "cautionRecent": "Ein anderer Computer hat am {{when}} in diesen Ordner gesichert. Läuft Mirall dort noch, beende es zuerst – dieselbe Identität auf zwei Computern gleichzeitig macht sie für deine Kontakte unbrauchbar.",
+    "oldComputerGone": "Auf meinem alten Computer läuft Mirall nicht mehr",
     "restore": "Wiederherstellen",
     "opening": "Backup wird geöffnet…",
     "restoring": "Backup wird wiederhergestellt…",
