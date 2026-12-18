@@ -65,6 +65,9 @@ changes do not appear here.
 - **On Windows and Linux, a second update in one session installs too.**
   When a newer version arrived before Mirall was restarted, it showed as
   ready but was never installed, and was downloaded again on the next start.
+- **Mirall opens its window again after installing an update.** When it
+  had been started in the background at login, it came back hidden after
+  the restart.
 
 ### Security
 
