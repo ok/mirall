@@ -192,6 +192,15 @@ the production Bare with no visible change to `bare` in `package.json`. The rele
 the committed lock, so that bump happens in the PR that changes the lock and nowhere else: review
 the `bare-sidecar` diff on every lockfile-only PR, and smoke-test the worker whenever it moves.
 
+**`bare-sidecar` decides two things the app depends on, and a major can move both.** Its runtime
+puts a close listener on the host pipe that exits the process at once, and its constructor picks the
+default for the child's stdio (`inherit` from 1.0.0; `pear-runtime`'s `run()` passes `pipe`). The
+worker takes that listener off as its first act (`claimPipeClose`, `src/worker/connection-lifecycle.js`),
+because a closed pipe must end in an orderly stop with the orphaned exit code, and a headless back
+end closes the pipe on purpose. Every direct `new Sidecar(…)` names its `stdio`. After a sidecar
+bump run `test/flow/listener.test.js`, `test/flow/headless-backend.test.js` and
+`test/flow/worker-shutdown.test.js`: they fail on a tree where either assumption moved.
+
 **`bare-pipe` has a floor of 4.4.0, and its own prebuild is the one the worker loads.** The worker's
 socket needs `ownerOnly` and `remoteCredentials()`, which arrived in 4.4.0. Bare resolves an addon to
 the module's own `prebuilds/<host>/` before any copy linked into `bare-sidecar`, so bumping

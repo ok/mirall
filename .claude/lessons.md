@@ -170,9 +170,9 @@ something else, and compare assert counts across platforms.
 **Never blanket-stub `console.*` in a brittle test.** The runner emits TAP through it. Capture by
 the code-under-test's own prefix and forward everything else.
 
-**`sidecar.end()` never reaches the worker's pipe.** bare-sidecar has no `_final`, so ending the
-Duplex closes nothing and the worker never sees its host go. To simulate a host that died, close the
-pipe itself: `peer.sidecar._ipc.destroy()`.
+**To simulate a host that died, close the pipe itself, not the Duplex.** `sidecar.end()` is an orderly
+close the sidecar forwards to the worker, and `destroy()` also signals the process. A main process
+killed hard does neither: the worker only sees its pipe go. `peer.sidecar._ipc.destroy()` is that.
 
 **Adding a required member to an injected `deps` bundle breaks every test double.** If it's an
 internal helper (memo, cache, formatter) rather than a substitutable collaborator, call it directly
