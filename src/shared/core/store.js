@@ -14,6 +14,8 @@ import { AppError } from './errors.js'
 import { CODES } from '../contract/errors.js'
 import { Subsystem } from './subsystem.js'
 import { isHeld, resetRestoreHold } from './restore-hold.js'
+import { assertNotTwinStopped, stopForTwin, resetTwinStop } from './twin-stop.js'
+import { TWIN_REASON } from '../contract/twin-reason.js'
 import { backupHint } from '../storage/backup/backup-hints.js'
 import { URGENCY } from '../storage/backup/schedule-rules.js'
 
@@ -167,6 +169,44 @@ function hintBackupOnAppend(core, name) {
   if (!UNHINTED_BEES.has(name)) core.on('append', () => backupHint(URGENCY.NORMAL))
 }
 
+// An own bee refuses every write while another installation runs this identity (twin-stop.js). A
+// refused batch is closed, so its lock does not outlive the refusal.
+class OwnBee extends Hyperbee {
+  async put(key, value, opts) {
+    assertNotTwinStopped()
+    return super.put(key, value, opts)
+  }
+
+  async del(key, opts) {
+    assertNotTwinStopped()
+    return super.del(key, opts)
+  }
+
+  batch(opts) {
+    const batch = super.batch(opts)
+    const flush = batch.flush.bind(batch)
+    batch.flush = async () => {
+      try {
+        assertNotTwinStopped()
+      } catch (err) {
+        await batch.close()
+        throw err
+      }
+      return flush()
+    }
+    return batch
+  }
+}
+
+// Two signatures for one length mean this identity's history split between two installations: the
+// peers that saw both refuse it, and this one stops writing.
+function stopOnConflict(core, name) {
+  core.on('conflict', () => {
+    log.error('own core', name, 'was signed twice at one length: its history is split between two installations')
+    stopForTwin(TWIN_REASON.SPLIT).catch((err) => log.warn('twin stop not recorded:', err.message))
+  })
+}
+
 // A held bee opens read-only, so no caller can append to it until peers have confirmed it current.
 export function createBee(name, { encryptionKey = null } = {}) {
   const core = masterSecret
@@ -174,7 +214,8 @@ export function createBee(name, { encryptionKey = null } = {}) {
     : store.get({ name, ...(encryptionKey ? { encryptionKey } : {}) })
   rememberCoreName(core, name)
   hintBackupOnAppend(core, name)
-  return new Hyperbee(core, {
+  stopOnConflict(core, name)
+  return new OwnBee(core, {
     keyEncoding: 'utf-8',
     valueEncoding: 'json',
   })
@@ -331,6 +372,7 @@ export class Store extends Subsystem {
     nameByDk.clear()
     setMasterSecret(null)
     resetRestoreHold()
+    resetTwinStop()
     await closing.close()
   }
 }

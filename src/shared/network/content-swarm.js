@@ -13,8 +13,9 @@ import c from 'compact-encoding'
 import b4a from 'b4a'
 import crypto from 'hypercore-crypto'
 import { getConnectionCaps, getHandshakeRateLimit } from '../core/runtime-config.js'
-import { getIdentitySigner, getProfileKey } from '../spaces/profile.js'
-import { signNoiseBinding, verifyIdentityBinding, createRateLimiter } from './handshake-guard.js'
+import { getIdentitySigner, getProfileKey, getLocalPublicKeyHex } from '../spaces/profile.js'
+import { signNoiseBinding, verifyIdentityBinding, createRateLimiter, isTwinFrame } from './handshake-guard.js'
+import { meetTwin } from '../core/twin-stop.js'
 import { applyNetImpairment } from './net-impair.js'
 import { createContentPeerSockets } from './content-peer-sockets.js'
 import { memberAmong } from './swarm-registries.js'
@@ -117,6 +118,11 @@ function onContentConnection(socket, peerInfo) {
       // msg.profileKey AND signed this socket's Noise key, so a replay onto another
       // connection (a different Noise key) fails.
       if (!verifyIdentityBinding(peerInfo, msg)) { log.warn('content-hello rejected from', remoteKey + '...'); return }
+      const localNoiseKey = socket.publicKey ? b4a.toString(socket.publicKey, 'hex') : null
+      if (isTwinFrame({ bound: true, profileKey: msg.profileKey, ownProfileKey: getLocalPublicKeyHex(), remoteNoiseKey: remoteKeyHex, localNoiseKey })) {
+        meetTwin(socket)
+        return
+      }
       contentPeerSockets.add(socket, msg.profileKey)
       contentBoundHook?.(msg.profileKey)
       log.debug('content-hello verified from', msg.profileKey.slice(0, 12) + '... — resuming its downloads')

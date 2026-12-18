@@ -48,6 +48,7 @@ const EVENTS = Object.freeze({
   TRANSFER_REMOVED: 'event:transfer-removed',
   TRANSFER_SUPERSEDED: 'event:transfer-superseded',
   TRANSFERS_UPDATED: 'event:transfers-updated',
+  TWIN_UPDATED: 'event:twin-updated',
   WORKER_READY: 'event:worker-ready',
 })
 

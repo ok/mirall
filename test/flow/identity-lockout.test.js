@@ -77,7 +77,7 @@ test('REGRESSION (MIR-30: a KEK that cannot open identity.enc crash-looped the w
 
   const wrong = kekHex()
   const locked = await launchLocked(t, bootstrap, home, wrong)
-  t.alike(await locked.request('identity:status'), { locked: true, code: 'IDENTITY_UNLOCK_FAILED', restore: null }, 'the worker is up and says why')
+  t.alike(await locked.request('identity:status'), { locked: true, code: 'IDENTITY_UNLOCK_FAILED', restore: null, twin: null }, 'the worker is up and says why')
   t.ok((await locked.request('ping')).pong, 'and answers')
   t.is(await codeOf(locked.request('profile:get')), 'NOT_FOUND', 'the data layer is not served while locked')
   const retry = kekHex()
@@ -96,7 +96,7 @@ test('the right key on a retry opens the locked worker in place', { timeout: sca
   const live = locked.waitFor('event:worker-ready', () => true, 60000)
   t.alike(await locked.request('identity:unlock', { kek: alice.identityKEK }), { ok: true })
   await live
-  t.alike(await locked.request('identity:status'), { locked: false, code: null, restore: null })
+  t.alike(await locked.request('identity:status'), { locked: false, code: null, restore: null, twin: null })
   t.is((await locked.request('profile:get')).personKey, alice.personKey, 'the same identity, no restart')
   t.is(await codeOf(locked.request('identity:unlock', { kek: alice.identityKEK })), 'NOT_AUTHORIZED', 'an open worker takes no key')
 })
@@ -109,7 +109,7 @@ test('the backup\'s key unlocks the identity in place through a locked worker', 
   const locked = await launchLocked(t, bootstrap, home)
   t.is(await codeOf(locked.request('identity:unlock-from-backup', { folder: alice.backupFolder, passphrase: 'not the passphrase' })),
     'WRONG_PASSPHRASE')
-  t.alike(await locked.request('identity:status'), { locked: true, code: 'IDENTITY_UNLOCK_FAILED', restore: null }, 'still locked')
+  t.alike(await locked.request('identity:status'), { locked: true, code: 'IDENTITY_UNLOCK_FAILED', restore: null, twin: null }, 'still locked')
   t.alike(await recoverInPlace(locked, 'identity:unlock-from-backup', { folder: alice.backupFolder, passphrase: PASS }), { unlocked: true },
     'the store holds this identity, so its own data opens in place')
 
@@ -156,7 +156,7 @@ test('starting fresh sets the locked data aside and opens a new identity in plac
   t.ok(fs.existsSync(path.join(folder, 'identity.enc')), 'the locked envelope moved with the data')
   t.ok(fs.existsSync(path.join(folder, 'CORESTORE')), 'and so did the store')
 
-  t.alike(await locked.request('identity:status'), { locked: false, code: null, restore: null }, 'open without a restart')
+  t.alike(await locked.request('identity:status'), { locked: false, code: null, restore: null, twin: null }, 'open without a restart')
   await locked.request('profile:set', { displayName: 'Alice again', avatar: null })
   t.not((await locked.request('profile:get')).personKey, alice.personKey, 'a new identity')
 })
@@ -194,10 +194,10 @@ test('a key on the spawn frame opens nothing: the worker waits for identity:unlo
   const home = peerHome(t)
   const identityKEK = kekHex()
   const peer = await launchPeer(t, { transport, bootstrap, ...home, flags: { identityKEK }, keyOnBootstrap: true, setProfile: false })
-  t.alike(await peer.request('identity:status'), { locked: true, code: 'IDENTITY_AWAITING_KEY', restore: null }, 'the key on the frame was not used')
+  t.alike(await peer.request('identity:status'), { locked: true, code: 'IDENTITY_AWAITING_KEY', restore: null, twin: null }, 'the key on the frame was not used')
   for (const dir of [home.storage, home.root]) t.absent(fs.existsSync(path.join(dir, 'identity.enc')), 'and no identity was created with it')
   const live = peer.waitFor('event:worker-ready', () => true, 60000)
   t.alike(await peer.request('identity:unlock', { kek: identityKEK }), { ok: true }, 'the same key over the connection opens it')
   await live
-  t.alike(await peer.request('identity:status'), { locked: false, code: null, restore: null })
+  t.alike(await peer.request('identity:status'), { locked: false, code: null, restore: null, twin: null })
 })

@@ -238,6 +238,7 @@ export const REQUESTS = Object.freeze({
     passphrase: { type: ARG.string, max: ARG_MAX.text },
   } },
   'identity:status': { kind: 'query', args: {} },
+  'identity:twin-resume': { kind: 'command', args: {} },
   // The identity's key, for a worker that waits for one or is locked by a key that could not open
   // it. Unbounded: a good key boots the data layer, migrations included. relaySeed is optional
   // because a profile with no private relay has none.

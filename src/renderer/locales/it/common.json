@@ -1719,6 +1719,15 @@
     "bannerKeyLead": "I tuoi dati sono sbloccati",
     "bannerKeyDetail": "Mirall sta verificando con le persone con cui condividi prima che tu possa apportare modifiche."
   },
+  "twin": {
+    "lead": "La tua identità è in uso su un altro computer",
+    "splitLead": "I tuoi dati si sono divisi tra due computer",
+    "detailConnected": "Le modifiche sono in pausa qui per non danneggiare i tuoi spazi. Chiudi Mirall sull’altro computer per continuare a usare questo.",
+    "detailGone": "Le modifiche sono in pausa qui. Se Mirall non è più in esecuzione sull’altro computer, continua a usare questo.",
+    "detailSplit": "Entrambi i computer hanno modificato i tuoi dati e i tuoi contatti non riescono più a seguirli. Mirall non può ripararlo; usa un solo computer.",
+    "keepHere": "Continua a usare questo computer",
+    "heldReason": "In pausa finché la tua identità è in uso su un altro computer."
+  },
   "backup": {
     "title": "Backup",
     "running": "Backup in corso…",

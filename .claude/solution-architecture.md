@@ -2508,6 +2508,26 @@ worker into a normal boot once released. A key adopted at onboarding, or a resto
 move files under the open store: the worker leaves `identity-adopt.enc` or `set-aside.pending` beside
 it, and the next worker applies them before the store opens (`src/shared/core/identity-adopt.js`).
 
+**One identity, two installations.** The hold catches a copy that is behind, never one whose original
+still runs: a live original is just another holder, the copy catches up to it, and then both write.
+Peers prove their profile key on every connection with a signature over that connection's Noise
+key, which is random per start, so a verified frame that names our own profile key on a Noise key
+that is not ours can only come from another installation holding the master secret
+(`isTwinFrame` in `src/shared/network/handshake-guard.js`; checked in `frame-intake.js` before the
+frame is admitted, and on the content plane's hello). Both installations see each other and both
+stop: every own bee `createBee` returns refuses `put`, `del` and a batch's flush, the request guards
+and the background profile writers (`profileWritesPaused`) refuse first with `TWIN_STOPPED`, and the
+other installation's connection is kept with its frames dropped, so `identity:status` can say
+whether it still runs. A hypercore `'conflict'` on an own core (two signatures at one length) sets
+the same stop as a split; hypercore does not persist it, so it is found again after a restart. The
+stop is kept in `identity-twin.json` beside the store (`src/shared/core/twin-stop.js`) and lifts only
+on `identity:twin-resume`, which the user asks for on the computer to keep and the worker refuses
+while the other is connected. Deciding which side resumes is left to the user: neither copy can tell
+which is the real one. A store folder copied by hand does not open at all (corestore refuses a moved
+device file), so a backup restore is how two installations of one identity arise; the restore asks
+for confirmation that the old computer is gone, and says when another computer last backed up into
+the folder before its lease is cleared.
+
 The default provider is a random KEK stored as `kek.enc`, encrypted with Electron `safeStorage`
 (`src/main/identity-kek.js`). Main passes the worker the KEK, never M. **On Linux with no keyring,
 safeStorage falls back to `basic_text`**, so protection degrades to disk encryption rather than

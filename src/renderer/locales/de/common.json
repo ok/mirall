@@ -1719,6 +1719,15 @@
     "bannerKeyLead": "Deine Daten sind entsperrt",
     "bannerKeyDetail": "Mirall stimmt sich mit den Personen ab, mit denen du teilst, bevor du etwas ändern kannst."
   },
+  "twin": {
+    "lead": "Deine Identität läuft auf einem anderen Computer",
+    "splitLead": "Deine Daten haben sich zwischen zwei Computern aufgespalten",
+    "detailConnected": "Änderungen sind hier pausiert, damit deine Spaces nicht kaputtgehen. Beende Mirall auf dem anderen Computer, um diesen weiter zu nutzen.",
+    "detailGone": "Änderungen sind hier pausiert. Wenn Mirall auf dem anderen Computer nicht mehr läuft, nutze diesen weiter.",
+    "detailSplit": "Beide Computer haben deine Daten geändert, und deine Kontakte können ihnen nicht mehr folgen. Mirall kann das nicht reparieren; nutze nur noch einen Computer.",
+    "keepHere": "Diesen Computer weiter nutzen",
+    "heldReason": "Pausiert, solange deine Identität auf einem anderen Computer läuft."
+  },
   "backup": {
     "title": "Backup",
     "running": "Backup läuft…",

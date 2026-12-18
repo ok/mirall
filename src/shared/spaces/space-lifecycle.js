@@ -7,7 +7,7 @@
 import crypto from 'hypercore-crypto'
 import b4a from 'b4a'
 import { hasMasterSecret, deriveSpaceContentKey } from '../core/store.js'
-import { profileHeld } from '../core/restore-hold.js'
+import { profileWritesPaused } from '../core/restore-guard.js'
 import { backupHint } from '../storage/backup/backup-hints.js'
 import { URGENCY } from '../storage/backup/schedule-rules.js'
 import { putContentKey } from './space-keys.js'
@@ -122,7 +122,7 @@ export async function materializeSpace(spaceId, sck, { epoch = 0 } = {}) {
   await putContentKey(spaceId, sck, { epoch })
   const space = await mutateSpace(spaceId, (s) => ({ ...s, epoch }))
   if (!space) return null
-  if (!profileHeld()) {
+  if (!profileWritesPaused()) {
     await publishParticipationId(spaceId, space)
     await publishLooseCatalogKey(spaceId, space)
   }

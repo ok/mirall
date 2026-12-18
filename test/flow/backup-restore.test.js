@@ -73,7 +73,7 @@ test('a device restored from a backup catches up from a co-member, then writes w
   await stop(restoring)
 
   const back = await launch()
-  t.alike(await back.request('identity:status'), { locked: false, code: null, restore: null })
+  t.alike(await back.request('identity:status'), { locked: false, code: null, restore: null, twin: null })
   const profile = await back.request('profile:get')
   t.is(profile.personKey, aliceKey, 'the same identity')
   t.ok(fs.existsSync(path.join(home.storage, 'identity.enc')), 'its envelope is inside the store')

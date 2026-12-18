@@ -8,7 +8,7 @@ import { ownParticipationId } from '../core/store.js'
 import { markSpaceDriveKey, markSpaceLooseCatalogKey, markSpaceLooseCatalogKeyEnc } from './profile.js'
 import { ownLooseCatalogPublish } from '../shares/own-catalog.js'
 import { createLogger } from '../core/logger.js'
-import { profileHeld } from '../core/restore-hold.js'
+import { profileWritesPaused } from '../core/restore-guard.js'
 
 const log = createLogger('participation')
 
@@ -62,7 +62,7 @@ export async function publishParticipationId(spaceId, space) {
 // are idempotent, so boot and a rejoin repeat them for every space we participate in.
 // A restored profile is read-only until it has caught up; the next boot announces.
 export async function announceParticipation(spaceId, space) {
-  if (!isParticipating(space) || profileHeld()) return
+  if (!isParticipating(space) || profileWritesPaused()) return
   await publishParticipationId(spaceId, space)
   await publishLooseCatalogKey(spaceId, space)
 }

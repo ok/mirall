@@ -18,6 +18,7 @@ import type { CANARY_STATES } from './reachability.js'
 import type { DENY_OUTCOMES } from './deny-outcome.js'
 import type { TIP_ORDER } from './tips.js'
 import type { RESTORE_VERDICTS } from './restore-verdict.js'
+import type { TWIN_REASONS } from './twin-reason.js'
 import type { MemberReach } from './member-reach.js'
 import type { RequestName } from './requests.js'
 import type { RelayMode } from './relay-apply.js'
@@ -795,11 +796,21 @@ export interface RestoreStatus {
   heldSpaceIds: string[]
 }
 
-/** Whether this worker could open its identity; `code` names why not, `restore` what a restore is still confirming. */
+export type TwinReason = (typeof TWIN_REASONS)[number]
+
+/** Why this installation stopped writing its identity's records, since when, and whether the other installation is still connected. */
+export interface TwinStatus {
+  reason: TwinReason
+  since: number
+  connected: boolean
+}
+
+/** Whether this worker could open its identity; `code` names why not, `restore` what a restore is still confirming, `twin` why its writes are stopped. */
 export interface IdentityStatus {
   locked: boolean
   code: IdentityLockCode | null
   restore: RestoreStatus | null
+  twin: TwinStatus | null
 }
 
 /** The key the backup keeps: when it was made, whether the folder holds it, when its passphrase was last confirmed, and whether the passphrase check is offered. */
@@ -922,6 +933,7 @@ interface Responses {
   'identity:set-aside': IdentitySetAside
   'identity:unlock-from-backup': { unlocked: boolean }
   'identity:status': IdentityStatus
+  'identity:twin-resume': Ack
   'identity:unlock': Ack
   'identity:forget-key': { removed: boolean }
   'members:online': string[]

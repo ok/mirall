@@ -67,6 +67,8 @@
   "backupTargetOffline": "Le dossier de sauvegarde n'est pas disponible. Connectez le disque ou le partage réseau, puis réessayez.",
   "backupKeyMissing": "Cette sauvegarde ne peut pas être ouverte — son dossier est incomplet.",
   "restoreHeld": "Disponible dès que Mirall a vérifié auprès des personnes avec qui vous partagez.",
+  "twinStopped": "Suspendu tant que votre identité fonctionne sur un autre ordinateur.",
+  "twinConnected": "Quittez d’abord Mirall sur l’autre ordinateur. Il est encore connecté.",
   "managedLocked": "Ce réglage est géré par votre organisation.",
   "managedUnavailable": "La configuration de votre organisation n’a pas pu être lue. Réessayez."
 }

@@ -25,6 +25,7 @@ import OnboardingScreen from './screens/OnboardingScreen.js'
 import WorkerFaultScreen from './screens/WorkerFaultScreen.js'
 import IdentityLockedScreen from './screens/IdentityLockedScreen.js'
 import RestoreBanner from './components/layout/RestoreBanner.js'
+import TwinBanner from './components/layout/TwinBanner.js'
 import RestoreToastBridge from './components/toast/bridges/RestoreToastBridge.js'
 import ScreenRouter from './ScreenRouter.js'
 import TopNav from './components/layout/TopNav.js'
@@ -184,7 +185,7 @@ function AppShell({ nav, profile, onSaveProfile, deepLinks, identity }: AppShell
           update={dismissed ? null : banner}
           onDismissUpdate={dismiss}
           onInstallUpdate={installFromBanner}
-          restoreBanner={hold.active ? (
+          restoreBanner={identity.twin ? <TwinBanner twin={identity.twin} /> : hold.active ? (
             <RestoreBanner
               hold={hold}
               restartFailed={identity.restartFailed}

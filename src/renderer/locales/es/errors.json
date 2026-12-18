@@ -67,6 +67,8 @@
   "backupTargetOffline": "La carpeta de copias no está disponible. Conecta la unidad o el recurso de red y vuelve a intentarlo.",
   "backupKeyMissing": "Esta copia no se puede abrir: su carpeta está incompleta.",
   "restoreHeld": "Disponible cuando Mirall haya comprobado con las personas con quienes compartes.",
+  "twinStopped": "En pausa mientras tu identidad se usa en otro ordenador.",
+  "twinConnected": "Cierra primero Mirall en el otro ordenador. Sigue conectado.",
   "managedLocked": "Este ajuste lo gestiona tu organización.",
   "managedUnavailable": "No se pudo leer la configuración de tu organización. Inténtalo de nuevo."
 }

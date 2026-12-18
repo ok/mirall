@@ -136,7 +136,7 @@ const kekHex = () => b4a.toString(randomKEK(), 'hex')
 test('a worker without a key waits, says so, and recovers nothing while it does', async (t) => {
   const { config } = peerConfig(t)
   const { host, opened } = waitingWorker(t, config)
-  t.alike((await host.request('identity:status')).data, { locked: true, code: 'IDENTITY_AWAITING_KEY', restore: null })
+  t.alike((await host.request('identity:status')).data, { locked: true, code: 'IDENTITY_AWAITING_KEY', restore: null, twin: null })
   t.is((await host.request('identity:set-aside')).code, 'NOT_AUTHORIZED', 'nothing is set aside: the identity was never tried')
   t.is((await host.request('identity:unlock-from-backup', { folder: '/nowhere', passphrase: 'x' })).code, 'NOT_AUTHORIZED')
   t.is((await host.request('backup:peek', { folder: '/nowhere' })).code, 'NOT_AUTHORIZED', 'and no backup is restored over it')
@@ -150,7 +150,7 @@ test('a good key boots the worker in place, and a second unlock is refused', asy
   t.alike((await host.request('identity:unlock', { kek: kekHex() })).data, { ok: true })
   await keyWait.booted
   t.ok(getProfileKey(), 'the data layer is up under the identity the key sealed')
-  t.alike((await host.request('identity:status')).data, { locked: false, code: null, restore: null })
+  t.alike((await host.request('identity:status')).data, { locked: false, code: null, restore: null, twin: null })
   const again = await host.request('identity:unlock', { kek: kekHex() })
   t.is(again.code, 'NOT_AUTHORIZED', 'never a second boot')
 })
@@ -171,14 +171,14 @@ test('a wrong key locks the worker with its code, and a retry with the right one
   const { host, keyWait } = waitingWorker(t, config)
   const wrong = kekHex()
   t.is((await host.request('identity:unlock', { kek: wrong })).code, 'IDENTITY_UNLOCK_FAILED')
-  t.alike((await host.request('identity:status')).data, { locked: true, code: 'IDENTITY_UNLOCK_FAILED', restore: null }, 'locked, and says why')
+  t.alike((await host.request('identity:status')).data, { locked: true, code: 'IDENTITY_UNLOCK_FAILED', restore: null, twin: null }, 'locked, and says why')
   t.is(keyWait.key.kek, wrong, 'the key it was handed is held to seal a recovery under')
   t.is((await host.request('identity:unlock', { kek: 'AB'.repeat(32) })).code, 'INVALID_ARGUMENT', 'uppercase is not the form a host sends')
   t.is((await host.request('identity:unlock', { kek: kekHex() })).code, 'IDENTITY_UNLOCK_FAILED', 'another wrong key locks again')
   t.alike((await host.request('identity:unlock', { kek })).data, { ok: true }, 'the right key, no restart')
   await keyWait.booted
   t.alike(getProfileKey(), profileKey, 'the same identity')
-  t.alike((await host.request('identity:status')).data, { locked: false, code: null, restore: null })
+  t.alike((await host.request('identity:status')).data, { locked: false, code: null, restore: null, twin: null })
   t.is((await host.request('identity:unlock', { kek })).code, 'NOT_AUTHORIZED', 'and an open worker takes no key')
 })
 
@@ -204,7 +204,7 @@ test('setting a locked identity aside opens a new one in place, sealed under the
   await keyWait.booted
   t.alike(opened, [held, held], 'opened again, with the key the failed attempt handed over')
   t.not(b4a.toString(getProfileKey(), 'hex'), b4a.toString(profileKey, 'hex'), 'a new identity')
-  t.alike((await host.request('identity:status')).data, { locked: false, code: null, restore: null }, 'open before the reply')
+  t.alike((await host.request('identity:status')).data, { locked: false, code: null, restore: null, twin: null }, 'open before the reply')
   t.is((await host.request('identity:set-aside')).code, 'NOT_AUTHORIZED', 'an open identity is not set aside')
 })
 
