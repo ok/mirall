@@ -254,6 +254,14 @@ function applyPendingUpdate() {
   return pear.updater.applyUpdate()
 }
 
+// What a quit finds: an update it will put in place (`staged`), or one this run already has
+// (`applied`). Read off the binding, as applyPendingUpdate does.
+function updateAtQuit() {
+  const u = updatesEnabled ? pear?.updater : null
+  if (!u?.updated) return { staged: false, applied: false }
+  return { staged: !u.applied && modeControl.mayApply(), applied: Boolean(u.applied) }
+}
+
 function waitForPeer(core, ms) {
   if (core.peers.length > 0) return Promise.resolve()
   return new Promise((resolve) => {
@@ -370,4 +378,4 @@ function registerUpdater() {
   })
 }
 
-module.exports = { initUpdater, registerUpdater, getPear, getAppPath, applyPendingUpdate, onUpdateStatus }
+module.exports = { initUpdater, registerUpdater, getPear, getAppPath, applyPendingUpdate, updateAtQuit, onUpdateStatus }

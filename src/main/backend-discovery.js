@@ -19,6 +19,11 @@ const { CODES, isIdentityLock } = require('../shared/contract/errors.js')
 // that covers a boot: past it the holder is live and unusable, which is no reason to start a second.
 const PROBE_CONNECT_MS = 1000
 const BUSY_ANSWER_MS = 60000
+// A back end asked to shut down answers at once and is gone within its own shutdown bound; past
+// this it is taken as still running, and whoever asked falls back on what it has.
+const STOP_ANSWER_MS = 5000
+const STOP_WITHIN_MS = 10000
+const STOP_LOOK_MS = 250
 
 const WINDOWS_PIPE_PREFIX = '\\\\.\\pipe\\'
 
@@ -129,6 +134,46 @@ async function discoverBackend(storage, opts) {
   return found ? probeRunRecord(found, opts) : NONE
 }
 
+const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
+
+// Asks the back end serving this profile to shut down, whatever its version, and waits for it to be
+// gone: the clean stop of a back end main did not start. Only one that passed the owner check and
+// states this data folder is asked. True once it no longer answers; false when there was none to
+// ask, it refused, or it is still there past the bound.
+/** @param {string} storage @param {{ platform?: string, holdPipe?: (pipeName: string) => Promise<{ release: () => void, confirm: () => Promise<void> } | null>, request?: typeof requestOverSocket, greet?: typeof greetOverSocket, withinMs?: number, dataDirOf?: (file: string) => string | null }} [opts] */
+async function stopServing(storage, { platform = process.platform, holdPipe = noPipeReader, request = requestOverSocket, greet = greetOverSocket, withinMs = STOP_WITHIN_MS, dataDirOf = realDataDir } = {}) {
+  const found = readRunRecord(storage)
+  if (!found) return false
+  const { socket } = found.record
+  const hold = await verifyOwner(found.file, socket, { platform, holdPipe })
+  if (!hold) return false
+  const bounds = { connectTimeoutMs: PROBE_CONNECT_MS, answerTimeoutMs: STOP_ANSWER_MS, ...(hold.confirm ? { confirm: hold.confirm } : {}) }
+  try {
+    const ack = await greet(socket, bounds)
+    const ours = dataDirOf(found.file)
+    if (!ours || ack?.dataDir !== ours) return false
+    await request(socket, 'shutdown', {}, bounds)
+  } catch {
+    hold.release?.()
+    return false
+  }
+  try {
+    return await goneWithin(withinMs, () => greet(socket, bounds))
+  } finally {
+    hold.release?.()
+  }
+}
+
+// True once a greeting is refused: nobody listens. One accepted and left unanswered is a back end
+// still closing.
+async function goneWithin(withinMs, greet) {
+  for (let waited = 0; waited < withinMs; waited += STOP_LOOK_MS) {
+    await pause(STOP_LOOK_MS)
+    try { await greet() } catch (err) { if (!err?.unanswered) return true }
+  }
+  return false
+}
+
 // Hands the back end its key. True once the identity opened; false when the back end took the key
 // and locked on it (a lock code), which leaves it serving the locked screen's recoveries. Anything
 // else is an error: the back end did not take the key. The reply waits for the whole boot, so it
@@ -163,4 +208,4 @@ async function openIdentity(socketPath, key, { request = requestOverSocket, stop
   }
 }
 
-module.exports = { readRunRecord, probeRunRecord, discoverBackend, openIdentity, handKey }
+module.exports = { readRunRecord, probeRunRecord, discoverBackend, stopServing, openIdentity, handKey }

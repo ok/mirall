@@ -725,6 +725,12 @@ path. Declare the program windowed (subsystem 2 in its header), then hide every 
 starts itself. A copy made to test this must sit beside its own modules: a program outside an MSIX
 cannot load native modules from inside the package.
 
+**A login service keeps running the version it was started from.** Replacing the app's files, by an
+update or by hand, restarts nothing, so the new app meets a back end of the old version and reports
+"already running". Tell: the service's start time predates the install. Whoever changes the files
+restarts the service. On macOS a `launchctl bootstrap` straight after a `bootout` fails with
+"5: Input/output error" until the old process is gone: wait for `launchctl print` to fail first.
+
 **Over SSH, Windows reaches neither Credential Manager nor MSIX deployment.** Both fail as access
 denied in a network logon; run the step in the signed-in session as a one-off `/IT` scheduled task
 that writes its result to a file. Send PowerShell a script file, not `-Command -` on stdin, which

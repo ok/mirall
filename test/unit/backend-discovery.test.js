@@ -6,7 +6,7 @@ import { createRequire } from 'module'
 import { tmpDir } from '../helpers/tmp.js'
 
 const require = createRequire(import.meta.url)
-const { readRunRecord, probeRunRecord, discoverBackend, openIdentity } = require('../../src/main/backend-discovery.js')
+const { readRunRecord, probeRunRecord, discoverBackend, stopServing, openIdentity } = require('../../src/main/backend-discovery.js')
 const { greetOverSocket } = require('../../src/main/worker-request.js')
 
 const PIPE = '\\\\.\\pipe\\mirall-0123456789abcdef0123456789abcdef'
@@ -192,4 +192,29 @@ test('REGRESSION (FIX-ATTACH-7: an unlock racing another client’s was taken fo
   const quitting = async (_socket, type) => { asked.push(type); return { locked: true, code: 'IDENTITY_AWAITING_KEY' } }
   await t.exception(openIdentity('/run/daemon.sock', key, { request: quitting, stop: () => true }))
   t.alike(asked, ['identity:status'], 'no key goes out once the app is quitting')
+})
+
+test('a back end is asked to shut down only when it is this user’s and serves this folder, and the stop is its going away', { skip: process.platform === 'win32' }, async (t) => {
+  const p = await profile(t)
+  const here = fs.realpathSync.native(p.dataDir)
+  const asked = []
+  const request = async (socket, type) => { asked.push(type); return { ok: true } }
+  const refused = Object.assign(new Error('refused'), {})
+  const unanswered = Object.assign(new Error('still closing'), { unanswered: true })
+  // Greeted once before the request, then once per look: here it is still closing at the first look.
+  const greeting = (dataDir, later) => { let n = 0; return async () => { if (n++ === 0) return { dataDir }; throw later[Math.min(n - 2, later.length - 1)] } }
+
+  t.is(await stopServing(p.storage, { request, greet: greeting(here, [refused]) }), false, 'no record, nobody to ask')
+  p.write({})
+  t.is(await stopServing(p.storage, { request, greet: greeting(here, [unanswered, refused]) }), true)
+  t.alike(asked, ['shutdown'])
+
+  t.is(await stopServing(p.storage, { request, greet: greeting('/another/profile', [refused]) }), false, 'a back end serving another folder')
+  fs.chmodSync(p.runDir, 0o750)
+  t.is(await stopServing(p.storage, { request, greet: greeting(here, [refused]) }), false, 'a run folder its group can read')
+  fs.chmodSync(p.runDir, 0o700)
+  t.alike(asked, ['shutdown'], 'neither was asked anything')
+
+  t.is(await stopServing(p.storage, { request: async () => { throw new Error('not authorized') }, greet: greeting(here, [refused]) }), false, 'a refusal')
+  t.is(await stopServing(p.storage, { request, greet: greeting(here, [unanswered]), withinMs: 300 }), false, 'one still there past the bound')
 })

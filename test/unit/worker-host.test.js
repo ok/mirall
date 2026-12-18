@@ -63,7 +63,7 @@ function stubProbe(answer) {
   return probe
 }
 
-function load({ worker = stubWorker(), spawn = () => worker, probeAnswer = 'owned', config = {}, flags = {}, isPackaged = false, storage = unusedStorage(), holderLooksMs = [5, 5], returnLooksMs = [1, 1], busyAnswerMs = 500 } = {}) {
+function load({ worker = stubWorker(), spawn = () => worker, probeAnswer = 'owned', config = {}, flags = {}, isPackaged = false, storage = unusedStorage(), holderLooksMs = [5, 5], returnLooksMs = [1, 1], busyAnswerMs = 500, restartService = undefined } = {}) {
   const { electron, modules } = loadWithFakeElectron(
     ['src/main/env-overrides.js', 'src/main/settings-ipc.js', 'src/main/worker-host.js'],
     { app: { isPackaged, getPath: () => '/tmp/mirall-test-downloads' } },
@@ -87,6 +87,8 @@ function load({ worker = stubWorker(), spawn = () => worker, probeAnswer = 'owne
     holderLooksMs,
     returnLooksMs,
     busyAnswerMs,
+    restartService,
+    serviceLooksMs: [5, 5, 5],
   })
   return { host, worker, electron, probes }
 }
@@ -810,6 +812,51 @@ attachTest('a running back end of another version is neither used nor replaced: 
   t.is(spawned.length, 0, 'nothing was spawned')
   t.alike(backend.requests, [], 'nothing beyond the hello: no status, no key')
   t.absent(host.workerIsLocal(sender.id), 'and it is not the back end in use')
+})
+
+attachTest('REGRESSION (FIX-811: after an update the app reported "already running" against its own login service): a back end of another version is replaced by restarting the service, once', async (t) => {
+  const old = await runningBackend(t, { status: OPEN, appVersion: '0.0.1-beta.1' })
+  const { spawned, spawn } = spawnCounter()
+  let restarts = 0
+  let current = null
+  const restartService = async () => {
+    restarts++
+    await old.close()
+    current = await socketServer(t, { dir: path.dirname(old.recordFile), dataDir: fs.realpathSync.native(old.dataDir), status: OPEN })
+    return true
+  }
+  const { host, electron } = load({ flags: { identityKEK: KEK }, storage: old.storage, spawn, restartService })
+  host.registerWorkerHost()
+  const sender = fakeSender(7)
+  t.is(await startFor(electron, sender), true, 'the window starts on the service’s new back end')
+  t.is(restarts, 1)
+  t.is(spawned.length, 0, 'nothing was spawned beside the service')
+  t.alike(old.requests, [], 'the old back end was handed nothing')
+  t.alike(current.requests, ['identity:status'])
+  t.alike(exits(sender), [])
+})
+
+attachTest('a back end of another version that outlives the service’s restart is not the service’s: "already running" stands, after one restart', async (t) => {
+  const backend = await runningBackend(t, { status: AWAITING, appVersion: '0.0.1-beta.1' })
+  const { spawned, spawn } = spawnCounter()
+  let restarts = 0
+  const { host, electron } = load({ flags: { identityKEK: KEK }, storage: backend.storage, spawn, restartService: async () => { restarts++; return true } })
+  host.registerWorkerHost()
+  const sender = fakeSender(7)
+  await t.exception(startFor(electron, sender))
+  t.alike(exits(sender), [73])
+  t.is(restarts, 1, 'the looks that follow do not restart it again')
+  t.is(spawned.length, 0)
+  t.alike(backend.requests, [])
+})
+
+attachTest('with no login service installed a back end of another version is left alone', async (t) => {
+  const backend = await runningBackend(t, { status: AWAITING, appVersion: '0.0.1-beta.1' })
+  const { host, electron } = load({ flags: { identityKEK: KEK }, storage: backend.storage, spawn: spawnCounter().spawn, restartService: async () => false })
+  host.registerWorkerHost()
+  const sender = fakeSender(7)
+  await t.exception(startFor(electron, sender))
+  t.alike(exits(sender), [73])
 })
 
 attachTest('a record main cannot trust, or whose socket does not answer, is no back end: the start spawns as without one', async (t) => {

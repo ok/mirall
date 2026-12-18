@@ -7,6 +7,11 @@
 // Whatever turned it on, every start of a packaged app checks the installed definition against the
 // one this build would write and rewrites it when they differ: on Windows the back end's path carries
 // the version and moves with every update, and an AppImage may have been moved (S-21).
+//
+// A running service keeps the version it was started from, and the app uses only a back end of its
+// own version. So the service is stopped and started around an update the app applies (S-5), and
+// restarted by an app that finds it at another version, which is what a build installed by hand
+// leaves behind.
 const path = require('path')
 const { fixAsarPath } = require('./asar-spawn.js')
 
@@ -90,4 +95,61 @@ function reconcileService({ command, lever, control = require('./service-control
   }
 }
 
-module.exports = { bareBinary, msixAliasPath, serviceCommand, serviceAction, reconcileService, MSIX_BACKEND_ALIAS }
+/**
+ * The installed service while the app runs. `stop` asks the back end to shut down (`askStop`) before
+ * the system stops the service, so the stop is clean on Windows too. Each answers false where this
+ * build has no service installed; a failure is logged, never thrown.
+ * @param {{ command: string[] | null, askStop: () => Promise<unknown>, control?: object, log?: Pick<Console, 'log' | 'error'> }} input
+ */
+function createLoginService({ command, askStop, control = require('./service-control.js'), log = console }) {
+  const names = definitions().APP_SERVICE
+  const installed = () => Boolean(command) && control.isInstalled({ names })
+  const guarded = (name, step) => async () => {
+    if (!installed()) return false
+    try {
+      const done = await step()
+      log.log(`[service] ${name}: ${done ? 'done' : 'failed'}`)
+      return done
+    } catch (err) {
+      log.error(`[service] ${name} failed:`, err?.message ?? err)
+      return false
+    }
+  }
+  const stop = guarded('stop', async () => {
+    await askStop()
+    await control.stopService({ names })
+    return true
+  })
+  const start = guarded('start', () => control.startService({ names }))
+  return { installed, stop, start, restart: async () => (await stop()) && start() }
+}
+
+/**
+ * The quit's update step with the service in step (S-5): the service is stopped before the app is
+ * swapped and started after, and one whose update this run already put in place is restarted, so it
+ * never keeps running a version that is no longer installed. Null when the quit has nothing to wait
+ * for. `getService` is asked only when there is an update, and the update goes ahead without it.
+ * @param {{ staged: boolean, applied: boolean, apply: () => Promise<unknown> | null | undefined, getService: () => { installed: () => boolean, stop: () => Promise<boolean>, start: () => Promise<boolean> }, log?: Pick<Console, 'error'> }} input
+ * @returns {Promise<unknown> | null}
+ */
+function applyUpdateWithService({ staged, applied, apply, getService, log = console }) {
+  if (!staged && !applied) return apply() ?? null
+  let service = null
+  try {
+    service = getService()
+    if (!service.installed()) service = null
+  } catch (err) {
+    log.error('[service] not restarted for the update:', err?.message ?? err)
+  }
+  if (!service) return apply() ?? null
+  return (async () => {
+    await service.stop()
+    try {
+      await apply()
+    } finally {
+      await service.start()
+    }
+  })()
+}
+
+module.exports = { bareBinary, msixAliasPath, serviceCommand, serviceAction, reconcileService, createLoginService, applyUpdateWithService, MSIX_BACKEND_ALIAS }

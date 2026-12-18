@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { bareBinary, serviceCommand, serviceAction, reconcileService, msixAliasPath, MSIX_BACKEND_ALIAS } = require('../../src/main/backend-service.js')
+const { bareBinary, serviceCommand, serviceAction, reconcileService, createLoginService, applyUpdateWithService, msixAliasPath, MSIX_BACKEND_ALIAS } = require('../../src/main/backend-service.js')
 const { APPIMAGE_BACKEND_ARG } = require('../../src/shared/core/service-definitions.js')
 
 // The installed app's login service: the command it runs for each kind of install, and what a start
@@ -116,4 +116,73 @@ test('a start that finds the definition out of date rewrites it with this build\
   }
   t.is(reconcileService({ command: ['/new/bare'], control, log: { log: () => {}, error: () => {} } }), 'rewrite')
   t.alike(calls, [['install', ['/new/bare']]])
+})
+
+const quiet = { log: () => {}, error: () => {} }
+
+function recordedControl(calls, { installed = true, starts = true } = {}) {
+  return {
+    isInstalled: () => installed,
+    stopService: async () => { calls.push('stop') },
+    startService: async () => { calls.push('start'); return starts },
+  }
+}
+
+test('restarting the service asks its back end to shut down, then stops and starts it', async (t) => {
+  const calls = []
+  const service = createLoginService({ command: ['/b'], askStop: async () => { calls.push('ask') }, control: recordedControl(calls), log: quiet })
+  t.is(await service.restart(), true)
+  t.alike(calls, ['ask', 'stop', 'start'], 'the clean stop comes before the system\'s')
+})
+
+test('with no service installed, or no installed build, nothing is stopped or started', async (t) => {
+  const calls = []
+  const ask = async () => { calls.push('ask') }
+  t.is(await createLoginService({ command: ['/b'], askStop: ask, control: recordedControl(calls, { installed: false }), log: quiet }).restart(), false)
+  t.is(await createLoginService({ command: null, askStop: ask, control: recordedControl(calls), log: quiet }).restart(), false, 'a source checkout leaves an installed app\'s service alone')
+  t.alike(calls, [])
+})
+
+test('a service that could not be started, or a tool that threw, is reported as not restarted', async (t) => {
+  const errors = []
+  const log = { log: () => {}, error: (...a) => errors.push(a.join(' ')) }
+  t.is(await createLoginService({ command: ['/b'], askStop: async () => {}, control: recordedControl([], { starts: false }), log }).restart(), false)
+  const throwing = { isInstalled: () => true, stopService: async () => { throw new Error('no systemctl') }, startService: async () => true }
+  t.is(await createLoginService({ command: ['/b'], askStop: async () => {}, control: throwing, log }).restart(), false)
+  t.ok(errors[0].includes('no systemctl'))
+})
+
+function quitService(calls, { installed = true } = {}) {
+  return { installed: () => installed, stop: async () => { calls.push('stop'); return true }, start: async () => { calls.push('start'); return true } }
+}
+
+test('an update applied at quit happens between the service\'s stop and its start', async (t) => {
+  const calls = []
+  const apply = () => { calls.push('apply'); return Promise.resolve() }
+  await applyUpdateWithService({ staged: true, applied: false, apply, getService: () => quitService(calls), log: quiet })
+  t.alike(calls, ['stop', 'apply', 'start'])
+})
+
+test('an update this run already put in place restarts the service at quit', async (t) => {
+  const calls = []
+  await applyUpdateWithService({ staged: false, applied: true, apply: () => null, getService: () => quitService(calls), log: quiet })
+  t.alike(calls, ['stop', 'start'])
+})
+
+test('the service is started again when the update fails, and the failure is the quit step\'s', async (t) => {
+  const calls = []
+  const pending = applyUpdateWithService({ staged: true, applied: false, apply: () => Promise.reject(new Error('swap failed')), getService: () => quitService(calls), log: quiet })
+  await t.exception(pending, /swap failed/)
+  t.alike(calls, ['stop', 'start'])
+})
+
+test('a quit with no update, or no service, leaves the service alone', async (t) => {
+  const calls = []
+  const getService = () => quitService(calls)
+  t.is(applyUpdateWithService({ staged: false, applied: false, apply: () => null, getService, log: quiet }), null, 'nothing defers the quit')
+  const pending = applyUpdateWithService({ staged: true, applied: false, apply: () => Promise.resolve('swapped'), getService: () => quitService(calls, { installed: false }), log: quiet })
+  t.is(await pending, 'swapped')
+  const unreadable = applyUpdateWithService({ staged: true, applied: false, apply: () => Promise.resolve('swapped'), getService: () => { throw new Error('no bare') }, log: quiet })
+  t.is(await unreadable, 'swapped', 'a service that cannot be read never costs the update')
+  t.alike(calls, [])
 })
