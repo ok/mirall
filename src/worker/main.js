@@ -26,7 +26,7 @@ import { registerProfile } from './ipc/profile.js'
 import { registerIdentity } from './ipc/identity.js'
 import { registerIdentityUnlock } from './ipc/identity-unlock.js'
 import { createKeyWait } from './key-wait.js'
-import { openKeyStore } from './key-store.js'
+import { openKeyStore, KEY_STORE_CHOICE } from './key-store.js'
 import { startSelfUnlock } from './key-self-unlock.js'
 import { rememberKey } from '../shared/core/key-store.js'
 import { registerBackup } from './ipc/backup.js'
@@ -318,7 +318,10 @@ registerIdentity(ipc, {
 registerBackupRestore(ipc, {
   storagePath: bootstrap.storage, identityKEK: heldKEK, log, lockedBy: () => keyWait.code, recover: keyWait.recover, openRecovery,
 })
-registerIdentityUnlock(ipc, { unlock: keyWait.unlock, keyStore, log })
+// A worker the installed app spawned reads and writes no stored key, and removes the one its login
+// service left when the host says so. A checkout touches no system store at all.
+const removalStore = () => (headless || bootstrap.dev ? null : openKeyStore({ choice: KEY_STORE_CHOICE.SYSTEM, storage: bootstrap.storage, log }))
+registerIdentityUnlock(ipc, { unlock: keyWait.unlock, keyStore, removalStore, log })
 
 // The root constructs everything it needs; the membership collaborators and publishRevealRoots
 // are passed in because they close over state that belongs here.

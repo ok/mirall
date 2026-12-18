@@ -182,9 +182,12 @@ the stored key (`identity:forget-key`) while it still runs, because only that ba
 writes the item, then stops it cleanly, removes the service and starts the app's own. A window that
 starts during a hand-over waits for it: a spawn in the gap would take the profile from the service.
 The renderer runs the switch as a deliberate restart (`switchService` in `src/renderer/ipc/ipc.ts`),
-so it spends no respawn budget. Known limitation: when the service is installed and the app runs a
-back end of its own, turning the switch off removes the service and leaves the stored key, since
-the back end that could remove it is not running. A source checkout has no installed back end for a
+so it spends no respawn budget. When the service is installed and the app runs a back end of its
+own (the service's was lost and the app spawned one, or a restarted service did not come back),
+that back end is asked instead: it keeps no key, never reads or writes the item, and opens the
+system store for this one removal (`removalStore` in `src/worker/ipc/identity-unlock.js`), so the
+key never outlives the service. A checkout opens no store. The cost is that a locked Linux keyring
+can prompt here, for someone who had turned the service on and is turning it off. A source checkout has no installed back end for a
 service to run, and shows the switch disabled.
 
 **Default data folder.** Started without `--storage`, a headless worker opens the folder the desktop

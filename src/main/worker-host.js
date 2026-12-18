@@ -110,6 +110,9 @@ let identityWeak = () => false
 let holderLooksMs = HOLDER_LOOKS_MS
 let returnLooksMs = RETURN_LOOKS_MS
 let serviceLooksMs = SERVICE_LOOKS_MS
+// How long turning the service off waits for a back end that is still starting, to ask it for the
+// stored key's removal.
+let keyAskStartMs = 5000
 // Restarts this build's login service; false when there is none to restart.
 let restartService = async () => false
 // Whether this build's login service is installed: a back end the app attached to is then the
@@ -126,6 +129,7 @@ function initWorkerHost(d) {
   holderLooksMs = d.holderLooksMs ?? HOLDER_LOOKS_MS
   returnLooksMs = d.returnLooksMs ?? RETURN_LOOKS_MS
   serviceLooksMs = d.serviceLooksMs ?? SERVICE_LOOKS_MS
+  keyAskStartMs = d.keyAskStartMs ?? keyAskStartMs
   restartService = d.restartService ?? restartService
   serviceInstalled = d.serviceInstalled ?? serviceInstalled
   busyAnswerMs = d.busyAnswerMs ?? 0
@@ -489,18 +493,31 @@ function handToService(specifier, { start, undo }) {
 
 // The service's back end removes the key it kept and stops, `remove` takes the service away, and
 // the app's own back end starts. A back end this app spawned while the service was installed is
-// not the service's: it is left running, and only the service goes.
+// not the service's: it removes the key the service left and is left running, and only the service
+// goes.
+// Whichever back end serves the profile removes the stored key: the store is the back end's, never
+// main's. A key that could not be removed is logged, and the service goes all the same; so does one
+// whose back end is still starting past the bound, which the switch does not wait out.
+async function forgetStoredKey(backend) {
+  let timer = null
+  const late = new Promise((_resolve, reject) => { timer = setTimeout(() => reject(new Error('it has not started')), keyAskStartMs) })
+  try {
+    const socketPath = backend.attached ? backend.socketPath : await Promise.race([started.get(backend), late])
+    const { removed } = await askAttached(backend)(socketPath, 'identity:forget-key', {})
+    if (!removed) console.warn('[service] the back end did not remove the stored key')
+  } catch (err) {
+    console.warn('[service] the back end was not asked to remove the stored key:', err.code || err.message)
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** @param {string} specifier @param {{ remove: () => unknown }} service */
 function takeFromService(specifier, { remove }) {
   return switchBackend(specifier, async () => {
     const backend = workers.get(specifier)
+    if (backend) await forgetStoredKey(backend)
     if (backend?.attached) {
-      try {
-        const { removed } = await askAttached(backend)(backend.socketPath, 'identity:forget-key', {})
-        if (!removed) console.warn('[service] its back end did not remove the stored key')
-      } catch (err) {
-        console.warn('[service] its back end was not asked to remove the stored key:', err.code || err.message)
-      }
       forgetAttached(backend)
       await stopServedBackend()
       windowConnections.workerExited(backend, 0)

@@ -90,6 +90,7 @@ function load({ worker = stubWorker(), spawn = () => worker, probeAnswer = 'owne
     restartService,
     serviceInstalled,
     serviceLooksMs: [5, 5, 5],
+    keyAskStartMs: 30,
   })
   return { host, worker, electron, probes }
 }
@@ -1265,6 +1266,19 @@ socketFileTest('turning the service off has its back end forget the key and stop
   t.is(spawned.length, 1, 'the app serves the profile itself')
 })
 
+attachTest('REGRESSION (FIX-815: turning the service off while the app ran its own back end left the service’s key in the system store): the app’s own back end is asked to remove the stored key before the service goes', async (t) => {
+  const { host, electron, worker } = load({ flags: { identityKEK: KEK } })
+  host.registerWorkerHost()
+  const server = await socketServer(t)
+  const starting = startFor(electron, fakeSender(7))
+  worker.emit('data', announce(server.socketPath))
+  await starting
+  let askedBeforeRemoval = null
+  t.alike(await host.takeFromService(MAIN_WORKER_SPEC, { remove: () => { askedBeforeRemoval = server.requests.includes('identity:forget-key') } }), { ok: true })
+  t.is(askedBeforeRemoval, true)
+  t.absent(frames(worker).some((f) => f.type === 'shutdown'), 'and it keeps running')
+})
+
 attachTest('a back end the app spawned beside an installed service is left running when the service goes', async (t) => {
   const worker = stubWorker()
   const { host } = load({ flags: { identityKEK: KEK }, worker })
@@ -1272,5 +1286,5 @@ attachTest('a back end the app spawned beside an installed service is left runni
   let removed = 0
   t.alike(await host.takeFromService(MAIN_WORKER_SPEC, { remove: () => { removed++ } }), { ok: true })
   t.is(removed, 1)
-  t.absent(frames(worker).some((f) => f.type === 'shutdown'), 'the app’s own back end was not stopped')
+  t.absent(frames(worker).some((f) => f.type === 'shutdown'), 'the app’s own back end was not stopped, and one still starting did not hold the switch up')
 })
