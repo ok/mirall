@@ -1781,6 +1781,8 @@
     "flagged": "enthält weniger als ein früheres Backup",
     "none": "Dieser Ordner enthält kein Backup, das diese Passphrase öffnet.",
     "caution": "Stelle nur wieder her, wenn deine alte Installation nicht mehr existiert – dieselbe Identität auf zwei Geräten gleichzeitig macht sie für deine Kontakte unbrauchbar. Nach der Wiederherstellung holt Mirall zuerst dein neuestes Profil von ihnen, bevor du etwas ändern kannst.",
+    "cautionRecent": "Ein anderer Computer hat am {{when}} in diesen Ordner gesichert. Läuft Mirall dort noch, beende es zuerst – dieselbe Identität auf zwei Computern gleichzeitig macht sie für deine Kontakte unbrauchbar.",
+    "oldComputerGone": "Auf meinem alten Computer läuft Mirall nicht mehr",
     "restore": "Wiederherstellen",
     "opening": "Backup wird geöffnet…",
     "restoring": "Backup wird wiederhergestellt…",

@@ -5,6 +5,8 @@
 // place, which is newer than any backup; only data that is not this identity's goes to a snapshot. The
 // settings the backup carried go to main, and the restored data is opened — in place on the locked
 // screen, by a worker restart at onboarding — held until the people the user shares spaces with confirm it.
+// A snapshot is restored only once the user confirms the old computer no longer runs Mirall, said more
+// strongly when another computer backed up into this folder recently.
 // Rendered outside the toast region, so every outcome is said inside the dialog.
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -26,6 +28,7 @@ import Button from '../primitives/Button.js'
 import Callout from '../primitives/Callout.js'
 import PathRow from '../path/PathRow.js'
 import RadioCard from '../primitives/RadioCard.js'
+import Checkbox from '../primitives/Checkbox.js'
 
 interface RestoreBackupModalProps {
   isOpen: boolean
@@ -35,12 +38,14 @@ interface RestoreBackupModalProps {
   locked?: boolean
 }
 
+const NO_CONFIRM: { otherComputerAt: number | null, oldGone: boolean } = { otherComputerAt: null, oldGone: false }
+
 // The newest snapshot the loss check did not flag: a flagged one holds less than one before it.
 const preferred = (snapshots: RestorableSnapshot[]) => (snapshots.find((s) => !s.suspect) ?? snapshots[0])?.name ?? null
 
 // A restore onto an unlocked identity is opened by a restart (restartIntoIdentity), so that restart
 // must be this app's to make before anything is restored; a locked one opens in place.
-async function restoreSnapshot(locked: boolean, args: { folder: string, snapshot: string, passphrase: string }) {
+async function restoreSnapshot(locked: boolean, args: { folder: string, snapshot: string, passphrase: string, oldComputerGone: boolean }) {
   if (!locked) await assertRestartable()
   return request('backup:restore', args, 0)
 }
@@ -53,6 +58,7 @@ export default function RestoreBackupModal({ isOpen, onClose, onRestored, locked
   const [passphrase, setPassphrase] = useState('')
   const [snapshots, setSnapshots] = useState<RestorableSnapshot[] | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
+  const [confirm, setConfirm] = useState(NO_CONFIRM)
   const [busy, setBusy] = useState(false)
   const [restarting, setRestarting] = useState(false)
   const [fieldError, setFieldError] = useState<string | null>(null)
@@ -66,6 +72,7 @@ export default function RestoreBackupModal({ isOpen, onClose, onRestored, locked
     setPassphrase('')
     setSnapshots(null)
     setChosen(null)
+    setConfirm(NO_CONFIRM)
     setFieldError(null)
     setError(null)
     setRestarting(false)
@@ -118,6 +125,7 @@ export default function RestoreBackupModal({ isOpen, onClose, onRestored, locked
       const result = await request('backup:inspect', { folder, passphrase }, 0)
       setSnapshots(result.snapshots)
       setChosen(preferred(result.snapshots))
+      setConfirm({ otherComputerAt: result.otherComputerAt, oldGone: false })
     } catch (err) {
       setRestarting(false)
       fail(errorCodeOf(err), errorText(err))
@@ -127,11 +135,11 @@ export default function RestoreBackupModal({ isOpen, onClose, onRestored, locked
   }
 
   async function restore() {
-    if (!folder || !keyReady || !chosen || busy) return
+    if (!folder || !keyReady || !chosen || !confirm.oldGone || busy) return
     setBusy(true)
     setError(null)
     try {
-      const { settings } = await restoreSnapshot(locked, { folder, snapshot: chosen, passphrase })
+      const { settings } = await restoreSnapshot(locked, { folder, snapshot: chosen, passphrase, oldComputerGone: true })
       if (settings) await adoptRestoredSettings(settings)
       setRestarting(true)
       await onRestored()
@@ -153,7 +161,7 @@ export default function RestoreBackupModal({ isOpen, onClose, onRestored, locked
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
-      onConfirm={snapshots ? (chosen ? () => void restore() : undefined) : (ready ? () => void showBackups() : undefined)}
+      onConfirm={snapshots ? (chosen && confirm.oldGone ? () => void restore() : undefined) : (ready ? () => void showBackups() : undefined)}
       isDismissable={!busy}
       ariaLabel={title}
     >
@@ -182,17 +190,14 @@ export default function RestoreBackupModal({ isOpen, onClose, onRestored, locked
               onPassphrase={(v) => { setPassphrase(v); setFieldError(null) }}
             />
           ) : (
-            <>
-              <SnapshotChoice snapshots={snapshots} chosen={chosen} onChoose={setChosen} />
-              <Callout tone="note">{t('restoreBackup.caution')}</Callout>
-            </>
+            <RestoreChoice snapshots={snapshots} chosen={chosen} onChoose={setChosen} confirm={confirm} onOldGone={(oldGone) => setConfirm((c) => ({ ...c, oldGone }))} />
           )}
           {progress && <p role="status" className="text-sm text-on-surface-variant">{progress}</p>}
           <ModalFooter>
             {snapshots ? (
               <>
                 <Button variant="secondary" size="lg" onClick={() => { setSnapshots(null); setError(null) }} disabled={busy}>{t('actions.back')}</Button>
-                <Button size="lg" onClick={() => void restore()} disabled={!chosen} ariaDisabled={busy}>{t('restoreBackup.restore')}</Button>
+                <Button size="lg" onClick={() => void restore()} disabled={!chosen || !confirm.oldGone} ariaDisabled={busy}>{t('restoreBackup.restore')}</Button>
               </>
             ) : (
               <>
@@ -211,6 +216,24 @@ interface SnapshotChoiceProps {
   snapshots: RestorableSnapshot[]
   chosen: string | null
   onChoose: (name: string) => void
+}
+
+interface RestoreChoiceProps extends SnapshotChoiceProps {
+  confirm: typeof NO_CONFIRM
+  onOldGone: (oldGone: boolean) => void
+}
+
+function RestoreChoice({ confirm, onOldGone, ...choice }: RestoreChoiceProps) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <SnapshotChoice {...choice} />
+      {confirm.otherComputerAt === null
+        ? <Callout tone="note">{t('restoreBackup.caution')}</Callout>
+        : <Callout tone="warning">{t('restoreBackup.cautionRecent', { when: formatDateTime(confirm.otherComputerAt) })}</Callout>}
+      <Checkbox checked={confirm.oldGone} label={t('restoreBackup.oldComputerGone')} onChange={onOldGone} size="sm" showLabel />
+    </>
+  )
 }
 
 // The snapshots a backup folder holds for this key, newest first, as one radio group. Focus moves to

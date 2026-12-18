@@ -1781,6 +1781,8 @@
     "flagged": "contiene meno di un backup precedente",
     "none": "Questa cartella non contiene backup che questa passphrase apra.",
     "caution": "Ripristina solo se la vecchia installazione non esiste più: la stessa identità su due dispositivi insieme la rende inutilizzabile per i tuoi contatti. Dopo il ripristino, Mirall recupera prima da loro il tuo profilo più recente, prima che tu possa modificare qualcosa.",
+    "cautionRecent": "Un altro computer ha eseguito un backup in questa cartella il {{when}}. Se Mirall è ancora in esecuzione lì, chiudilo prima: la stessa identità su due computer insieme la rende inutilizzabile per i tuoi contatti.",
+    "oldComputerGone": "Mirall non è più in esecuzione sul mio vecchio computer",
     "restore": "Ripristina",
     "opening": "Apertura del backup…",
     "restoring": "Ripristino del backup…",

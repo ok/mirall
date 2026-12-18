@@ -1781,6 +1781,8 @@
     "flagged": "holds less than an earlier backup",
     "none": "This folder holds no backup that this passphrase opens.",
     "caution": "Restore only when your old installation is gone — the same identity on two devices at once breaks it for the people you share with. After the restore, Mirall fetches your newest profile from them before you can change anything.",
+    "cautionRecent": "Another computer backed up into this folder on {{when}}. If it still runs Mirall, quit Mirall there first — the same identity on two computers at once breaks it for the people you share with.",
+    "oldComputerGone": "My old computer no longer runs Mirall",
     "restore": "Restore",
     "opening": "Opening the backup…",
     "restoring": "Restoring the backup…",

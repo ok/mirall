@@ -1781,6 +1781,8 @@
     "flagged": "contient moins qu’une sauvegarde précédente",
     "none": "Ce dossier ne contient aucune sauvegarde que cette phrase secrète ouvre.",
     "caution": "Ne restaurez que si votre ancienne installation n’existe plus — la même identité sur deux appareils à la fois la rend inutilisable pour vos contacts. Après la restauration, Mirall récupère d’abord votre profil le plus récent auprès d’eux avant que vous puissiez modifier quoi que ce soit.",
+    "cautionRecent": "Un autre ordinateur a sauvegardé dans ce dossier le {{when}}. Si Mirall y fonctionne encore, quittez-le d’abord — la même identité sur deux ordinateurs à la fois la rend inutilisable pour vos contacts.",
+    "oldComputerGone": "Mirall ne fonctionne plus sur mon ancien ordinateur",
     "restore": "Restaurer",
     "opening": "Ouverture de la sauvegarde…",
     "restoring": "Restauration de la sauvegarde…",

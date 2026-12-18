@@ -135,7 +135,7 @@ test('another identity\'s backup does not unlock the locked data; restoring it s
   t.is((await locked.request('identity:status')).code, 'IDENTITY_UNLOCK_FAILED', 'and the worker is still locked')
   const { snapshots } = await locked.request('backup:inspect', { folder: bob.backupFolder, passphrase: PASS })
   t.is(snapshots[0].name, bob.lastSnapshot)
-  const restored = await recoverInPlace(locked, 'backup:restore', { folder: bob.backupFolder, snapshot: bob.lastSnapshot, passphrase: PASS })
+  const restored = await recoverInPlace(locked, 'backup:restore', { folder: bob.backupFolder, snapshot: bob.lastSnapshot, passphrase: PASS, oldComputerGone: true })
   t.is(restored.ok, true)
 
   const setAside = fs.readdirSync(home.root).filter((n) => n.startsWith('app-storage.locked-'))

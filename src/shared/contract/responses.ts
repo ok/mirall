@@ -850,9 +850,10 @@ export interface RestorableSnapshot {
   beforeLeaving: string[] | null
 }
 
-/** The snapshots in a backup folder, newest first. */
+/** The snapshots in a backup folder, newest first, and when another computer last backed up into it within the lease window. */
 export interface BackupInspect {
   snapshots: RestorableSnapshot[]
+  otherComputerAt: number | null
 }
 
 /** A restore staged for the next worker, and the settings it carried for main to merge. */

@@ -61,7 +61,7 @@ test('a device restored from a backup catches up from a co-member, then writes w
   const fresh = await launch()
   const { snapshots } = await fresh.request('backup:inspect', { folder: backupFolder, passphrase: PASS })
   t.is(snapshots[0].name, backedUp.lastSnapshot)
-  t.is((await fresh.request('backup:restore', { folder: backupFolder, snapshot: snapshots[0].name, passphrase: PASS })).ok, true)
+  t.is((await fresh.request('backup:restore', { folder: backupFolder, snapshot: snapshots[0].name, passphrase: PASS, oldComputerGone: true })).ok, true)
   await stop(fresh)
 
   const restoring = await launch()

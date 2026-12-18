@@ -72,6 +72,7 @@ export const REQUESTS = Object.freeze({
     folder: { type: ARG.path, max: ARG_MAX.path },
     passphrase: { type: ARG.string, max: ARG_MAX.text },
     snapshot: { type: ARG.string, max: ARG_MAX.key },
+    oldComputerGone: { type: ARG.boolean },
   } },
   'backup:run': { kind: 'command', deadlineMs: 0, args: {} },
   'backup:setup': { kind: 'command', deadlineMs: 0, args: {

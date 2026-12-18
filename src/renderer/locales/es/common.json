@@ -1781,6 +1781,8 @@
     "flagged": "contiene menos que una copia anterior",
     "none": "Esta carpeta no tiene ninguna copia que abra esta frase de contraseña.",
     "caution": "Restaura solo si tu instalación anterior ya no existe: la misma identidad en dos dispositivos a la vez la estropea para tus contactos. Tras restaurar, Mirall obtiene primero tu perfil más reciente de ellos antes de que puedas cambiar nada.",
+    "cautionRecent": "Otro ordenador hizo una copia en esta carpeta el {{when}}. Si Mirall sigue ejecutándose allí, ciérralo primero: la misma identidad en dos ordenadores a la vez la estropea para tus contactos.",
+    "oldComputerGone": "Mirall ya no se ejecuta en mi ordenador anterior",
     "restore": "Restaurar",
     "opening": "Abriendo la copia…",
     "restoring": "Restaurando la copia…",
