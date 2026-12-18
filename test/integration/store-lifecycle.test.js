@@ -12,7 +12,7 @@ import { publishShare, generateShareId } from '../../src/shared/shares/shares.js
 import { getLocalPublicKeyHex } from '../../src/shared/spaces/profile.js'
 import { createOwnedMount } from '../../src/shared/folders/mount-store.js'
 import { onFsEvent } from '../../src/shared/folders/owned-watcher.js'
-import { ownCatalog, advertise, collectOwnShare } from '../../src/shared/shares/own-catalog.js'
+import { ownCatalog, reopenOwnCatalog, advertise, collectOwnShare } from '../../src/shared/shares/own-catalog.js'
 import { openMemberView } from '../../src/shared/spaces/member-registry.js'
 
 const quiet = { debug() {}, info() {}, warn() {}, error() {} }
@@ -50,6 +50,21 @@ test('REGRESSION (LIFECYCLE-2a): the store closes with zero sessions still open'
   t.alike(ctx.root.store.leakedSessions, [], 'nothing was left for the store to close: ' +
     ctx.root.store.leakedSessions.map((s) => s.name).join(', '))
   t.absent(getStore(), 'getStore() is undefined after close')
+})
+
+// REGRESSION (FIX-814: after a restart two start-up steps asked for one space's catalog at the same
+// moment. Each found none open and opened its own, the second replaced the first as the one in use,
+// and the first was held by nobody: every stop then closed the store under it.)
+test('REGRESSION (FIX-814): a catalog asked for twice at once is opened once', async (t) => {
+  const ctx = await freshPeer(t)
+  const space = await createSpace('Aurora')
+  await reopenOwnCatalog(space.spaceId)
+
+  const [first, second] = await Promise.all([ownCatalog(space.spaceId), ownCatalog(space.spaceId)])
+  t.is(first, second, 'both callers hold the same catalog')
+
+  await ctx.root.close()
+  t.alike(ctx.root.store.leakedSessions.map((s) => s.name), [], 'and no session of it was left for the store to close')
 })
 
 // REGRESSION (LIFECYCLE-2b: the catalog module cached the own-catalog bee across a restart. The

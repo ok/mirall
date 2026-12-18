@@ -29,3 +29,24 @@ for (const transport of ['headless', 'pipe']) {
     t.absent(UNCLEAN.test(printed), printed.split('\n').filter((line) => UNCLEAN.test(line)).join('\n') || 'every close step ran')
   })
 }
+
+// A back end that starts on spaces it already has opens them from several start-up steps at once,
+// which a first run never does: what only a restart opens twice is only then left open.
+test('a back end restarted on its spaces stops cleanly too', { timeout: scaled(180000) }, async (t) => {
+  const bootstrap = await localTestnet(t)
+  const first = await launchPeer(t, { bootstrap, displayName: 'Alice', transport: 'pipe' })
+  const B = await launchPeer(t, { bootstrap, displayName: 'Bob' })
+  await connectInSpace(t, first, B)
+  const stop = async (peer) => {
+    const { pid } = peer.sidecar._process
+    await peer.request('shutdown')
+    t.ok(await waitForWorkerExit(pid, 8000))
+    return peer.readStderr() + peer.readStdout()
+  }
+  await stop(first)
+
+  const again = await launchPeer(t, { bootstrap, displayName: 'Alice', transport: 'pipe', storage: first.storage, downloads: first.downloads, setProfile: false })
+  await new Promise((resolve) => setTimeout(resolve, scaled(5000)))
+  const printed = await stop(again)
+  t.absent(UNCLEAN.test(printed), printed.split('\n').filter((line) => UNCLEAN.test(line)).join('\n') || 'every close step ran')
+})
