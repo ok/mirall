@@ -39,10 +39,10 @@ changes do not appear here.
   identity and your private relay's key move there on the first start, so
   one folder holds everything. A version before 1.16 can no longer open it.
 
-- **A new "Mirall identity key" item in your system's key store.** Keychain,
-  Credential Manager or your Linux keyring now also holds the key that unlocks
-  your identity, so the part of Mirall that shares your files can start
-  without the window. Nothing changes in how you open Mirall.
+- **A "Mirall identity key" item in your system's key store, once Mirall
+  starts at login.** Keychain, Credential Manager or your Linux keyring then
+  also holds the key that unlocks your identity, so sharing can start without
+  the window. Without the login service nothing is stored there.
 
 ### Fixed
 

@@ -26,7 +26,7 @@ import { registerProfile } from './ipc/profile.js'
 import { registerIdentity } from './ipc/identity.js'
 import { registerIdentityUnlock } from './ipc/identity-unlock.js'
 import { createKeyWait } from './key-wait.js'
-import { openKeyStore, KEY_STORE_CHOICE } from './key-store.js'
+import { openKeyStore } from './key-store.js'
 import { startSelfUnlock } from './key-self-unlock.js'
 import { rememberKey } from '../shared/core/key-store.js'
 import { registerBackup } from './ipc/backup.js'
@@ -302,11 +302,9 @@ const { memberRegistry, handleMembershipControl, discardPendingSpace, serve: ser
 // place before the store opens, and the worker goes live in the same process.
 const keyWait = createKeyWait({ open: openIdentity })
 const heldKEK = () => keyWait.key?.kek
-// Where the key is kept for a start with no host (key-store.js). Under a host the choice is the
-// build's: an installed app's worker stores the key it is handed, a development run stores nothing.
-const keyStore = await openKeyStore({
-  choice: headless ? keyStoreChoice : bootstrap.dev ? null : KEY_STORE_CHOICE.SYSTEM, storage: bootstrap.storage, log,
-})
+// Where the key is kept for a start with no host (key-store.js). A worker under a host keeps none:
+// its host hands it the key at every start.
+const keyStore = await openKeyStore({ choice: headless ? keyStoreChoice : null, storage: bootstrap.storage, log })
 
 // The handlers a worker serves whether or not its identity opened: stopping it, the identity's own
 // surface, a restore from backup and the unlock. Registered once, before the boot, because what
