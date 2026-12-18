@@ -282,3 +282,26 @@ test('REGRESSION (FIX-UNLOCK-2): a connection with identity:unlock in flight sur
   ipc.sweepLiveness({ keepaliveMs: 0, graceMs: 0 })
   t.is(ipc.clientCount(), 0, 'with nothing in flight it is swept like any quiet client')
 })
+
+// A worker under a host keeps no key of its own, and still removes the one a login service of its
+// build left, through a store it opens for that removal only.
+test('identity:forget-key removes through the removal store when the worker keeps no key, and answers false with neither', async (t) => {
+  const ask = async (deps) => {
+    const ipc = createIPC(null)
+    registerIdentityUnlock(ipc, { unlock: async () => {}, keyStore: null, log: { warn() {} }, ...deps })
+    ipc.start()
+    const host = clientPipe()
+    ipc.attach(host, { trust: TRUST.HOST })
+    sayHello(host)
+    return (await host.request('identity:forget-key', {})).data
+  }
+  let opened = 0
+  let removals = 0
+  const removalStore = async () => { opened++; return { remove: async () => { removals++; return { removed: true } } } }
+  t.alike(await ask({ removalStore }), { removed: true })
+  t.alike([opened, removals], [1, 1])
+  t.alike(await ask({}), { removed: false }, 'a checkout, which touches no store')
+  let kept = 0
+  t.alike(await ask({ keyStore: { remove: async () => { kept++; return { removed: true } } }, removalStore }), { removed: true })
+  t.alike([kept, opened], [1, 1], 'a worker that keeps a key removes its own and opens no other')
+})
