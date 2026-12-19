@@ -128,6 +128,15 @@ function isEmpty(field) {
   return !field.drift.some((h) => h > 0.05)
 }
 
+/** @param {SnowExtent & { flakes: Flake[], clumps: Clump[], ledges: Map<unknown, Ledge> }} field */
+function clear(field) {
+  field.flakes.length = 0
+  field.clumps.length = 0
+  field.snowman = 0
+  field.drift.fill(0)
+  for (const ledge of field.ledges.values()) ledge.heights.fill(0)
+}
+
 /**
  * @template K
  * @param {{ random?: () => number }} [options]
@@ -158,7 +167,7 @@ export function createSnowField({ random = Math.random } = {}) {
     brush,
     shake,
     layStill,
-    clear,
+    clear: () => clear(field),
     isEmpty: () => isEmpty(field),
   }
 
@@ -312,14 +321,6 @@ export function createSnowField({ random = Math.random } = {}) {
     }
     for (let i = 0; i < field.drift.length; i++) field.drift[i] = field.driftCaps[i] * 0.75
     field.snowman = 1
-  }
-
-  function clear() {
-    flakes.length = 0
-    clumps.length = 0
-    field.snowman = 0
-    field.drift.fill(0)
-    for (const ledge of ledges.values()) ledge.heights.fill(0)
   }
 
   return field
