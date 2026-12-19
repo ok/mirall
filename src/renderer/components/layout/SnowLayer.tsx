@@ -1,8 +1,8 @@
 // The Winter theme's snow: one canvas over the whole window that draws what the snow field holds.
 // It is decoration only. It takes no pointer event, is hidden from assistive technology, and no
 // component knows it exists: it finds the ledges snow can lie on by looking at the page. Under
-// reduced motion nothing falls and the snow lies still; while the window is hidden or in the
-// background the animation stops.
+// reduced motion nothing falls and the snow lies still; while the window is hidden or minimised
+// the animation stops. A window that is in view keeps snowing, focused or not.
 import { useEffect, useRef } from 'react'
 import { createSnowField, ledgeTopAt, COLUMN, type Ledge, type LedgeRect } from '../../model/snow-field.js'
 
@@ -144,7 +144,7 @@ function runSnow(canvas: HTMLCanvasElement): () => void {
   let measured = 0
 
   const still = () => reducedMotion.matches
-  const awake = () => !document.hidden && document.hasFocus()
+  const awake = () => !document.hidden
 
   function measure() {
     measured = performance.now()
@@ -193,8 +193,6 @@ function runSnow(canvas: HTMLCanvasElement): () => void {
   if (!still()) field.warmUp(WARM_UP_SECONDS)
   wake()
   window.addEventListener('resize', resize)
-  window.addEventListener('focus', wake)
-  window.addEventListener('blur', wake)
   document.addEventListener('visibilitychange', wake)
   reducedMotion.addEventListener('change', wake)
   window.addEventListener('pointermove', onPointerMove, { passive: true })
@@ -204,8 +202,6 @@ function runSnow(canvas: HTMLCanvasElement): () => void {
   return () => {
     cancelAnimationFrame(frame)
     window.removeEventListener('resize', resize)
-    window.removeEventListener('focus', wake)
-    window.removeEventListener('blur', wake)
     document.removeEventListener('visibilitychange', wake)
     reducedMotion.removeEventListener('change', wake)
     window.removeEventListener('pointermove', onPointerMove)

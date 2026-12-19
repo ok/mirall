@@ -201,7 +201,7 @@ season rule are data in `src/shared/contract/themes.js`.
 - **A family may name one built-in effect.** Winter names `snow`: one canvas at the app shell
   (`layout/SnowLayer.tsx`, numbers in `model/snow-field.js`) that no component knows about. It is
   decoration: `aria-hidden`, takes no pointer event, lies still under reduced motion and stops
-  while the window is hidden or in the background. Its whites are literal — snow is white in any
+  while the window is hidden or minimised; a window in view keeps snowing without focus. Its whites are literal — snow is white in any
   family — which is the one place raw colour is right.
 - **The picker** (`cards/ThemePicker.tsx`, `cards/ThemeCard.tsx`) is a native radio group of
   preview cards on Appearance; a card previews its own family by carrying `data-theme` itself.
