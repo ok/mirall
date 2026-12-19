@@ -20,6 +20,14 @@ const { fixAsarPath } = require('./asar-spawn.js')
 let defs = null
 const definitions = () => (defs ??= require('../shared/core/service-definitions.js'))
 
+// Everything the service code loads at first use, loaded now. Called at boot, before the updater
+// can open its noAsar window, inside which nothing in the app's archive can be loaded (updater.js):
+// the service is used at times of its own, at start and at quit, and any of them can fall into it.
+function loadServiceModules() {
+  definitions()
+  require('./service-control.js').loadLazyModules()
+}
+
 // Windows refuses to start a program inside an MSIX's folder unless the manifest names it, so the
 // manifest declares bare.exe with this execution alias (resources/win32/AppxManifest.xml, S-22).
 const MSIX_BACKEND_ALIAS = 'mirall-backend.exe'
@@ -212,4 +220,4 @@ function applyUpdateWithService({ staged, applied, apply, getService, log = cons
   })()
 }
 
-module.exports = { bareBinary, msixAliasPath, serviceCommand, reconcileService, createLoginService, createStopSharingAndQuit, createServiceSwitch, applyUpdateWithService, MSIX_BACKEND_ALIAS }
+module.exports = { loadServiceModules, bareBinary, msixAliasPath, serviceCommand, reconcileService, createLoginService, createStopSharingAndQuit, createServiceSwitch, applyUpdateWithService, MSIX_BACKEND_ALIAS }

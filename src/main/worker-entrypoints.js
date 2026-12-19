@@ -9,6 +9,8 @@ const { PIPE_OWNER_PROBE_SPEC } = require('../shared/contract/pipe-owner.js')
 const entrypoints = new Map()
 // Main's own helper, resolved with the workers and kept off their list: no specifier names it.
 let pipeOwnerProbe = null
+// The package that holds the back end's program, which the login service's command names.
+let bareSidecar = null
 
 // `resolve` is injectable so the unit test can prove a refused specifier is never resolved at all.
 function preloadEntrypoints(repoRoot, resolve = require.resolve) {
@@ -17,6 +19,7 @@ function preloadEntrypoints(repoRoot, resolve = require.resolve) {
   // the spec stays stable regardless of where in src/ the caller lives.
   for (const spec of WORKER_SPECS) entrypoints.set(spec, resolve(path.join(repoRoot, spec)))
   pipeOwnerProbe = resolve(path.join(repoRoot, PIPE_OWNER_PROBE_SPEC))
+  bareSidecar = path.dirname(resolve('bare-sidecar'))
 }
 
 // The allowlist IS the check: an unknown specifier throws and is never resolved. Anything else
@@ -34,4 +37,9 @@ function pipeOwnerProbeEntrypoint() {
   return pipeOwnerProbe
 }
 
-module.exports = { preloadEntrypoints, entrypointFor, pipeOwnerProbeEntrypoint }
+function bareSidecarRoot() {
+  if (!bareSidecar) throw new Error('the back end\'s package was not resolved at boot')
+  return bareSidecar
+}
+
+module.exports = { preloadEntrypoints, entrypointFor, pipeOwnerProbeEntrypoint, bareSidecarRoot }

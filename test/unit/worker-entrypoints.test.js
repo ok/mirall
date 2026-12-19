@@ -4,7 +4,7 @@ import { tmpdir } from 'os'
 import { createRequire } from 'module'
 import { fileURLToPath } from 'url'
 import path from 'path'
-import { preloadEntrypoints, entrypointFor, pipeOwnerProbeEntrypoint } from '../../src/main/worker-entrypoints.js'
+import { preloadEntrypoints, entrypointFor, pipeOwnerProbeEntrypoint, bareSidecarRoot } from '../../src/main/worker-entrypoints.js'
 import { MAIN_WORKER_SPEC, WORKER_SPECS } from '../../src/shared/contract/workers.js'
 import { PIPE_OWNER_PROBE_SPEC } from '../../src/shared/contract/pipe-owner.js'
 
@@ -45,7 +45,7 @@ test('the allowlist is the contract WORKER_SPECS', (t) => {
   const resolved = []
   t.teardown(() => preloadEntrypoints(REPO))
   preloadEntrypoints(REPO, (p) => { resolved.push(p); return p })
-  t.alike(resolved, [...WORKER_SPECS, PIPE_OWNER_PROBE_SPEC].map((spec) => path.join(REPO, spec)), 'the workers, and main’s own owner probe')
+  t.alike(resolved, [...[...WORKER_SPECS, PIPE_OWNER_PROBE_SPEC].map((spec) => path.join(REPO, spec)), 'bare-sidecar'], 'the workers, main’s own owner probe, and the back end’s package')
 })
 
 // The owner probe is main's helper, started by main alone: it is resolved with the workers so it
@@ -93,4 +93,44 @@ test('the allowlist is resolved before anything in boot that can throw', (t) => 
   t.exception(() => preloadAsarCache({ repoRoot: root }), 'the assets walk throws with no assets/')
   t.ok(entrypointFor(MAIN_WORKER_SPEC), 'and the allowlist is already resolved, so the worker can still spawn')
   t.teardown(() => { preloadEntrypoints(REPO); rmSync(root, { recursive: true, force: true }) })
+})
+
+// The login service's command names the back end's program, which lives in the bare-sidecar
+// package. While the updater works, the main process cannot resolve anything inside its own archive
+// (wrapWithNoAsar), and a start of the app overlaps that at random.
+test('REGRESSION (FIX-818: "Cannot find module \'bare-sidecar\'" at start with the login service on): the back end\'s package is resolved at boot and never again', (t) => {
+  const resolved = []
+  t.teardown(() => preloadEntrypoints(REPO))
+  preloadEntrypoints(REPO, (p) => { resolved.push(p); return p === 'bare-sidecar' ? path.join(REPO, 'node_modules', 'bare-sidecar', 'index.js') : p })
+  const afterPreload = resolved.length
+  t.is(bareSidecarRoot(), path.join(REPO, 'node_modules', 'bare-sidecar'))
+  t.is(resolved.length, afterPreload, 'asking for it later resolves nothing')
+
+  const src = readFileSync(path.join(REPO, 'src', 'main', 'main.js'), 'utf8')
+  t.absent(/require\.resolve\(/.test(src), 'and main.js resolves no module path of its own, at any time')
+})
+
+// The same window refuses a module's first load, so what the service code loads at first use is
+// loaded at boot. The tripwire stands for the window: after the boot-time load, building the
+// service's command and comparing its definition ask the module loader for nothing.
+test('REGRESSION (FIX-818): the login service\'s modules are loaded at boot, before the updater\'s window, and nothing is loaded at first use', (t) => {
+  const Module = require('module')
+  const backendService = require('../../src/main/backend-service.js')
+  const serviceControl = require('../../src/main/service-control.js')
+  backendService.loadServiceModules()
+
+  const asked = []
+  const resolveFilename = Module._resolveFilename
+  Module._resolveFilename = function (request, ...rest) { asked.push(request); return resolveFilename.call(this, request, ...rest) }
+  t.teardown(() => { Module._resolveFilename = resolveFilename })
+  const command = backendService.serviceCommand({ isPackaged: true, installKind: 'dmg', bare: '/app/bare', entry: '/app/main.js', dataDir: '/data' })
+  const names = { label: 'app.mirall.test', unit: 'mirall-test.service', task: 'Mirall Test' }
+  // Windows' definition asks the system for the user, which only Windows answers.
+  for (const platform of ['darwin', 'linux']) serviceControl.compare({ names, command, platform })
+  Module._resolveFilename = resolveFilename
+  t.alike(asked.filter((request) => !request.startsWith('node:') && !Module.builtinModules.includes(request)), [], 'the module loader is asked for nothing')
+
+  const ready = readFileSync(path.join(REPO, 'src', 'main', 'main.js'), 'utf8').split('app.whenReady()')[1]
+  const boot = ready.indexOf('loadServiceModules()')
+  t.ok(boot > ready.indexOf('preloadAsarCache()') && boot < ready.indexOf('getPear()'), 'main loads them before its first getPear, which opens the window')
 })
