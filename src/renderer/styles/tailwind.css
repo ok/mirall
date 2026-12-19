@@ -2,7 +2,10 @@
 @source not "../../../.claude";
 @source not "../../../docs";
 @config "../../../tailwind.config.js";
+@import "./themes.css";
 
+/* The Mirall family. The second selector shows it on an element inside another family. */
+:root [data-theme="mirall"],
 :root {
   --color-icon-tile: #fec78a;
   --color-on-icon-tile: #0a4742;
@@ -50,9 +53,8 @@
   --color-on-surface: #1b1c1a;
   --color-on-surface-variant: #4a454b;
   --color-on-background: #1b1c1a;
-  /* Keep in sync with BG_LIGHT in src/main/main.js — the BrowserWindow's
-     native background must match this so the OS doesn't flash a different
-     color along the edges during a fast resize. */
+  /* Equals the family's `background` in src/shared/contract/themes.js: the native window is
+     painted with it, so a fast resize shows no edge of another colour. */
   --color-background: #fbf9f5;
   --color-outline: #7c757c;
   --color-outline-variant: #ccc4cc;
@@ -68,6 +70,7 @@
   --color-on-info-container: #0f355c;
 }
 
+.dark [data-theme="mirall"],
 .dark {
   --color-icon-tile: #fec78a;
   --color-on-icon-tile: #0a4742;
@@ -106,8 +109,6 @@
   --color-on-surface: #fefaf3;
   --color-on-surface-variant: #ebe2d2;
   --color-on-background: #fefaf3;
-  /* Keep in sync with BG_DARK in src/main/main.js — see the matching note
-     above on --color-background in :root. */
   --color-background: #282c34;
   --color-outline: #5b6270;
   --color-outline-variant: #393f4a;
@@ -498,4 +499,18 @@ input[type='search']::-webkit-search-decoration {
   color: var(--color-secondary);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* The Winter theme's card in the theme picker: a few still flakes over its preview. */
+.snow-preview {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle, #ffffff 1.2px, transparent 1.6px),
+    radial-gradient(circle, #ffffff 0.9px, transparent 1.3px),
+    radial-gradient(circle, #ffffff 1.5px, transparent 1.9px);
+  background-size: 37px 29px, 23px 31px, 53px 41px;
+  background-position: 4px 6px, 15px 19px, 30px 2px;
+  opacity: 0.9;
 }

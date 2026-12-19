@@ -46,7 +46,8 @@ them to `var()`-backed utility colors, and a `.dark` class on `<html>` swaps the
 
 ## 2. Color
 
-Defined in `src/renderer/styles/tailwind.css` (`:root` = light, `.dark` = dark), exposed as Tailwind
+Defined in `src/renderer/styles/tailwind.css` (`:root` = light, `.dark` = dark) for the default
+Mirall family — the other families are in `themes.css`, see "Theme families" — and exposed as Tailwind
 utilities in `tailwind.config.js`. Only the ramp steps a component reaches for are defined — a new
 step is added with its consumer (see "Adding a new semantic token"), never ahead of it. The
 most-used values:
@@ -177,9 +178,41 @@ track (it sits near 1:1 on the blue), so `DownloadProgressLane host="info-contai
 fill in `on-info-container` and its track in the same at 28%; pinned by
 `progress-bar-contrast.test.js` (FIX-STRIP).
 
+### Theme families
+
+A theme is a **family** that comes in a light and a dark version; the mode (Light, System, Dark)
+picks the version. Mirall is the default family and lives in `tailwind.css` (`:root`, `.dark`).
+Every other family — Solarized, Catppuccin, Rosé Pine, Gruvbox, High contrast and the seasonal
+Winter — is two blocks of the same tokens in `src/renderer/styles/themes.css`, selected by
+`data-theme` on `<html>`. The list, each family's versions, its native window background and the
+season rule are data in `src/shared/contract/themes.js`.
+
+- **A theme is data, never code.** A family sets exactly the token names Mirall sets and nothing
+  else; no component asks which family is on. A component that needs a different look in one family
+  needs a token, not a branch. `test/invariants/theme-tokens.test.js` holds this.
+- **Every family meets the same bar as Mirall** (`testing.md` → Accessibility): the named palettes
+  are *tuned*, not copied. Where a palette's own value misses the bar or lacks a hue (Rosé Pine has
+  no green), the value is moved until it passes, keeping the hue. Status colours stay in Mirall's
+  hue so a status reads the same everywhere. Dracula and Nord are left out: both are dark-only by
+  design and would be the only families with one version.
+- **A family may come in one version.** The mode control then shows that version and locks the
+  others, with a note; the stored mode is kept for the next family. No shipped family does this
+  today; the state is built and tested with a family only the tests know.
+- **A family may name one built-in effect.** Winter names `snow`: one canvas at the app shell
+  (`layout/SnowLayer.tsx`, numbers in `model/snow-field.js`) that no component knows about. It is
+  decoration: `aria-hidden`, takes no pointer event, lies still under reduced motion and stops
+  while the window is hidden or minimised; a window in view keeps snowing without focus. While it snows the top bar's logo wears a Santa hat
+  (`primitives/Logo.tsx`, `santaHat`). Its whites are literal — snow is white in any
+  family — which is the one place raw colour is right.
+- **The picker** (`cards/ThemePicker.tsx`, `cards/ThemeCard.tsx`) is a native radio group of
+  preview cards on Appearance; a card previews its own family by carrying `data-theme` itself.
+  Picking applies at once. Family names are proper names and stay untranslated; "High contrast"
+  and "Winter" are ours and are translated.
+
 ### Adding a new semantic token (two edits, not one)
 
-A new color takes **two** file edits — miss the second and it fails *silently*.
+A new color takes **two** file edits — miss the second and it fails *silently*. It is also added to
+**every family** in `src/renderer/styles/themes.css`, which the token test enforces.
 
 1. Define `--color-{name}` (and its `--color-on-{name}` pair) in **both** the `:root` and `.dark`
    blocks of `src/renderer/styles/tailwind.css`.

@@ -1,6 +1,7 @@
 import test from 'brittle'
 import { readFileSync } from 'fs'
 import { fileURLToPath } from 'url'
+import { themeTokenSets } from '../helpers/theme-tokens.js'
 
 const root = new URL('../../', import.meta.url)
 const read = (p) => readFileSync(fileURLToPath(new URL(p, root)), 'utf8')
@@ -14,14 +15,9 @@ const over = (fg, bg, alpha) => '#' + rgb(fg).map((c, i) => Math.round(alpha * c
   .toString(16).padStart(2, '0')).join('')
 
 const css = read('src/renderer/styles/tailwind.css')
-const tokensFor = (selector) => {
-  const start = css.indexOf(selector + ' {')
-  const block = css.slice(start, css.indexOf('}', start))
-  const out = {}
-  for (const m of block.matchAll(/--color-([\w-]+):\s*(#[0-9a-fA-F]{6})/g)) out[m[1]] = m[2]
-  return out
-}
-const THEMES = [[':root', 'light'], ['.dark', 'dark']]
+// Every family in both versions: a theme is held to the same pairs as Mirall.
+const THEMES = themeTokenSets().map((set) => [set, set.label])
+const tokensFor = (set) => set.tokens
 
 // Every fill a text or search field takes.
 const FIELD_FILLS = ['surface-container-low', 'surface-container-lowest']

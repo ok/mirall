@@ -9,6 +9,20 @@
 // signature orange in both themes, which is why it is a literal and not
 // `secondary-container` (that token turns muted brown in the dark palette).
 const DOT = '#fd9c42'
+// The Winter theme's hat: literal colours like the snow, with a blue-grey edge that keeps the
+// white trim visible on a light bar.
+const HAT = { felt: '#d32f2f', fur: '#ffffff', edge: 'rgba(74,108,150,0.55)' }
+
+// A Santa hat on the first peak of the M, tilted. Its origin is the middle of that peak's top edge.
+function SantaHat() {
+  return (
+    <g transform="translate(84 20) rotate(-16)" stroke={HAT.edge} strokeWidth="10">
+      <path d="M-112,-50 C-96,-200 -24,-292 58,-300 C132,-306 196,-250 206,-168 C166,-214 124,-200 110,-50 Z" fill={HAT.felt} />
+      <rect x="-136" y="-72" width="272" height="86" rx="43" fill={HAT.fur} />
+      <circle cx="210" cy="-158" r="46" fill={HAT.fur} />
+    </g>
+  )
+}
 
 interface LogoProps {
   /** Height + width utilities; the viewBox carries the 2835:844 aspect ratio. */
@@ -19,9 +33,11 @@ interface LogoProps {
    * name would have screen readers announce the same thing twice.
    */
   label?: string
+  /** Draws the Santa hat. It reaches above the viewBox, so the logo needs room over it. */
+  santaHat?: boolean
 }
 
-export default function Logo({ className = 'h-5 w-auto', label }: LogoProps) {
+export default function Logo({ className = 'h-5 w-auto', label, santaHat = false }: LogoProps) {
   return (
     <svg
       viewBox="0 0 2835 844"
@@ -33,6 +49,7 @@ export default function Logo({ className = 'h-5 w-auto', label }: LogoProps) {
       aria-label={label}
       aria-hidden={label ? undefined : true}
       focusable="false"
+      overflow={santaHat ? 'visible' : undefined}
     >
       <g transform="matrix(4.166667,0,0,4.166667,-356.081667,-1351.366667)">
         <path
@@ -49,6 +66,7 @@ export default function Logo({ className = 'h-5 w-auto', label }: LogoProps) {
         <rect transform="matrix(1,0,0,1,0,-2.357)" x="663.056" y="326.685" width="39.507" height="199.381" />
         <rect transform="matrix(1,0,0,1,0,157.259)" x="726.267" y="326.814" width="39.507" height="39.507" fill={DOT} />
       </g>
+      {santaHat && <SantaHat />}
     </svg>
   )
 }

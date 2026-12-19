@@ -1,5 +1,6 @@
 // Synchronous facade over main's config.json (window.bridge get/setConfig): cached reads, patch writes, one-time localStorage migration.
 import type { ThemeMode } from './theme.js'
+import { DEFAULT_THEME_FAMILY } from '../../shared/contract/themes.js'
 import type { NotificationPrefs } from '../notifications/prefs-shape.js'
 
 export type { RelayMode } from '../../shared/contract/relay-apply.js'
@@ -27,7 +28,8 @@ export type RelaySetResult =
   | { ok: false; code: RelayParseErrorCode }
 
 export interface RendererConfig {
-  appearance: { theme: ThemeMode; locale: string | null }
+  // `family` is the theme family in effect, as main resolved it at boot.
+  appearance: { theme: ThemeMode; family: string; locale: string | null }
   notifications: NotificationPrefs | null
   ui: { lastSeenVersion: string | null; feedbackEmail: string }
 }
@@ -39,7 +41,7 @@ export interface RendererConfigPatch {
 }
 
 const FALLBACK: RendererConfig = {
-  appearance: { theme: 'system', locale: null },
+  appearance: { theme: 'system', family: DEFAULT_THEME_FAMILY, locale: null },
   notifications: null,
   ui: { lastSeenVersion: null, feedbackEmail: '' },
 }
@@ -132,6 +134,15 @@ export function getThemePref(): ThemeMode {
 // mid-session, rather than snapping back to the boot-time value.
 export function setThemePref(mode: ThemeMode): void {
   cache.appearance.theme = mode
+}
+
+// The theme family, persisted over the same channel as the mode and cached the same way.
+export function getThemeFamilyPref(): string {
+  return cache.appearance.family ?? DEFAULT_THEME_FAMILY
+}
+
+export function setThemeFamilyPref(family: string): void {
+  cache.appearance.family = family
 }
 
 export function getLocalePref(): string | null {

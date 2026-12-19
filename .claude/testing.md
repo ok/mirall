@@ -127,6 +127,17 @@ regressions.
   dynamic status is announced (`aria-live`/`role=status|alert`), `prefers-reduced-motion` respected,
   VoiceOver reads it sensibly.
 
+### The contrast bar
+
+Every theme family, in both versions, meets the same numbers: **4.5:1** for text on each ground it
+is painted on, **3:1** for a mark that carries meaning without text (a status dot, a focus ring, a
+switch, a progress fill), and neighbouring chart series stay at least **8** apart (CIE76 in Lab)
+under simulated protanopia and deuteranopia. The pairs are the ones components paint, listed in
+`test/invariants/theme-tokens.test.js`, `field-contrast.test.js` and
+`progress-bar-contrast.test.js`; all three run over every family. A colour that misses is tuned,
+never excused: `outline` and `offline` are the only tokens outside the bar, because neither is the
+only carrier of what it shows.
+
 ## 3. What coverage a change needs
 
 | Change type | Required coverage |
