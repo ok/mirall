@@ -187,11 +187,12 @@ export function createSnowField({ random = Math.random } = {}) {
   }
 
   /**
-   * The ledges snow can lie on now. A ledge that is still there keeps its snow; one that is gone
-   * loses it.
+   * The ledges snow can lie on now. A ledge that is still there keeps its snow. One that is gone
+   * loses it: the snow falls from where it lay when `falls` says so, and is just gone otherwise.
    * @param {Iterable<[K, LedgeRect]>} rects
+   * @param {(key: K) => boolean} [falls]
    */
-  function setLedges(rects) {
+  function setLedges(rects, falls) {
     const seen = new Set()
     for (const [key, rect] of rects) {
       seen.add(key)
@@ -209,7 +210,11 @@ export function createSnowField({ random = Math.random } = {}) {
       ledge.radius = radius
       if (moved) fillCaps(ledge, rect, radius)
     }
-    for (const key of [...ledges.keys()]) if (!seen.has(key)) ledges.delete(key)
+    for (const [key, ledge] of [...ledges]) {
+      if (seen.has(key)) continue
+      if (falls?.(key)) spill(ledge, 0, ledge.heights.length, 0)
+      ledges.delete(key)
+    }
   }
 
   /** @returns {Flake} */
@@ -290,7 +295,7 @@ export function createSnowField({ random = Math.random } = {}) {
       const held = ledge.heights[i]
       if (held > 0.4 && i % 2 === 0) {
         const x = ledge.left + (i + 0.5) * COLUMN
-        clumps.push({ x, y: ledgeTopAt(ledge, x) - held / 2, vx: between(-28, 28), vy: between(-10, 30), radius: 1 + held * 0.3, alpha: 1 })
+        clumps.push({ x, y: ledgeTopAt(ledge, x) - held / 2, vx: between(-28, 28), vy: between(-40, 70), radius: 1 + held * 0.3, alpha: 1 })
       }
       ledge.heights[i] = held * keep
     }

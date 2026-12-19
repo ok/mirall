@@ -64,6 +64,19 @@ test('a ledge that stays keeps its snow, a ledge that goes loses it', (t) => {
   t.ok(Math.max(...field.ledges.get('card').heights) > held * 0.8)
 })
 
+test('snow falls off a ledge that goes when told to, from where it lay, and is gone otherwise', (t) => {
+  const falling = snowedIn()
+  falling.setLedges([['chip', CHIP]], (key) => key === 'card')
+  t.ok(falling.clumps.length > 10, 'the card\'s snow became clumps')
+  t.ok(falling.clumps.every((c) => c.x > CARD.left && c.x < CARD.left + CARD.width && c.y <= CARD.top + CARD.radius), 'they start on its top edge')
+  for (let i = 0; i < 90; i++) falling.step(1 / 30, true)
+  t.is(falling.clumps.length, 0, 'and have fallen away')
+
+  const gone = snowedIn()
+  gone.setLedges([['chip', CHIP]], () => false)
+  t.is(gone.clumps.length, 0)
+})
+
 test('with nothing falling, everything melts away', (t) => {
   const field = snowedIn()
   for (let i = 0; i < 30 * 30 && !field.isEmpty(); i++) field.step(1 / 30, false)

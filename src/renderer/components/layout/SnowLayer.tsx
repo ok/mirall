@@ -24,14 +24,25 @@ function isPainted(el: Element): boolean {
   return bg !== 'transparent' && !bg.endsWith(', 0)')
 }
 
+// Whether an element's top edge is in the window, below the top bar unless it is in a dialog.
+function topInView(el: Element, r: DOMRect): boolean {
+  const floor = el.closest(DIALOG) ? 0 : document.querySelector('nav')?.getBoundingClientRect().bottom ?? 0
+  return r.top >= floor + 4 && r.top <= window.innerHeight - 8
+}
+
+// Snow falls off a ledge that left the screen or got covered. One that scrolled out of view took
+// its snow along.
+function snowFalls(el: Element): boolean {
+  return !el.isConnected || topInView(el, el.getBoundingClientRect())
+}
+
 // A ledge counts only where its top edge is in view and nothing lies over it.
 function findLedges(): Array<[Element, LedgeRect]> {
   const out: Array<[Element, LedgeRect]> = []
-  const floor = document.querySelector('nav')?.getBoundingClientRect().bottom ?? 0
   for (const el of document.querySelectorAll(LEDGE_SELECTOR)) {
     if (out.length >= MAX_LEDGES) break
     const r = el.getBoundingClientRect()
-    if (r.width < 28 || r.height < 12 || r.top < (el.closest(DIALOG) ? 0 : floor) + 4 || r.top > window.innerHeight - 8) continue
+    if (r.width < 28 || r.height < 12 || !topInView(el, r)) continue
     const top = document.elementFromPoint(r.left + r.width / 2, r.top + 1)
     if (!top || !(el === top || el.contains(top)) || !isPainted(el)) continue
     out.push([el, { left: r.left, top: r.top, width: r.width, height: r.height, radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0 }])
@@ -150,7 +161,7 @@ function runSnow(canvas: HTMLCanvasElement): () => void {
 
   function measure() {
     measured = performance.now()
-    field.setLedges(findLedges())
+    field.setLedges(findLedges(), still() ? undefined : snowFalls)
     if (still()) { field.layStill(); draw(ctx!, field) }
   }
   function resize() {
@@ -190,6 +201,10 @@ function runSnow(canvas: HTMLCanvasElement): () => void {
   const onPointerLeave = () => { pointer = null }
   // A scroll moves every ledge: the snow goes with them at once, not at the next measuring.
   const onScroll = () => { if (performance.now() - measured > 50) measure() }
+  // A screen that goes takes its ledges with it: their snow falls then, not at the next measuring.
+  const departures = new MutationObserver(() => {
+    for (const el of field.ledges.keys()) if (!el.isConnected) { measure(); return }
+  })
 
   resize()
   if (!still()) field.warmUp(WARM_UP_SECONDS)
@@ -201,7 +216,9 @@ function runSnow(canvas: HTMLCanvasElement): () => void {
   window.addEventListener('pointerdown', onPointerDown, { passive: true })
   document.documentElement.addEventListener('pointerleave', onPointerLeave)
   document.addEventListener('scroll', onScroll, { passive: true, capture: true })
+  departures.observe(document.body, { childList: true, subtree: true })
   return () => {
+    departures.disconnect()
     cancelAnimationFrame(frame)
     window.removeEventListener('resize', resize)
     document.removeEventListener('visibilitychange', wake)
