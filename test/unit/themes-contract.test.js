@@ -5,8 +5,8 @@ import {
 import { themeChoiceView, lastDayOf } from '../../src/renderer/model/theme-choice.js'
 
 // Local time, as the app reads it: the last day ends at local midnight.
-const LAST_MOMENT = new Date(2027, 0, 6, 23, 59, 59)
-const DAY_AFTER = new Date(2027, 0, 7, 0, 0, 0)
+const LAST_MOMENT = new Date(2027, 0, 3, 23, 59, 59)
+const DAY_AFTER = new Date(2027, 0, 4, 0, 0, 0)
 const ids = (families) => families.map((f) => f.id)
 
 test('the season: six themes are offered, with Winter in Rosé Pine\'s place through its last day', (t) => {
@@ -36,7 +36,7 @@ test('every seasonal family names a known family to stand in for, and only Winte
     t.ok(f.versions.length >= 1 && f.versions.every((v) => v === 'light' || v === 'dark'), `${f.id}: versions`)
   }
   t.alike(ids(THEME_FAMILIES.filter((f) => f.effect)), ['winter'])
-  t.alike(lastDayOf(THEME_FAMILIES.find((f) => f.id === 'winter')), new Date(2027, 0, 6))
+  t.alike(lastDayOf(THEME_FAMILIES.find((f) => f.id === 'winter')), new Date(2027, 0, 3))
   t.is(lastDayOf(THEME_FAMILIES[0]), null)
 })
 

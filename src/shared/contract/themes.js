@@ -33,7 +33,7 @@ export const THEME_FAMILIES = Object.freeze(/** @type {ThemeFamily[]} */ ([
   { id: 'mirall', name: 'Mirall', versions: BOTH, background: { light: '#fbf9f5', dark: '#282c34' } },
   { id: 'solarized', name: 'Solarized', versions: BOTH, background: { light: '#fdf6e3', dark: '#002b36' } },
   { id: 'catppuccin', name: 'Catppuccin', versions: BOTH, background: { light: '#eff1f5', dark: '#1e1e2e' } },
-  { id: 'winter', name: 'Winter', versions: BOTH, background: { light: '#e6eef6', dark: '#101a2b' }, effect: 'snow', lastDay: '2027-01-06', standsFor: 'rosepine' },
+  { id: 'winter', name: 'Winter', versions: BOTH, background: { light: '#e6eef6', dark: '#101a2b' }, effect: 'snow', lastDay: '2027-01-03', standsFor: 'rosepine' },
   { id: 'rosepine', name: 'Rosé Pine', versions: BOTH, background: { light: '#faf4ed', dark: '#191724' } },
   { id: 'gruvbox', name: 'Gruvbox', versions: BOTH, background: { light: '#fbf1c7', dark: '#282828' } },
   { id: 'contrast', name: 'High contrast', versions: BOTH, background: { light: '#ffffff', dark: '#0a0a0a' } },
