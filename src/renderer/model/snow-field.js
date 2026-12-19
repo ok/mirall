@@ -151,11 +151,10 @@ export function createSnowField({ random = Math.random } = {}) {
     // 0 to 1: how far the snowman has grown.
     snowman: 0,
     time: random() * 100,
-    // Seconds of heavier fall left, for the moment the snow starts.
-    flurry: 0,
     resize,
     setLedges,
     step,
+    warmUp,
     brush,
     shake,
     layStill,
@@ -241,9 +240,8 @@ export function createSnowField({ random = Math.random } = {}) {
    */
   function step(dt, falling, pointer = null) {
     field.time += dt
-    if (field.flurry > 0) field.flurry -= dt
     const wind = Math.sin(field.time * 0.13) * 14 + Math.sin(field.time * 0.41 + 1.7) * 6
-    const wanted = falling ? Math.round(field.width * field.height / AREA_PER_FLAKE * (field.flurry > 0 ? 1.8 : 1)) : 0
+    const wanted = falling ? Math.round(field.width * field.height / AREA_PER_FLAKE) : 0
     for (let n = Math.ceil(wanted * dt * 0.5) + 1; n > 0 && flakes.length < wanted; n--) flakes.push(newFlake())
 
     for (let i = flakes.length - 1; i >= 0; i--) {
@@ -267,6 +265,13 @@ export function createSnowField({ random = Math.random } = {}) {
       if (clump.y > field.height || clump.alpha <= 0) clumps.splice(i, 1)
     }
     growSnowman(field, dt, falling)
+  }
+
+  // Snow never starts: when it is first shown it has already been falling for a while, so the
+  // flakes are spread over the whole window and some snow has settled.
+  /** @param {number} seconds */
+  function warmUp(seconds) {
+    for (let i = Math.round(seconds * 30); i > 0; i--) step(1 / 30, true)
   }
 
   // Takes the snow off a stretch of a ledge and lets it fall as clumps.

@@ -90,3 +90,14 @@ test('a ledge\'s top edge follows its rounded corner', (t) => {
   t.is(ledgeTopAt(ledge, 0), 60)
   t.ok(ledgeTopAt(ledge, 3) > 50 && ledgeTopAt(ledge, 3) < 60)
 })
+
+test('the snow is shown as if it had been falling a while: flakes all over the window, some settled', (t) => {
+  const field = createSnowField({ random: seeded() })
+  field.resize(800, 600)
+  field.setLedges([['card', CARD]])
+  field.warmUp(60)
+  const bands = [0, 1, 2, 3].map((b) => field.flakes.filter((f) => f.y >= b * 150 && f.y < (b + 1) * 150).length)
+  t.ok(field.flakes.length > 50)
+  t.ok(bands.every((n) => n >= field.flakes.length / 10), `no gap from top to bottom: ${bands}`)
+  t.ok(Math.max(...field.ledges.get('card').heights) > 1)
+})

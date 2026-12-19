@@ -10,6 +10,7 @@ import { createSnowField, ledgeTopAt, COLUMN, type Ledge, type LedgeRect } from 
 const LEDGE_SELECTOR = 'main :is(button, label, .row-group, [class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-full"])'
 const MAX_LEDGES = 160
 const MEASURE_EVERY_MS = 600
+const WARM_UP_SECONDS = 60
 const TAU = Math.PI * 2
 // Snow is white whatever the theme's tokens say; in light mode a blue-grey edge keeps it visible.
 const SNOW = { dark: '#f2f7fd', light: '#ffffff', farFlake: 'rgba(126,154,186,0.7)', edge: 'rgba(74,108,150,0.42)', twig: '#6b4a2e', coal: '#1b2a3a' }
@@ -189,7 +190,7 @@ function runSnow(canvas: HTMLCanvasElement): () => void {
   const onScroll = () => { if (performance.now() - measured > 50) measure() }
 
   resize()
-  field.flurry = 4
+  if (!still()) field.warmUp(WARM_UP_SECONDS)
   wake()
   window.addEventListener('resize', resize)
   window.addEventListener('focus', wake)
