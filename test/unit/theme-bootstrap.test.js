@@ -11,17 +11,30 @@ const SRC = fs.readFileSync(path.join(HERE, '../../assets/theme-bootstrap.js'), 
 
 // configTheme = config.json value returned by window.bridge.getConfig();
 // legacyTheme = localStorage['mirall:theme']; prefersDark = OS scheme.
-function bootScheme({ configTheme = null, legacyTheme = null, prefersDark = false, hasBridge = true } = {}) {
+function boot({ configTheme = null, family, only, legacyTheme = null, prefersDark = false, hasBridge = true } = {}) {
   let scheme = null
-  const html = { classList: { add: (c) => { scheme = c } }, style: {} }
+  const attrs = {}
+  const html = { classList: { add: (c) => { scheme = c } }, style: {}, setAttribute: (k, v) => { attrs[k] = v } }
   const window = { matchMedia: () => ({ matches: prefersDark }) }
-  if (hasBridge) window.bridge = { getConfig: () => ({ appearance: { theme: configTheme } }) }
+  if (hasBridge) window.bridge = { getConfig: () => ({ appearance: { theme: configTheme, family, only } }) }
   const document = { documentElement: html }
   const localStorage = { getItem: (k) => (k === 'mirall:theme' ? legacyTheme : null) }
    
   new Function('window', 'document', 'localStorage', SRC)(window, document, localStorage)
-  return scheme
+  return { scheme, family: attrs['data-theme'] ?? null }
 }
+const bootScheme = (opts) => boot(opts).scheme
+
+test('theme boot: the first paint carries the theme family main resolved', (t) => {
+  t.is(boot({ configTheme: 'dark', family: 'gruvbox' }).family, 'gruvbox')
+  t.is(boot({ hasBridge: false }).family, null, 'without a config the stylesheet default stands')
+})
+
+test('theme boot: a family that comes in one version decides the scheme, whatever the mode', (t) => {
+  t.is(bootScheme({ configTheme: 'light', family: 'x', only: 'dark' }), 'dark')
+  t.is(bootScheme({ configTheme: 'system', family: 'x', only: 'light', prefersDark: true }), 'light')
+  t.is(bootScheme({ configTheme: 'dark', family: 'x', only: null }), 'dark')
+})
 
 test('REGRESSION (theme boot cache): first paint follows config.json, not the OS guess', (t) => {
   // Before the fix the pre-paint script read only the write-dead

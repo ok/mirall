@@ -14,9 +14,14 @@
 (function () {
   try {
     var cfg = window.bridge && window.bridge.getConfig ? window.bridge.getConfig() : null
-    var saved = (cfg && cfg.appearance && cfg.appearance.theme) || localStorage.getItem('mirall:theme')
+    var appearance = (cfg && cfg.appearance) || {}
+    var saved = appearance.theme || localStorage.getItem('mirall:theme')
     var mode = saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system'
-    var dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+    // The theme family in effect, as main resolved it. `only` is set for a family that comes in one
+    // version, which then decides the scheme whatever the mode says.
+    if (typeof appearance.family === 'string') document.documentElement.setAttribute('data-theme', appearance.family)
+    var only = appearance.only === 'light' || appearance.only === 'dark' ? appearance.only : null
+    var dark = only ? only === 'dark' : mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
     document.documentElement.classList.add(dark ? 'dark' : 'light')
     // Match color-scheme on first paint so native scrollbars render in the
     // right scheme immediately, before the React bundle runs applyTheme.

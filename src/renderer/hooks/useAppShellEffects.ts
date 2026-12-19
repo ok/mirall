@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import i18n from '../platform/i18n.js'
-import { applyTheme, getStoredTheme } from '../platform/theme.js'
+import { applyTheme, getStoredTheme, refreshThemeFamily } from '../platform/theme.js'
 import { trackWindowBounds } from '../platform/window-bounds.js'
 import { startNotifications } from '../notifications/dispatcher.js'
 import type { Space } from '../types/types.js'
@@ -15,6 +15,8 @@ export function useAppShellEffects(spaces: Space[]) {
   useEffect(() => {
     applyTheme(getStoredTheme()).catch((err) => console.error('theme sync failed:', err))
     trackWindowBounds()
+    window.addEventListener('focus', refreshThemeFamily)
+    return () => window.removeEventListener('focus', refreshThemeFamily)
   }, [])
 
   // A file dropped outside a registered drop target would otherwise make the

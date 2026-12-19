@@ -6,6 +6,7 @@
 const fs = require('fs')
 const path = require('path')
 const { SETTINGS_FILE, MOVED_GROUPS } = require('../shared/contract/settings-file.js')
+const { THEME_FAMILIES, DEFAULT_THEME_FAMILY, effectiveFamily, onlyVersion } = require('../shared/contract/themes.js')
 
 const CONFIG_FILENAME = 'config.json'
 const CONFIG_VERSION = 1
@@ -22,7 +23,8 @@ function defaults() {
   return {
     version: CONFIG_VERSION,
     window: { bounds: null, zoom: 1 },
-    appearance: { theme: 'system', locale: null },
+    // `theme` is the mode (light, dark or system); `family` is the theme family it picks a version of.
+    appearance: { theme: 'system', family: DEFAULT_THEME_FAMILY, locale: null },
     general: { minimizeToTray: true, openAtLogin: false, firstHideNoticeShown: false, appMenuAutoHide: false, showTips: true },
     // A group of its own: see update-mode.js.
     updates: { mode: 'automatic' },
@@ -150,10 +152,14 @@ class ConfigStore {
     this._schedule()
   }
 
+  // The family is the one in effect today, not the stored choice: a season that ended reads as the
+  // default family. `only` is the one version a family comes in, for the first paint, which runs
+  // before the renderer can ask.
   rendererSnapshot() {
     const d = this._data
+    const family = effectiveFamily(d.appearance.family, new Date())
     return {
-      appearance: { theme: d.appearance.theme, locale: d.appearance.locale },
+      appearance: { theme: d.appearance.theme, family: family.id, only: onlyVersion(family), locale: d.appearance.locale },
       notifications: d.notifications,
       ui: { lastSeenVersion: d.ui.lastSeenVersion, feedbackEmail: d.ui.feedbackEmail },
     }
@@ -162,8 +168,9 @@ class ConfigStore {
   setRenderer(patch) {
     if (!isPlainObject(patch)) return
     if (isPlainObject(patch.appearance)) {
-      const { theme, locale } = patch.appearance
+      const { theme, family, locale } = patch.appearance
       if (theme === 'light' || theme === 'dark' || theme === 'system') this._data.appearance.theme = theme
+      if (THEME_FAMILIES.some((f) => f.id === family)) this._data.appearance.family = family
       if (typeof locale === 'string') this._data.appearance.locale = locale
     }
     if (patch.notifications === null || isPlainObject(patch.notifications)) {

@@ -107,7 +107,7 @@ contextBridge.exposeInMainWorld('bridge', {
   getZoom: () => ipcRenderer.invoke('zoom:get'),
   setZoom: (factor) => ipcRenderer.invoke('zoom:set', factor),
 
-  setTheme: (mode) => ipcRenderer.invoke('theme:set', mode),
+  setTheme: (mode, family) => ipcRenderer.invoke('theme:set', mode, family),
 
   browseDownloadFolder: (defaultPath) => ipcRenderer.invoke('downloads:browse', defaultPath),
 

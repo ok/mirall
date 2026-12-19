@@ -206,7 +206,7 @@ async function probeConfigWrites(root: Root, kit: FailpathsKit): Promise<GuardRe
   const realSetTheme = window.bridge.setTheme
   // What main holds: nothing the refused writes asked for.
   window.bridge.getConfig = () => ({
-    appearance: { theme: 'system', locale: 'en' },
+    appearance: { theme: 'system', family: 'mirall', locale: 'en' },
     notifications: null,
     ui: { lastSeenVersion: null, feedbackEmail: '' },
     network: { downloadKBps: 0, uploadKBps: 0, relayMode: 'off', relay: null },
