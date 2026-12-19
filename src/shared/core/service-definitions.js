@@ -10,14 +10,14 @@
 // script between: a wrapper is what the Task Scheduler ended in place of the back end.
 
 /**
- * @typedef {{ service: string, label: string, unit: string, task: string, description: string }} ServiceNames
+ * @typedef {{ service: string, label: string, unit: string, task: string, description: string, bundleId?: string }} ServiceNames
  */
 
 /** @param {string} service @param {string} label @param {string} task @param {string} description @returns {ServiceNames} */
 const names = (service, label, task, description) => ({ service, label, unit: `${service}.service`, task, description })
 
-/** The installed app's service. */
-export const APP_SERVICE = names('mirall-backend', 'app.mirall.backend', 'Mirall Back End', 'Mirall back end')
+/** The installed app's service. `bundleId` is the macOS app's identifier (appBundleId, forge.config.js). */
+export const APP_SERVICE = { ...names('mirall-backend', 'app.mirall.backend', 'Mirall Back End', 'Mirall back end'), bundleId: 'com.mirall.app' }
 /** A source checkout's, beside it on a test machine. */
 export const PROTOTYPE_SERVICE = names('mirall-backend-prototype', 'app.mirall.backend.prototype', 'Mirall Backend Prototype',
   'Mirall back end (service prototype, not shipped)')
@@ -37,6 +37,8 @@ const xml = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').
 // KeepAlive with SuccessfulExit false: started at load (login), started again after any exit but 0.
 // No ProcessType: "Background" throttles the process so far that the back end takes many seconds to
 // open its socket, and a stop arriving before then ends it uncleanly.
+// AssociatedBundleIdentifiers names the app the agent belongs to: without it, Login Items in System
+// Settings lists the agent under the signing certificate's name, apart from the app.
 /** @param {{ names: ServiceNames, command: string[], logFile: string }} input */
 export function launchdPlist({ names, command, logFile }) {
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -45,7 +47,7 @@ export function launchdPlist({ names, command, logFile }) {
 <dict>
   <key>Label</key>
   <string>${xml(names.label)}</string>
-  <key>ProgramArguments</key>
+${names.bundleId ? `  <key>AssociatedBundleIdentifiers</key>\n  <string>${xml(names.bundleId)}</string>\n` : ''}  <key>ProgramArguments</key>
   <array>
 ${command.map((arg) => `    <string>${xml(arg)}</string>`).join('\n')}
   </array>

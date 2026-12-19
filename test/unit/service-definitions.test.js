@@ -3,6 +3,7 @@ import {
   APP_SERVICE, PROTOTYPE_SERVICE, APPIMAGE_BACKEND_ARG,
   backendCommand, launchdPlist, systemdUnit, windowsTaskXml, serviceFiles,
 } from '../../src/shared/core/service-definitions.js'
+import { loadConfig } from '../helpers/forge-config.js'
 
 // The login service's definitions: one per system, each started at login, restarted after a crash
 // only, and run as the user. Installing a service is checked by hand (scripts/service-prototype/
@@ -26,6 +27,14 @@ test('launchd: started at login, restarted after any exit but a clean one', (t) 
   t.ok(plist.includes('a&amp;b.log'), 'paths are escaped')
   t.absent(/UserName|GroupName/.test(plist), 'a per-user agent: it names no other account')
   t.absent(plist.includes('ProcessType'), 'not throttled as a background process: it serves transfers')
+})
+
+test('REGRESSION (FIX-819: macOS listed the login service under the developer\'s name): the launchd agent names the app it belongs to', (t) => {
+  const plist = launchdPlist({ names, command: COMMAND, logFile: '/tmp/a.log' })
+  const [, bundleId] = /<key>AssociatedBundleIdentifiers<\/key>\s*<string>([^<]*)<\/string>/.exec(plist) ?? []
+  t.is(bundleId, loadConfig().packagerConfig.appBundleId, 'the packaged app\'s own identifier, so Login Items shows the entry as the app\'s')
+  t.absent(launchdPlist({ names: PROTOTYPE_SERVICE, command: COMMAND, logFile: '/tmp/a.log' }).includes('AssociatedBundleIdentifiers'),
+    'a source checkout has no app to belong to')
 })
 
 test('systemd: a user unit that restarts on failure only', (t) => {
