@@ -211,6 +211,12 @@ and a module-scope `require()` of the ESM contract during main's own CJS load
 (pinned by `test/unit/asar-spawn.test.js`). Ask "who captures this export at load?" whenever a
 refactor moves a require; only a packaged install exercises asar paths.
 
+**In main, load and resolve everything in the app's archive at boot, before the first `getPear()`.**
+The updater runs with `process.noAsar` set for as long as a pass takes, and inside that window a
+`require.resolve` or a module's first `require` fails with "Cannot find module", at random, in a
+packaged build only. The tell is that error for a module that is plainly there. Resolve paths in
+`preloadEntrypoints` and load lazily required modules at boot (`loadServiceModules`).
+
 **Never retype a persisted constant during a move — export it from the new module and import it.** A
 retyped key prefix (`'file:'` for `'file/'`) re-addresses every replicated row and passes every
 static gate. Mark persisted/on-wire constants at their definition.

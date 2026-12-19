@@ -14,6 +14,13 @@ let acl = null
 const definitions = () => (defs ??= require('../shared/core/service-definitions.js'))
 const ownerAcl = () => (acl ??= require('../shared/core/owner-acl.js'))
 
+// Loads what this module otherwise loads at first use. The app calls it at boot: a first load that
+// falls into the updater's noAsar window cannot be read from the app's archive (updater.js).
+function loadLazyModules() {
+  definitions()
+  ownerAcl()
+}
+
 const LAUNCHCTL = '/bin/launchctl'
 // systemctl sits in /usr/bin on a merged /usr and in /bin on an older Debian.
 const SYSTEMCTL_PATHS = ['/usr/bin/systemctl', '/bin/systemctl']
@@ -258,4 +265,4 @@ function serviceStatus({ names, platform = process.platform }) {
   return run(windowsTool('schtasks.exe'), ['/Query', '/TN', names.task, '/V', '/FO', 'LIST'], { quiet: true })
 }
 
-module.exports = { installService, removeService, stopService, startService, holdService, resumeService, isInstalled, serviceStatus, compare, readDefinition }
+module.exports = { loadLazyModules, installService, removeService, stopService, startService, holdService, resumeService, isInstalled, serviceStatus, compare, readDefinition }

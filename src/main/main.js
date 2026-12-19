@@ -180,8 +180,8 @@ function config() {
 function loginServiceCommand() {
   const { bareBinary, msixAliasPath, serviceCommand } = require('./backend-service.js')
   const { fixAsarPath } = require('./asar-spawn.js')
-  const { entrypointFor } = require('./worker-entrypoints.js')
-  const root = fixAsarPath(path.dirname(require.resolve('bare-sidecar')))
+  const { entrypointFor, bareSidecarRoot } = require('./worker-entrypoints.js')
+  const root = fixAsarPath(bareSidecarRoot())
   const bare = bareBinary({ root, platform: process.platform, arch: process.arch, exists: fs.existsSync })
   return serviceCommand({
     isPackaged: app.isPackaged,
@@ -397,6 +397,7 @@ if (!lock) {
     }
     // Before getPear, which opens the noAsar window: see wrapWithNoAsar.
     preloadAsarCache()
+    require('./backend-service.js').loadServiceModules()
     registerAppProtocol()
     startNetOnlineWatch()
     require('./notifications').register({
