@@ -6,8 +6,10 @@
 import { useEffect, useRef } from 'react'
 import { createSnowField, ledgeTopAt, COLUMN, type Ledge, type LedgeRect } from '../../model/snow-field.js'
 
-// What snow can settle on: the cards and controls of the screen, below the top bar.
-const LEDGE_SELECTOR = 'main :is(button, label, .row-group, [class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-full"])'
+// What snow can settle on: the cards and controls of the screen, below the top bar, and an open
+// dialog with the controls in it. A dialog covers the screen, so only its own ledges are in view.
+const DIALOG = '[aria-modal="true"]'
+const LEDGE_SELECTOR = `${DIALOG}, :is(main, ${DIALOG}) :is(button, label, .row-group, [class*="rounded-xl"], [class*="rounded-2xl"], [class*="rounded-full"])`
 const MAX_LEDGES = 160
 const MEASURE_EVERY_MS = 600
 const WARM_UP_SECONDS = 60
@@ -29,7 +31,7 @@ function findLedges(): Array<[Element, LedgeRect]> {
   for (const el of document.querySelectorAll(LEDGE_SELECTOR)) {
     if (out.length >= MAX_LEDGES) break
     const r = el.getBoundingClientRect()
-    if (r.width < 28 || r.height < 12 || r.top < floor + 4 || r.top > window.innerHeight - 8) continue
+    if (r.width < 28 || r.height < 12 || r.top < (el.closest(DIALOG) ? 0 : floor) + 4 || r.top > window.innerHeight - 8) continue
     const top = document.elementFromPoint(r.left + r.width / 2, r.top + 1)
     if (!top || !(el === top || el.contains(top)) || !isPainted(el)) continue
     out.push([el, { left: r.left, top: r.top, width: r.width, height: r.height, radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0 }])
