@@ -10,6 +10,7 @@ import TransfersButton from './TransfersButton.js'
 import IconButton from '../primitives/IconButton.js'
 import Avatar from '../primitives/Avatar.js'
 import Logo from '../primitives/Logo.js'
+import { useThemeFamily } from '../../hooks/useThemeFamily.js'
 
 interface TopNavProps {
   profile: Profile | null
@@ -30,6 +31,7 @@ interface TopNavProps {
 export default function TopNav({ profile, onLogoClick, onSettingsClick, onAccountClick, onFeedbackClick, onTransfersClick, transfersCurrent, update, onDismissUpdate, onInstallUpdate, restoreBanner }: TopNavProps) {
   const { t } = useTranslation()
   const { state } = useConnectionStatus()
+  const snowing = useThemeFamily().effect === 'snow'
   const hasIssue = state === 'offline' || state === 'connecting' || state === 'limited'
   const statusVariant = state === 'offline' ? 'offline' : hasIssue ? 'connecting' : 'ok'
 
@@ -46,7 +48,7 @@ export default function TopNav({ profile, onLogoClick, onSettingsClick, onAccoun
               style={{ WebkitAppRegion: 'no-drag' }}
               className="pointer-events-auto flex h-8 items-center text-black dark:text-white rounded-lg px-2 active:scale-95 transition-all focus-ring"
             >
-              <Logo className="h-[26px] w-auto" />
+              <Logo className="h-[26px] w-auto" santaHat={snowing} />
             </button>
           </div>
           <div className="flex items-center gap-4 ml-auto" style={{ WebkitAppRegion: 'no-drag' }}>
