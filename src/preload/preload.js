@@ -40,6 +40,7 @@ contextBridge.exposeInMainWorld('bridge', {
     return () => ipcRenderer.removeListener('pear:event:update-status', wrap)
   },
   relaunch: () => ipcRenderer.invoke('app:relaunch'),
+  quitToUpdate: () => ipcRenderer.invoke('app:quitToUpdate'),
   getUpdateCacheInfo: () => ipcRenderer.invoke('updater:cache-info'),
   pruneUpdateCache: () => ipcRenderer.invoke('updater:prune'),
   appVersion: () => ipcRenderer.invoke('pear:appVersion'),

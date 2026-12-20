@@ -2228,7 +2228,7 @@ variable like every other `MIRALL_*` lever.
 **Status.** Main owns one update status (`src/main/update-status.js`, vocabulary in
 `contract/update-status.js`): `idle | checking | downloading | ready | available | error | off`, plus
 the staged or waiting version, the time of the last confirmed check, the off reason, whether a
-relaunch can start the new build, the update mode and whether the update in flight is `held`. The
+relaunch can start the new build, whether quitting is what finishes the update, the update mode and whether the update in flight is `held`. The
 renderer reads it once (`pear:updateStatus`) and follows `pear:event:update-status`, which main
 sends to every window. A pass counts as a check only when the update drive had a peer:
 the boot pass usually runs before any peer connects, so the first `peer-add` runs a pass of its own.
@@ -2252,7 +2252,16 @@ banner is passive ("applied on next start" plus Dismiss); a waiting one offers U
 Update (`pear:installUpdate`) opens About, where the download shows.
 About shows the verdict, Check now, and — on macOS and an AppImage — Restart now (`app:relaunch`:
 `app.relaunch()` then `app.quit()`, so the quit sequence still applies a macOS update first). An MSIX
-relaunched from its old package folder can start the old version, so Windows offers no restart.
+relaunched from its old package folder can start the old version, so Windows offers no restart. It
+offers Quit to Update instead (`app:quitToUpdate`: `app.quit()`), and the person opens Mirall again.
+
+**Windows installs only once the old package has ended.** The system registers a pre-staged MSIX when
+no process of the old package is left, the login service's back end included. So on Windows the
+quit's update step holds the service (as "Stop Sharing and Quit" does) instead of stopping and
+starting it: started again, it would run the old package and the update would never install. The
+next start of the app resumes it and rewrites its definition first. Known limitation: after such a
+quit, sharing stays off until Mirall is opened again, because the service's definition names the old
+package folder, which the swap moves away.
 
 **Apply — no user action** in `automatic` mode (otherwise once approved), with timing per platform:
 

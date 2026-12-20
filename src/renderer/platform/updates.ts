@@ -57,3 +57,7 @@ export async function setUpdateMode(mode: UpdateMode): Promise<void> {
 export function restartToUpdate(): Promise<boolean> {
   return window.bridge.relaunch()
 }
+
+export function quitToUpdate(): Promise<boolean> {
+  return window.bridge.quitToUpdate()
+}

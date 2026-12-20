@@ -170,3 +170,11 @@ test('updates turned off ignore the mode', (t) => {
   const off = initialUpdateStatus({ offReason: 'flag', canRestart: false })
   t.is(run([policy('notify', true), { type: 'available', version: '2.0.0' }], off), off)
 })
+
+test('the status says whether quitting finishes the update, and survives the updater\'s events', (t) => {
+  t.is(on.canQuitToUpdate, false, 'not unless the platform says so')
+  const msix = initialUpdateStatus({ offReason: null, canRestart: false, canQuitToUpdate: true })
+  const ready = run([{ type: 'pass-start' }, { type: 'ready', version: '2.0.0' }], msix)
+  t.is(ready.state, 'ready')
+  t.is(ready.canQuitToUpdate, true)
+})

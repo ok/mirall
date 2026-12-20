@@ -54,6 +54,7 @@ export function normalizeUpdateMode(value) {
  *   lastCheckedAt: number | null,
  *   offReason: UpdatesOffReason | null,
  *   canRestart: boolean,
+ *   canQuitToUpdate: boolean,
  *   progress: number | null,
  *   waitingForPeers: boolean,
  *   mode: UpdateMode,

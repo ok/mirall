@@ -796,6 +796,7 @@
     "showConnectionHistory": "Show Connection History",
     "checkForUpdates": "Check for Updates",
     "restartToUpdate": "Restart to Update",
+    "quitToUpdate": "Quit to Update",
     "installUpdate": "Update Mirall",
     "backUpNow": "Back Up Now",
     "exportActivityLog": "Export Activity Log",
@@ -922,6 +923,7 @@
     "checking": "Checking…",
     "tryAgain": "Try again",
     "restartNow": "Restart now",
+    "quitToUpdate": "Quit to Update",
     "restarting": "Restarting…",
     "install": "Update",
     "summary": {

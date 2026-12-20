@@ -172,6 +172,23 @@ test('the service is started again when the update fails, and the failure is the
   t.alike(calls, ['stop', 'start'])
 })
 
+// Windows swaps the package only once every process of the old one has ended, so a service started
+// again at quit keeps the update from ever installing. The next start of the app resumes it.
+test('REGRESSION (FIX-819: where the swap waits for the old build to end, the quit holds the service and never starts it)', async (t) => {
+  for (const update of [{ staged: true, applied: false }, { staged: false, applied: true }]) {
+    const calls = []
+    const service = { ...quitService(calls), hold: async () => { calls.push('hold'); return true } }
+    const apply = () => { calls.push('apply'); return Promise.resolve() }
+    await applyUpdateWithService({ ...update, swapWaitsForExit: true, apply, getService: () => service, log: quiet })
+    t.alike(calls, ['hold', 'apply'], JSON.stringify(update))
+  }
+  const calls = []
+  const service = { ...quitService(calls), hold: async () => { calls.push('hold'); return true } }
+  const failing = applyUpdateWithService({ staged: true, applied: false, swapWaitsForExit: true, apply: () => Promise.reject(new Error('add failed')), getService: () => service, log: quiet })
+  await t.exception(failing, /add failed/)
+  t.alike(calls, ['hold'], 'a failed hand-over leaves it held too: the next start resumes it either way')
+})
+
 test('a quit with no update, or no service, leaves the service alone', async (t) => {
   const calls = []
   const getService = () => quitService(calls)

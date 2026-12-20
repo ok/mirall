@@ -12,7 +12,7 @@ import { UPDATE_STATE, UPDATE_MODE } from '../../shared/contract/update-status.j
 
 /** @type {UpdateViewState} */
 export const initialUpdateState = {
-  status: { state: UPDATE_STATE.IDLE, nextVersion: null, lastCheckedAt: null, offReason: null, canRestart: false, progress: null, waitingForPeers: false, mode: UPDATE_MODE.AUTOMATIC, held: false },
+  status: { state: UPDATE_STATE.IDLE, nextVersion: null, lastCheckedAt: null, offReason: null, canRestart: false, canQuitToUpdate: false, progress: null, waitingForPeers: false, mode: UPDATE_MODE.AUTOMATIC, held: false },
   dismissed: false,
 }
 

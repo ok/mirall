@@ -18,10 +18,11 @@ interface UpdateVerdictBannerProps {
   restarting: boolean
   onCheck: () => void
   onRestart: () => void
+  onQuit: () => void
   onInstall: () => void
 }
 
-export default function UpdateVerdictBanner({ status, restarting, onCheck, onRestart, onInstall }: UpdateVerdictBannerProps) {
+export default function UpdateVerdictBanner({ status, restarting, onCheck, onRestart, onQuit, onInstall }: UpdateVerdictBannerProps) {
   const { t } = useTranslation()
   const verdict = updateVerdict(status)
   const download = updateDownload(status)
@@ -66,6 +67,11 @@ export default function UpdateVerdictBanner({ status, restarting, onCheck, onRes
       {verdict.action === 'restart' && (
         <Button onClick={() => { if (!restarting) onRestart() }} ariaDisabled={restarting}>
           {t(restarting ? 'about.restarting' : 'about.restartNow')}
+        </Button>
+      )}
+      {verdict.action === 'quit' && (
+        <Button onClick={() => { if (!restarting) onQuit() }} ariaDisabled={restarting}>
+          {t('about.quitToUpdate')}
         </Button>
       )}
     </div>
