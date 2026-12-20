@@ -30,16 +30,20 @@ export function useMembers(spaceId: string) {
   // a presence transition does, so one invalidation refreshes both facts together.
   const { data: reach } = useQuery('members:reach', params, scopes, enabled)
   const { data: requests } = useQuery('space:pending-requests', params, joinScopes, enabled)
-  // The same entry useMemberRoles reads; here it only decides who is listed first.
-  const { data: roles } = useQuery('space:member-roles', params, scopes, enabled)
+  // The same entry useMemberRoles reads; here it decides who is listed first, and the list waits for
+  // its first answer: drawn before it, the owner shows as a member and moves once the roles arrive.
+  // A failed read does not hold the list back.
+  const { data: roles, error: rolesError } = useQuery('space:member-roles', params, scopes, enabled)
+  const rolesKnown = roles !== undefined || rolesError !== null
 
   const list = useMemo(() => {
+    if (!rolesKnown) return NO_MEMBERS
     const keys = new Set(online ?? NO_KEYS)
     const paths = reach?.members ?? NO_REACH
     const owners = (roles?.members ?? []).filter((r) => r.role === 'owner').map((r) => r.publicKey)
     const list = (members ?? NO_MEMBERS).map((m) => ({ ...m, online: keys.has(m.publicKey), reach: paths[m.publicKey] ?? null }))
     return orderMembers(list, { online: keys, owners })
-  }, [members, online, reach, roles])
+  }, [members, online, reach, roles, rolesKnown])
 
   // The worker names a remover from its records of other people, which do not hold this device's
   // own person: the roster does, so an owner who removed someone reads their own name here.

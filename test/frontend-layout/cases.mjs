@@ -63,6 +63,17 @@ export const CASES = [
     cfg: `      reach: { members: { 'owner-pk-0000000000000000000000000000000000000000000000000000000000': 'relayed' } },`,
   },
   { name: "memberunverified", title: "Mirall unverified member pill harness" },
+  {
+    name: "ownerrole",
+    title: "Mirall owner role on first paint harness",
+    // The roles answer late, as they can after a start; the owner's row must never show without them.
+    cfg: `      replies: { 'space:member-roles': { viewerIsOwner: false, leave: null, members: [
+        { publicKey: 'owner-pk-0000000000000000000000000000000000000000000000000000000000', role: 'owner', enforcesRemoval: false },
+        { publicKey: 'self-pk-00000000000000000000000000000000000000000000000000000000000', role: 'member', enforcesRemoval: false },
+      ] } },
+      rpcDelayMs: 800,
+      delayTypes: ['space:member-roles'],`,
+  },
   { name: "memo", title: "Mirall row memo / render-count harness" },
   { name: "mirrorers", title: "Mirall mirrored-by facepile layout harness" },
   { name: "modaltitle", title: "Mirall confirm-modal title overflow layout harness" },
