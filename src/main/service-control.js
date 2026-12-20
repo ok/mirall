@@ -188,9 +188,12 @@ const switches = {
       await beforeStop()
       await switches.darwin.stop(service, ask)
     },
+    // A job still loaded, whose back end ended cleanly, refuses a second bootstrap and is not
+    // restarted by launchd: it is started where it stands.
     async resume(service, ask) {
-      await ask(LAUNCHCTL, ['enable', `${launchdTarget()}/${service.names.label}`])
-      await switches.darwin.start(service, ask)
+      const target = `${launchdTarget()}/${service.names.label}`
+      await ask(LAUNCHCTL, ['enable', target])
+      if (await switches.darwin.start(service, ask) === null) await ask(LAUNCHCTL, ['kickstart', target])
     },
   },
   linux: {
