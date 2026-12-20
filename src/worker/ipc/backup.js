@@ -14,6 +14,7 @@ import { assertUnlocked, getManagedOverlay } from '../../shared/core/managed-ove
 import { effectiveBackup } from '../../shared/core/managed-effective.js'
 import { backupFolderKey } from '../../shared/contract/managed-settings.js'
 import { devicePlatform } from '../managed/device-facts.js'
+import { checkBackupFolder } from '../../shared/storage/backup/folder-check.js'
 
 /** @type {BackupStatus} */
 const OFF = Object.freeze({
@@ -41,9 +42,9 @@ function service(backup, paused) {
 // for the current one.
 /**
  * @param {WorkerIpc} ipc
- * @param {{ backup: () => Backup | null, paused: () => boolean, openRecovery: (text: string, passphrase: string) => Promise<{ masterSecret: Uint8Array }> }} deps
+ * @param {{ backup: () => Backup | null, paused: () => boolean, dataDir: string, openRecovery: (text: string, passphrase: string) => Promise<{ masterSecret: Uint8Array }> }} deps
  */
-export function registerBackup(ipc, { backup: current, paused: isPaused, openRecovery }) {
+export function registerBackup(ipc, { backup: current, paused: isPaused, dataDir, openRecovery }) {
   const live = () => service(current(), isPaused())
 
   ipc.handle('backup:status', async () => {
@@ -53,6 +54,8 @@ export function registerBackup(ipc, { backup: current, paused: isPaused, openRec
     const { folder } = effectiveBackup(getBackupConfig(), getManagedOverlay())
     return { ...OFF, folder, repoId: getBackupConfig().repoId, state: 'paused' }
   })
+
+  ipc.handle('backup:check-folder', async ({ folder }) => checkBackupFolder(folder, dataDir))
 
   ipc.handle('backup:configure', async ({ folder }, ctx) => {
     requireHost(ctx.client, 'only the host may choose the backup folder')

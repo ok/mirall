@@ -1,0 +1,30 @@
+{
+  "args": [
+    "spaces",
+    "removed"
+  ],
+  "exchange": [
+    {
+      "answer": [
+        {
+          "at": 1797465600000,
+          "name": "Old",
+          "removedBy": {
+            "displayName": "Ben"
+          },
+          "spaceId": "s9"
+        }
+      ],
+      "op": "spaces:removed"
+    }
+  ],
+  "result": [
+    {
+      "at": 1797465600000,
+      "id": "s9",
+      "name": "Old",
+      "removedBy": "Ben"
+    }
+  ],
+  "text": "NAME  REMOVED                  BY   ID\nOld   2026-12-17 00:00:00 UTC  Ben  s9"
+}

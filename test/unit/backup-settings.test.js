@@ -62,38 +62,6 @@ function tmpDir(t) {
   return dir
 }
 
-// The two handlers, registered as main registers them, with the picker answering `picked`.
-function backupIpc(dataDir, picked = null) {
-  const handlers = new Map()
-  const ipcMain = { handle: (channel, fn) => handlers.set(channel, fn) }
-  registerBackupIpc({ ipcMain, config: () => null, pickDirectory: async () => picked, dataDir: () => dataDir })
-  return {
-    browse: () => handlers.get('backup:browse')({}, undefined),
-    inspect: (folder) => handlers.get('backup:inspect')({}, folder),
-  }
-}
-
-test('a typed backup folder gets the checks a picked one does', async (t) => {
-  const dataDir = tmpDir(t)
-  const empty = tmpDir(t)
-  const cluttered = tmpDir(t)
-  fs.writeFileSync(path.join(cluttered, 'notes.txt'), 'x')
-  const ipc = backupIpc(dataDir, empty)
-  t.alike(await ipc.inspect(empty), { folder: empty, sameDisk: true, otherFiles: false })
-  t.alike(await ipc.inspect(empty), await ipc.browse(), 'typed and picked describe one folder alike')
-  t.is((await ipc.inspect(cluttered)).otherFiles, true)
-})
-
-test('a typed path that is not an existing folder is no backup folder', async (t) => {
-  const dir = tmpDir(t)
-  const file = path.join(dir, 'file.txt')
-  fs.writeFileSync(file, 'x')
-  const ipc = backupIpc(dir)
-  for (const typed of [path.join(dir, 'missing'), file, 'relative/folder', '', 42, undefined]) {
-    t.is(await ipc.inspect(typed), null, String(typed))
-  }
-})
-
 const leftFile = (dir) => path.join(dir, RESTORED_APP_SETTINGS_FILE)
 
 function storeIn(t, dir) {

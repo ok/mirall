@@ -276,7 +276,7 @@ function SnapshotChoice({ snapshots, chosen, onChoose }: SnapshotChoiceProps) {
 }
 
 async function pickBackupFolder() {
-  return (await window.bridge.browseBackupFolder())?.folder ?? null
+  return await window.bridge.browseBackupFolder()
 }
 
 interface SourceFieldsProps {

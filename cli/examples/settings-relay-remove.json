@@ -1,0 +1,35 @@
+{
+  "args": [
+    "settings",
+    "relay",
+    "remove"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "identityChanged": false,
+        "network": {
+          "downloadKBps": 0,
+          "relay": null,
+          "relayMode": "auto",
+          "uploadKBps": 500
+        },
+        "ok": true,
+        "reconnected": true
+      },
+      "args": {},
+      "op": "network:set-relay-ticket"
+    }
+  ],
+  "result": {
+    "reconnected": true,
+    "relay": {
+      "key": null,
+      "kind": null,
+      "label": null,
+      "lastTest": null,
+      "mode": "auto"
+    }
+  },
+  "text": "The relay is removed."
+}

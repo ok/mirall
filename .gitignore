@@ -16,3 +16,6 @@ test/frontend-layout/harness*.html
 
 # Per-contributor agent paths (see AGENTS.md)
 AGENTS.local.md
+
+# Build output of the command line (cli/Cargo.lock is committed).
+cli/target/

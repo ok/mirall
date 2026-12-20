@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
 const { MSIX_BACKEND_ALIAS } = require('../../src/main/backend-service.js')
+const { bundledCommandLine } = require('../../src/shared/core/command-line-path.js')
 
 // The MSIX manifest is the only way a program outside the package may start the bundled back end
 // (S-22), and the only firewall rules an update does not ask for again (S-23).
@@ -26,6 +27,19 @@ test('the back end is a hidden application with a fixed execution alias', (t) =>
   t.ok(alias, 'an execution alias')
   t.ok(alias[0].includes(`Executable="${BARE_EXE}"`), 'the alias starts bare.exe')
   t.ok(alias[0].includes(`<desktop:ExecutionAlias Alias="${MSIX_BACKEND_ALIAS}"`), 'under the name the service runs')
+})
+
+test('the command line is a hidden application of its own, under the alias mirall.exe, where the build places it', (t) => {
+  const placed = bundledCommandLine({ resourcesPath: 'app\\resources', platform: 'win32' })
+  t.is(placed, 'app\\resources\\cli\\mirall.exe')
+  const command = applications.find((a) => a.includes(`Executable="${placed}"`))
+  t.ok(command, 'declared where the packaged tree keeps it')
+  t.absent(command.includes(BARE_EXE), 'not a second alias on the back end\'s application')
+  t.ok(/AppListEntry="none"/.test(command), 'no Start menu entry')
+  const alias = command.match(/<uap3:Extension Category="windows\.appExecutionAlias"[^>]*>[\s\S]*?<\/uap3:Extension>/)
+  t.ok(alias[0].includes(`Executable="${placed}"`), 'the alias starts the command')
+  t.ok(alias[0].includes('<desktop:ExecutionAlias Alias="mirall.exe"'))
+  t.absent(/Subsystem=/i.test(command), 'a console program: it writes to the shell that called it')
 })
 
 test('the firewall rules are declared for both programs, incoming on private networks only', (t) => {

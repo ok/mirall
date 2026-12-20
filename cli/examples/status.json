@@ -1,0 +1,26 @@
+{
+  "args": ["status"],
+  "exchange": [
+    { "op": "managed:get", "answer": { "organization": { "name": "Studio North", "supportUrl": null, "supportEmail": null }, "locked": [], "updatedAt": 1797465600000, "backupFolder": null, "values": { "relayMode": null, "retentionDays": null }, "revoked": false, "consoleUrl": null } },
+    { "op": "network:status:get", "answer": { "state": "online", "peerCount": 3, "canary": { "state": "reachable", "at": 1797465600000 } } },
+    { "op": "spaces:list", "answer": [{ "spaceId": "s1" }, { "spaceId": "s2" }] },
+    { "op": "transfers:list", "answer": [{ "spaceId": "s1", "downloads": [{}, {}], "serving": [{}], "mirrors": [] }] },
+    { "op": "backup:status", "answer": { "state": "idle", "verdict": "protected", "lastSuccessAt": 1797465600000 } }
+  ],
+  "result": {
+    "version": "1.16.0",
+    "commandVersion": "1.16.0",
+    "channel": "production",
+    "socket": "/data/run/daemon.sock",
+    "dataDir": "/nonexistent/mirall",
+    "twin": null,
+    "restore": null,
+    "service": { "state": "unavailable", "running": false, "heldOff": false },
+    "organization": { "name": "Studio North", "revoked": false },
+    "network": { "state": "online", "peers": 3, "reachability": "reachable" },
+    "spaces": 2,
+    "transfers": { "downloads": 2, "serving": 1 },
+    "backup": { "state": "idle", "verdict": "protected", "lastSuccessAt": 1797465600000 }
+  },
+  "text": "Mirall:       1.16.0 (production), command 1.16.0\nData:         /nonexistent/mirall\nService:      not set up on this computer\nIdentity:     open\nOrganization: Studio North\nNetwork:      online, 3 peers\nSpaces:       2\nTransfers:    2 downloading, 1 being sent\nBackup:       idle, last backup 2026-12-17 00:00:00 UTC"
+}

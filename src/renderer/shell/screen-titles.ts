@@ -13,6 +13,7 @@ export const SCREEN_TITLE_KEYS: Record<Screen, string> = {
   'appearance-settings': 'a11y.screens.appearance',
   'notification-settings': 'a11y.screens.notifications',
   'general-settings': 'a11y.screens.general',
+  'developer-settings': 'a11y.screens.developers',
   'network-settings': 'a11y.screens.networkSettings',
   'network-status': 'a11y.screens.network',
   'about': 'a11y.screens.about',

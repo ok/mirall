@@ -1,0 +1,19 @@
+{
+  "args": [
+    "activity",
+    "purge",
+    "--yes"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "purged": 412
+      },
+      "op": "audit:purge"
+    }
+  ],
+  "result": {
+    "purged": 412
+  },
+  "text": "Deleted 412 entries."
+}

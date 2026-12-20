@@ -19,7 +19,7 @@ import BackupScopeList from '../backup/BackupScopeList.js'
 import NewPassphraseFields from '../backup/NewPassphraseFields.js'
 import ManagedNote from '../managed/ManagedNote.js'
 import { useManagedBackupFolder, type ManagedBackupFolder } from '../../hooks/useManagedBackupFolder.js'
-import type { BackupFolderChoice } from '../../platform/global.js'
+import type { BackupFolderCheck } from '../../../shared/contract/responses.js'
 
 interface BackupSetupModalProps {
   isOpen: boolean
@@ -33,10 +33,10 @@ export default function BackupSetupModal({ isOpen, onClose }: BackupSetupModalPr
   const errorText = useErrorText()
   const toast = useToast()
   const [step, setStep] = useState<Step>(1)
-  const [picked, setChosen] = useState<BackupFolderChoice | null>(null)
+  const [picked, setChosen] = useState<BackupFolderCheck | null>(null)
   // An organization's folder is set up as it is: nothing to pick, and the worker creates it empty.
   const managed = useManagedBackupFolder()
-  const chosen: BackupFolderChoice | null = managed.folder ? { folder: managed.folder, sameDisk: false, otherFiles: false } : picked
+  const chosen: BackupFolderCheck | null = managed.folder ? { folder: managed.folder, sameDisk: false, otherFiles: false } : picked
   const [passphrase, setPassphrase] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [busy, setBusy] = useState(false)
@@ -62,17 +62,17 @@ export default function BackupSetupModal({ isOpen, onClose }: BackupSetupModalPr
     setError(null)
     try {
       const picked = await window.bridge.browseBackupFolder()
-      if (picked) setChosen(picked)
+      if (picked) await takeFolder(picked)
     } catch (err) {
       setError(errorText(err))
     }
   }
 
-  // A typed folder gets the checks a picked one does: same disk, other files.
-  async function takeFolder(typed: string) {
+  // A typed folder and a picked one get the same checks: same disk, other files.
+  async function takeFolder(folder: string) {
     setError(null)
     try {
-      const inspected = await window.bridge.inspectBackupFolder(typed)
+      const inspected = await request('backup:check-folder', { folder })
       if (inspected) setChosen(inspected)
       else setError(t('pathField.notFolder'))
     } catch (err) {

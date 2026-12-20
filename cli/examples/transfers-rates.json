@@ -1,0 +1,44 @@
+{
+  "args": [
+    "transfers",
+    "rates",
+    "--window",
+    "1h"
+  ],
+  "exchange": [
+    {
+      "answer": [
+        {
+          "down": 1048576,
+          "t": 1797465600000,
+          "up": 0
+        },
+        {
+          "down": 524288,
+          "t": 1797465660000,
+          "up": 262144
+        }
+      ],
+      "args": {
+        "window": "1h"
+      },
+      "op": "transfers:rates"
+    }
+  ],
+  "result": {
+    "samples": [
+      {
+        "at": 1797465600000,
+        "down": 1048576,
+        "up": 0
+      },
+      {
+        "at": 1797465660000,
+        "down": 524288,
+        "up": 262144
+      }
+    ],
+    "window": "1h"
+  },
+  "text": "Down 524.3 KB/s (peak 1.0 MB/s), up 262.1 KB/s (peak 262.1 KB/s)."
+}

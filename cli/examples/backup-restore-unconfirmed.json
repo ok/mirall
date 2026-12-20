@@ -1,0 +1,47 @@
+{
+  "args": [
+    "backup",
+    "restore",
+    "/mnt/backup",
+    "--passphrase-stdin"
+  ],
+  "exchange": [
+    {
+      "op": "backup:inspect",
+      "answer": {
+        "snapshots": [
+          {
+            "name": "2026-12-16T000000",
+            "createdAt": "2026-12-16T00:00:00Z",
+            "spaces": 2,
+            "appVersion": "1.16.0",
+            "suspect": null,
+            "beforeLoss": false
+          },
+          {
+            "name": "2026-12-17T000000",
+            "createdAt": "2026-12-17T00:00:00Z",
+            "spaces": 2,
+            "appVersion": "1.16.0",
+            "suspect": null,
+            "beforeLoss": false
+          }
+        ],
+        "otherComputerAt": null
+      }
+    }
+  ],
+  "stdin": [
+    "correct horse battery staple"
+  ],
+  "identity": {
+    "locked": true,
+    "code": "IDENTITY_UNLOCK_FAILED",
+    "restore": null,
+    "twin": null
+  },
+  "error": {
+    "code": "USAGE",
+    "exit": 2
+  }
+}

@@ -1,7 +1,7 @@
 // The two frames that decide whether the rest of the wire is spoken at all: a client's
 // introduction, and the host's boot payload. Split from the router because the router owns what a
 // REQUEST means; this owns the one exchange that has to complete before any request is honoured.
-import { FRAME, IPC_PROTOCOL_VERSION, IPC_PROTOCOL_MIN_SUPPORTED, TRUST } from '../contract/ipc-frames.js'
+import { FRAME, IPC_PROTOCOL_VERSION, IPC_PROTOCOL_MIN_SUPPORTED, LOCAL_ACTOR, TRUST } from '../contract/ipc-frames.js'
 import { checkHello, refusalMessage } from '../contract/hello.js'
 import { CODES } from '../contract/errors.js'
 import { AppError } from './errors.js'
@@ -84,6 +84,8 @@ export function createHandshake({ log, events, clients, isPrimary }) {
     const verdict = checkHello(msg)
     if (!verdict.ok) { refuse(client, verdict); return }
     client.hello = { kind: verdict.kind, name: verdict.name, version: verdict.version }
+    // Every transport that reaches this router today is the owning user's own.
+    client.actor = LOCAL_ACTOR
     log.info('hello', fields({
       client: client.id, kind: verdict.kind, name: verdict.name, version: verdict.version, trust: client.trust,
     }))
@@ -102,6 +104,7 @@ export function createHandshake({ log, events, clients, isPrimary }) {
       channel: getReleaseChannel(),
       dataDir: client.trust === TRUST.HOST ? servedDataDir : null,
       trust: client.trust,
+      actor: client.actor,
       epoch: events.epoch,
       head: events.head(),
       resume: caught ? { gap: caught.gap, replayed: caught.replayed } : null,

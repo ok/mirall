@@ -1,0 +1,35 @@
+{
+  "args": [
+    "spaces",
+    "dismiss",
+    "Old"
+  ],
+  "exchange": [
+    {
+      "answer": [
+        {
+          "at": 1797465600000,
+          "name": "Old",
+          "removedBy": {
+            "displayName": "Ben"
+          },
+          "spaceId": "s9"
+        }
+      ],
+      "op": "spaces:removed"
+    },
+    {
+      "answer": {},
+      "args": {
+        "spaceId": "s9"
+      },
+      "op": "space:dismiss-removed"
+    }
+  ],
+  "result": {
+    "dismissed": true,
+    "id": "s9",
+    "name": "Old"
+  },
+  "text": "Dismissed \"Old\"."
+}

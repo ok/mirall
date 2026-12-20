@@ -6,6 +6,9 @@
 /** @import { WorkerRoot } from '../boot.js' */
 /** @import { HealthMonitor } from '../../shared/core/health.js' */
 import os from 'bare-os'
+import path from 'bare-path'
+import { readLogTail } from '../../shared/core/log-file.js'
+import { redactLine } from '../../shared/core/diagnostics-redact.js'
 import { getUpgradeKey, getRelayConfig, getAppVersionLabel, getStoragePath, getReleaseChannel } from '../../shared/core/runtime-config.js'
 import { getRequestFailureCounters, getRequestMetrics } from '../../shared/core/ipc.js'
 import { buildDiagnostics, verdictHistoryFromAudit, VERDICT_KINDS } from '../../shared/network/support-bundle.js'
@@ -21,6 +24,8 @@ import {
 } from '../../shared/network/network-status.js'
 
 const DIAGNOSTIC_HISTORY_LIMIT = 50
+const LOG_LINES_DEFAULT = 200
+const LOG_LINES_MAX = 2000
 
 // Durable rows + this session's ring, MERGED: the ring dies with the process (a bundle collected
 // after a restart needs the rows), and the rows are hold-down-deduped (a bundle collected during a
@@ -43,6 +48,14 @@ async function durableVerdictHistory() {
  * @param {{ health: HealthMonitor, getRoot: () => WorkerRoot | null }} deps
  */
 export function registerDiagnostics(ipc, { health, getRoot }) {
+  ipc.handle('diagnostics:log-lines', async ({ limit, redact }) => {
+    const storage = getStoragePath()
+    if (!storage) return { lines: [] }
+    const count = Math.min(Math.max(1, Math.floor(limit ?? LOG_LINES_DEFAULT)), LOG_LINES_MAX)
+    const lines = readLogTail(path.dirname(storage)).slice(-count)
+    return { lines: redact === false ? lines : lines.map((entry) => ({ ...entry, text: redactLine(entry.text) })) }
+  })
+
   ipc.handle('diagnostics:export', async (msg) => {
     const storage = getStoragePath()
     const root = getRoot()

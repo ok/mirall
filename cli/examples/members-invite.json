@@ -1,0 +1,42 @@
+{
+  "args": [
+    "members",
+    "invite",
+    "Studio",
+    "--expires-hours",
+    "24"
+  ],
+  "exchange": [
+    {
+      "answer": [
+        {
+          "created": 1797465600000,
+          "downloadFolder": "/home/ana/Downloads/Studio",
+          "favorite": false,
+          "memberCount": 2,
+          "name": "Studio",
+          "pendingCount": 1,
+          "spaceId": "s1",
+          "status": "approved"
+        }
+      ],
+      "op": "spaces:list"
+    },
+    {
+      "answer": "mirall-invite-code",
+      "args": {
+        "autoAdmit": false,
+        "expiresInMs": 86400000,
+        "spaceId": "s1"
+      },
+      "op": "space:invite"
+    }
+  ],
+  "result": {
+    "autoAdmit": false,
+    "code": "mirall-invite-code",
+    "expiresHours": 24,
+    "space": "s1"
+  },
+  "text": "mirall-invite-code"
+}

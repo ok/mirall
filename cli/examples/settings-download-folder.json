@@ -1,0 +1,48 @@
+{
+  "args": [
+    "settings",
+    "download-folder",
+    "/srv/in"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "downloads": {
+          "folder": "/srv/in",
+          "isDefault": false
+        },
+        "network": {
+          "downloadKBps": 0,
+          "relay": {
+            "kind": "open",
+            "label": "Relay",
+            "lastTest": null,
+            "publicKey": "r1"
+          },
+          "relayMode": "auto",
+          "uploadKBps": 500
+        }
+      },
+      "args": {
+        "folder": "/srv/in"
+      },
+      "op": "settings:set-download-folder"
+    }
+  ],
+  "result": {
+    "bandwidth": {
+      "downloadKBps": 0,
+      "uploadKBps": 500
+    },
+    "downloadFolder": "/srv/in",
+    "downloadFolderIsDefault": false,
+    "relay": {
+      "key": "r1",
+      "kind": "open",
+      "label": "Relay",
+      "lastTest": null,
+      "mode": "auto"
+    }
+  },
+  "text": "Downloads land in /srv/in."
+}

@@ -1,7 +1,7 @@
 import test from 'brittle'
 import fs from 'bare-fs'
 import path from 'bare-path'
-import { openLogFile, logLine, needsRotation, teeConsole } from '../../src/shared/core/log-file.js'
+import { openLogFile, logLine, needsRotation, readLogTail, teeConsole } from '../../src/shared/core/log-file.js'
 import { tmpDir } from '../helpers/bare-tmp.js'
 
 test('a line carries its time, its level and every argument', (t) => {
@@ -50,4 +50,20 @@ test('every console method also reaches the file', (t) => {
   log.close()
   const levels = fs.readFileSync(path.join(dir, 'backend.log'), 'utf8').trim().split('\n').map((l) => l.split(' ').slice(1).join(' '))
   t.alike(levels, ['info a', 'warn b', 'error c'])
+})
+
+const fileLine = (iso, level, text) => `${iso} ${level} ${text}\n`
+
+test('the newest lines are read back oldest first, a stack kept with its line', (t) => {
+  const dir = tmpDir('log-file', t)
+  fs.writeFileSync(path.join(dir, 'backend.log.1'), fileLine('2026-12-16T09:00:00.000Z', 'warn', 'older') + fileLine('2026-12-16T09:00:01.000Z', 'warn', 'old'))
+  fs.writeFileSync(path.join(dir, 'backend.log'), fileLine('2026-12-16T10:00:00.000Z', 'error', 'Error: boom') + '    at x (y.js:1)\n')
+
+  t.alike(readLogTail(dir), [
+    { at: Date.parse('2026-12-16T09:00:00.000Z'), level: 'warn', text: 'older' },
+    { at: Date.parse('2026-12-16T09:00:01.000Z'), level: 'warn', text: 'old' },
+    { at: Date.parse('2026-12-16T10:00:00.000Z'), level: 'error', text: 'Error: boom\n    at x (y.js:1)' },
+  ])
+  t.alike(readLogTail(dir, { bytes: 100 }).map((e) => e.text), ['old', 'Error: boom\n    at x (y.js:1)'], 'a line cut by the bound is left out')
+  t.alike(readLogTail(tmpDir('log-file', t)), [], 'a missing log is no lines')
 })

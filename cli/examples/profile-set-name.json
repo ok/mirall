@@ -1,0 +1,34 @@
+{
+  "args": [
+    "profile",
+    "set-name",
+    "Ana K."
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "avatar": null,
+        "displayName": "Ana",
+        "personKey": "k1"
+      },
+      "op": "profile:get"
+    },
+    {
+      "answer": {
+        "avatar": null,
+        "displayName": "Ana K.",
+        "personKey": "k1"
+      },
+      "args": {
+        "displayName": "Ana K."
+      },
+      "op": "profile:set"
+    }
+  ],
+  "result": {
+    "hasPicture": false,
+    "key": "k1",
+    "name": "Ana K."
+  },
+  "text": "Your name is Ana K. now."
+}

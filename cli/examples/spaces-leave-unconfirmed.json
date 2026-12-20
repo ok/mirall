@@ -1,0 +1,28 @@
+{
+  "args": [
+    "spaces",
+    "leave",
+    "Studio"
+  ],
+  "exchange": [
+    {
+      "op": "spaces:list",
+      "answer": [
+        {
+          "spaceId": "s1",
+          "name": "Studio",
+          "status": "approved",
+          "memberCount": 2,
+          "pendingCount": 1,
+          "favorite": false,
+          "downloadFolder": "/home/ana/Downloads/Studio",
+          "created": 1797465600000
+        }
+      ]
+    }
+  ],
+  "error": {
+    "code": "USAGE",
+    "exit": 2
+  }
+}

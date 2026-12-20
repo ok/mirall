@@ -1,0 +1,45 @@
+{
+  "hello": {
+    "type": "hello",
+    "protocolVersion": 5,
+    "protocolMin": 5,
+    "protocolMax": 5,
+    "client": { "kind": "cli", "name": "mirall", "version": "1.16.0" }
+  },
+  "helloAck": {
+    "type": "hello-ack",
+    "ok": true,
+    "protocolVersion": 5,
+    "protocolMin": 5,
+    "protocolMax": 5,
+    "appVersion": "1.16.0",
+    "channel": "production",
+    "dataDir": "/data/mirall",
+    "trust": "host",
+    "actor": "",
+    "epoch": "e1",
+    "head": 0,
+    "resume": null
+  },
+  "helloFromAnotherVersion": {
+    "type": "hello",
+    "protocolVersion": 999,
+    "protocolMin": 999,
+    "protocolMax": 999,
+    "client": { "kind": "cli", "name": "mirall", "version": "9.0.0" }
+  },
+  "helloRefused": {
+    "type": "hello-ack",
+    "ok": false,
+    "reason": "we-are-older",
+    "ours": 5,
+    "theirs": 999
+  },
+  "request": { "id": "1", "type": "backup:check-folder", "folder": "/Volumes/Backup" },
+  "response": { "id": "1", "type": "response", "data": { "folder": "/Volumes/Backup", "sameDisk": false, "otherFiles": false } },
+  "failure": { "id": "1", "type": "response", "error": "missing required field: folder", "code": "INVALID_ARGUMENT" },
+  "cancel": { "type": "cancel", "id": "1" },
+  "keepalive": { "type": "keepalive" },
+  "keepaliveAck": { "type": "keepalive-ack" },
+  "event": { "type": "event:reconcile", "seq": 1 }
+}

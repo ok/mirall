@@ -1,0 +1,21 @@
+{
+  "args": [
+    "transfers",
+    "pause",
+    "t1"
+  ],
+  "exchange": [
+    {
+      "answer": {},
+      "args": {
+        "transferId": "t1"
+      },
+      "op": "files:pause-download"
+    }
+  ],
+  "result": {
+    "id": "t1",
+    "paused": true
+  },
+  "text": "Paused."
+}

@@ -1,0 +1,62 @@
+{
+  "args": [
+    "activity",
+    "export"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "entries": [
+          {
+            "actor": {
+              "key": "k1",
+              "name": "Ana"
+            },
+            "category": "folders",
+            "code": null,
+            "kind": "share.created",
+            "outcome": "ok",
+            "seq": 7,
+            "space": {
+              "id": "s1",
+              "name": "Studio"
+            },
+            "target": {
+              "name": "Footage"
+            },
+            "ts": 1797465600000
+          }
+        ]
+      },
+      "args": {},
+      "op": "audit:export"
+    }
+  ],
+  "result": {
+    "entries": 1,
+    "export": {
+      "entries": [
+        {
+          "actor": {
+            "key": "k1",
+            "name": "Ana"
+          },
+          "category": "folders",
+          "code": null,
+          "kind": "share.created",
+          "outcome": "ok",
+          "seq": 7,
+          "space": {
+            "id": "s1",
+            "name": "Studio"
+          },
+          "target": {
+            "name": "Footage"
+          },
+          "ts": 1797465600000
+        }
+      ]
+    }
+  },
+  "text": "{\n  \"entries\": [\n    {\n      \"actor\": {\n        \"key\": \"k1\",\n        \"name\": \"Ana\"\n      },\n      \"category\": \"folders\",\n      \"code\": null,\n      \"kind\": \"share.created\",\n      \"outcome\": \"ok\",\n      \"seq\": 7,\n      \"space\": {\n        \"id\": \"s1\",\n        \"name\": \"Studio\"\n      },\n      \"target\": {\n        \"name\": \"Footage\"\n      },\n      \"ts\": 1797465600000\n    }\n  ]\n}"
+}

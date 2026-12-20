@@ -1,0 +1,53 @@
+{
+  "args": [
+    "backup",
+    "setup",
+    "/mnt/backup",
+    "--passphrase-stdin"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "folder": "/mnt/backup",
+        "otherFiles": false,
+        "sameDisk": false
+      },
+      "op": "backup:check-folder"
+    },
+    {
+      "answer": {
+        "folder": "/mnt/backup",
+        "key": {
+          "checkedAt": 1797465600000,
+          "inFolder": true,
+          "reminders": true
+        },
+        "lastError": null,
+        "lastSuccessAt": null,
+        "state": "idle",
+        "verdict": "protected",
+        "verdictReason": null
+      },
+      "args": {
+        "folder": "/mnt/backup",
+        "passphrase": "correct horse battery staple"
+      },
+      "op": "backup:setup"
+    }
+  ],
+  "result": {
+    "folder": "/mnt/backup",
+    "keyCheckedAt": 1797465600000,
+    "keyInFolder": true,
+    "lastError": null,
+    "lastSuccessAt": null,
+    "reminders": true,
+    "state": "idle",
+    "verdict": "protected",
+    "verdictReason": null
+  },
+  "stdin": [
+    "correct horse battery staple"
+  ],
+  "text": "The backup is set up. Keep the passphrase: without it the backup cannot be restored.\nBackup:      idle\nFolder:      /mnt/backup\nLast backup: never\nProtection:  protected"
+}

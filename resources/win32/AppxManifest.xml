@@ -104,6 +104,26 @@
         </uap3:Extension>
       </Extensions>
     </Application>
+
+    <!-- The command line: its alias, %LOCALAPPDATA%\Microsoft\WindowsApps\mirall.exe, is on the
+         PATH of every shell, and Windows lets the user switch it off under "App execution aliases".
+         A console program, unlike the back end. Hidden from the Start menu. -->
+    <Application Id="CommandLine" Executable="app\resources\cli\mirall.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Mirall command line"
+        Description="Mirall command line"
+        BackgroundColor="#F9F7F3"
+        Square150x150Logo="assets\Square150x150Logo.png"
+        Square44x44Logo="assets\Square44x44Logo.png"
+        AppListEntry="none" />
+      <Extensions>
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="app\resources\cli\mirall.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="mirall.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
   </Applications>
 
   <!-- Incoming connections on private networks, as the firewall prompt used to allow per version.

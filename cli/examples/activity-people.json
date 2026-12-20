@@ -1,0 +1,32 @@
+{
+  "args": [
+    "activity",
+    "people"
+  ],
+  "exchange": [
+    {
+      "answer": [
+        {
+          "key": "k1",
+          "name": "Ana"
+        },
+        {
+          "key": "k2",
+          "name": "Ben"
+        }
+      ],
+      "op": "audit:actors"
+    }
+  ],
+  "result": [
+    {
+      "key": "k1",
+      "name": "Ana"
+    },
+    {
+      "key": "k2",
+      "name": "Ben"
+    }
+  ],
+  "text": "NAME  KEY\nAna   k1\nBen   k2"
+}

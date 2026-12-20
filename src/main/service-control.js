@@ -142,6 +142,14 @@ function compare({ names, command, platform = process.platform }) {
   return { files, wanted, installed: readDefinition(files.definition) }
 }
 
+// What the command line needs to install this service itself: the system, the service's names, where
+// its definition goes and the text to put there. The command line works out no path of its own.
+/** @param {{ names: ServiceNames, command: string[], platform?: string }} input */
+function definitionRecord({ names, command, platform = process.platform }) {
+  const { files, wanted } = compare({ names, command, platform })
+  return { v: 1, system: platform, label: names.label, unit: names.unit, task: names.task, file: files.definition, text: wanted }
+}
+
 /** @param {{ names: ServiceNames, command: string[], platform?: string }} input */
 function installService({ names, command, platform = process.platform }) {
   const { files, wanted } = compare({ names, command, platform })
@@ -268,4 +276,4 @@ function serviceStatus({ names, platform = process.platform }) {
   return run(windowsTool('schtasks.exe'), ['/Query', '/TN', names.task, '/V', '/FO', 'LIST'], { quiet: true })
 }
 
-module.exports = { loadLazyModules, installService, removeService, stopService, startService, holdService, resumeService, isInstalled, serviceStatus, compare, readDefinition }
+module.exports = { loadLazyModules, installService, removeService, stopService, startService, holdService, resumeService, isInstalled, serviceStatus, compare, definitionRecord, readDefinition }

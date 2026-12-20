@@ -672,6 +672,11 @@ export interface RelayApplyResult {
 
 export interface RelayTestResult { ok: boolean, reason?: string }
 
+export type RelayTicketRefusal = 'invalid-format' | 'unsupported-version' | 'checksum-failed' | 'incomplete-invite'
+export type RelayTicketCheck =
+  | { ok: true, kind: 'open' | 'private', publicKey: string }
+  | { ok: false, code: RelayTicketRefusal }
+
 export interface ManagedOrganization { name: string, supportUrl: string | null, supportEmail: string | null }
 
 /** The organization managing this install, or null on every install without an accepted license. */
@@ -843,6 +848,18 @@ export interface TipStatus {
   context: { spaceId?: string; spaceName?: string; folder?: string; shareId?: string }
 }
 
+/** A folder offered for a new backup: whether it shares the disk of Mirall's data, and whether it holds other files. */
+export interface BackupFolderCheck {
+  folder: string
+  sameDisk: boolean
+  otherFiles: boolean
+}
+
+/** Lines of the back end's own log, oldest first. */
+export interface LogLines {
+  lines: { at: number; level: 'info' | 'warn' | 'error'; text: string }[]
+}
+
 /** What a backup folder shows before any passphrase: a backup, the date of the key it keeps, and its newest snapshot's time. */
 export interface BackupPeek {
   backup: boolean
@@ -880,6 +897,7 @@ export interface IdentitySetAside {
 
 interface Responses {
   'audit:actors': AuditActorRef[]
+  'backup:check-folder': BackupFolderCheck | null
   'backup:check-key': BackupStatus
   'backup:configure': BackupStatus
   'backup:inspect': BackupInspect
@@ -902,6 +920,7 @@ interface Responses {
   'audit:spaces': AuditSpaceRef[]
   'audit:stats': AuditStats
   'diagnostics:export': WorkerDiagnostics
+  'diagnostics:log-lines': LogLines
   'downloads:roots-status': RootsStatus
   'event:foreign-folder-fs-event': Ack
   'event:loose-file-fs-event': Ack
@@ -949,6 +968,8 @@ interface Responses {
   'network:reconnect': ReconnectResult
   'network:relay-restart:get': RelayRestart
   'network:set-relay': RelayApplyResult
+  'network:set-relay-ticket': RelayApplyResult | { ok: false, code: RelayTicketRefusal }
+  'network:check-relay-ticket': RelayTicketCheck
   // The swarm snapshot is wide, still moving, and read by one screen that narrows it itself.
   // Naming it Record keeps this map honest rather than describing a shape that would drift.
   'network:status:get': Record<string, unknown>

@@ -1,0 +1,51 @@
+{
+  "args": [
+    "spaces",
+    "show",
+    "Studio"
+  ],
+  "exchange": [
+    {
+      "answer": [
+        {
+          "created": 1797465600000,
+          "downloadFolder": "/home/ana/Downloads/Studio",
+          "favorite": false,
+          "memberCount": 2,
+          "name": "Studio",
+          "pendingCount": 1,
+          "spaceId": "s1",
+          "status": "approved"
+        }
+      ],
+      "op": "spaces:list"
+    },
+    {
+      "answer": {
+        "complete": true,
+        "onDeviceBytes": 1073741824,
+        "totalBytes": 5368709120
+      },
+      "args": {
+        "spaceId": "s1"
+      },
+      "op": "space:storage-summary"
+    }
+  ],
+  "result": {
+    "created": 1797465600000,
+    "downloadFolder": "/home/ana/Downloads/Studio",
+    "favorite": false,
+    "id": "s1",
+    "members": 2,
+    "name": "Studio",
+    "pendingRequests": 1,
+    "status": "approved",
+    "storage": {
+      "complete": true,
+      "onDeviceBytes": 1073741824,
+      "totalBytes": 5368709120
+    }
+  },
+  "text": "Name:      Studio\nId:        s1\nStatus:    approved\nMembers:   2\nDownloads: /home/ana/Downloads/Studio\nSize:      5.4 GB, 1.1 GB on this computer"
+}

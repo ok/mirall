@@ -1,9 +1,11 @@
 import test from 'brittle'
 import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { bareBinary, serviceCommand, reconcileService, createLoginService, createStopSharingAndQuit, createServiceSwitch, applyUpdateWithService, msixAliasPath, MSIX_BACKEND_ALIAS } = require('../../src/main/backend-service.js')
+const { bareBinary, serviceCommand, reconcileService, leaveServiceDefinition, DEFINITION_RECORD, createLoginService, createStopSharingAndQuit, createServiceSwitch, applyUpdateWithService, msixAliasPath, MSIX_BACKEND_ALIAS } = require('../../src/main/backend-service.js')
 const { APPIMAGE_BACKEND_ARG } = require('../../src/shared/core/service-definitions.js')
 
 // The installed app's login service: the command it runs for each kind of install, and what a start
@@ -111,6 +113,33 @@ test('a start that finds the definition out of date rewrites it with this build\
 })
 
 const quiet = { log: () => {}, error: () => {} }
+
+test('a start leaves the definition this build would install beside the data, for the command line', (t) => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mirall-definition-'))
+  t.teardown(() => fs.rmSync(dataDir, { recursive: true, force: true }))
+  const record = { v: 1, system: 'linux', label: 'app.mirall.backend', unit: 'mirall-backend.service', task: 'Mirall Back End', file: '/home/ana/.config/systemd/user/mirall-backend.service', text: '[Unit]' }
+  const asked = []
+  const control = { definitionRecord: (input) => { asked.push(input); return record } }
+  const file = path.join(dataDir, DEFINITION_RECORD)
+
+  t.is(leaveServiceDefinition({ command: ['/opt/Mirall/bare', 'main.js'], dataDir, control, log: quiet }), true)
+  t.alike(JSON.parse(fs.readFileSync(file, 'utf-8')), record)
+  t.alike(asked[0].command, ['/opt/Mirall/bare', 'main.js'])
+  t.is(asked[0].names.unit, 'mirall-backend.service', 'the installed app\'s own service, never the prototype\'s')
+  if (process.platform !== 'win32') t.is(fs.statSync(file).mode & 0o777, 0o600, 'readable by its owner only')
+  t.alike(fs.readdirSync(dataDir), [DEFINITION_RECORD], 'no partial file is left behind')
+
+  t.is(leaveServiceDefinition({ command: null, dataDir, control, log: quiet }), false)
+  t.absent(fs.existsSync(file), 'a build with nothing to run takes an earlier build\'s record away')
+})
+
+test('a definition that cannot be worked out or written is logged and never stops the app', (t) => {
+  const errors = []
+  const log = { log: () => {}, error: (...a) => errors.push(a.join(' ')) }
+  const control = { definitionRecord: () => { throw new Error('whoami named no SID') } }
+  t.is(leaveServiceDefinition({ command: ['/b'], dataDir: os.tmpdir(), control, log }), false)
+  t.ok(errors[0].includes('whoami named no SID'))
+})
 
 function recordedControl(calls, { installed = true, starts = true, definition = 'current' } = {}) {
   return {

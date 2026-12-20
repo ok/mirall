@@ -3,7 +3,7 @@
 // client is the other half. Holding the in-flight map on the client IS the namespacing: there is no
 // composite key to build, parse or get wrong.
 import { TRUST } from '../contract/ipc-frames.js'
-/** @import { ClientKind } from '../contract/ipc-frames.js' */
+/** @import { Actor, ClientKind } from '../contract/ipc-frames.js' */
 
 /** @typedef {{ write(line: string): void, on(event: 'data', fn: (chunk: Uint8Array) => void): void }} ClientPipe */
 /** @typedef {ReturnType<typeof createClient>} Client */
@@ -31,6 +31,8 @@ export function createClient(id, pipe, { trust = TRUST.PEER, attachedAt = 0, see
     // refuses every other frame while it is.
     /** @type {{ kind: ClientKind, name: string, version: string } | null} */
     hello: null,
+    /** @type {Actor | null} */
+    actor: null,
     inFlight: new Map(),
     // When the client last sent anything, and when it was asked whether it is still there: the two
     // facts ipc-liveness.js decides on.

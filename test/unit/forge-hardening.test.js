@@ -7,6 +7,8 @@ import { FuseV1Options, FuseVersion } from '@electron/fuses'
 import { loadConfig } from '../helpers/forge-config.js'
 import { matchesIntegrity, lockedTarball } from '../../scripts/build/install-target-keyring.mjs'
 import { SUBSYSTEM, readSubsystem } from '../../scripts/build/pe-subsystem.mjs'
+import { rustTarget } from '../../scripts/build/build-cli.mjs'
+import { bundledCommandLine } from '../../src/shared/core/command-line-path.js'
 
 test('REGRESSION (MIR-54: the packaged binary could run as a generic Node): packaged builds flip the fuses', (t) => {
   const fuses = loadConfig().plugins.find((p) => p.name === '@electron-forge/plugin-fuses')
@@ -134,4 +136,21 @@ test('REGRESSION (FIX-810: the login service opened a console window at every Wi
   t.exception(() => hook({ buildPath, platform: 'win32', arch: 'arm64' }), /is signed/, 'a signed program is not edited: the change would break its signature')
   stage('arm64', windowsProgram({ subsystem: 9 }))
   t.exception(() => hook({ buildPath, platform: 'win32', arch: 'arm64' }), /subsystem 9/, 'nor one that is neither console nor windowed')
+})
+
+test('the command line is staged before signing, away from the app\'s own executable, and built static for Linux', (t) => {
+  const { packagerConfig } = loadConfig({ UPGRADE_KEY: 'none' })
+  t.ok(packagerConfig.afterCopy.some((fn) => fn.name === 'placeCommandLine'), 'afterCopy runs before the bundle is signed')
+  const mac = bundledCommandLine({ resourcesPath: '/out/Mirall.app/Contents/Resources', platform: 'darwin' })
+  t.is(mac, '/out/Mirall.app/Contents/Helpers/mirall')
+  t.is(bundledCommandLine({ resourcesPath: '/opt/Mirall/resources', platform: 'linux' }), '/opt/Mirall/resources/cli/mirall')
+  for (const placed of [mac, bundledCommandLine({ resourcesPath: 'C:\\Mirall\\resources', platform: 'win32' })]) {
+    const beside = placed.replace(/[\\/][^\\/]+$/, '').toLowerCase()
+    t.absent(beside.endsWith('macos') || beside.endsWith('c:\\mirall'), 'Mirall and mirall are one file on a disk that ignores case')
+  }
+  t.is(rustTarget('linux', 'x64'), 'x86_64-unknown-linux-musl')
+  t.is(rustTarget('linux', 'arm64'), 'aarch64-unknown-linux-musl')
+  t.is(rustTarget('darwin', 'arm64'), 'aarch64-apple-darwin')
+  t.is(rustTarget('win32', 'x64', 'win32'), 'x86_64-pc-windows-msvc')
+  t.exception(() => rustTarget('win32', 'ia32'), /no command line build/)
 })

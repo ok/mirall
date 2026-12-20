@@ -442,7 +442,7 @@ function goLive(opened) {
 
   registerSpaces(ipc, { log, chooseFolder })
 
-  registerBackup(ipc, { backup: opened.backup, paused: opened.backupPaused, openRecovery })
+  registerBackup(ipc, { backup: opened.backup, paused: opened.backupPaused, dataDir: path.dirname(bootstrap.storage), openRecovery })
   registerTips(ipc, { storagePath: bootstrap.storage, backup: opened.backup, paused: opened.backupPaused, log })
 
   const { tearDownRemovedSpace } = registerSpaceLeave(ipc, { log, mounts, overlayBackend, discardPendingSpace, dropSpaceDownloadRoot })
@@ -461,7 +461,7 @@ function goLive(opened) {
   registerSettings(ipc, { mounts, publishRevealRoots, revealRoots: currentRevealRoots })
   registerStorage(ipc)
   registerFeedback(ipc)
-  registerNetwork(ipc, { applyRelayConfig })
+  registerNetwork(ipc, { applyRelayConfig, storagePath: bootstrap.storage, identityKEK: heldKEK })
   registerDiagnostics(ipc, { health, getRoot: () => root })
 
   // === IPC: audit log ===

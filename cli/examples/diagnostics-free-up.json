@@ -1,0 +1,25 @@
+{
+  "args": [
+    "diagnostics",
+    "free-up",
+    "--yes"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "requested": [
+          "history"
+        ],
+        "restartRequired": true
+      },
+      "op": "storage:free-up"
+    }
+  ],
+  "restartRequired": true,
+  "result": {
+    "requested": [
+      "history"
+    ]
+  },
+  "text": "Freeing space."
+}

@@ -1338,8 +1338,10 @@ to end over the relayed stream.
   vault itself after unlock (`readRelaySeed` in `key-files.js`), and the seed main sends in
   `identity:unlock` is used only when it cannot, for a vault main could not convert. A read never
   rewrites the file. It is a bearer credential: it stays out of `config.json` and is never returned
-  to the renderer. `relay:set`
-  (`src/main/relay-slot.js`) is the single writer of vault and slot. A crash between the two writes
+  to the renderer or to the command line. The worker's `network:set-relay-ticket`
+  (`changeRelay` in `src/worker/ipc/network.js`, with `src/shared/network/relay-seed-vault.js`) is
+  the single writer of vault and slot, so the app and the command line change a relay the same
+  way; a vault only main can open is refused with `RELAY_SEED_NEEDS_APP`. A crash between the two writes
   must leave the *visible* failure, a config naming a missing seed. Today the vault is written first
   on add as well as on remove, which meets that rule only on remove.
 - **Missing identity.** A config naming a private relay does not prove the seed is live. If the seed
@@ -2021,6 +2023,13 @@ bridges without reading. The vocabulary is the contract:
 | `src/shared/contract/responses.ts` | The response type per request |
 | `src/shared/contract/events.js` | Every event name, `TARGETED_EVENTS`, `isEphemeralEvent` |
 | `src/shared/contract/ipc-frames.js` | The non-request frames: `hello`/`hello-ack`, `bootstrap`, `response`, `cancel`, `keepalive`/`keepalive-ack`, `CLIENT_KINDS`, `TRUST`, and `IPC_PROTOCOL_VERSION` (the wire's own version, bumped by hand in the change that alters a frame) |
+| `cli/contract/operations.json` | The same vocabulary as one generated file for clients that are not JavaScript: the protocol's version range, the frames, the run record, every error code and every request with its arguments, `kind` and `hostOnly`. Written by `scripts/contract/export-operations.mjs`; a test fails when it is stale |
+
+The worker assigns each connection its **actor** when it accepts the `hello` and states it in the
+`hello-ack`; a client never sends one, since a field the client fills in can be forged by any
+script. A connection over the local socket, admitted by the kernel's check of who connects, gets
+the empty actor: the person at this computer. A request row marked `hostOnly` is served to the host
+alone, and a test holds the mark equal to the handlers' `requireHost` guards.
 
 The rules for adding to the contract:
 
@@ -2176,6 +2185,57 @@ identity-stable. Every hook that does not use the store says why in its header.
 included**. It offers read-only worker diagnostics plus `verbose()`, which flips worker and main
 logging live, and `update()` / `version()` / `identity()` over the bridge. `mirall.help()` lists the
 commands.
+
+### The command line (`cli/`)
+
+`mirall` is a second client of the same socket, a Rust program with blocking I/O and no runtime of
+its own, so it starts in a few milliseconds. It does what the app does by sending the same
+requests, and starts no back end: with none running it says so and exits.
+
+- **One contract, two languages.** `cli/build.rs` generates a constant per request from
+  `operations.json`, and the app's own tests and the command's both replay the frames recorded in
+  `cli/contract/frames.json`. A request can therefore not be sent with an argument the worker
+  would refuse. `cli/src/testing.rs` holds two further rules: every command has a recorded example
+  in `cli/examples/` (what the worker answered, and the exact result and text made of it), and
+  every request is either sent by a command or listed there as the app's own, with the reason.
+- **Finding the back end** is the app's own discovery: the run record beside the data, a socket
+  only this user can reach, and a `hello` whose answer names the same data folder. The four ways it
+  cannot serve each have an exit code of their own (3 not running, 4 not answering, 5 another
+  version, 6 locked), since scripts test them; 7 is a connection Windows refused. A protocol
+  version outside the command's range is refused, another app version inside it only warned
+  about: a copied binary (Linux) or a back end started before an update makes that difference
+  ordinary.
+- **Output is a promise.** Results go to standard output and everything else to standard error;
+  `--json` prints one object with `actor` and either `result` or `error`. A command's `result` is
+  its own shape, never the worker's answer passed through, and only ever gains fields. Text is
+  English only, because scripts match on it. The command carries its own sentence for every error
+  code, and a test fails when one has none.
+- **Secrets never ride in arguments.** A backup passphrase and a private relay invite are read
+  from a prompt that does not echo, or from standard input when asked; an argument would end in
+  the shell's history and in the process list. Invite and activation codes are made to be passed
+  on and may be arguments.
+- **The login service.** The command installs, starts and stops the same service the switch in
+  settings does, through the system's own tools. It works out no path: at each start the app
+  leaves the definition this build would install in `service-definition.json` beside the data
+  (`leaveServiceDefinition` in `src/main/backend-service.js`), and the command installs that text.
+  Without the file it says to open Mirall once. `mirall service stop` holds the service off as
+  "Stop Sharing and Quit" does.
+- **Where it ships.** The packager builds it for the target and stages it before signing
+  (`placeCommandLine` in `forge.config.js`): `Contents/Helpers/mirall` on macOS,
+  `resources/cli/mirall[.exe]` elsewhere. Not beside the app's own executable, which is named
+  `Mirall`: on a disk that ignores case the two would be one file. Linux builds are static, since
+  the binary is copied out of the AppImage.
+- **Putting it on the PATH** is Settings → Developers (`src/main/command-line-install.js`), one
+  way per system: a link in `/usr/local/bin` on macOS, which follows every update; a copy in
+  `~/.local/bin` on Linux, refreshed at start, because an AppImage's files sit in a mount that
+  moves; on Windows the package's own execution alias, which the user switches in Windows'
+  settings. A `mirall` that is no Mirall command is never replaced, and another Mirall install's
+  only after the person agreed.
+
+**Known limitations.** Updates stay with the app: the updater lives in Electron main, so the
+command cannot update Mirall or say that an update waits. The key reaches the back end from the
+app only, so a locked back end is unlocked by opening Mirall. The command talks to this computer
+and this user's Mirall; remote targets are not built.
 
 ---
 

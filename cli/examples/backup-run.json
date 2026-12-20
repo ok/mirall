@@ -1,0 +1,36 @@
+{
+  "args": [
+    "backup",
+    "run"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "folder": "/mnt/backup",
+        "key": {
+          "checkedAt": 1797465600000,
+          "inFolder": true,
+          "reminders": true
+        },
+        "lastError": null,
+        "lastSuccessAt": 1797465600000,
+        "state": "running",
+        "verdict": "protected",
+        "verdictReason": null
+      },
+      "op": "backup:run"
+    }
+  ],
+  "result": {
+    "folder": "/mnt/backup",
+    "keyCheckedAt": 1797465600000,
+    "keyInFolder": true,
+    "lastError": null,
+    "lastSuccessAt": 1797465600000,
+    "reminders": true,
+    "state": "running",
+    "verdict": "protected",
+    "verdictReason": null
+  },
+  "text": "Backup:      running\nFolder:      /mnt/backup\nLast backup: 2026-12-17 00:00:00 UTC\nProtection:  protected"
+}

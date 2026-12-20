@@ -1,0 +1,29 @@
+{
+  "args": [
+    "activity",
+    "config",
+    "--retention-days",
+    "30"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "deleteLocked": false,
+        "enabled": true,
+        "maxEntries": 100000,
+        "retentionDays": 30
+      },
+      "args": {
+        "retentionDays": 30
+      },
+      "op": "audit:configure"
+    }
+  ],
+  "result": {
+    "deletionLocked": false,
+    "logging": true,
+    "maxEntries": 100000,
+    "retentionDays": 30
+  },
+  "text": "Logging:  on\nKept for: 30 days\nAt most:  100000 entries"
+}

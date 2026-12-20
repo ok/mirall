@@ -1,0 +1,84 @@
+{
+  "args": [
+    "share",
+    "file",
+    "download",
+    "Studio",
+    "brief.pdf"
+  ],
+  "exchange": [
+    {
+      "answer": [
+        {
+          "created": 1797465600000,
+          "downloadFolder": "/home/ana/Downloads/Studio",
+          "favorite": false,
+          "memberCount": 2,
+          "name": "Studio",
+          "pendingCount": 1,
+          "spaceId": "s1",
+          "status": "approved"
+        }
+      ],
+      "op": "spaces:list"
+    },
+    {
+      "answer": {
+        "complete": true,
+        "entries": [
+          {
+            "localPath": "/home/ana/notes.txt",
+            "owner": {
+              "displayName": "You",
+              "publicKey": "k1"
+            },
+            "path": "/notes.txt",
+            "size": 1200,
+            "status": "synced"
+          },
+          {
+            "localPath": null,
+            "owner": {
+              "displayName": "Ben",
+              "publicKey": "k2"
+            },
+            "path": "/brief.pdf",
+            "size": 48000,
+            "status": "remote"
+          }
+        ],
+        "total": 2,
+        "totalBytes": 49200
+      },
+      "args": {
+        "spaceId": "s1"
+      },
+      "op": "files:list"
+    },
+    {
+      "answer": {
+        "alreadyHere": 0,
+        "failed": 0,
+        "removed": 0,
+        "started": 1,
+        "waitingOnOwner": 0
+      },
+      "args": {
+        "ownerKey": "k2",
+        "paths": [
+          "/brief.pdf"
+        ],
+        "spaceId": "s1"
+      },
+      "op": "files:download-many"
+    }
+  ],
+  "result": {
+    "alreadyHere": 0,
+    "failed": 0,
+    "removed": 0,
+    "started": 1,
+    "waitingOnOwner": 0
+  },
+  "text": "1 started, 0 already here, 0 waiting for the owner to connect, 0 no longer shared, 0 failed. Watch them with: mirall transfers list --follow"
+}

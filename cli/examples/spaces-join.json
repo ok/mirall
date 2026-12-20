@@ -1,0 +1,31 @@
+{
+  "args": [
+    "spaces",
+    "join",
+    "--code-stdin"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "downloadFolder": "/home/ana/Downloads/Studio",
+        "name": "Studio",
+        "spaceId": "s1",
+        "status": "pending"
+      },
+      "args": {
+        "inviteCode": "mirall-invite-code"
+      },
+      "op": "space:join"
+    }
+  ],
+  "result": {
+    "downloadFolder": "/home/ana/Downloads/Studio",
+    "id": "s1",
+    "name": "Studio",
+    "status": "pending"
+  },
+  "stdin": [
+    "mirall-invite-code"
+  ],
+  "text": "Asked to join \"Studio\". An owner has to approve the request."
+}

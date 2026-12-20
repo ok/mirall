@@ -1,0 +1,56 @@
+{
+  "args": [
+    "organization",
+    "accept",
+    "--code-stdin",
+    "--yes"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "alreadyConnected": false,
+        "kind": "ready",
+        "organization": {
+          "name": "Studio North"
+        },
+        "replaces": null
+      },
+      "args": {
+        "code": "activation-code"
+      },
+      "op": "managed:preview"
+    },
+    {
+      "answer": {
+        "backupFolder": null,
+        "locked": [
+          "relayMode"
+        ],
+        "organization": {
+          "name": "Studio North",
+          "supportEmail": "help@example.org",
+          "supportUrl": null
+        },
+        "revoked": false
+      },
+      "args": {
+        "code": "activation-code"
+      },
+      "op": "managed:accept"
+    }
+  ],
+  "result": {
+    "backupFolder": null,
+    "locked": [
+      "relayMode"
+    ],
+    "name": "Studio North",
+    "revoked": false,
+    "supportEmail": "help@example.org",
+    "supportUrl": null
+  },
+  "stdin": [
+    "activation-code"
+  ],
+  "text": "Organization: Studio North\nSets:         relayMode\nSupport:      help@example.org"
+}

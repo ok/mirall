@@ -1,0 +1,21 @@
+{
+  "args": [
+    "transfers",
+    "cancel",
+    "t1"
+  ],
+  "exchange": [
+    {
+      "answer": {},
+      "args": {
+        "transferId": "t1"
+      },
+      "op": "files:cancel-download"
+    }
+  ],
+  "result": {
+    "cancelled": true,
+    "id": "t1"
+  },
+  "text": "Cancelled."
+}

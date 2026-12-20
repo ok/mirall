@@ -1,0 +1,32 @@
+{
+  "args": [
+    "diagnostics",
+    "network"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "announced": true,
+        "canary": {
+          "at": 1797465600000,
+          "state": "reachable"
+        },
+        "nat": {
+          "firewalled": false
+        },
+        "peerCount": 3,
+        "state": "online"
+      },
+      "op": "network:status:get"
+    }
+  ],
+  "result": {
+    "announced": true,
+    "cause": null,
+    "firewalled": false,
+    "peers": 3,
+    "reachability": "reachable",
+    "state": "online"
+  },
+  "text": "State:        online\nPeers:        3\nReachability: reachable"
+}

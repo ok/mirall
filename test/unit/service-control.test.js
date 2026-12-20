@@ -5,7 +5,8 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { readDefinition, holdService, resumeService } = require('../../src/main/service-control.js')
+const { readDefinition, holdService, resumeService, definitionRecord } = require('../../src/main/service-control.js')
+const { APP_SERVICE, systemdUnit, launchdPlist } = require('../../src/shared/core/service-definitions.js')
 
 // What is installed is read back from the definition file, to compare with what this build would
 // write: the Task Scheduler's copy is UTF-16 with a byte order mark, the others plain UTF-8.
@@ -57,4 +58,22 @@ test('REGRESSION (FIX-SERVICE-RESUME): a loaded service whose back end stopped i
   const resumed = await asked(resumeService, 'darwin')
   t.ok(resumed[1].startsWith('launchctl bootstrap gui/UID '))
   t.is(resumed[2], 'launchctl kickstart gui/UID/app.mirall.test')
+})
+
+// The command line installs the service from this record alone (cli/src/service.rs reads these
+// fields), so it holds the text the app itself would install and the place it goes.
+test('the record for the command line names the system, the service, the file and the text the app would install', (t) => {
+  const command = ['/opt/Mirall/bare', '/opt/Mirall/main.js', '--service']
+  const linux = definitionRecord({ names: APP_SERVICE, command, platform: 'linux' })
+  t.alike(Object.keys(linux).sort(), ['file', 'label', 'system', 'task', 'text', 'unit', 'v'])
+  t.is(linux.v, 1)
+  t.is(linux.system, 'linux')
+  t.is(linux.unit, 'mirall-backend.service')
+  t.is(linux.text, systemdUnit({ names: APP_SERVICE, command }))
+  t.ok(path.isAbsolute(linux.file) && linux.file.endsWith('mirall-backend.service'))
+
+  const mac = definitionRecord({ names: APP_SERVICE, command, platform: 'darwin' })
+  t.is(mac.label, 'app.mirall.backend')
+  t.ok(mac.file.endsWith('app.mirall.backend.plist'))
+  t.ok(mac.text.startsWith(launchdPlist({ names: APP_SERVICE, command, logFile: '' }).split('<key>StandardOutPath')[0].slice(0, 200)))
 })

@@ -13,20 +13,6 @@ export type RelayKind = 'open' | 'private'
 // "is not a relay key or an invite".
 export type RelayParseErrorCode = 'invalid-format' | 'unsupported-version' | 'checksum-failed' | 'incomplete-invite' | 'save-failed'
 
-export type RelayParseResult =
-  | { ok: true; kind: RelayKind; publicKey: string }
-  | { ok: false; code: RelayParseErrorCode }
-
-// The seed vault's half of a relay change: a pasted input writes (private) or clears (open) the
-// member seed, null clears it for a removal.
-export interface RelaySetPayload {
-  relay: { input: string } | null
-}
-
-export type RelaySetResult =
-  | { ok: true; kind: RelayKind | null; publicKey: string | null }
-  | { ok: false; code: RelayParseErrorCode }
-
 export interface RendererConfig {
   // `family` is the theme family in effect, as main resolved it at boot.
   appearance: { theme: ThemeMode; family: string; locale: string | null }
@@ -179,16 +165,4 @@ export function getFeedbackEmail(): string {
 export function setFeedbackEmail(email: string): void {
   cache.ui.feedbackEmail = email
   persist({ ui: { feedbackEmail: email } }).catch(logPersistFailure)
-}
-
-// Not a config.json value: the member seed lives in main's safeStorage vault, and the slot that
-// names it is the worker's (network:set-relay).
-export async function writeRelaySeed(payload: RelaySetPayload): Promise<RelaySetResult> {
-  const result = await window.bridge?.setRelay?.(payload)
-  return result ?? { ok: false, code: 'invalid-format' }
-}
-
-export async function parseRelayInput(input: string): Promise<RelayParseResult> {
-  const result = await window.bridge?.parseRelayInput?.(input)
-  return result ?? { ok: false, code: 'invalid-format' }
 }

@@ -1,5 +1,5 @@
 // Settings hub: tile navigation into the general / appearance / notifications / network / storage /
-// backup / activity-log subscreens.
+// backup / activity-log / developers subscreens.
 import { useTranslation } from 'react-i18next'
 import { useHasVerticalOverflow } from '../../hooks/useHasVerticalOverflow.js'
 import Icon from '../../components/primitives/Icon.js'
@@ -27,6 +27,7 @@ export default function Settings({ onBack, onNavigate }: SettingsProps) {
     { icon: 'database',        label: t('settings.storage'),       desc: t('settings.storageDesc'),    bg: 'bg-icon-tile', fg: 'text-on-icon-tile', screen: 'storage-settings' },
     { icon: 'shield',          label: t('settings.backup'),        desc: t('settings.backupDesc'),     bg: 'bg-icon-tile', fg: 'text-on-icon-tile', screen: 'backup-settings' },
     { icon: 'history',         label: t('settings.activityLog'),  desc: t('settings.activityLogDesc'), bg: 'bg-icon-tile', fg: 'text-on-icon-tile', screen: 'activity-log-settings' },
+    { icon: 'code',            label: t('settings.developers'),   desc: t('settings.developersDesc'),  bg: 'bg-icon-tile', fg: 'text-on-icon-tile', screen: 'developer-settings' },
   ]
 
   return (

@@ -143,7 +143,7 @@ export default function BackupSettings({ onBack }: BackupSettingsProps) {
 
 async function changeFolder(current?: string) {
   const picked = await window.bridge.browseBackupFolder(current)
-  if (picked) await request('backup:configure', { folder: picked.folder })
+  if (picked) await request('backup:configure', { folder: picked })
 }
 
 async function setReminders(enabled: boolean) {

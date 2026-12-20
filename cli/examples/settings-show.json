@@ -1,0 +1,58 @@
+{
+  "args": [
+    "settings",
+    "show"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "downloads": {
+          "folder": "/home/ana/Downloads",
+          "isDefault": true
+        },
+        "network": {
+          "downloadKBps": 0,
+          "relay": {
+            "kind": "open",
+            "label": "Relay",
+            "lastTest": null,
+            "publicKey": "r1"
+          },
+          "relayMode": "auto",
+          "uploadKBps": 500
+        }
+      },
+      "op": "settings:get"
+    },
+    {
+      "answer": {
+        "unavailable": []
+      },
+      "op": "downloads:roots-status"
+    },
+    {
+      "answer": {
+        "owed": false
+      },
+      "op": "network:relay-restart:get"
+    }
+  ],
+  "result": {
+    "bandwidth": {
+      "downloadKBps": 0,
+      "uploadKBps": 500
+    },
+    "downloadFolder": "/home/ana/Downloads",
+    "downloadFolderIsDefault": true,
+    "relay": {
+      "key": "r1",
+      "kind": "open",
+      "label": "Relay",
+      "lastTest": null,
+      "mode": "auto",
+      "restartOwed": false
+    },
+    "unavailableFolders": []
+  },
+  "text": "Download folder: /home/ana/Downloads\nDownload limit:  unlimited\nUpload limit:    500 KB/s\nRelay:           Relay (open, r1), mode auto"
+}

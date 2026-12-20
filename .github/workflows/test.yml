@@ -31,6 +31,21 @@ jobs:
       - name: Tests (unit + raw)
         run: npm run test:node:core
 
+  # The `mirall` command (cli/): its own tests, which play every recorded example and hold every
+  # request to a command, and the licences of the crates it links.
+  command-line:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Tests
+        working-directory: cli
+        run: cargo test --locked
+      - name: Crate licences
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          manifest-path: cli/Cargo.toml
+          command: check licenses
+
   # Tier 3 two-peer flow tests: real worker subprocesses over a hermetic hyperdht
   # testnet. They measure CPU-bound eventual-consistency convergence and are ~5x
   # slower on a 2-vCPU runner — hence MIRALL_TEST_TIMEOUT_SCALE. Sharded so one

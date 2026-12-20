@@ -1,0 +1,20 @@
+{
+  "args": [
+    "backup",
+    "check-key",
+    "--passphrase-stdin"
+  ],
+  "exchange": [
+    {
+      "op": "backup:check-key",
+      "error": "RECOVERY_WRONG_PASSPHRASE"
+    }
+  ],
+  "stdin": [
+    "wrong"
+  ],
+  "error": {
+    "code": "RECOVERY_WRONG_PASSPHRASE",
+    "exit": 1
+  }
+}

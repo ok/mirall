@@ -1,0 +1,81 @@
+{
+  "args": [
+    "share",
+    "files",
+    "Studio",
+    "Footage"
+  ],
+  "exchange": [
+    {
+      "answer": [
+        {
+          "created": 1797465600000,
+          "downloadFolder": "/home/ana/Downloads/Studio",
+          "favorite": false,
+          "memberCount": 2,
+          "name": "Studio",
+          "pendingCount": 1,
+          "spaceId": "s1",
+          "status": "approved"
+        }
+      ],
+      "op": "spaces:list"
+    },
+    {
+      "answer": [
+        {
+          "displayName": "Footage",
+          "id": "f1",
+          "name": "Footage",
+          "owner": "k1"
+        },
+        {
+          "displayName": "Stills",
+          "id": "f2",
+          "name": "Stills",
+          "owner": "k2"
+        }
+      ],
+      "args": {
+        "spaceId": "s1"
+      },
+      "op": "share:list"
+    },
+    {
+      "answer": {
+        "complete": true,
+        "entries": [
+          {
+            "localPath": "/srv/footage/day1/a.mov",
+            "relPath": "day1/a.mov",
+            "size": 2147483648,
+            "status": "synced"
+          }
+        ],
+        "total": 1,
+        "totalBytes": 2147483648
+      },
+      "args": {
+        "ownerKey": "k1",
+        "shareId": "f1",
+        "spaceId": "s1"
+      },
+      "op": "share:list-files"
+    }
+  ],
+  "result": {
+    "complete": true,
+    "files": [
+      {
+        "localPath": "/srv/footage/day1/a.mov",
+        "path": "day1/a.mov",
+        "size": 2147483648,
+        "status": "synced"
+      }
+    ],
+    "total": 1,
+    "totalBytes": 2147483648,
+    "truncated": false
+  },
+  "text": "PATH        SIZE    STATUS\nday1/a.mov  2.1 GB  synced"
+}

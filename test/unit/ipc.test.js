@@ -210,6 +210,19 @@ test('a hello is acked during boot, and the request behind it still runs at star
   t.is(pipe.lastMsg().data, 'good', 'the queued request ran once the router went live')
 })
 
+test('the worker assigns the actor at the hello, states it in its answer and hands it to the handler', async (t) => {
+  const pipe = fakePipe()
+  const ipc = createIPC(pipe, { requests: TEST_REQUESTS })
+  let seen = null
+  ipc.handle('ok', (_msg, ctx) => { seen = ctx.client.actor; return 'good' })
+  ipc.start()
+  const ack = sayHello(pipe, { actor: 'someone-else', client: { kind: 'cli', name: 'mirall', version: '1.0.0', actor: 'someone-else' } })
+  t.is(ack.actor, '', 'the local user is the empty actor, whatever the client sent')
+  pipe.feed({ id: '1', type: 'ok', actor: 'someone-else' })
+  await tick()
+  t.is(seen, '', 'a request cannot name its own actor')
+})
+
 test('a second hello is ignored rather than re-greeting the client', async (t) => {
   const pipe = fakePipe()
   createIPC(pipe, { requests: TEST_REQUESTS })
