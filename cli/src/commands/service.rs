@@ -279,6 +279,20 @@ mod tests {
     }
 
     #[test]
+    fn start_kickstarts_a_macos_service_that_is_still_loaded() {
+        if !MAC {
+            return;
+        }
+        let rig = rig("loaded", true, false, json!([]));
+        rig.script.borrow_mut().tools.push(("launchctl bootstrap".into(), None));
+        play(&rig, Command::Start, false).unwrap();
+        let refused = at(&rig, "launchctl bootstrap gui/", "").expect("the bootstrap");
+        let kicked = at(&rig, "launchctl kickstart gui/", "").expect("the kickstart");
+        assert!(refused < kicked);
+        assert!(rig.script.borrow().ran[kicked].ends_with("/app.mirall.backend"));
+    }
+
+    #[test]
     fn start_and_stop_refuse_while_the_service_is_off() {
         let rig = rig("off-start", false, false, json!([]));
         for command in [Command::Start, Command::Stop, Command::Restart { force: true }] {

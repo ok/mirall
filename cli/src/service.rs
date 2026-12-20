@@ -227,11 +227,16 @@ pub fn stop(definition: &Definition, runner: &mut dyn Runner) {
     }
 }
 
+// A launchd job still loaded, whose back end ended cleanly, refuses a second bootstrap and is not
+// restarted by launchd: it is started where it stands.
 pub fn start(definition: &Definition, runner: &mut dyn Runner) -> Result<(), Failure> {
     let tools = tools();
     let file = definition.file.display().to_string();
     let started = match definition.system {
-        System::Launchd => runner.run(tools.launchctl, &["bootstrap", &tools.domain, &file]),
+        System::Launchd => match runner.run(tools.launchctl, &["bootstrap", &tools.domain, &file]) {
+            None => runner.run(tools.launchctl, &["kickstart", &format!("{}/{}", tools.domain, definition.name)]),
+            loaded => loaded,
+        },
         System::Systemd => runner.run(tools.systemctl, &["--user", "start", &definition.name]),
         System::TaskScheduler => runner.run(&tools.schtasks, &["/Run", "/TN", &definition.name]),
     };
