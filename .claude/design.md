@@ -991,7 +991,11 @@ two-tier rule in §2), `transition-colors`, **no border, no shadow**:
   Troubleshooting (Diagnostics, Advanced details). The label is the row's `aria-label`; the tile and
   chevron are decoration. On Account, the Connection row's tile (`hub`) carries the connectivity
   state as `StatusDot`, the same 12 px bottom-right dot MemberCard uses, so state is a mark on the
-  tile rather than a lamp in place of it. Backup (`ProtectionDot`) and About (`about/UpdateDot`:
+  tile rather than a lamp in place of it. While the connection is not healthy the tile also wears
+  the top bar's pulsing ring (`avatar-issue-pulse-warning` / `-error`) and the description becomes
+  the Network status headline in `text-xs font-semibold`, `text-on-warning-container` or
+  `text-error`, so the row the ring pointed at is found and says what is wrong
+  (`model/profile-rows.js` → `connectionProblem`). Backup (`ProtectionDot`) and About (`about/UpdateDot`:
   `bg-online` only after a confirmed check, `bg-secondary-container` for a staged or waiting update,
   no dot otherwise) follow the same rule. `LinkRow` is the external twin: same anatomy, `open_in_new`
   instead of the chevron, and "(opens in browser)" in its name.

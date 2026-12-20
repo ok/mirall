@@ -61,6 +61,10 @@ changes do not appear here.
   also holds the key that unlocks your identity, so sharing can start without
   the window. Without the login service nothing is stored there.
 
+- **The profile says what is wrong with the connection.** When the ring
+  around your picture pulses, the Connection row now wears the same ring and
+  names the problem, such as "Limited connection", instead of a small dot.
+
 ### Fixed
 
 - **A request to join that you approved stays approved.** Right after you
