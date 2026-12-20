@@ -5,7 +5,7 @@ import TextField from '../components/primitives/TextField.js'
 import { useState, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NAME_MAX } from '../format/utils.js'
-import { connectionDesc, activityDesc } from '../model/profile-rows.js'
+import { connectionDesc, connectionProblem, activityDesc } from '../model/profile-rows.js'
 import type { Profile } from '../types/types.js'
 import { useHasVerticalOverflow } from '../hooks/useHasVerticalOverflow.js'
 import { useQuery } from '../store/useQuery.js'
@@ -123,9 +123,17 @@ function summaryText(status: BackupStatus, t: TFunction): string {
   return t(key, at === null ? {} : { when: formatDateTime(at) })
 }
 
+// The tile wears the ring the top bar's avatar pulses with, so the row is found by the same mark.
+const PROBLEM_TONE = {
+  warning: { ring: 'avatar-issue-pulse-warning', text: 'text-on-warning-container' },
+  error: { ring: 'avatar-issue-pulse-error', text: 'text-error' },
+}
+
 function DeviceGroup({ onOpenNetworkStatus, onOpenActivityLog, onOpenBackup }: Pick<AccountProps, 'onOpenNetworkStatus' | 'onOpenActivityLog' | 'onOpenBackup'>) {
   const { t } = useTranslation()
-  const { state: connectivityState, status: networkStatus } = useConnectionStatus()
+  const { state: connectivityState, status: networkStatus, reachability } = useConnectionStatus()
+  const problem = connectionProblem(connectivityState, reachability)
+  const tone = problem ? PROBLEM_TONE[problem.tone] : null
   const backup = useBackupStatus()
   const lamp = backup ? protectionLamp(backup) : null
   // Through the query store for the dedup and cache, never on the audit scope: this is a summary
@@ -141,9 +149,11 @@ function DeviceGroup({ onOpenNetworkStatus, onOpenActivityLog, onOpenBackup }: P
       <div className={ROW_GROUP}>
         <ActionRow
           label={t('account.connection')}
-          desc={connectionDesc(t, connectivityState, networkStatus?.peerCount)}
+          desc={problem && tone
+            ? <p className={`text-xs font-semibold ${tone.text}`}>{t(problem.titleKey)}</p>
+            : connectionDesc(t, connectivityState, networkStatus?.peerCount)}
           leading={(
-            <span className="relative shrink-0">
+            <span className={`relative shrink-0 rounded-full ${tone?.ring ?? ''}`}>
               <Tile icon="hub" />
               <StatusDot state={connectivityState} />
             </span>

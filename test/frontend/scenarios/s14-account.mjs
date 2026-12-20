@@ -26,7 +26,7 @@ export default async function s14({ runDir, bootstrap }) {
       // The status dot sits inside the row's button, whose content is presentational; the state
       // reaches assistive tech as the row's description.
       const row = findNode(await A.snap(), { role: 'button', name: 'Connection' })
-      if (!/^(Online|Connecting…)/.test(row?.description ?? '')) {
+      if (!/^(Online|Connecting|Limited connection|You're offline|Mirall can't reach)/.test(row?.description ?? '')) {
         throw new Error(`the connection row describes no connectivity state (saw ${JSON.stringify(row?.description)})`)
       }
       await A.type({ role: 'textfield' }, 'Alice Cooper')
