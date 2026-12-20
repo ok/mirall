@@ -278,6 +278,7 @@ mod coverage {
     const APP_INTERNAL: &[(&str, &str)] = &[
         ("audit:cancel-check", "stops a file check the same connection started; a command stops its own by ending"),
         ("backup:prompt", "records that the app showed its backup prompt"),
+        ("downloads:roots-status", "marks the app's remembered download folders that are out of reach, for its folder menu"),
         ("event:foreign-folder-fs-event", "the app's file watcher reports to the back end"),
         ("event:loose-file-fs-event", "the app's file watcher reports to the back end"),
         ("event:owned-folder-fs-event", "the app's file watcher reports to the back end"),

@@ -1,4 +1,4 @@
-use super::{absolute, list, service, text};
+use super::{absolute, service, text};
 use crate::ctx::Ctx;
 use crate::failure::Failure;
 use crate::ops;
@@ -122,15 +122,10 @@ pub fn run(ctx: &mut Ctx, command: Command) -> Result<Output, Failure> {
     match command {
         Command::Show => {
             let settings = ctx.call(&ops::SETTINGS_GET, json!({}))?;
-            let roots = ctx.call(&ops::DOWNLOADS_ROOTS_STATUS, json!({}))?;
             let owed = ctx.call(&ops::NETWORK_RELAY_RESTART_GET, json!({}))?;
             let mut result = shown(&settings);
-            result["unavailableFolders"] = roots["unavailable"].clone();
             result["relay"]["restartOwed"] = json!(owed["owed"] == true);
             let mut said = shown_text(&result);
-            for folder in list(&roots["unavailable"]) {
-                said.push_str(&format!("\nNot available right now: {}", text(folder)));
-            }
             if owed["owed"] == true {
                 said.push_str("\nThe relay change takes effect once the back end restarts: mirall service restart");
             }

@@ -26,12 +26,6 @@
     },
     {
       "answer": {
-        "unavailable": []
-      },
-      "op": "downloads:roots-status"
-    },
-    {
-      "answer": {
         "owed": false
       },
       "op": "network:relay-restart:get"
@@ -51,8 +45,7 @@
       "lastTest": null,
       "mode": "auto",
       "restartOwed": false
-    },
-    "unavailableFolders": []
+    }
   },
   "text": "Download folder: /home/ana/Downloads\nDownload limit:  unlimited\nUpload limit:    500 KB/s\nRelay:           Relay (open, r1), mode auto"
 }
