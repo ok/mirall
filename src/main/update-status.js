@@ -12,13 +12,14 @@ const NO_DOWNLOAD = Object.freeze({ progress: null, waitingForPeers: false })
 // Only `ready` says the update is usable, so a download never reads as complete.
 const MAX_PROGRESS = 99
 
-function initialUpdateStatus({ offReason, canRestart, mode = UPDATE_MODE.AUTOMATIC }) {
+function initialUpdateStatus({ offReason, canRestart, canQuitToUpdate = false, mode = UPDATE_MODE.AUTOMATIC }) {
   return {
     state: offReason ? UPDATE_STATE.OFF : UPDATE_STATE.IDLE,
     nextVersion: null,
     lastCheckedAt: null,
     offReason: offReason ?? null,
     canRestart,
+    canQuitToUpdate,
     mode,
     held: false,
     ...NO_DOWNLOAD,

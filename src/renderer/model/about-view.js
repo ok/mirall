@@ -6,10 +6,18 @@ import { UPDATE_STATE, UPDATES_OFF_REASON } from '../../shared/contract/update-s
 /**
  * @import { UpdateStatus } from '../../shared/contract/update-status.js'
  * @typedef {'up-to-date' | 'ready' | 'available' | 'neutral'} UpdateLamp
- * @typedef {'check' | 'restart' | 'install' | null} UpdateAction
+ * @typedef {'check' | 'restart' | 'quit' | 'install' | null} UpdateAction
  * @typedef {'release' | 'beta' | 'dev' | 'source'} ReleaseChannel
  * @typedef {{ percent: number | null, indeterminate: boolean, bodyKey: string }} UpdateDownloadView
  */
+
+// A restart where a relaunch starts the new build; a quit where the system installs it only once
+// Mirall has ended.
+/** @param {UpdateStatus} status @returns {UpdateAction} */
+function readyAction(status) {
+  if (status.canRestart) return 'restart'
+  return status.canQuitToUpdate ? 'quit' : null
+}
 
 /** @param {UpdateStatus} status @returns {{ lamp: UpdateLamp, key: string, action: UpdateAction }} */
 export function updateVerdict(status) {
@@ -21,7 +29,7 @@ export function updateVerdict(status) {
     case UPDATE_STATE.DOWNLOADING:
       return { lamp: 'neutral', key: 'downloading', action: null }
     case UPDATE_STATE.READY:
-      return { lamp: 'ready', key: 'ready', action: status.canRestart ? 'restart' : null }
+      return { lamp: 'ready', key: 'ready', action: readyAction(status) }
     case UPDATE_STATE.AVAILABLE:
       return { lamp: 'available', key: 'available', action: 'install' }
     case UPDATE_STATE.ERROR:

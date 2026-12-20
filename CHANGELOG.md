@@ -26,6 +26,9 @@ changes do not appear here.
 - **Stop Sharing and Quit.** With that switch on, the tray and the Mirall
   menu offer a command that also stops sharing, until you next open
   Mirall.
+- **Quit to Update on Windows.** When an update is ready, About now offers
+  a button that quits Mirall so Windows can install it. Open Mirall again
+  and you are on the new version.
 - **Mirall stops changes when your identity runs on two computers at once.**
   Both would sign their own history and break your spaces for everyone you
   share with, so each says so and waits until you choose the computer to

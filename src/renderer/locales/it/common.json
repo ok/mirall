@@ -766,6 +766,7 @@
     "showConnectionHistory": "Mostra la cronologia connessione",
     "checkForUpdates": "Controlla aggiornamenti",
     "restartToUpdate": "Riavvia per aggiornare",
+    "quitToUpdate": "Esci per aggiornare",
     "installUpdate": "Aggiorna Mirall",
     "backUpNow": "Esegui backup ora",
     "exportActivityLog": "Esporta Registro attività",
@@ -892,6 +893,7 @@
     "checking": "Controllo…",
     "tryAgain": "Riprova",
     "restartNow": "Riavvia ora",
+    "quitToUpdate": "Esci per aggiornare",
     "restarting": "Riavvio…",
     "install": "Aggiorna",
     "summary": {

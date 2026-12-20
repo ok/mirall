@@ -69,7 +69,7 @@ function initUpdater(d) {
   updatesEnabled = d.updatesEnabled
   updatesOffReason = d.updatesOffReason ?? null
   previewVersion = d.previewVersion ?? null
-  updateStatus = createUpdateStatus(initialUpdateStatus({ offReason: updatesOffReason, canRestart: canRelaunchIntoUpdate() }))
+  updateStatus = createUpdateStatus(initialUpdateStatus({ offReason: updatesOffReason, canRestart: canRelaunchIntoUpdate(), canQuitToUpdate: canQuitIntoUpdate() }))
   modeControl = createUpdateModeControl({
     running: version,
     config: d.config,
@@ -85,6 +85,12 @@ function initUpdater(d) {
 // is replacing.
 function canRelaunchIntoUpdate() {
   return app.isPackaged && (isMac || (isLinux && !!process.env.APPIMAGE))
+}
+
+// An MSIX is swapped by the system once every process of the old package has ended, so quitting is
+// what finishes its update; the person opens Mirall again.
+function canQuitIntoUpdate() {
+  return app.isPackaged && isWindows
 }
 
 function getAppPath() {
@@ -375,6 +381,12 @@ function registerUpdater() {
     if (!updateStatus.get().canRestart) return false
     const args = relaunchArgs(process.argv)
     app.relaunch(isLinux ? { execPath: process.env.APPIMAGE, args } : { args })
+    app.quit()
+    return true
+  })
+
+  ipcMain.handle('app:quitToUpdate', () => {
+    if (!updateStatus.get().canQuitToUpdate) return false
     app.quit()
     return true
   })

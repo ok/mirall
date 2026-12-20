@@ -133,6 +133,7 @@ export interface MirallBridge {
   getUpdateStatus(): Promise<UpdateStatus>
   onUpdateStatus(listener: (status: UpdateStatus) => void): () => void
   relaunch(): Promise<boolean>
+  quitToUpdate(): Promise<boolean>
   getUpdateCacheInfo(): Promise<UpdateCacheInfo>
   pruneUpdateCache(): Promise<{ clearedBlocks: number }>
   appVersion(): Promise<{ length: number; fork: number; semver: string | null }>

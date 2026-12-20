@@ -7,7 +7,7 @@ import { useUpdates } from '../hooks/useUpdates.js'
 import { useAppBuild } from '../hooks/useAppBuild.js'
 import { useOpenWhatsNew } from '../hooks/useOpenWhatsNew.js'
 import { useRunAction } from '../hooks/useRunAction.js'
-import { checkForUpdate, installUpdate, restartToUpdate } from '../platform/updates.js'
+import { checkForUpdate, installUpdate, quitToUpdate, restartToUpdate } from '../platform/updates.js'
 import PageHeader from '../components/layout/PageHeader.js'
 import SectionHeading from '../components/layout/SectionHeading.js'
 import ActionRow, { LinkRow, ROW_GROUP } from '../components/layout/ActionRow.js'
@@ -59,11 +59,11 @@ function UpdatesSection({ status }: { status: UpdateStatus }) {
   const runAction = useRunAction()
   const [restarting, setRestarting] = useState(false)
 
-  function handleRestart() {
+  function leaveToUpdate(leave: () => Promise<boolean>) {
     setRestarting(true)
     runAction(async () => {
       try {
-        if (!(await restartToUpdate())) setRestarting(false)
+        if (!(await leave())) setRestarting(false)
       } catch (err) {
         setRestarting(false)
         throw err
@@ -78,7 +78,8 @@ function UpdatesSection({ status }: { status: UpdateStatus }) {
         status={status}
         restarting={restarting}
         onCheck={() => runAction(checkForUpdate)}
-        onRestart={handleRestart}
+        onRestart={() => leaveToUpdate(restartToUpdate)}
+        onQuit={() => leaveToUpdate(quitToUpdate)}
         onInstall={() => runAction(installUpdate)}
       />
     </section>

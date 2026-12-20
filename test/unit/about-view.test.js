@@ -16,6 +16,8 @@ test('each update state names its verdict and its one action', (t) => {
   t.alike(updateVerdict(status({ state: 'downloading' })), { lamp: 'neutral', key: 'downloading', action: null })
   t.alike(updateVerdict(status({ state: 'ready', nextVersion: '2.0.0' })), { lamp: 'ready', key: 'ready', action: 'restart' })
   t.alike(updateVerdict(status({ state: 'ready', canRestart: false })), { lamp: 'ready', key: 'ready', action: null }, 'no restart where a relaunch cannot start the new build')
+  t.alike(updateVerdict(status({ state: 'ready', canRestart: false, canQuitToUpdate: true })), { lamp: 'ready', key: 'ready', action: 'quit' }, 'a quit where the system installs once Mirall has ended')
+  t.is(updateVerdict(status({ state: 'ready', canQuitToUpdate: true })).action, 'restart', 'a restart wins where both are possible')
   t.alike(updateVerdict(status({ state: 'error' })), { lamp: 'neutral', key: 'error', action: 'check' })
   t.alike(updateVerdict(status({ state: 'off', offReason: 'deb-install' })), { lamp: 'neutral', key: 'offDeb', action: null })
   t.alike(updateVerdict(status({ state: 'off', offReason: 'no-upgrade-key' })), { lamp: 'neutral', key: 'off', action: null })

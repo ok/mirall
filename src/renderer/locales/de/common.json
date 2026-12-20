@@ -766,6 +766,7 @@
     "showConnectionHistory": "Verbindungsverlauf anzeigen",
     "checkForUpdates": "Nach Updates suchen",
     "restartToUpdate": "Neu starten, um zu aktualisieren",
+    "quitToUpdate": "Beenden, um zu aktualisieren",
     "installUpdate": "Mirall aktualisieren",
     "backUpNow": "Jetzt sichern",
     "exportActivityLog": "Aktivitätsprotokoll exportieren",
@@ -892,6 +893,7 @@
     "checking": "Wird geprüft …",
     "tryAgain": "Erneut versuchen",
     "restartNow": "Jetzt neu starten",
+    "quitToUpdate": "Beenden, um zu aktualisieren",
     "restarting": "Wird neu gestartet …",
     "install": "Aktualisieren",
     "summary": {

@@ -13,7 +13,7 @@ import { shortcutOrder } from '../model/space-shortcut-order.js'
 import { updateVerdict } from '../model/about-view.js'
 import type { Screen } from '../shell/navigation.js'
 import { UPDATE_STATE } from '../../shared/contract/update-status.js'
-import { checkForUpdate, restartToUpdate } from '../platform/updates.js'
+import { checkForUpdate, quitToUpdate, restartToUpdate } from '../platform/updates.js'
 import { exportActivityLog } from './useAuditLog.js'
 import { request } from '../ipc/ipc.js'
 import { useToast } from '../components/toast/ToastProvider.js'
@@ -187,6 +187,14 @@ function useUpdateCommands(nav: AppNavigation): void {
       group: 'system',
       when: () => action === 'restart',
       run: () => runAction(restartToUpdate),
+    },
+    {
+      id: 'update.quit',
+      labelKey: 'shortcuts.quitToUpdate',
+      keywordsKey: 'shortcuts.keywords.restartToUpdate',
+      group: 'system',
+      when: () => action === 'quit',
+      run: () => runAction(quitToUpdate),
     },
   ], [action])
 }
