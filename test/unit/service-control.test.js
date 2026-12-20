@@ -27,9 +27,9 @@ test('a stored definition reads back as the text it was written from, in either 
 // the service again while its back end shuts down, and undone before the start.
 const names = { label: 'app.mirall.test', unit: 'mirall-test.service', task: 'Mirall Test' }
 
-async function asked(step, platform) {
+async function asked(step, platform, reply = () => null) {
   const calls = []
-  const ask = async (file, args) => { calls.push([path.basename(file).replace(/\.exe$/i, ''), ...args].join(' ')); return null }
+  const ask = async (file, args) => { calls.push([path.basename(file).replace(/\.exe$/i, ''), ...args].join(' ')); return reply(args) }
   const before = process.env.SystemRoot
   process.env.SystemRoot = 'C:\\Windows'
   try { await step({ names, platform, ask, beforeStop: async () => { calls.push('ask the back end') } }) } finally { if (before === undefined) delete process.env.SystemRoot; else process.env.SystemRoot = before }
@@ -42,10 +42,19 @@ test('a held service is told to stay off before its back end is asked to stop, a
 
   const held = await asked(holdService, 'darwin')
   t.alike(held.slice(0, 4), ['launchctl disable gui/UID/app.mirall.test', 'ask the back end', 'launchctl bootout gui/UID/app.mirall.test', 'launchctl print gui/UID/app.mirall.test'])
-  const resumed = await asked(resumeService, 'darwin')
+  const resumed = await asked(resumeService, 'darwin', (args) => (args[0] === 'bootstrap' ? '' : null))
   t.is(resumed[0], 'launchctl enable gui/UID/app.mirall.test')
   t.ok(resumed[1].startsWith('launchctl bootstrap gui/UID '))
+  t.is(resumed.length, 2, 'a service the bootstrap loaded starts from it')
 
   t.alike((await asked(holdService, 'win32')).map((l) => l.split('\\').pop()), ['schtasks /Change /TN Mirall Test /DISABLE', 'ask the back end', 'schtasks /End /TN Mirall Test'])
   t.alike((await asked(resumeService, 'win32')).map((l) => l.split('\\').pop()), ['schtasks /Change /TN Mirall Test /ENABLE', 'schtasks /Run /TN Mirall Test'])
+})
+
+// A service whose back end ended cleanly stays loaded and is not restarted by the system: a second
+// bootstrap fails, and the start that resuming promises is a kickstart of the loaded job.
+test('REGRESSION (FIX-SERVICE-RESUME): a loaded service whose back end stopped is kickstarted', async (t) => {
+  const resumed = await asked(resumeService, 'darwin')
+  t.ok(resumed[1].startsWith('launchctl bootstrap gui/UID '))
+  t.is(resumed[2], 'launchctl kickstart gui/UID/app.mirall.test')
 })
