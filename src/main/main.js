@@ -324,8 +324,9 @@ app.on('before-quit', createQuitSequence({
   // promise defers the quit, because Electron does not await async listeners and
   // the swap must finish before the process exits — macOS/Linux: fsx.swap (fast);
   // Windows: MSIXManager.addPackage (seconds). With the login service on, it is stopped before the
-  // swap and started after (backend-service.js).
-  applyUpdate: () => require('./backend-service.js').applyUpdateWithService({ ...updateAtQuit(), apply: applyPendingUpdate, getService: loginService }),
+  // swap and started after; on Windows it is held instead, so the old package can end
+  // (backend-service.js).
+  applyUpdate: () => require('./backend-service.js').applyUpdateWithService({ ...updateAtQuit(), swapWaitsForExit: isWindows, apply: applyPendingUpdate, getService: loginService }),
   quit: () => app.quit(),
   onStepError: (step, err) => console.error('quit teardown step failed:', step, err),
 }))

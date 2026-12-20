@@ -199,10 +199,14 @@ function createServiceSwitch({ command, host, control = require('./service-contr
  * swapped and started after, and one whose update this run already put in place is restarted, so it
  * never keeps running a version that is no longer installed. Null when the quit has nothing to wait
  * for. `getService` is asked only when there is an update, and the update goes ahead without it.
- * @param {{ staged: boolean, applied: boolean, apply: () => Promise<unknown> | null | undefined, getService: () => { installed: () => boolean, stop: () => Promise<boolean>, start: () => Promise<boolean> }, log?: Pick<Console, 'error'> }} input
+ *
+ * Where the system swaps the build only once every process of the old one has ended
+ * (`swapWaitsForExit`, an MSIX), a service started again here would keep the update from ever
+ * installing. There it is held, and the next start of the app resumes it (S-42).
+ * @param {{ staged: boolean, applied: boolean, swapWaitsForExit?: boolean, apply: () => Promise<unknown> | null | undefined, getService: () => { installed: () => boolean, stop: () => Promise<boolean>, start: () => Promise<boolean>, hold: () => Promise<boolean> }, log?: Pick<Console, 'error'> }} input
  * @returns {Promise<unknown> | null}
  */
-function applyUpdateWithService({ staged, applied, apply, getService, log = console }) {
+function applyUpdateWithService({ staged, applied, swapWaitsForExit = false, apply, getService, log = console }) {
   if (!staged && !applied) return apply() ?? null
   let service = null
   try {
@@ -213,6 +217,10 @@ function applyUpdateWithService({ staged, applied, apply, getService, log = cons
   }
   if (!service) return apply() ?? null
   return (async () => {
+    if (swapWaitsForExit) {
+      await service.hold()
+      return apply()
+    }
     await service.stop()
     try {
       await apply()
