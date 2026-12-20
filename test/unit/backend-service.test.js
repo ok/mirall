@@ -68,6 +68,7 @@ test('no service for a build that is not installed', (t) => {
   t.is(serviceCommand({ ...mac, installKind: 'unpacked' }), null, 'a packaged tree run from anywhere on Linux')
   t.is(serviceCommand({ ...mac, installKind: 'appimage', appImage: undefined }), null)
   t.is(serviceCommand({ ...mac, bare: null }), null, 'no bare found')
+  t.is(serviceCommand({ ...mac, dataDirNamed: true }), null, 'a data folder named with --storage is a test profile, and the one service per user is not its')
 })
 
 test('bare is found by bare-sidecar\'s own rule: this processor, then macOS\'s universal build', (t) => {

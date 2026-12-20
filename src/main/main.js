@@ -191,6 +191,7 @@ function loginServiceCommand() {
     bare,
     entry: entrypointFor(MAIN_WORKER_SPEC),
     dataDir: getDataDir(),
+    dataDirNamed: Boolean(customStorage),
   })
 }
 
