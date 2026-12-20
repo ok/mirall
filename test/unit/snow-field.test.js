@@ -30,6 +30,20 @@ test('snow settles on a ledge, never above its cap, and tapers to nothing at the
   t.ok(Math.max(...chip.caps) <= 4, 'a low control holds a thin line only')
 })
 
+test('snow lies only where a flake came down: nothing settled changes in a step without a landing', (t) => {
+  const field = snowedIn(5)
+  const held = () => [...field.ledges.values()].map((l) => l.heights.join()).join('|') + field.drift.join() + field.snowman
+  let quiet = 0, landings = 0
+  for (let i = 0; i < 600; i++) {
+    const before = held()
+    const changed = field.step(1 / 30, true)
+    if (changed) landings++
+    else quiet++
+    if (changed !== (held() !== before)) return t.fail(`step ${i} said ${changed}`)
+  }
+  t.ok(quiet > 0 && landings > 0, 'some steps add snow, some do not')
+})
+
 test('the drift along the bottom stays under its cap, and the snowman stands once it has filled', (t) => {
   const field = snowedIn()
   t.ok(field.drift.some((h) => h > 3))
@@ -64,6 +78,44 @@ test('a ledge that stays keeps its snow, a ledge that goes loses it', (t) => {
   t.ok(Math.max(...field.ledges.get('card').heights) > held * 0.8)
 })
 
+test('a ledge that gets wider or narrower keeps its snow where it lies in the window', (t) => {
+  const field = snowedIn()
+  // Snow height at a window x, or 0 where the ledge does not reach.
+  const at = (x) => { const l = field.ledges.get('card'); return x < l.left || x >= l.right ? 0 : l.heights[Math.floor((x - l.left) / 2)] }
+  const xs = [140, 200, 250, 300, 360]
+  const before = xs.map(at)
+  t.ok(before.every((h) => h > 0.5), 'snow lies at every probe')
+  // Wider to the right, wider to both sides, narrower from the left: the middle is far from every end.
+  for (const [left, width] of [[100, 420], [40, 480], [120, 280]]) {
+    field.setLedges([['card', { ...CARD, left, width }], ['chip', CHIP]])
+    const card = field.ledges.get('card')
+    t.alike(xs.map(at).map((h) => +h.toFixed(3)), before.map((h) => +h.toFixed(3)), `unmoved at left ${left}, width ${width}`)
+    t.ok(card.heights.every((h, i) => h <= card.caps[i] + 1e-4), 'no column above its cap')
+  }
+  field.setLedges([['card', { ...CARD, left: 100, width: 600 }], ['chip', CHIP]])
+  t.is(at(550), 0, 'the new stretch starts bare')
+  field.setLedges([['card', { ...CARD, left: 160 }], ['chip', CHIP]])
+  field.setLedges([['card', { ...CARD, left: 220 }], ['chip', CHIP]])
+  t.ok(at(280) > 0, 'a ledge that only moves takes its snow along')
+})
+
+test('snow that falls off a ledge comes to rest on a ledge below it or on the ground', (t) => {
+  const field = createSnowField()
+  field.resize(800, 600)
+  const shelf = (top) => ({ left: 100, top, width: 300, height: 60, radius: 8 })
+  field.setLedges([['top', shelf(100)], ['a', shelf(250)], ['b', shelf(400)]])
+  field.ledges.get('top').heights.set(field.ledges.get('top').caps)
+  const held = (key) => field.ledges.get(key).heights.reduce((sum, h) => sum + h, 0)
+  const ground = () => field.drift.reduce((sum, h) => sum + h, 0)
+  field.shake('top')
+  t.ok(field.clumps.length > 10 && held('top') === 0, 'the top ledge dropped its snow')
+  for (let i = 0; i < 300 && field.clumps.length; i++) field.step(1 / 30, false)
+  t.is(field.clumps.length, 0, 'every clump came to rest')
+  t.is(held('top'), 0, 'none on the ledge it fell off')
+  t.ok(held('a') > 0 && held('b') > 0, 'some on the ledge right below, some one further down')
+  t.ok(ground() > 0, 'the rest on the ground')
+})
+
 test('snow falls off a ledge that goes when told to, from where it lay, and is gone otherwise', (t) => {
   const falling = snowedIn()
   falling.setLedges([['chip', CHIP]], (key) => key === 'card')
@@ -75,6 +127,19 @@ test('snow falls off a ledge that goes when told to, from where it lay, and is g
   const gone = snowedIn()
   gone.setLedges([['chip', CHIP]], () => false)
   t.is(gone.clumps.length, 0)
+})
+
+test('setting the ledges says whether any came, went or moved; brushing says whether snow came off', (t) => {
+  const field = snowedIn()
+  t.is(field.setLedges([['card', CARD], ['chip', CHIP]]), false, 'the same ledges in the same place')
+  t.is(field.setLedges([['card', { ...CARD, top: 150 }], ['chip', CHIP]]), true, 'one moved')
+  t.is(field.setLedges([['card', { ...CARD, top: 150 }]]), true, 'one went')
+  t.is(field.setLedges([['card', { ...CARD, top: 150 }], ['chip', CHIP]]), true, 'one came')
+
+  t.is(field.brush({ x: 5, y: 5 }), false, 'nowhere near a ledge')
+  const card = field.ledges.get('card')
+  const column = card.heights.indexOf(Math.max(...card.heights))
+  t.is(field.brush({ x: card.left + column * 2 + 1, y: card.top - 1 }), true, 'along a snowy edge')
 })
 
 test('with nothing falling, everything melts away', (t) => {
