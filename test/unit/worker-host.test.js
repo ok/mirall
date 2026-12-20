@@ -834,7 +834,7 @@ attachTest('REGRESSION (FIX-811: after an update the app reported "already runni
   const restartService = async () => {
     restarts++
     await old.close()
-    current = await socketServer(t, { dir: path.dirname(old.recordFile), dataDir: fs.realpathSync.native(old.dataDir), status: OPEN })
+    current = await socketServer(t, { dir: path.dirname(old.recordFile), socketPath: old.socketPath, dataDir: fs.realpathSync.native(old.dataDir), status: OPEN })
     return true
   }
   const { host, electron } = load({ flags: { identityKEK: KEK }, storage: old.storage, spawn, restartService })
@@ -1170,7 +1170,7 @@ function restartingService(t, old, { comesBack = true } = {}) {
   service.restart = async () => {
     service.restarts++
     await old.close()
-    if (comesBack) service.current = await socketServer(t, { dir: path.dirname(old.recordFile), dataDir: fs.realpathSync.native(old.dataDir), status: OPEN })
+    if (comesBack) service.current = await socketServer(t, { dir: path.dirname(old.recordFile), socketPath: old.socketPath, dataDir: fs.realpathSync.native(old.dataDir), status: OPEN })
     return true
   }
   return service

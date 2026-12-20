@@ -33,7 +33,7 @@ async function asked(step, platform) {
   const before = process.env.SystemRoot
   process.env.SystemRoot = 'C:\\Windows'
   try { await step({ names, platform, ask, beforeStop: async () => { calls.push('ask the back end') } }) } finally { if (before === undefined) delete process.env.SystemRoot; else process.env.SystemRoot = before }
-  return calls.map((line) => line.replace(/gui\/\d+/, 'gui/UID').replace(/C:\\Windows\\System32\\/i, ''))
+  return calls.map((line) => line.replace(/gui\/-?\d+/, 'gui/UID').replace(/C:\\Windows\\System32\\/i, ''))
 }
 
 test('a held service is told to stay off before its back end is asked to stop, and allowed again before it is started', async (t) => {
