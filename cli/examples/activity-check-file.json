@@ -1,0 +1,63 @@
+{
+  "args": [
+    "activity",
+    "check-file",
+    "/srv/footage/day1/a.mov"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "matches": [
+          {
+            "actor": {
+              "key": "k1",
+              "name": "Ana"
+            },
+            "category": "folders",
+            "code": null,
+            "kind": "share.created",
+            "outcome": "ok",
+            "seq": 7,
+            "space": {
+              "id": "s1",
+              "name": "Studio"
+            },
+            "target": {
+              "name": "Footage"
+            },
+            "ts": 1797465600000
+          }
+        ],
+        "sha256": "9f2c",
+        "size": 2147483648,
+        "verdict": "match"
+      },
+      "args": {
+        "checkId": "cli",
+        "filePath": "/srv/footage/day1/a.mov"
+      },
+      "op": "audit:check-file"
+    }
+  ],
+  "result": {
+    "matches": [
+      {
+        "actor": "Ana",
+        "actorKey": "k1",
+        "at": 1797465600000,
+        "category": "folders",
+        "code": null,
+        "kind": "share.created",
+        "outcome": "ok",
+        "seq": 7,
+        "space": "Studio",
+        "spaceId": "s1",
+        "target": "Footage"
+      }
+    ],
+    "sha256": "9f2c",
+    "size": 2147483648,
+    "verdict": "match"
+  },
+  "text": "/srv/footage/day1/a.mov: match (1 entries in the log name this content)."
+}

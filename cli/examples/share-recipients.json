@@ -1,0 +1,66 @@
+{
+  "args": [
+    "share",
+    "recipients",
+    "Studio"
+  ],
+  "exchange": [
+    {
+      "answer": [
+        {
+          "created": 1797465600000,
+          "downloadFolder": "/home/ana/Downloads/Studio",
+          "favorite": false,
+          "memberCount": 2,
+          "name": "Studio",
+          "pendingCount": 1,
+          "spaceId": "s1",
+          "status": "approved"
+        }
+      ],
+      "op": "spaces:list"
+    },
+    {
+      "answer": [
+        {
+          "path": "day1/a.mov",
+          "personKey": "k2",
+          "shareId": "f1",
+          "ts": 1797465600000
+        }
+      ],
+      "args": {
+        "spaceId": "s1"
+      },
+      "op": "recipients:list"
+    },
+    {
+      "answer": [
+        {
+          "displayName": "Ana",
+          "publicKey": "k1",
+          "status": "approved"
+        },
+        {
+          "displayName": "Ben",
+          "publicKey": "k2",
+          "status": "approved"
+        }
+      ],
+      "args": {
+        "spaceId": "s1"
+      },
+      "op": "space:members"
+    }
+  ],
+  "result": [
+    {
+      "at": 1797465600000,
+      "folder": "f1",
+      "key": "k2",
+      "name": "Ben",
+      "path": "day1/a.mov"
+    }
+  ],
+  "text": "FILE        DOWNLOADED BY  WHEN\nday1/a.mov  Ben            2026-12-17 00:00:00 UTC"
+}

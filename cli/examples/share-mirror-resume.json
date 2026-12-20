@@ -1,0 +1,65 @@
+{
+  "args": [
+    "share",
+    "mirror",
+    "resume",
+    "Studio",
+    "Stills"
+  ],
+  "exchange": [
+    {
+      "answer": [
+        {
+          "created": 1797465600000,
+          "downloadFolder": "/home/ana/Downloads/Studio",
+          "favorite": false,
+          "memberCount": 2,
+          "name": "Studio",
+          "pendingCount": 1,
+          "spaceId": "s1",
+          "status": "approved"
+        }
+      ],
+      "op": "spaces:list"
+    },
+    {
+      "answer": [
+        {
+          "displayName": "Footage",
+          "id": "f1",
+          "name": "Footage",
+          "owner": "k1"
+        },
+        {
+          "displayName": "Stills",
+          "id": "f2",
+          "name": "Stills",
+          "owner": "k2"
+        }
+      ],
+      "args": {
+        "spaceId": "s1"
+      },
+      "op": "share:list"
+    },
+    {
+      "answer": {
+        "enabled": true,
+        "status": "syncing"
+      },
+      "args": {
+        "enabled": true,
+        "shareId": "f2",
+        "spaceId": "s1"
+      },
+      "op": "foreign-folder:set-enabled"
+    }
+  ],
+  "result": {
+    "id": "f2",
+    "name": "Stills",
+    "paused": false,
+    "status": "syncing"
+  },
+  "text": "Mirroring \"Stills\" again."
+}

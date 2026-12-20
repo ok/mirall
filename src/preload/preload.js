@@ -12,8 +12,8 @@
 //
 // The non-obvious per-channel contracts: zoom:set returns the CLAMPED factor, so the caller must
 // render what came back rather than what it sent; prefs:set has side effects beyond storing
-// (applying the value is part of the call); downloads:set throws on a path it cannot use instead of
-// reporting failure in its result; and relay:set answers with a code the renderer translates.
+// (applying the value is part of the call); and downloads:set throws on a path it cannot use instead
+// of reporting failure in its result.
 const { contextBridge, ipcRenderer, webUtils } = require('electron')
 
 // Main refuses anything else outright (worker-entrypoints.js), so this is a boundary annotation and
@@ -115,7 +115,6 @@ contextBridge.exposeInMainWorld('bridge', {
   browseShareFolder: () => ipcRenderer.invoke('share:browseFolder'),
   browseShareFile: () => ipcRenderer.invoke('share:browseFile'),
   browseBackupFolder: (defaultPath) => ipcRenderer.invoke('backup:browse', defaultPath),
-  inspectBackupFolder: (folder) => ipcRenderer.invoke('backup:inspect', folder),
   applyRestoredSettings: (json) => ipcRenderer.invoke('backup:apply-settings', json),
   onZoomChanged: (listener) => {
     const wrap = (_evt, factor) => listener(factor)
@@ -138,10 +137,10 @@ contextBridge.exposeInMainWorld('bridge', {
   setPrefs: (partial) => ipcRenderer.invoke('prefs:set', partial),
   getServiceStatus: () => ipcRenderer.invoke('service:status'),
   setService: (on) => ipcRenderer.invoke('service:set', on),
+  getCommandLineStatus: () => ipcRenderer.invoke('command-line:status'),
+  setCommandLine: (on, opts) => ipcRenderer.invoke('command-line:set', on, opts),
   getConfig: () => ipcRenderer.sendSync('config:get'),
   setConfig: (patch) => ipcRenderer.invoke('config:set', patch),
-  parseRelayInput: (input) => ipcRenderer.invoke('relay:parse', input),
-  setRelay: (payload) => ipcRenderer.invoke('relay:set', payload),
   setTrayLabels: (labels) => ipcRenderer.invoke('tray:setLabels', labels),
   menuContextChanged: (ctx) => ipcRenderer.invoke('menu:context-changed', ctx),
   onFirstHideNotice: (listener) => {

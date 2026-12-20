@@ -1,0 +1,81 @@
+{
+  "args": [
+    "transfers",
+    "list"
+  ],
+  "exchange": [
+    {
+      "answer": [
+        {
+          "downloads": [
+            {
+              "file": {
+                "errorCode": null,
+                "pendingBytes": 4194304,
+                "relPath": "raw/a.jpg",
+                "size": 8388608,
+                "status": "downloading",
+                "transferId": "t1"
+              },
+              "folder": "Stills",
+              "kind": "share"
+            }
+          ],
+          "mirrors": [
+            {
+              "faultCode": null,
+              "name": "Stills",
+              "ownerName": "Ben",
+              "state": "syncing"
+            }
+          ],
+          "serving": [
+            {
+              "bytes": 1073741824,
+              "path": "day1/a.mov",
+              "peers": [
+                "k2"
+              ],
+              "total": 2147483648
+            }
+          ],
+          "spaceId": "s1"
+        }
+      ],
+      "op": "transfers:list"
+    }
+  ],
+  "result": {
+    "downloads": [
+      {
+        "error": null,
+        "folder": "Stills",
+        "id": "t1",
+        "path": "raw/a.jpg",
+        "remaining": 4194304,
+        "size": 8388608,
+        "space": "s1",
+        "status": "downloading"
+      }
+    ],
+    "mirrors": [
+      {
+        "error": null,
+        "folder": "Stills",
+        "owner": "Ben",
+        "space": "s1",
+        "state": "syncing"
+      }
+    ],
+    "sending": [
+      {
+        "path": "day1/a.mov",
+        "sent": 1073741824,
+        "space": "s1",
+        "to": 1,
+        "total": 2147483648
+      }
+    ]
+  },
+  "text": "DOWNLOADING  SIZE    STATUS       ID\nraw/a.jpg    8.4 MB  downloading  t1\n\nSENDING     PROGRESS          TO\nday1/a.mov  1.1 GB of 2.1 GB  1 person\n\nMIRRORING  FROM  STATE\nStills     Ben   syncing"
+}

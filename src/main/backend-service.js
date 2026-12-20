@@ -14,6 +14,7 @@
 // own version. So the service is stopped and started around an update the app applies (S-5), and
 // restarted by an app that finds it at another version, which is what a build installed by hand
 // leaves behind.
+const fs = require('fs')
 const path = require('path')
 const { fixAsarPath } = require('./asar-spawn.js')
 
@@ -90,6 +91,33 @@ function reconcileService({ command, control = require('./service-control.js'), 
   } catch (err) {
     log.error('[service] could not update the login service:', err?.message ?? err)
     return null
+  }
+}
+
+const DEFINITION_RECORD = 'service-definition.json'
+
+/**
+ * Leaves the definition this build would install beside the data, where the command line reads it,
+ * so `mirall service on` installs exactly what the switch in settings would. A build with nothing
+ * to run leaves none, and takes away one an earlier build left. Errors are logged, never thrown.
+ * @param {{ command: string[] | null, dataDir: string, control?: object, log?: Pick<Console, 'log' | 'error'> }} input
+ * @returns {boolean} whether a record is there now
+ */
+function leaveServiceDefinition({ command, dataDir, control = require('./service-control.js'), log = console }) {
+  const file = path.join(dataDir, DEFINITION_RECORD)
+  try {
+    if (!command) {
+      fs.rmSync(file, { force: true })
+      return false
+    }
+    const record = JSON.stringify(control.definitionRecord({ names: definitions().APP_SERVICE, command }))
+    const partial = `${file}.${process.pid}.tmp`
+    fs.writeFileSync(partial, record, { mode: 0o600 })
+    fs.renameSync(partial, file)
+    return true
+  } catch (err) {
+    log.error('[service] could not leave the service definition for the command line:', err?.message ?? err)
+    return false
   }
 }
 
@@ -230,4 +258,4 @@ function applyUpdateWithService({ staged, applied, swapWaitsForExit = false, app
   })()
 }
 
-module.exports = { loadServiceModules, bareBinary, msixAliasPath, serviceCommand, reconcileService, createLoginService, createStopSharingAndQuit, createServiceSwitch, applyUpdateWithService, MSIX_BACKEND_ALIAS }
+module.exports = { loadServiceModules, bareBinary, msixAliasPath, serviceCommand, reconcileService, leaveServiceDefinition, DEFINITION_RECORD, createLoginService, createStopSharingAndQuit, createServiceSwitch, applyUpdateWithService, MSIX_BACKEND_ALIAS }

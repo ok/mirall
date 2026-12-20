@@ -1,0 +1,34 @@
+{
+  "args": [
+    "organization",
+    "show"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "backupFolder": null,
+        "locked": [
+          "relayMode"
+        ],
+        "organization": {
+          "name": "Studio North",
+          "supportEmail": "help@example.org",
+          "supportUrl": null
+        },
+        "revoked": false
+      },
+      "op": "managed:get"
+    }
+  ],
+  "result": {
+    "backupFolder": null,
+    "locked": [
+      "relayMode"
+    ],
+    "name": "Studio North",
+    "revoked": false,
+    "supportEmail": "help@example.org",
+    "supportUrl": null
+  },
+  "text": "Organization: Studio North\nSets:         relayMode\nSupport:      help@example.org"
+}

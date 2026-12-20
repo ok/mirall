@@ -1,0 +1,30 @@
+{
+  "args": [
+    "diagnostics",
+    "check"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "failures": 0
+      },
+      "op": "network:check-liveness"
+    },
+    {
+      "answer": {
+        "at": 1797465600000,
+        "state": "reachable"
+      },
+      "args": {
+        "force": false
+      },
+      "op": "network:probe-canary"
+    }
+  ],
+  "result": {
+    "checkedAt": 1797465600000,
+    "deadConnections": 0,
+    "reachability": "reachable"
+  },
+  "text": "0 connections did not answer. Reachability: reachable."
+}

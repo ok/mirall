@@ -78,6 +78,51 @@ export function openLogFile(dataDir, { max = MAX_LOG_BYTES } = {}) {
   return { file, write, close }
 }
 
+export const TAIL_BYTES = 256 * 1024
+const FILE_LINE = /^(\d{4}-\d{2}-\d{2}T[\d:.]+Z) (info|warn|error) (.*)$/
+
+/** @param {string} file @param {number} bytes */
+function tailOf(file, bytes) {
+  let fd = -1
+  try {
+    fd = fs.openSync(file, 'r')
+    const size = fs.fstatSync(fd).size
+    const length = Math.min(size, bytes)
+    const buf = b4a.alloc(length)
+    fs.readSync(fd, buf, 0, length, size - length)
+    return { text: b4a.toString(buf, 'utf-8'), whole: length === size }
+  } catch {
+    return { text: '', whole: true }
+  } finally {
+    if (fd >= 0) fs.closeSync(fd)
+  }
+}
+
+/** @typedef {{ at: number, level: 'info' | 'warn' | 'error', text: string }} LogEntry */
+
+// The newest lines of the log, oldest first, topped up from the rotated file before it. A tail cut
+// inside a line drops that piece; a line without a time belongs to the entry before it (a stack).
+/**
+ * @param {string} dataDir
+ * @param {{ bytes?: number }} [opts]
+ * @returns {LogEntry[]}
+ */
+export function readLogTail(dataDir, { bytes = TAIL_BYTES } = {}) {
+  const file = path.join(dataDir, BACKEND_LOG)
+  const newest = tailOf(file, bytes)
+  const older = newest.whole && newest.text.length < bytes ? tailOf(file + '.1', bytes - newest.text.length) : { text: '', whole: true }
+  const lines = (older.text + newest.text).split('\n')
+  if (!older.whole || (!older.text && !newest.whole)) lines.shift()
+  /** @type {LogEntry[]} */
+  const entries = []
+  for (const raw of lines) {
+    const m = FILE_LINE.exec(raw)
+    if (m) entries.push({ at: Date.parse(m[1]), level: /** @type {LogEntry['level']} */ (m[2]), text: m[3] })
+    else if (raw && entries.length) entries[entries.length - 1].text += '\n' + raw
+  }
+  return entries
+}
+
 const LEVELS = /** @type {const} */ ({ log: 'info', info: 'info', warn: 'warn', error: 'error' })
 
 // Every console line also goes to the file, from wherever it was written: the logger's, a module's

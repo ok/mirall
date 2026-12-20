@@ -63,6 +63,7 @@ export const CODES = Object.freeze({
   TWIN_STOPPED: 'TWIN_STOPPED',
   TWIN_CONNECTED: 'TWIN_CONNECTED',
   RECOVERY_FILE_INVALID: 'RECOVERY_FILE_INVALID',
+  RELAY_SEED_NEEDS_APP: 'RELAY_SEED_NEEDS_APP',
   REMOVABLE_OR_NETWORK: 'REMOVABLE_OR_NETWORK',
   REVEAL_REFUSED: 'REVEAL_REFUSED',  // the client's shell gate declined a path the worker answered
   SERVICE_NOT_STARTED: 'SERVICE_NOT_STARTED',  // the login service was turned on and its back end did not come up
@@ -131,6 +132,9 @@ export const INTERNAL_CODES = Object.freeze([
   // any request can be answered, so it reaches no renderer. What the user reads is the fault
   // screen's own copy (workerFault.*), not a per-request sentence.
   'PROTOCOL_MISMATCH',
+  // The app seals the relay vault at every start, before a window can ask; only a client that runs
+  // without the app meets this, and the command line renders its own text.
+  'RELAY_SEED_NEEDS_APP',
   'REMOVABLE_OR_NETWORK',
   'TCC_GATED',
   'UNKNOWN',

@@ -42,11 +42,11 @@ test('the wire vocabularies are frozen', (t) => {
 // One sentence per refusal, the wire's and this frame's alike: the client is told once and has
 // only that sentence to go on.
 test('the refusal message names both sides', (t) => {
-  const missing = refusalMessage({ reason: 'no-version', theirs: null, ours: 4 })
+  const missing = refusalMessage({ reason: 'no-version', theirs: null, ours: 5 })
   t.ok(missing.includes('no protocol version'), 'a versionless host is described as such')
-  t.ok(missing.includes('v4'))
-  const mismatch = refusalMessage({ reason: 'we-are-newer', theirs: 2, ours: 4 })
-  t.ok(mismatch.includes('v2') && mismatch.includes('v4'), 'both versions appear')
+  t.ok(missing.includes('v5'))
+  const mismatch = refusalMessage({ reason: 'we-are-newer', theirs: 2, ours: 5 })
+  t.ok(mismatch.includes('v2') && mismatch.includes('v5'), 'both versions appear')
   const anonymous = refusalMessage({ reason: 'bad-client', theirs: 2, ours: 2 })
   t.ok(anonymous.includes('did not say what it is'), 'a client that named no kind is described as such')
   const cursor = refusalMessage({ reason: 'bad-cursor', theirs: 2, ours: 2 })

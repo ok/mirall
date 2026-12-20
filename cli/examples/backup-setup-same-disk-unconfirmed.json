@@ -1,0 +1,22 @@
+{
+  "args": [
+    "backup",
+    "setup",
+    "/mnt/backup",
+    "--passphrase-stdin"
+  ],
+  "exchange": [
+    {
+      "op": "backup:check-folder",
+      "answer": {
+        "folder": "/mnt/backup",
+        "sameDisk": true,
+        "otherFiles": false
+      }
+    }
+  ],
+  "error": {
+    "code": "USAGE",
+    "exit": 2
+  }
+}

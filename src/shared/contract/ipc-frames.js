@@ -37,6 +37,11 @@ export const CLIENT_KINDS = Object.freeze(['electron-main', 'electron-window', '
 // are one declaration, so a third cannot appear by being typed.
 export const TRUST = Object.freeze({ HOST: 'host', PEER: 'peer' })
 
+// Who a connection acts for, assigned by the worker when it accepts the hello and stated in its
+// answer; a client never sends one. The owning user on this machine is the empty actor.
+export const LOCAL_ACTOR = ''
+
+/** @typedef {string} Actor */
 /** @typedef {(typeof CLIENT_KINDS)[number]} ClientKind */
 /** @typedef {(typeof TRUST)[keyof typeof TRUST]} ClientTrust */
 
@@ -46,5 +51,5 @@ export const TRUST = Object.freeze({ HOST: 'host', PEER: 'peer' })
 //
 // MIN_SUPPORTED is the oldest peer this build still speaks to. Widening the window is a decision
 // with a compatibility shim behind it; narrowing it is what a breaking change does.
-export const IPC_PROTOCOL_VERSION = 4
-export const IPC_PROTOCOL_MIN_SUPPORTED = 4
+export const IPC_PROTOCOL_VERSION = 5
+export const IPC_PROTOCOL_MIN_SUPPORTED = 5

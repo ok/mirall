@@ -1,4 +1,4 @@
-import type { RelayParseResult, RelaySetPayload, RelaySetResult, RendererConfig, RendererConfigPatch } from './config-client.js'
+import type { RendererConfig, RendererConfigPatch } from './config-client.js'
 import type { ApplyErrorReport, DiagnosticLogEntry } from '../types/types.js'
 import type { UpdateMode, UpdateStatus } from '../../shared/contract/update-status.js'
 
@@ -63,13 +63,6 @@ export interface NotificationClickEvent {
   payload: NotificationClickPayload | null
 }
 
-/** A folder offered for a backup: whether it shares Mirall's disk, and whether it holds other files. */
-export interface BackupFolderChoice {
-  folder: string
-  sameDisk: boolean
-  otherFiles: boolean
-}
-
 export interface AppPrefs {
   minimizeToTray: boolean
   openAtLogin: boolean
@@ -112,6 +105,17 @@ export type DeepLinkPayload = DeepLinkJoin | DeepLinkLicense
 
 export type IdentityProtection = 'protected' | 'weak' | 'disabled'
 export interface ServiceStatus { available: boolean, on: boolean }
+// The `mirall` command on this computer's PATH. `state`: `on` is this install's; `broken` is this
+// install's and out of order (a link to an app that is gone, a copy of an older version); `other`
+// is another Mirall install's; `foreign` is a `mirall` that is no Mirall command and is never
+// touched. `kind` is how this system installs it: a link, a copy, or Windows' own alias.
+export interface CommandLineStatus {
+  available: boolean
+  kind: 'link' | 'copy' | 'alias'
+  state: 'off' | 'on' | 'broken' | 'other' | 'foreign'
+  path: string | null
+  onPath: boolean
+}
 // The app-update store in the data folder: its size on disk, the part that is a copy of the running
 // version, and about how much a prune would free.
 export interface UpdateCacheInfo {
@@ -153,6 +157,10 @@ export interface MirallBridge {
   // Moves the profile to the service's back end or back to this app's own; the answer carries the
   // state after the call, and a code when it did not happen.
   setService(on: boolean): Promise<ServiceStatus & { ok: boolean, code?: string }>
+  getCommandLineStatus(): Promise<CommandLineStatus>
+  // `takeOver` replaces another Mirall install's command; `prompt` is what the system shows when it
+  // asks for administrator rights. The answer carries the state after the call.
+  setCommandLine(on: boolean, opts?: { takeOver?: boolean, prompt?: string }): Promise<CommandLineStatus & { ok: boolean, code?: 'foreign' | 'other' | 'failed' }>
   startWorker(specifier: string): Promise<boolean>
   // False when this window's back end was not started by this app, so a restart would be refused.
   workerRestartable(): Promise<boolean>
@@ -176,9 +184,7 @@ export interface MirallBridge {
   browseDownloadFolder(defaultPath?: string): Promise<string | null>
   browseShareFolder(): Promise<string | null>
   browseShareFile(): Promise<string | null>
-  browseBackupFolder(defaultPath?: string): Promise<BackupFolderChoice | null>
-  /** Null when the path is not an existing folder. */
-  inspectBackupFolder(folder: string): Promise<BackupFolderChoice | null>
+  browseBackupFolder(defaultPath?: string): Promise<string | null>
   applyRestoredSettings(json: string): Promise<RendererConfig>
 
   notify(spec: NotificationSpec): Promise<NotificationShowResult>
@@ -192,8 +198,6 @@ export interface MirallBridge {
   setPrefs(partial: Partial<AppPrefs>): Promise<AppPrefs>
   getConfig(): RendererConfig
   setConfig(patch: RendererConfigPatch): Promise<RendererConfig>
-  parseRelayInput(input: string): Promise<RelayParseResult>
-  setRelay(payload: RelaySetPayload): Promise<RelaySetResult>
   setTrayLabels(labels: TrayLabels): Promise<void>
   menuContextChanged(ctx: MenuContext): Promise<void>
   onFirstHideNotice(listener: (payload: FirstHideNoticePayload) => void): () => void

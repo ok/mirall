@@ -1,0 +1,49 @@
+{
+  "args": [
+    "settings",
+    "relay",
+    "set",
+    "--ticket-stdin"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "identityChanged": true,
+        "network": {
+          "downloadKBps": 0,
+          "relay": {
+            "kind": "open",
+            "label": "Relay",
+            "lastTest": null,
+            "publicKey": "r1"
+          },
+          "relayMode": "auto",
+          "uploadKBps": 500
+        },
+        "ok": true,
+        "reconnected": true
+      },
+      "args": {
+        "input": "mirall-relay-invite",
+        "label": "Relay",
+        "mode": "auto"
+      },
+      "op": "network:set-relay-ticket"
+    }
+  ],
+  "restartRequired": true,
+  "result": {
+    "reconnected": true,
+    "relay": {
+      "key": "r1",
+      "kind": "open",
+      "label": "Relay",
+      "lastTest": null,
+      "mode": "auto"
+    }
+  },
+  "stdin": [
+    "mirall-relay-invite"
+  ],
+  "text": "Using the relay Relay (open, r1), mode auto."
+}

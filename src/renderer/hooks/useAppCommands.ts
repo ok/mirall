@@ -57,6 +57,7 @@ const SCREEN_COMMANDS: Record<PaletteScreen, AppCommandRow> = {
   'appearance-settings': { id: 'settings.appearance', labelKey: 'shortcuts.openAppearanceSettings', keywordsKey: 'shortcuts.keywords.appearance', group: 'navigation', run: (t) => t.nav.setCurrentScreen('appearance-settings') },
   'notification-settings': { id: 'settings.notifications', labelKey: 'shortcuts.openNotificationSettings', group: 'navigation', run: (t) => t.nav.setCurrentScreen('notification-settings') },
   'general-settings': { id: 'settings.general', labelKey: 'shortcuts.openGeneralSettings', keywordsKey: 'shortcuts.keywords.general', group: 'navigation', run: (t) => t.nav.setCurrentScreen('general-settings') },
+  'developer-settings': { id: 'settings.developers', labelKey: 'shortcuts.openDeveloperSettings', keywordsKey: 'shortcuts.keywords.developers', group: 'navigation', run: (t) => t.nav.setCurrentScreen('developer-settings') },
   'network-settings': { id: 'settings.network', labelKey: 'shortcuts.openNetworkSettings', keywordsKey: 'shortcuts.keywords.networkSettings', group: 'navigation', run: (t) => t.nav.setCurrentScreen('network-settings') },
   'backup-settings': { id: 'settings.backup', labelKey: 'shortcuts.openBackupSettings', keywordsKey: 'shortcuts.keywords.backup', group: 'navigation', run: (t) => t.nav.setCurrentScreen('backup-settings') },
   'network-status': { id: 'network.status', labelKey: 'shortcuts.openNetworkStatus', keywordsKey: 'shortcuts.keywords.networkStatus', group: 'navigation', run: (t) => t.nav.setCurrentScreen('network-status') },

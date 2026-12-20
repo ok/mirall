@@ -1,0 +1,16 @@
+{
+  "args": [
+    "diagnostics",
+    "ping"
+  ],
+  "exchange": [
+    {
+      "answer": {},
+      "op": "ping"
+    }
+  ],
+  "result": {
+    "answered": true
+  },
+  "text": "Mirall answers."
+}

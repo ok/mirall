@@ -1,0 +1,43 @@
+{
+  "args": [
+    "diagnostics",
+    "relay-test"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "downloads": {
+          "folder": "/home/ana/Downloads",
+          "isDefault": true
+        },
+        "network": {
+          "downloadKBps": 0,
+          "relay": {
+            "kind": "open",
+            "label": "Relay",
+            "lastTest": null,
+            "publicKey": "r1"
+          },
+          "relayMode": "auto",
+          "uploadKBps": 500
+        }
+      },
+      "op": "settings:get"
+    },
+    {
+      "answer": {
+        "ok": true
+      },
+      "args": {
+        "publicKey": "r1"
+      },
+      "op": "network:test-relay"
+    }
+  ],
+  "result": {
+    "key": "r1",
+    "reachable": true,
+    "reason": null
+  },
+  "text": "The relay can be reached."
+}

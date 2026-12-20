@@ -87,6 +87,13 @@ export function decodeRelayKey(id) {
 // not the checksum, is what catches a paste that lost its last character — and telling someone
 // who pasted 110 of 111 characters that this "is not a relay key or an invite" is the least
 // useful thing we could say about the commonest clipboard failure there is.
+/**
+ * @typedef {{ ok: true, kind: 'open', publicKey: string }
+ *   | { ok: true, kind: 'private', publicKey: string, seed: Uint8Array, payload: string }
+ *   | { ok: false, code: 'invalid-format' | 'unsupported-version' | 'checksum-failed' | 'incomplete-invite' }} RelayInput
+ * @param {string} input
+ * @returns {RelayInput}
+ */
 export function parseRelayInput(input) {
   if (typeof input !== 'string') return { ok: false, code: 'invalid-format' }
   const trimmed = input.trim()

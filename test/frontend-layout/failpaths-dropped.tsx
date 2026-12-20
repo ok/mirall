@@ -353,17 +353,16 @@ const switchLabelled = (text: string) =>
     document.getElementById(sw.getAttribute('aria-labelledby') ?? '')?.textContent?.includes(text),
   ) ?? null
 
-// A mode change goes to the worker alone; a removal clears the seed in main's vault first.
-async function relayCommitFails(root: Root, kit: FailpathsKit, key: string, fail: 'worker' | 'vault', act: () => Promise<void>): Promise<boolean> {
+// A mode change is one request and a removal another: the worker clears the seed with the slot.
+async function relayCommitFails(root: Root, kit: FailpathsKit, key: string, failing: 'network:set-relay' | 'network:set-relay-ticket', act: () => Promise<void>): Promise<boolean> {
   const { Shell } = kit
   root.render(<Shell key={key}><RelaySettingsSection /></Shell>)
   await kit.sleep(300)
-  if (fail === 'worker') kit.answer('network:set-relay', 'fail')
-  else window.bridge.setRelay = () => Promise.reject(new Error('the relay vault is locked'))
+  kit.answer(failing, 'fail')
   await act()
   await kit.sleep(300)
-  const said = kit.alertSays(fail === 'worker' ? kit.unavailableText : GENERIC_TEXT)
-  kit.answer('network:set-relay', null)
+  const said = kit.alertSays(kit.unavailableText)
+  kit.answer(failing, null)
   await seedRelay(SLOT, kit)
   return said
 }
@@ -371,7 +370,6 @@ async function relayCommitFails(root: Root, kit: FailpathsKit, key: string, fail
 async function probeRelay(root: Root, kit: FailpathsKit): Promise<RelayProbe> {
   const { Shell } = kit
   const before = kit.unhandled()
-  const realSetRelay = window.bridge.setRelay
   kit.answer('network:status:get', { data: OFFLINE_STATUS })
   kit.answer('network:reconnect', 'fail')
   setApplyArmed(true)
@@ -409,16 +407,15 @@ async function probeRelay(root: Root, kit: FailpathsKit): Promise<RelayProbe> {
   kit.answer('network:status:get', null)
 
   await seedRelay(SLOT, kit)
-  const modeAlert = await relayCommitFails(root, kit, 'relay-mode', 'worker', async () => { switchLabelled('Use a relay')?.click() })
-  const alwaysAlert = await relayCommitFails(root, kit, 'relay-always', 'worker', async () => { switchLabelled('Prefer the relay')?.click() })
-  const removeAlert = await relayCommitFails(root, kit, 'relay-remove', 'vault', async () => {
+  const modeAlert = await relayCommitFails(root, kit, 'relay-mode', 'network:set-relay', async () => { switchLabelled('Use a relay')?.click() })
+  const alwaysAlert = await relayCommitFails(root, kit, 'relay-always', 'network:set-relay', async () => { switchLabelled('Prefer the relay')?.click() })
+  const removeAlert = await relayCommitFails(root, kit, 'relay-remove', 'network:set-relay-ticket', async () => {
     document.querySelector<HTMLButtonElement>('button[aria-label="Options for Test relay"]')?.click()
     await kit.sleep(200)
     Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((i) => i.textContent?.includes('Remove'))?.click()
   })
   await seedRelay(null, kit)
   kit.answer('settings:get', null)
-  window.bridge.setRelay = realSetRelay
   return { applyAlert, applyStillArmed, throttleAlert, throttleStillArmed, applyBusy, restartAlert, modeAlert, alwaysAlert, removeAlert, escaped: kit.unhandled() - before }
 }
 

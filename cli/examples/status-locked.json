@@ -1,0 +1,6 @@
+{
+  "args": ["status"],
+  "identity": { "locked": true, "code": "IDENTITY_UNLOCK_FAILED", "restore": null, "twin": null },
+  "exchange": [],
+  "error": { "code": "LOCKED", "exit": 6 }
+}

@@ -262,6 +262,14 @@ jobs:
       - name: Build TS + CSS
         run: npm run build
 
+      # The packager builds the `mirall` command for the target (forge.config.js, placeCommandLine).
+      - name: Add the command line's Rust target
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+        run: rustup target add "$(node scripts/build/build-cli.mjs --target "$PLATFORM" "$ARCH")"
+
       - name: Make (macOS)
         if: matrix.platform == 'darwin'
         env:
@@ -321,6 +329,18 @@ jobs:
             win32)  APP="out/Mirall-win32-$ARCH/Mirall.exe" ;;
           esac
           node scripts/ci/check-fuses.mjs "$APP"
+
+      - name: Check the command line
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          case "$PLATFORM" in
+            darwin) RESOURCES="out/Mirall-darwin-$ARCH/Mirall.app/Contents/Resources" ;;
+            *)      RESOURCES="out/Mirall-$PLATFORM-$ARCH/resources" ;;
+          esac
+          node scripts/ci/check-command-line.mjs "$RESOURCES" "$PLATFORM"
 
       # A console back end opens a window at every sign-in once the login service starts it.
       - name: Check the back end opens no console (Windows)

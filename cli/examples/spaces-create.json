@@ -1,0 +1,28 @@
+{
+  "args": [
+    "spaces",
+    "create",
+    "Studio"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "downloadFolder": "/home/ana/Downloads/Studio",
+        "name": "Studio",
+        "spaceId": "s1",
+        "status": "approved"
+      },
+      "args": {
+        "name": "Studio"
+      },
+      "op": "space:create"
+    }
+  ],
+  "result": {
+    "downloadFolder": "/home/ana/Downloads/Studio",
+    "id": "s1",
+    "name": "Studio",
+    "status": "approved"
+  },
+  "text": "Created the space \"Studio\" (s1)."
+}

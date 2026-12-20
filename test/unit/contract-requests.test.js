@@ -42,6 +42,18 @@ test('REGRESSION (FIX-CONTRACT-REQUESTS): every handler has a contract row and e
   t.alike(missingHandler, [], 'contract rows with no handler')
 })
 
+test('a row is host-only exactly when its handler refuses every client but the host', (t) => {
+  const guarded = new Set()
+  for (const src of handlerSources()) {
+    for (const block of src.split(/(?=ipc\.handle\(')/)) {
+      const name = /^ipc\.handle\('([A-Za-z:.-]+)'/.exec(block)
+      if (name && /requireHost\(/.test(block)) guarded.add(name[1])
+    }
+  }
+  const marked = REQUEST_NAMES.filter((n) => REQUESTS[n].hostOnly === true)
+  t.alike(marked.sort(), [...guarded].sort())
+})
+
 test('every renderer request literal names a real request', (t) => {
   const renderer = walk(path.join(root, 'src', 'renderer'))
   const unknown = new Set()

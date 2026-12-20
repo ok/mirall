@@ -1,0 +1,26 @@
+{
+  "args": [
+    "backup",
+    "check-folder",
+    "/mnt/backup"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "folder": "/mnt/backup",
+        "otherFiles": false,
+        "sameDisk": true
+      },
+      "args": {
+        "folder": "/mnt/backup"
+      },
+      "op": "backup:check-folder"
+    }
+  ],
+  "result": {
+    "folder": "/mnt/backup",
+    "otherFiles": false,
+    "sameDisk": true
+  },
+  "text": "This folder can hold the backup, but it is on the same disk as Mirall's data: a failure of that disk takes both."
+}

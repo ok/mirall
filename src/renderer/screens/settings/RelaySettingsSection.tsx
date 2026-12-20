@@ -8,8 +8,7 @@ import { useSettings } from '../../hooks/useSettings.js'
 import { useTranslation } from 'react-i18next'
 import ConfirmDestructiveModal from '../../components/modals/ConfirmDestructiveModal.js'
 import { request } from '../../ipc/ipc.js'
-import { writeRelaySeed, type RelayMode, type RelayParseErrorCode, type RelaySlot } from '../../platform/config-client.js'
-import type { RelayApplyResult as WorkerRelayApplyResult } from '../../../shared/contract/responses.js'
+import type { RelayMode, RelayParseErrorCode, RelaySlot } from '../../platform/config-client.js'
 import { truncateRelayKey } from '../../../shared/contract/relay-key.js'
 import { isReconnectPending, setReconnectPending, subscribeRelaySession } from '../../platform/relay-session.js'
 import Badge from '../../components/primitives/Badge.js'
@@ -42,9 +41,8 @@ function statusOf(relay: RelaySlot, testing: boolean, active: boolean) {
   return { key: 'unreachable', classes: 'bg-error-container text-on-error-container' }
 }
 
-// The slot is the worker's, and a change goes to it in two steps: the member seed to main's vault
-// first (a pasted ticket, or a clear), then the slot to the worker, which persists and applies it.
-// A crash between the two leaves a seed the slot does not name, which the next write replaces.
+// The slot is the worker's. A change of relay goes to it as what the person pasted, and the worker
+// stores the member seed before the slot; a mode change or a probe verdict goes alone.
 interface SlotChange {
   mode?: RelayMode
   relay?: { input: string; label: string } | null
@@ -96,21 +94,21 @@ export default function RelaySettingsSection() {
   // restart is pending the worker installs no private relay, and a reconnect cannot apply one.
   // A removal applies live and owes no restart (model/relay-apply.js restartOwed).
   const commit = useCallback(async (change: SlotChange): Promise<{ ok: true } | { ok: false; code: RelayParseErrorCode }> => {
-    let slot: { publicKey: string; kind: 'open' | 'private'; label: string } | null | undefined
-    if (change.relay !== undefined) {
-      const seed = await writeRelaySeed({ relay: change.relay && { input: change.relay.input } })
-      if (!seed.ok) return seed
-      slot = change.relay && seed.kind && seed.publicKey ? { publicKey: seed.publicKey, kind: seed.kind, label: change.relay.label } : null
-    }
-    const applied = await request('network:set-relay', {
-      ...(change.mode !== undefined ? { mode: change.mode } : {}),
-      ...(slot !== undefined ? { relay: slot } : {}),
-      ...(change.lastTest !== undefined ? { lastTest: change.lastTest } : {}),
-      deferApply: isReconnectPending(),
-    }) as WorkerRelayApplyResult | null
+    const applied = change.relay !== undefined
+      ? await request('network:set-relay-ticket', {
+        ...(change.mode !== undefined ? { mode: change.mode } : {}),
+        ...(change.relay ? { input: change.relay.input, label: change.relay.label } : {}),
+        deferApply: isReconnectPending(),
+      })
+      : await request('network:set-relay', {
+        ...(change.mode !== undefined ? { mode: change.mode } : {}),
+        ...(change.lastTest !== undefined ? { lastTest: change.lastTest } : {}),
+        deferApply: isReconnectPending(),
+      })
     if (!applied) return { ok: false, code: 'save-failed' }
+    if (!applied.ok) return applied
     if (alive.current) adopt({ relayMode: applied.network.relayMode, relay: applied.network.relay })
-    setReconnectPending(restartOwed({ pending: isReconnectPending(), removal: slot === null, identityChanged: applied.identityChanged }))
+    setReconnectPending(restartOwed({ pending: isReconnectPending(), removal: change.relay === null, identityChanged: applied.identityChanged }))
     // What the worker DID, not what it found: a change it applied itself needs no notice.
     if (alive.current) arm(applied)
     return { ok: true }

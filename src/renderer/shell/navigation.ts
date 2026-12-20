@@ -28,6 +28,7 @@ const PARENT = {
   'appearance-settings': 'settings',
   'notification-settings': 'settings',
   'general-settings': 'settings',
+  'developer-settings': 'settings',
   'network-settings': (t: BackTargets) => t.settingsPageBackTarget,
   'network-status': 'account',
   about: 'account',

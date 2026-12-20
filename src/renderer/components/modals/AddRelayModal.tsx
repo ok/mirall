@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import ModalFooter from '../layout/ModalFooter.js'
-import { parseRelayInput, type RelayKind, type RelayParseErrorCode } from '../../platform/config-client.js'
+import { request } from '../../ipc/ipc.js'
+import type { RelayKind, RelayParseErrorCode } from '../../platform/config-client.js'
 import { truncateRelayKey } from '../../../shared/contract/relay-key.js'
 import TextField from '../primitives/TextField.js'
 import Badge from '../primitives/Badge.js'
@@ -67,11 +68,11 @@ export default function AddRelayModal({ isOpen, replacing, onClose, onAdd }: Add
     if (checking || !input.trim()) return
     const gen = ++parseGen.current
     setChecking(true)
-    const result = await parseRelayInput(input.trim())
+    const result = await request('network:check-relay-ticket', { input: input.trim() }).catch(() => null)
     if (gen !== parseGen.current) return
     setChecking(false)
-    if (!result.ok) {
-      setError(result.code)
+    if (!result?.ok) {
+      setError(result?.code ?? 'invalid-format')
       return
     }
     setDecoded({ kind: result.kind, publicKey: result.publicKey })

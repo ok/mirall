@@ -21,6 +21,9 @@ import { getSettings, updateSettings } from '../../shared/core/settings-store.js
 import { normalizeRelayMode, sanitizeRelay, sanitizeLastTest } from '../../shared/network/relay-slot.js'
 import { Scope } from '../../shared/contract/scope.js'
 import { settingsView } from './settings.js'
+import b4a from 'b4a'
+import { parseRelayInput } from '../../shared/network/relay-ticket.js'
+import { storeRelaySeed, clearRelaySeed } from '../../shared/network/relay-seed-vault.js'
 import { AppError } from '../../shared/core/errors.js'
 import { CODES } from '../../shared/contract/errors.js'
 
@@ -45,8 +48,8 @@ function ownRelay(msg, before) {
   return { mode, relay }
 }
 
-/** @param {WorkerIpc} ipc @param {{ applyRelayConfig: WorkerRoot['applyRelayConfig'] }} deps */
-export function registerNetwork(ipc, { applyRelayConfig }) {
+/** @param {WorkerIpc} ipc @param {{ applyRelayConfig: WorkerRoot['applyRelayConfig'], storagePath: string, identityKEK: () => string | null | undefined }} deps */
+export function registerNetwork(ipc, { applyRelayConfig, storagePath, identityKEK }) {
   ipc.handle('network:status:get', async () => getSwarmStatus())
   ipc.handle('network:reconnect', async () => await reconnectAll())
 
@@ -68,10 +71,8 @@ export function registerNetwork(ipc, { applyRelayConfig }) {
   // start, and any restart an earlier change was waiting on is moot. An open relay added to a node
   // still presenting a member identity asks for the restart, as a private-to-open replace does, and
   // is not installed until it (installableRelay).
-  ipc.handle('network:set-relay', async (msg) => {
-    if (msg.mode === undefined && msg.relay === undefined && msg.lastTest === undefined) {
-      throw new AppError(CODES.INVALID_ARGUMENT, 'network:set-relay: nothing to change')
-    }
+  /** @param {Pick<RequestArgs<'network:set-relay'>, 'mode' | 'relay' | 'lastTest' | 'deferApply'>} msg */
+  async function changeRelay(msg) {
     const before = getRelayConfig()
     const { mode, relay } = ownRelay({ mode: msg.mode, relay: msg.relay, lastTest: msg.lastTest }, before)
     await updateSettings((s) => { s.network.relayMode = mode; s.network.relay = relay; return s })
@@ -88,6 +89,37 @@ export function registerNetwork(ipc, { applyRelayConfig }) {
     ipc.emit('event:reconcile', { scope: Scope.settings() })
     const verdict = { ok: /** @type {const} */ (true), ...applied, identityChanged, network: settingsView().network }
     return { ...verdict, ...await followRelayConfig() }
+  }
+
+  ipc.handle('network:set-relay', async (msg) => {
+    if (msg.mode === undefined && msg.relay === undefined && msg.lastTest === undefined) {
+      throw new AppError(CODES.INVALID_ARGUMENT, 'network:set-relay: nothing to change')
+    }
+    return await changeRelay({ mode: msg.mode, relay: msg.relay, lastTest: msg.lastTest, deferApply: msg.deferApply })
+  })
+
+  ipc.handle('network:check-relay-ticket', async (msg) => {
+    const parsed = parseRelayInput(msg.input)
+    return parsed.ok ? { ok: true, kind: parsed.kind, publicKey: parsed.publicKey } : { ok: false, code: parsed.code }
+  })
+
+  // The seed first, so a slot that names a seed can always find it, then the slot. An organization's
+  // lock is checked before either: a refused change leaves the stored seed as it was.
+  ipc.handle('network:set-relay-ticket', async (msg) => {
+    const mode = msg.mode ?? undefined
+    const deferApply = msg.deferApply ?? undefined
+    if (msg.input == null) {
+      assertUnlocked('network.relayKey', null, getRelayConfig().relay, 'network:set-relay-ticket')
+      clearRelaySeed(storagePath)
+      return await changeRelay({ mode, relay: null, deferApply })
+    }
+    const parsed = parseRelayInput(msg.input)
+    if (!parsed.ok) return { ok: /** @type {const} */ (false), code: parsed.code }
+    const relay = { publicKey: parsed.publicKey, kind: parsed.kind, label: msg.label ?? '' }
+    assertUnlocked('network.relayKey', relay, getRelayConfig().relay, 'network:set-relay-ticket')
+    if (parsed.kind === 'private') await storeRelaySeed(storagePath, b4a.toString(parsed.seed, 'hex'), identityKEK())
+    else clearRelaySeed(storagePath)
+    return await changeRelay({ mode, relay, deferApply })
   })
 
   // A change of relay that needs a new identity and that the person did not make here, such as an

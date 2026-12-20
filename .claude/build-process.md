@@ -160,6 +160,15 @@ backported fix's entry goes while a patch is pending is in *Branches & releases*
 3. the top `## v<version>` heading in `CHANGELOG.md` matches the tag (forces a release note into the
    same commit).
 
+**The command line.** Every package carries the `mirall` command (`cli/`), which the packager
+builds for the target itself (`placeCommandLine` in `forge.config.js`, through
+`scripts/build/build-cli.mjs`). So a machine that packages needs a Rust toolchain with the target
+installed, a local `npm run package` included: `rustup target add "$(node
+scripts/build/build-cli.mjs --target <platform> <arch>)"`. The command takes its version from
+`package.json` at build time, so it is always the bundle's. After the make,
+`scripts/ci/check-command-line.mjs` runs the packaged binary and checks what each system needs of
+it: static on Linux, a console program on Windows, signed on macOS.
+
 **Green tests** (tag pushes and `staging` dispatches; `dev` builds are exempt). A tag push and a
 dispatch run no tests: `test.yml` runs on pull requests and on pushes to `main` and `release/**`. So
 the `resolve` job looks the result up before the build job, and its environment approval, can start:

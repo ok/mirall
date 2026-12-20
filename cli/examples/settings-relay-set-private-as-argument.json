@@ -1,0 +1,24 @@
+{
+  "args": [
+    "settings",
+    "relay",
+    "set",
+    "mirall-relay-invite"
+  ],
+  "exchange": [
+    {
+      "op": "network:check-relay-ticket",
+      "args": {
+        "input": "mirall-relay-invite"
+      },
+      "answer": {
+        "ok": true,
+        "kind": "private"
+      }
+    }
+  ],
+  "error": {
+    "code": "USAGE",
+    "exit": 2
+  }
+}

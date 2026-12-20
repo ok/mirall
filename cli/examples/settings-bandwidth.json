@@ -1,0 +1,49 @@
+{
+  "args": [
+    "settings",
+    "bandwidth",
+    "--upload",
+    "500"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "downloads": {
+          "folder": "/home/ana/Downloads",
+          "isDefault": true
+        },
+        "network": {
+          "downloadKBps": 0,
+          "relay": {
+            "kind": "open",
+            "label": "Relay",
+            "lastTest": null,
+            "publicKey": "r1"
+          },
+          "relayMode": "auto",
+          "uploadKBps": 500
+        }
+      },
+      "args": {
+        "uploadKBps": 500
+      },
+      "op": "settings:set-bandwidth"
+    }
+  ],
+  "result": {
+    "bandwidth": {
+      "downloadKBps": 0,
+      "uploadKBps": 500
+    },
+    "downloadFolder": "/home/ana/Downloads",
+    "downloadFolderIsDefault": true,
+    "relay": {
+      "key": "r1",
+      "kind": "open",
+      "label": "Relay",
+      "lastTest": null,
+      "mode": "auto"
+    }
+  },
+  "text": "Download unlimited, upload 500 KB/s."
+}

@@ -1,0 +1,155 @@
+{
+  "args": [
+    "share",
+    "list",
+    "Studio"
+  ],
+  "exchange": [
+    {
+      "answer": [
+        {
+          "created": 1797465600000,
+          "downloadFolder": "/home/ana/Downloads/Studio",
+          "favorite": false,
+          "memberCount": 2,
+          "name": "Studio",
+          "pendingCount": 1,
+          "spaceId": "s1",
+          "status": "approved"
+        }
+      ],
+      "op": "spaces:list"
+    },
+    {
+      "answer": {
+        "avatar": null,
+        "displayName": "Ana",
+        "personKey": "k1"
+      },
+      "op": "profile:get"
+    },
+    {
+      "answer": [
+        {
+          "displayName": "Footage",
+          "id": "f1",
+          "name": "Footage",
+          "owner": "k1"
+        },
+        {
+          "displayName": "Stills",
+          "id": "f2",
+          "name": "Stills",
+          "owner": "k2"
+        }
+      ],
+      "args": {
+        "spaceId": "s1"
+      },
+      "op": "share:list"
+    },
+    {
+      "answer": [
+        {
+          "mountPath": "/srv/footage",
+          "shareId": "f1",
+          "spaceId": "s1",
+          "status": "active"
+        }
+      ],
+      "op": "mounts:list-all"
+    },
+    {
+      "answer": {
+        "complete": true,
+        "entries": [
+          {
+            "localPath": "/home/ana/notes.txt",
+            "owner": {
+              "displayName": "You",
+              "publicKey": "k1"
+            },
+            "path": "/notes.txt",
+            "size": 1200,
+            "status": "synced"
+          },
+          {
+            "localPath": null,
+            "owner": {
+              "displayName": "Ben",
+              "publicKey": "k2"
+            },
+            "path": "/brief.pdf",
+            "size": 48000,
+            "status": "remote"
+          }
+        ],
+        "total": 2,
+        "totalBytes": 49200
+      },
+      "args": {
+        "spaceId": "s1"
+      },
+      "op": "files:list"
+    },
+    {
+      "answer": [
+        {
+          "displayName": "Ana",
+          "publicKey": "k1",
+          "status": "approved"
+        },
+        {
+          "displayName": "Ben",
+          "publicKey": "k2",
+          "status": "approved"
+        }
+      ],
+      "args": {
+        "spaceId": "s1"
+      },
+      "op": "space:members"
+    }
+  ],
+  "result": {
+    "files": [
+      {
+        "localPath": "/home/ana/notes.txt",
+        "owner": "k1",
+        "ownerName": "You",
+        "path": "/notes.txt",
+        "size": 1200,
+        "status": "synced"
+      },
+      {
+        "localPath": null,
+        "owner": "k2",
+        "ownerName": "Ben",
+        "path": "/brief.pdf",
+        "size": 48000,
+        "status": "remote"
+      }
+    ],
+    "folders": [
+      {
+        "id": "f1",
+        "mine": true,
+        "name": "Footage",
+        "owner": "k1",
+        "ownerName": "Ana",
+        "path": "/srv/footage",
+        "status": "active"
+      },
+      {
+        "id": "f2",
+        "mine": false,
+        "name": "Stills",
+        "owner": "k2",
+        "ownerName": "Ben",
+        "path": null,
+        "status": null
+      }
+    ]
+  },
+  "text": "FOLDER   OWNER  STATUS  ON THIS COMPUTER  ID\nFootage  Ana    active  /srv/footage      f1\nStills   Ben                              f2\n\nFILE        OWNER  SIZE     STATUS\n/notes.txt  You    1.2 KB   synced\n/brief.pdf  Ben    48.0 KB  remote"
+}

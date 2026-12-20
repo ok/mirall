@@ -1,0 +1,42 @@
+{
+  "args": [
+    "settings",
+    "relay",
+    "mode",
+    "always"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "network": {
+          "downloadKBps": 0,
+          "relay": {
+            "kind": "open",
+            "label": "Relay",
+            "lastTest": null,
+            "publicKey": "r1"
+          },
+          "relayMode": "always",
+          "uploadKBps": 500
+        },
+        "ok": true,
+        "reconnected": true
+      },
+      "args": {
+        "mode": "always"
+      },
+      "op": "network:set-relay"
+    }
+  ],
+  "result": {
+    "reconnected": true,
+    "relay": {
+      "key": "r1",
+      "kind": "open",
+      "label": "Relay",
+      "lastTest": null,
+      "mode": "always"
+    }
+  },
+  "text": "Relay mode is always."
+}

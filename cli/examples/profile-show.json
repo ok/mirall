@@ -1,0 +1,23 @@
+{
+  "args": [
+    "profile",
+    "show"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "avatar": null,
+        "displayName": "Ana",
+        "personKey": "k1"
+      },
+      "op": "profile:get"
+    }
+  ],
+  "result": {
+    "hasPicture": false,
+    "key": "k1",
+    "name": "Ana",
+    "twin": null
+  },
+  "text": "Name: Ana\nKey:  k1"
+}

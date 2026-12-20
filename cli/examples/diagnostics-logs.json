@@ -1,0 +1,47 @@
+{
+  "args": [
+    "diagnostics",
+    "logs",
+    "--lines",
+    "2"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "lines": [
+          {
+            "at": 1797465600000,
+            "level": "info",
+            "text": "[worklet] identity open, serving"
+          },
+          {
+            "at": 1797465601000,
+            "level": "warn",
+            "text": "[net] relay <key> did not answer"
+          }
+        ]
+      },
+      "args": {
+        "limit": 2,
+        "redact": true
+      },
+      "op": "diagnostics:log-lines"
+    }
+  ],
+  "result": {
+    "lines": [
+      {
+        "at": 1797465600000,
+        "level": "info",
+        "text": "[worklet] identity open, serving"
+      },
+      {
+        "at": 1797465601000,
+        "level": "warn",
+        "text": "[net] relay <key> did not answer"
+      }
+    ],
+    "redacted": true
+  },
+  "text": "2026-12-17 00:00:00 UTC info  [worklet] identity open, serving\n2026-12-17 00:00:01 UTC warn  [net] relay <key> did not answer"
+}

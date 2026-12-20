@@ -1,0 +1,22 @@
+{
+  "args": [
+    "activity",
+    "stats"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "count": 412,
+        "newestTs": 1797465600000,
+        "oldestTs": 1797379200000
+      },
+      "op": "audit:stats"
+    }
+  ],
+  "result": {
+    "entries": 412,
+    "newestAt": 1797465600000,
+    "oldestAt": 1797379200000
+  },
+  "text": "412 entries, from 2026-12-16 00:00:00 UTC to 2026-12-17 00:00:00 UTC."
+}

@@ -1,0 +1,2260 @@
+{
+  "protocol": {
+    "version": 5,
+    "min": 5,
+    "maxFrameBytes": 1048576
+  },
+  "clientKinds": [
+    "electron-main",
+    "electron-window",
+    "cli",
+    "mcp",
+    "test"
+  ],
+  "trust": [
+    "host",
+    "peer"
+  ],
+  "frames": [
+    "hello",
+    "hello-ack",
+    "bootstrap",
+    "response",
+    "cancel",
+    "keepalive",
+    "keepalive-ack"
+  ],
+  "runRecord": {
+    "file": "daemon.json",
+    "version": 1
+  },
+  "errorCodes": [
+    "AVATAR_TOO_LARGE",
+    "BACKUP_CORRUPT",
+    "BACKUP_FOREIGN_IDENTITY",
+    "BACKUP_FOREIGN_REPO",
+    "BACKUP_KEY_MISSING",
+    "BACKUP_OTHER_DEVICE_WRITING",
+    "BACKUP_TARGET_DENIED",
+    "BACKUP_TARGET_FULL",
+    "BACKUP_TARGET_NOT_EMPTY",
+    "BACKUP_TARGET_OFFLINE",
+    "CREATOR_DIVERGENCE_UNRESOLVED",
+    "DOWNLOAD_FAILED",
+    "DOWNLOAD_FOLDER_INVALID",
+    "DOWNLOAD_FOLDER_OVERLAPS_MOUNT",
+    "DRIVE_NOT_FOUND",
+    "ECANCELLED",
+    "EHASHMISMATCH",
+    "EIO",
+    "EOWNERSHIP",
+    "EPATH",
+    "ETARGETCHANGED",
+    "FILE_NOT_ON_DEVICE",
+    "FILE_SOURCE_MISSING",
+    "IDENTITY_AWAITING_KEY",
+    "IDENTITY_NO_KEK",
+    "IDENTITY_PROVIDER_MISMATCH",
+    "IDENTITY_UNLOCK_FAILED",
+    "INVALID_ARGUMENT",
+    "INVALID_INVITE",
+    "INVITE_EXPIRED",
+    "INVITE_INVALID",
+    "LAST_OWNER",
+    "LEAVE_IN_PROGRESS",
+    "LOOSE_FILE_LIMIT",
+    "MANAGED_LOCKED",
+    "MANAGED_UNAVAILABLE",
+    "MEMBER_SENIOR",
+    "MOUNT_CONTAINS_DOWNLOADS",
+    "MOUNT_FORBIDDEN_APP_DATA",
+    "MOUNT_FORBIDDEN_CLOUD_SYNC",
+    "MOUNT_FORBIDDEN_PERSONAL_ROOT",
+    "MOUNT_FORBIDDEN_SYSTEM",
+    "MOUNT_FORBIDDEN_WIN_RESERVED",
+    "MOUNT_INSIDE_DOWNLOADS",
+    "MOUNT_INSIDE_SELF",
+    "MOUNT_NOT_ON_DEVICE",
+    "MOUNT_NOT_WRITABLE",
+    "MOUNT_OVERLAPS",
+    "MOUNT_PATH_MISSING",
+    "NOT_AN_OWNER",
+    "NOT_AUTHORIZED",
+    "NOT_A_MEMBER",
+    "NOT_FOUND",
+    "PEER_NOT_AVAILABLE",
+    "PREPARE_FAILED",
+    "PREVIEW_CANCELLED",
+    "PROTOCOL_MISMATCH",
+    "PUBLISH_STALLED",
+    "RECOVERY_FILE_INVALID",
+    "RELAY_SEED_NEEDS_APP",
+    "REMOVABLE_OR_NETWORK",
+    "RESTORE_HELD",
+    "REVEAL_REFUSED",
+    "SERVICE_NOT_STARTED",
+    "SHARE_FILE_LIMIT",
+    "SHARE_MODE_UNSUPPORTED",
+    "SHARE_NAME_COLLISION",
+    "SHARE_NAME_INVALID",
+    "SHARE_NOT_FOUND",
+    "SOURCE_CHANGED",
+    "SOURCE_FOLDER_MISSING",
+    "SOURCE_NOT_ON_DISK",
+    "SPACE_EXISTS",
+    "SPACE_NOT_FOUND",
+    "SPACE_UNSUPPORTED",
+    "TCC_GATED",
+    "TIMEOUT",
+    "TRANSFER_CHECKSUM",
+    "TRANSFER_DEST_UNAVAILABLE",
+    "TRANSFER_DISK_FULL",
+    "TRANSFER_IN_PROGRESS",
+    "TRANSFER_NETWORK",
+    "TRANSFER_NOT_FOUND",
+    "TRANSFER_PERMISSION",
+    "TRANSFER_REMOVED",
+    "TRANSFER_RENAME_FAILED",
+    "TWIN_CONNECTED",
+    "TWIN_STOPPED",
+    "UNKNOWN",
+    "UPLOAD_FAILED",
+    "WORKER_STARTED_ELSEWHERE",
+    "WORKER_UNAVAILABLE",
+    "WRONG_PASSPHRASE"
+  ],
+  "identityLockCodes": [
+    "IDENTITY_PROVIDER_MISMATCH",
+    "IDENTITY_UNLOCK_FAILED"
+  ],
+  "requests": {
+    "audit:actors": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "audit:cancel-check": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "checkId": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        }
+      }
+    },
+    "audit:check-file": {
+      "kind": "query",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "checkId": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        },
+        "filePath": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        }
+      }
+    },
+    "audit:configure": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "enabled": {
+          "type": "boolean",
+          "optional": true
+        },
+        "maxEntries": {
+          "type": "number",
+          "optional": true
+        },
+        "retentionDays": {
+          "type": "number",
+          "optional": true
+        }
+      }
+    },
+    "audit:export": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "since": {
+          "type": "number",
+          "optional": true
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": true
+        },
+        "until": {
+          "type": "number",
+          "optional": true
+        }
+      }
+    },
+    "audit:get-config": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "audit:list": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "actorKey": {
+          "type": "string",
+          "optional": true,
+          "max": 256
+        },
+        "categories": {
+          "type": "array",
+          "optional": true
+        },
+        "cursor": {
+          "type": "number",
+          "optional": true
+        },
+        "kinds": {
+          "type": "array",
+          "optional": true
+        },
+        "limit": {
+          "type": "number",
+          "optional": true
+        },
+        "search": {
+          "type": "string",
+          "optional": true,
+          "max": 4096
+        },
+        "searchKinds": {
+          "type": "array",
+          "optional": true
+        },
+        "since": {
+          "type": "number",
+          "optional": true
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": true
+        },
+        "until": {
+          "type": "number",
+          "optional": true
+        }
+      }
+    },
+    "audit:purge": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {}
+    },
+    "audit:spaces": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "audit:stats": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "backup:check-folder": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "folder": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        }
+      }
+    },
+    "backup:check-key": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {
+        "passphrase": {
+          "type": "string",
+          "max": 4096,
+          "optional": false
+        }
+      }
+    },
+    "backup:configure": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {
+        "folder": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        }
+      }
+    },
+    "backup:inspect": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {
+        "folder": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "passphrase": {
+          "type": "string",
+          "max": 4096,
+          "optional": false
+        }
+      }
+    },
+    "backup:new-key": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {
+        "passphrase": {
+          "type": "string",
+          "max": 4096,
+          "optional": false
+        }
+      }
+    },
+    "backup:peek": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {
+        "folder": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        }
+      }
+    },
+    "backup:prompt": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {
+        "action": {
+          "type": "string",
+          "max": 1024,
+          "optional": false
+        },
+        "prompt": {
+          "type": "string",
+          "max": 1024,
+          "optional": false
+        }
+      }
+    },
+    "backup:reminders": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {
+        "enabled": {
+          "type": "boolean",
+          "optional": false
+        }
+      }
+    },
+    "backup:restore": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {
+        "folder": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "oldComputerGone": {
+          "type": "boolean",
+          "optional": false
+        },
+        "passphrase": {
+          "type": "string",
+          "max": 4096,
+          "optional": false
+        },
+        "snapshot": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        }
+      }
+    },
+    "backup:run": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {}
+    },
+    "backup:setup": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {
+        "folder": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "passphrase": {
+          "type": "string",
+          "max": 4096,
+          "optional": false
+        }
+      }
+    },
+    "backup:status": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "backup:turn-off": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {}
+    },
+    "diagnostics:export": {
+      "kind": "query",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "redact": {
+          "type": "boolean",
+          "optional": true
+        }
+      }
+    },
+    "diagnostics:log-lines": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "limit": {
+          "type": "number",
+          "optional": true
+        },
+        "redact": {
+          "type": "boolean",
+          "optional": true
+        }
+      }
+    },
+    "downloads:roots-status": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "event:foreign-folder-fs-event": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "absPath": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "action": {
+          "type": "string",
+          "max": 1024,
+          "optional": false
+        },
+        "relPath": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "event:loose-file-fs-event": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "absPath": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "action": {
+          "type": "string",
+          "max": 1024,
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "event:owned-folder-fs-event": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "absPath": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "action": {
+          "type": "string",
+          "max": 1024,
+          "optional": false
+        },
+        "relPath": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        }
+      }
+    },
+    "events:resume": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "epoch": {
+          "type": "string",
+          "optional": true,
+          "max": 256
+        },
+        "since": {
+          "type": "number",
+          "optional": true
+        }
+      }
+    },
+    "feedback:send": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "comment": {
+          "type": "string",
+          "optional": true,
+          "max": 4096
+        },
+        "email": {
+          "type": "string",
+          "optional": true,
+          "max": 4096
+        },
+        "screenshot": {
+          "type": "string",
+          "optional": true
+        }
+      }
+    },
+    "files:add": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "fileName": {
+          "type": "string",
+          "optional": false
+        },
+        "filePath": {
+          "type": "path",
+          "optional": false
+        },
+        "fileSize": {
+          "type": "number",
+          "optional": true
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "files:cancel-download": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "transferId": {
+          "type": "string",
+          "optional": false
+        }
+      }
+    },
+    "files:cancel-downloads": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "files:cancel-publish": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "path": {
+          "type": "path",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "files:download": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "destDir": {
+          "type": "path",
+          "optional": true,
+          "max": 32768
+        },
+        "ownerKey": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        },
+        "path": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "files:download-many": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "destDir": {
+          "type": "path",
+          "optional": true,
+          "max": 32768
+        },
+        "ownerKey": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        },
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5000,
+          "itemMax": 32768,
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "files:list": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "files:pause-download": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "transferId": {
+          "type": "string",
+          "optional": false
+        }
+      }
+    },
+    "files:relocate": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "path": {
+          "type": "path",
+          "optional": false
+        },
+        "sourcePath": {
+          "type": "path",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "files:remove": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "path": {
+          "type": "path",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "files:reveal": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "path": {
+          "type": "path",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "folders:reveal-roots": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": true,
+      "args": {}
+    },
+    "foreign-folder:cancel-preview": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "previewId": {
+          "type": "string",
+          "optional": false
+        }
+      }
+    },
+    "foreign-folder:get": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "foreign-folder:list-all": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "foreign-folder:mount": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "mountPath": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "ownerKey": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "foreign-folder:preview": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "mountPath": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "ownerKey": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        },
+        "previewId": {
+          "type": "string",
+          "optional": true,
+          "max": 256
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "foreign-folder:relocate": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "mountPath": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "foreign-folder:retry": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "foreign-folder:set-enabled": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "enabled": {
+          "type": "boolean",
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "foreign-folder:unmount": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "foreign-folder:validate": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "mountPath": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": true
+        }
+      }
+    },
+    "identity:forget-key": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {}
+    },
+    "identity:set-aside": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {}
+    },
+    "identity:status": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "identity:twin-resume": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {}
+    },
+    "identity:unlock": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {
+        "kek": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        },
+        "relaySeed": {
+          "type": "string",
+          "optional": true,
+          "max": 256
+        }
+      }
+    },
+    "identity:unlock-from-backup": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {
+        "folder": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "passphrase": {
+          "type": "string",
+          "max": 4096,
+          "optional": false
+        }
+      }
+    },
+    "managed:accept": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {
+        "code": {
+          "type": "string",
+          "max": 4096,
+          "optional": false
+        }
+      }
+    },
+    "managed:get": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "managed:leave": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {}
+    },
+    "managed:preview": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "code": {
+          "type": "string",
+          "max": 4096,
+          "optional": false
+        }
+      }
+    },
+    "members:online": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "members:reach": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "mounts:list-all": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "network:check-liveness": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {}
+    },
+    "network:check-relay-ticket": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "input": {
+          "type": "string",
+          "max": 4096,
+          "optional": false
+        }
+      }
+    },
+    "network:online-hint": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "online": {
+          "type": "boolean",
+          "optional": true
+        }
+      }
+    },
+    "network:probe-canary": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "force": {
+          "type": "boolean",
+          "optional": true
+        }
+      }
+    },
+    "network:reconnect": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {}
+    },
+    "network:relay-restart:get": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "network:set-relay": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "deferApply": {
+          "type": "boolean",
+          "optional": true
+        },
+        "lastTest": {
+          "type": "object",
+          "optional": true
+        },
+        "mode": {
+          "type": "string",
+          "optional": true,
+          "max": 1024
+        },
+        "relay": {
+          "type": "object",
+          "optional": true
+        }
+      }
+    },
+    "network:set-relay-ticket": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "deferApply": {
+          "type": "boolean",
+          "optional": true
+        },
+        "input": {
+          "type": "string",
+          "optional": true,
+          "max": 4096
+        },
+        "label": {
+          "type": "string",
+          "optional": true,
+          "max": 1024
+        },
+        "mode": {
+          "type": "string",
+          "optional": true,
+          "max": 1024
+        }
+      }
+    },
+    "network:status:get": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "network:test-relay": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "publicKey": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        }
+      }
+    },
+    "owned-folder:cancel-preview": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "previewId": {
+          "type": "string",
+          "optional": false
+        }
+      }
+    },
+    "owned-folder:delete": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "owned-folder:get": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "owned-folder:index-status": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "owned-folder:list-all": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "owned-folder:mount": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "ignore": {
+          "type": "array",
+          "optional": true
+        },
+        "mountPath": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "owned-folder:pause-index": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "owned-folder:preview": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "ignore": {
+          "type": "array",
+          "optional": true
+        },
+        "mountPath": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "previewId": {
+          "type": "string",
+          "optional": true,
+          "max": 256
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": true
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "owned-folder:relocate": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "mountPath": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "owned-folder:resume-index": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "owned-folder:validate": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "mountPath": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": true
+        }
+      }
+    },
+    "ping": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "profile:get": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "profile:set": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "avatar": {
+          "type": "string",
+          "optional": true
+        },
+        "displayName": {
+          "type": "string",
+          "max": 1024,
+          "optional": false
+        }
+      }
+    },
+    "recipients:list": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "serving:detail-subscribe": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "path": {
+          "type": "path",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "serving:detail-unsubscribe": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "path": {
+          "type": "path",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "serving:summary-list": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "setVerbose": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "verbose": {
+          "type": "boolean",
+          "optional": false
+        }
+      }
+    },
+    "settings:get": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "settings:set-bandwidth": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "downloadKBps": {
+          "type": "number",
+          "optional": true
+        },
+        "uploadKBps": {
+          "type": "number",
+          "optional": true
+        }
+      }
+    },
+    "settings:set-download-folder": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "folder": {
+          "type": "path",
+          "optional": true,
+          "max": 32768
+        }
+      }
+    },
+    "share:changes": {
+      "kind": "query",
+      "deadlineMs": 60000,
+      "hostOnly": false,
+      "args": {
+        "filter": {
+          "type": "string",
+          "max": 4096,
+          "optional": false
+        },
+        "ownerKey": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "since": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "share:create": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "name": {
+          "type": "string",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "share:create-and-mount": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "ignore": {
+          "type": "array",
+          "optional": true
+        },
+        "mountPath": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "name": {
+          "type": "string",
+          "max": 1024,
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "share:delete": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "share:folder-info": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "ownerKey": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "share:list": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "share:list-files": {
+      "kind": "query",
+      "deadlineMs": 60000,
+      "hostOnly": false,
+      "args": {
+        "ownerKey": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "share:list-folder": {
+      "kind": "query",
+      "deadlineMs": 60000,
+      "hostOnly": false,
+      "args": {
+        "dir": {
+          "type": "string",
+          "max": 32768,
+          "optional": false
+        },
+        "filter": {
+          "type": "string",
+          "max": 4096,
+          "optional": false
+        },
+        "limit": {
+          "type": "number",
+          "optional": false
+        },
+        "offset": {
+          "type": "number",
+          "optional": false
+        },
+        "ownerKey": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "share:list-under-way": {
+      "kind": "query",
+      "deadlineMs": 60000,
+      "hostOnly": false,
+      "args": {
+        "ownerKey": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "share:read-file": {
+      "kind": "query",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "destDir": {
+          "type": "path",
+          "optional": true,
+          "max": 32768
+        },
+        "ownerKey": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        },
+        "relPath": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "share:read-files": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "destDir": {
+          "type": "path",
+          "optional": true,
+          "max": 32768
+        },
+        "ownerKey": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        },
+        "relPaths": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5000,
+          "itemMax": 32768,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "share:read-selection": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "destDir": {
+          "type": "path",
+          "optional": true,
+          "max": 32768
+        },
+        "ownerKey": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        },
+        "rule": {
+          "type": "string",
+          "max": 1048576,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "share:rename": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "name": {
+          "type": "string",
+          "max": 1024,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "share:reveal-file": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "ownerKey": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        },
+        "relPath": {
+          "type": "path",
+          "max": 32768,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "share:reveal-folder": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "ownerKey": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "share:selection-summary": {
+      "kind": "query",
+      "deadlineMs": 60000,
+      "hostOnly": false,
+      "args": {
+        "filter": {
+          "type": "string",
+          "max": 4096,
+          "optional": false
+        },
+        "ownerKey": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        },
+        "rule": {
+          "type": "string",
+          "max": 1048576,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "shutdown": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {}
+    },
+    "space:approve-member": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "publicKey": {
+          "type": "personKey",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "space:create": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "icon": {
+          "type": "string",
+          "optional": true,
+          "max": 1024
+        },
+        "name": {
+          "type": "string",
+          "max": 1024,
+          "optional": false
+        }
+      }
+    },
+    "space:deny-member": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "publicKey": {
+          "type": "personKey",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "space:dismiss-removed": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "space:invite": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "autoAdmit": {
+          "type": "boolean",
+          "optional": true
+        },
+        "expiresInMs": {
+          "type": "number",
+          "optional": true
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "space:join": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "icon": {
+          "type": "string",
+          "optional": true,
+          "max": 1024
+        },
+        "inviteCode": {
+          "type": "string",
+          "max": 4096,
+          "optional": false
+        },
+        "name": {
+          "type": "string",
+          "optional": true,
+          "max": 1024
+        }
+      }
+    },
+    "space:leave": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "space:member-roles": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "space:members": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "space:mirrors": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "space:pending-requests": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "space:remove-member": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "publicKey": {
+          "type": "personKey",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "space:set-member-role": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "owner": {
+          "type": "boolean",
+          "optional": false
+        },
+        "publicKey": {
+          "type": "personKey",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "space:storage-summary": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "space:toggle-favorite": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "space:update": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "downloadFolder": {
+          "type": "path",
+          "optional": true,
+          "max": 32768
+        },
+        "icon": {
+          "type": "string",
+          "optional": true,
+          "max": 1024
+        },
+        "name": {
+          "type": "string",
+          "optional": true,
+          "max": 1024
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "spaces:list": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "spaces:removed": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "storage:free-up": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {}
+    },
+    "storage:info": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "storage:measure": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {}
+    },
+    "tips:answer": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {
+        "action": {
+          "type": "string",
+          "max": 1024,
+          "optional": false
+        },
+        "tip": {
+          "type": "string",
+          "max": 1024,
+          "optional": false
+        }
+      }
+    },
+    "tips:due": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "deliveredAlerts": {
+          "type": "boolean",
+          "optional": true
+        },
+        "openAtLogin": {
+          "type": "boolean",
+          "optional": true
+        }
+      }
+    },
+    "tips:noted": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": true,
+      "args": {
+        "note": {
+          "type": "string",
+          "max": 1024,
+          "optional": false
+        },
+        "shareId": {
+          "type": "shareId",
+          "optional": true
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": true
+        }
+      }
+    },
+    "tips:palette-opened": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {}
+    },
+    "tips:space-opened": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
+    "transfers:list": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {}
+    },
+    "transfers:pause-all": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {}
+    },
+    "transfers:rates": {
+      "kind": "query",
+      "deadlineMs": 30000,
+      "hostOnly": false,
+      "args": {
+        "window": {
+          "type": "string",
+          "max": 256,
+          "optional": false
+        }
+      }
+    },
+    "transfers:resume-all": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {}
+    }
+  }
+}

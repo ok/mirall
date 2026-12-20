@@ -17,7 +17,6 @@ const { sendToAll, loadRedactLine, installMainLogForwarding } = require('./loggi
 const { initPrefs, getPrefs } = require('./prefs.js')
 const { markQuitting } = require('./quit-state.js')
 const { preloadAsarCache, registerAppProtocol } = require('./app-protocol.js')
-const { registerRelaySlot } = require('./relay-slot.js')
 const { hardenStorageDirs } = require('./storage-perms.js')
 const { registerNetOnline, startNetOnlineWatch } = require('./net-online.js')
 const { parseDeepLink } = require('./deeplink')
@@ -240,7 +239,6 @@ ipcMain.on('config:get', (evt) => { evt.returnValue = config().rendererSnapshot(
 // length), so the renderer must adopt what was stored rather than its optimistic copy.
 ipcMain.handle('config:set', (_evt, patch) => { config().setRenderer(patch); return config().rendererSnapshot() })
 
-registerRelaySlot({ getPear, identityKEK: () => identityKEKHex })
 registerNetOnline()
 
 registerUpdater()
@@ -287,6 +285,46 @@ function serviceSwitch() {
   })
   return serviceSwitchHandle
 }
+// The `mirall` command's install in settings (command-line-install.js).
+let commandLineHandle = null
+function commandLineInstall() {
+  if (commandLineHandle) return commandLineHandle
+  const { execFile } = require('child_process')
+  const { createCommandLineInstall, macLink, linuxCopy, windowsAlias, elevatedAppleScript } = require('./command-line-install.js')
+  const { bundledCommandLine, commandFileName } = require('../shared/core/command-line-path.js')
+  const bundled = app.isPackaged ? bundledCommandLine({ resourcesPath: process.resourcesPath, platform: process.platform }) : null
+  const ways = {
+    darwin: () => macLink({
+      bundled,
+      pathEnv: process.env.PATH,
+      elevate: (script, prompt) => new Promise((resolve, reject) => {
+        execFile('/usr/bin/osascript', ['-e', elevatedAppleScript(script, prompt)], (err) => (err ? reject(err) : resolve()))
+      }),
+    }),
+    linux: () => linuxCopy({
+      bundled,
+      copy: path.join(os.homedir(), '.local', 'bin', commandFileName('linux')),
+      pathEnv: process.env.PATH,
+      owner: process.env.APPIMAGE || path.dirname(process.execPath),
+      getOwner: () => config().get('commandLine.owner') ?? null,
+      setOwner: (owner) => config().set('commandLine.owner', owner),
+    }),
+    win32: () => windowsAlias({
+      alias: process.windowsStore && process.env.LOCALAPPDATA
+        ? path.join(process.env.LOCALAPPDATA, 'Microsoft', 'WindowsApps', commandFileName('win32'))
+        : null,
+      openAliasSettings: () => require('electron').shell.openExternal('ms-settings:advanced-apps'),
+    }),
+  }
+  commandLineHandle = createCommandLineInstall({ way: bundled && ways[process.platform] ? ways[process.platform]() : null, bundled })
+  return commandLineHandle
+}
+ipcMain.handle('command-line:status', () => commandLineInstall().status())
+ipcMain.handle('command-line:set', (_evt, on, opts) => commandLineInstall().set(on === true, {
+  takeOver: opts?.takeOver === true,
+  prompt: typeof opts?.prompt === 'string' ? opts.prompt.slice(0, 200) : '',
+}))
+
 ipcMain.handle('service:status', () => serviceSwitch().status())
 // Both menus offer "Stop Sharing and Quit" only while the service is on, so they follow the switch.
 ipcMain.handle('service:set', async (_evt, on) => {
@@ -381,9 +419,14 @@ if (!lock) {
     dispatchDeepLink(url).catch((err) => console.error('dispatchDeepLink failed:', err))
   }
 
-  // An installed login service follows this build (backend-service.js).
+  // An installed login service follows this build, and the command line finds this build's
+  // definition beside the data (backend-service.js).
   function syncLoginService() {
-    require('./backend-service.js').reconcileService({ command: loginServiceCommand() })
+    const service = require('./backend-service.js')
+    const command = loginServiceCommand()
+    service.reconcileService({ command })
+    service.leaveServiceDefinition({ command, dataDir: getDataDir() })
+    commandLineInstall().recheck()
   }
 
   app.whenReady().then(async () => {

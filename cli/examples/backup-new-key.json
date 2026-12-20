@@ -1,0 +1,44 @@
+{
+  "args": [
+    "backup",
+    "new-key"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "folder": "/mnt/backup",
+        "key": {
+          "checkedAt": 1797465600000,
+          "inFolder": true,
+          "reminders": true
+        },
+        "lastError": null,
+        "lastSuccessAt": 1797465600000,
+        "state": "idle",
+        "verdict": "protected",
+        "verdictReason": null
+      },
+      "args": {
+        "passphrase": "a new passphrase"
+      },
+      "op": "backup:new-key"
+    }
+  ],
+  "interactive": true,
+  "result": {
+    "folder": "/mnt/backup",
+    "keyCheckedAt": 1797465600000,
+    "keyInFolder": true,
+    "lastError": null,
+    "lastSuccessAt": 1797465600000,
+    "reminders": true,
+    "state": "idle",
+    "verdict": "protected",
+    "verdictReason": null
+  },
+  "secrets": [
+    "a new passphrase",
+    "a new passphrase"
+  ],
+  "text": "The recovery key is replaced. The old passphrase no longer opens the backup.\nBackup:      idle\nFolder:      /mnt/backup\nLast backup: 2026-12-17 00:00:00 UTC\nProtection:  protected"
+}

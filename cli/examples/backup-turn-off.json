@@ -1,0 +1,33 @@
+{
+  "args": [
+    "backup",
+    "turn-off",
+    "--yes"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "folder": null,
+        "key": null,
+        "lastError": null,
+        "lastSuccessAt": null,
+        "state": "off",
+        "verdict": "at-risk",
+        "verdictReason": "not-set-up"
+      },
+      "op": "backup:turn-off"
+    }
+  ],
+  "result": {
+    "folder": null,
+    "keyCheckedAt": null,
+    "keyInFolder": null,
+    "lastError": null,
+    "lastSuccessAt": null,
+    "reminders": null,
+    "state": "off",
+    "verdict": "at-risk",
+    "verdictReason": "not-set-up"
+  },
+  "text": "Backup:     off\nProtection: at-risk (not-set-up)"
+}

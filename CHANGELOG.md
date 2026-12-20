@@ -23,6 +23,10 @@ changes do not appear here.
   starts Mirall's sharing when you log in and keeps it running after you
   quit, so your files stay reachable without the window. It is off by
   default.
+- **Mirall from the command line.** A new `mirall` command does what the
+  app does, from a terminal or a script: spaces, sharing, transfers, backup,
+  settings and more. Install it under Settings → Developers; it talks to
+  the Mirall already running on your computer.
 - **Stop Sharing and Quit.** With that switch on, the tray and the Mirall
   menu offer a command that also stops sharing, until you next open
   Mirall.

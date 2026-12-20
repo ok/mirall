@@ -1,0 +1,25 @@
+{
+  "args": [
+    "profile",
+    "keep-this-computer",
+    "--yes"
+  ],
+  "exchange": [
+    {
+      "answer": {},
+      "op": "identity:twin-resume"
+    }
+  ],
+  "identity": {
+    "code": null,
+    "locked": false,
+    "restore": null,
+    "twin": {
+      "since": 1797465600000
+    }
+  },
+  "result": {
+    "writing": true
+  },
+  "text": "This computer writes again."
+}

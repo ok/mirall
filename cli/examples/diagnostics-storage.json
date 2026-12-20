@@ -1,0 +1,43 @@
+{
+  "args": [
+    "diagnostics",
+    "storage"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "activityLogBytes": 1048576,
+        "historyBytes": 104857600,
+        "historyMeasuredAt": 1797465600000,
+        "reclaimableBytes": 52428800,
+        "spaces": [
+          {
+            "memberCatalogBytes": 2097152,
+            "name": "Studio",
+            "ownCatalogBytes": 1048576,
+            "spaceId": "s1"
+          }
+        ],
+        "storagePath": "/nonexistent/mirall/app-storage",
+        "totalDiskUsage": 734003200
+      },
+      "op": "storage:info"
+    }
+  ],
+  "result": {
+    "activityLogBytes": 1048576,
+    "historyBytes": 104857600,
+    "historyMeasuredAt": 1797465600000,
+    "path": "/nonexistent/mirall/app-storage",
+    "reclaimableBytes": 52428800,
+    "spaces": [
+      {
+        "bytes": 3145728,
+        "id": "s1",
+        "name": "Studio"
+      }
+    ],
+    "totalBytes": 734003200
+  },
+  "text": "Data:         /nonexistent/mirall/app-storage\nSize:         734.0 MB\nHistory:      104.9 MB\nActivity log: 1.0 MB\nCan be freed: 52.4 MB"
+}

@@ -1,0 +1,26 @@
+{
+  "args": [
+    "diagnostics",
+    "bundle"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "appVersion": "1.16.0",
+        "redacted": true
+      },
+      "args": {
+        "redact": true
+      },
+      "op": "diagnostics:export"
+    }
+  ],
+  "result": {
+    "bundle": {
+      "appVersion": "1.16.0",
+      "redacted": true
+    },
+    "redacted": true
+  },
+  "text": "{\n  \"appVersion\": \"1.16.0\",\n  \"redacted\": true\n}"
+}

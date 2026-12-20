@@ -1,0 +1,89 @@
+{
+  "args": [
+    "share",
+    "mirror",
+    "add",
+    "Studio",
+    "Stills",
+    "/srv/stills",
+    "--preview"
+  ],
+  "exchange": [
+    {
+      "answer": [
+        {
+          "created": 1797465600000,
+          "downloadFolder": "/home/ana/Downloads/Studio",
+          "favorite": false,
+          "memberCount": 2,
+          "name": "Studio",
+          "pendingCount": 1,
+          "spaceId": "s1",
+          "status": "approved"
+        }
+      ],
+      "op": "spaces:list"
+    },
+    {
+      "answer": [
+        {
+          "displayName": "Footage",
+          "id": "f1",
+          "name": "Footage",
+          "owner": "k1"
+        },
+        {
+          "displayName": "Stills",
+          "id": "f2",
+          "name": "Stills",
+          "owner": "k2"
+        }
+      ],
+      "args": {
+        "spaceId": "s1"
+      },
+      "op": "share:list"
+    },
+    {
+      "answer": {
+        "advisories": [],
+        "mountPath": "/srv/stills"
+      },
+      "args": {
+        "mountPath": "/srv/stills",
+        "shareId": "f2"
+      },
+      "op": "foreign-folder:validate"
+    },
+    {
+      "answer": {
+        "complete": true,
+        "conflicts": 3,
+        "existingAtDestination": 20,
+        "toDownload": 880,
+        "totalBytes": 9663676416,
+        "totalFiles": 900
+      },
+      "args": {
+        "mountPath": "/srv/stills",
+        "ownerKey": "k2",
+        "shareId": "f2",
+        "spaceId": "s1"
+      },
+      "op": "foreign-folder:preview"
+    }
+  ],
+  "result": {
+    "advisories": [],
+    "alreadyThere": 20,
+    "bytes": 9663676416,
+    "complete": true,
+    "conflicts": 3,
+    "files": 900,
+    "overFileLimit": false,
+    "preview": true,
+    "toDownload": 880,
+    "toUpload": null
+  },
+  "text": "900 files, 9.7 GB, 3 of them differ from files already there. Nothing was changed."
+}

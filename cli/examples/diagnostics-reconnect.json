@@ -1,0 +1,21 @@
+{
+  "args": [
+    "diagnostics",
+    "reconnect"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "content": 5,
+        "control": 3,
+        "ok": true
+      },
+      "op": "network:reconnect"
+    }
+  ],
+  "result": {
+    "dropped": 8,
+    "reconnected": true
+  },
+  "text": "Dropped 8 connections; Mirall is connecting again."
+}

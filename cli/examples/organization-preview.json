@@ -1,0 +1,32 @@
+{
+  "args": [
+    "organization",
+    "preview",
+    "--code-stdin"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "alreadyConnected": false,
+        "kind": "ready",
+        "organization": {
+          "name": "Studio North"
+        },
+        "replaces": null
+      },
+      "args": {
+        "code": "activation-code"
+      },
+      "op": "managed:preview"
+    }
+  ],
+  "result": {
+    "alreadyConnected": false,
+    "name": "Studio North",
+    "replaces": null
+  },
+  "stdin": [
+    "activation-code"
+  ],
+  "text": "This code connects this Mirall to Studio North."
+}

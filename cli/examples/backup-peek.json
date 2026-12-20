@@ -1,0 +1,26 @@
+{
+  "args": [
+    "backup",
+    "peek",
+    "/mnt/backup"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "backup": true,
+        "keyCreatedAt": "2026-11-01T00:00:00Z",
+        "lastBackupAt": "2026-12-17T00:00:00Z"
+      },
+      "args": {
+        "folder": "/mnt/backup"
+      },
+      "op": "backup:peek"
+    }
+  ],
+  "result": {
+    "backup": true,
+    "keyCreatedAt": "2026-11-01T00:00:00Z",
+    "lastBackupAt": "2026-12-17T00:00:00Z"
+  },
+  "text": "A Mirall backup, last written 2026-12-17T00:00:00Z."
+}

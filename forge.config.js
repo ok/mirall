@@ -77,6 +77,18 @@ function windowBackEnd({ buildPath, platform, arch }) {
   fs.writeFileSync(file, withSubsystem(bytes, SUBSYSTEM.WINDOWED), { mode: 0o755 })
 }
 
+// The `mirall` command is built for the target and staged where the app looks for it
+// (src/shared/core/command-line-path.js), before the bundle is signed, so it is signed with it.
+function placeCommandLine({ buildPath, platform, arch }) {
+  const { bundledCommandLine } = require('./src/shared/core/command-line-path.js')
+  const { buildCommandLine } = require('./scripts/build/build-cli.mjs')
+  const built = buildCommandLine({ platform, arch })
+  const dest = bundledCommandLine({ resourcesPath: path.dirname(buildPath), platform })
+  fs.mkdirSync(path.dirname(dest), { recursive: true })
+  fs.copyFileSync(built, dest)
+  fs.chmodSync(dest, 0o755)
+}
+
 // appdmg only hides .background/ and .VolumeIcon.icns by leading dot. Finder
 // renders both as soon as the user has "Show hidden files" on (Cmd+Shift+. or
 // AppleShowAllFiles=YES). create-dmg / electron-builder also chflags them so
@@ -218,6 +230,7 @@ let packagerConfig = {
     },
     keepTargetKeyring,
     windowBackEnd,
+    placeCommandLine,
   ],
   afterComplete: [stampLinuxLicense],
   ignore: [

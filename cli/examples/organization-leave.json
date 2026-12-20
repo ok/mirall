@@ -1,0 +1,19 @@
+{
+  "args": [
+    "organization",
+    "leave",
+    "--yes"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "left": "Studio North"
+      },
+      "op": "managed:leave"
+    }
+  ],
+  "result": {
+    "left": "Studio North"
+  },
+  "text": "Left Studio North."
+}

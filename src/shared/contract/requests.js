@@ -28,8 +28,9 @@ import { ARG_MAX, BATCH_MAX_ITEMS } from './limits.js'
 // `deadlineMs` is optional and read by contract/request-deadlines.js: a row that omits it takes its
 // kind's default, and 0 means the request is deliberately unbounded. `opensIdentity` marks a request
 // whose answer is the worker's own boot: the client waiting for it is not asked to prove it is alive
-// (ipc-liveness.js), because a boot can starve the very loop that would read its answer.
-/** @typedef {{ kind: 'query' | 'command', args: Record<string, ArgRule>, deadlineMs?: number, opensIdentity?: boolean }} RequestSpec */
+// (ipc-liveness.js), because a boot can starve the very loop that would read its answer. `hostOnly`
+// marks a request its handler refuses from any client but the host (core/client-trust.js).
+/** @typedef {{ kind: 'query' | 'command', args: Record<string, ArgRule>, deadlineMs?: number, opensIdentity?: boolean, hostOnly?: boolean }} RequestSpec */
 /** @typedef {Record<string, string | number | boolean | readonly string[] | null | undefined>} RequestParams */
 
 /** @internal @satisfies {Readonly<Record<ArgType, ArgType>>} */
@@ -55,32 +56,34 @@ const DEST_DIR = Object.freeze({ type: ARG.path, optional: true, max: ARG_MAX.pa
 /** @satisfies {Record<string, RequestSpec>} */
 export const REQUESTS = Object.freeze({
   'audit:actors': { kind: 'query', args: {} },
-  'backup:configure': { kind: 'command', args: { folder: { type: ARG.path, max: ARG_MAX.path } } },
-  'backup:check-key': { kind: 'command', deadlineMs: 0, args: { passphrase: { type: ARG.string, max: ARG_MAX.text } } },
-  'backup:inspect': { kind: 'command', deadlineMs: 0, args: {
+  'backup:configure': { kind: 'command', hostOnly: true, args: { folder: { type: ARG.path, max: ARG_MAX.path } } },
+  // What a folder offered for a new backup is. Reads the folder's names and writes nothing.
+  'backup:check-folder': { kind: 'query', args: { folder: { type: ARG.path, max: ARG_MAX.path } } },
+  'backup:check-key': { kind: 'command', hostOnly: true, deadlineMs: 0, args: { passphrase: { type: ARG.string, max: ARG_MAX.text } } },
+  'backup:inspect': { kind: 'command', hostOnly: true, deadlineMs: 0, args: {
     folder: { type: ARG.path, max: ARG_MAX.path },
     passphrase: { type: ARG.string, max: ARG_MAX.text },
   } },
-  'backup:new-key': { kind: 'command', deadlineMs: 0, args: { passphrase: { type: ARG.string, max: ARG_MAX.text } } },
-  'backup:peek': { kind: 'command', args: { folder: { type: ARG.path, max: ARG_MAX.path } } },
-  'backup:prompt': { kind: 'command', args: {
+  'backup:new-key': { kind: 'command', hostOnly: true, deadlineMs: 0, args: { passphrase: { type: ARG.string, max: ARG_MAX.text } } },
+  'backup:peek': { kind: 'command', hostOnly: true, args: { folder: { type: ARG.path, max: ARG_MAX.path } } },
+  'backup:prompt': { kind: 'command', hostOnly: true, args: {
     action: { type: ARG.string, max: ARG_MAX.name },
     prompt: { type: ARG.string, max: ARG_MAX.name },
   } },
-  'backup:reminders': { kind: 'command', args: { enabled: { type: ARG.boolean } } },
-  'backup:restore': { kind: 'command', deadlineMs: 0, opensIdentity: true, args: {
+  'backup:reminders': { kind: 'command', hostOnly: true, args: { enabled: { type: ARG.boolean } } },
+  'backup:restore': { kind: 'command', hostOnly: true, deadlineMs: 0, opensIdentity: true, args: {
     folder: { type: ARG.path, max: ARG_MAX.path },
     passphrase: { type: ARG.string, max: ARG_MAX.text },
     snapshot: { type: ARG.string, max: ARG_MAX.key },
     oldComputerGone: { type: ARG.boolean },
   } },
-  'backup:run': { kind: 'command', deadlineMs: 0, args: {} },
-  'backup:setup': { kind: 'command', deadlineMs: 0, args: {
+  'backup:run': { kind: 'command', hostOnly: true, deadlineMs: 0, args: {} },
+  'backup:setup': { kind: 'command', hostOnly: true, deadlineMs: 0, args: {
     folder: { type: ARG.path, max: ARG_MAX.path },
     passphrase: { type: ARG.string, max: ARG_MAX.text },
   } },
   'backup:status': { kind: 'query', args: {} },
-  'backup:turn-off': { kind: 'command', args: {} },
+  'backup:turn-off': { kind: 'command', hostOnly: true, args: {} },
   'audit:cancel-check': { kind: 'command', args: { checkId: { type: ARG.string, max: ARG_MAX.key } } },
   // Unbounded: it hashes a file of any size, then walks the whole log once.
   'audit:check-file': { kind: 'query', deadlineMs: 0, args: {
@@ -116,6 +119,9 @@ export const REQUESTS = Object.freeze({
   // Unbounded on purpose: this is the request a person makes BECAUSE something is stuck, and it
   // reads the very subsystems that may be stuck. A deadline here fails bundle collection on exactly
   // the worker where the bundle is needed.
+  // The newest lines of the back end's own log. Redacted unless `redact` is false.
+  // An absent limit takes the handler's default count; an absent redact redacts.
+  'diagnostics:log-lines': { kind: 'query', args: { limit: { type: ARG.number, optional: true }, redact: { type: ARG.boolean, optional: true } } },
   'diagnostics:export': { kind: 'query', deadlineMs: 0, args: { redact: { type: ARG.boolean, optional: true } } },
   'downloads:roots-status': { kind: 'query', args: {} },
   'event:foreign-folder-fs-event': { kind: 'command', args: {
@@ -227,47 +233,59 @@ export const REQUESTS = Object.freeze({
     shareId: { type: ARG.shareId },
     spaceId: { type: ARG.spaceId },
   } },
-  'folders:reveal-roots': { kind: 'query', args: {} },
+  'folders:reveal-roots': { kind: 'query', hostOnly: true, args: {} },
   'foreign-folder:validate': { kind: 'query', args: {
     mountPath: { type: ARG.path, max: ARG_MAX.path },
     shareId: { type: ARG.shareId, optional: true },
   } },
-  'identity:set-aside': { kind: 'command', opensIdentity: true, args: {} },
-  'identity:unlock-from-backup': { kind: 'command', deadlineMs: 0, opensIdentity: true, args: {
+  'identity:set-aside': { kind: 'command', hostOnly: true, opensIdentity: true, args: {} },
+  'identity:unlock-from-backup': { kind: 'command', hostOnly: true, deadlineMs: 0, opensIdentity: true, args: {
     folder: { type: ARG.path, max: ARG_MAX.path },
     passphrase: { type: ARG.string, max: ARG_MAX.text },
   } },
   'identity:status': { kind: 'query', args: {} },
-  'identity:twin-resume': { kind: 'command', args: {} },
+  'identity:twin-resume': { kind: 'command', hostOnly: true, args: {} },
   // The identity's key, for a worker that waits for one or is locked by a key that could not open
   // it. Unbounded: a good key boots the data layer, migrations included. relaySeed is optional
   // because a profile with no private relay has none.
-  'identity:unlock': { kind: 'command', deadlineMs: 0, opensIdentity: true, args: {
+  'identity:unlock': { kind: 'command', hostOnly: true, deadlineMs: 0, opensIdentity: true, args: {
     kek: { type: ARG.string, max: ARG_MAX.key },
     relaySeed: { type: ARG.string, optional: true, max: ARG_MAX.key },
   } },
   // The key a back end kept for a start with no host, removed from where it is kept. The back end
   // goes on running with the key it holds.
-  'identity:forget-key': { kind: 'command', args: {} },
+  'identity:forget-key': { kind: 'command', hostOnly: true, args: {} },
   'members:online': { kind: 'query', args: { spaceId: { type: ARG.spaceId } } },
   'members:reach': { kind: 'query', args: { spaceId: { type: ARG.spaceId } } },
   'mounts:list-all': { kind: 'query', args: {} },
-  'managed:accept': { kind: 'command', args: { code: { type: ARG.string, max: ARG_MAX.text } } },
+  'managed:accept': { kind: 'command', hostOnly: true, args: { code: { type: ARG.string, max: ARG_MAX.text } } },
   'managed:get': { kind: 'query', args: {} },
-  'managed:leave': { kind: 'command', args: {} },
+  'managed:leave': { kind: 'command', hostOnly: true, args: {} },
   'managed:preview': { kind: 'command', args: { code: { type: ARG.string, max: ARG_MAX.text } } },
   'network:check-liveness': { kind: 'command', args: {} },
+  // What a pasted relay key or invite decodes to. Reads nothing stored and answers with no secret.
+  'network:check-relay-ticket': { kind: 'query', args: { input: { type: ARG.string, max: ARG_MAX.text } } },
   'network:online-hint': { kind: 'command', args: { online: { type: ARG.boolean, optional: true } } },
   'network:probe-canary': { kind: 'command', args: { force: { type: ARG.boolean, optional: true } } },
   'network:reconnect': { kind: 'command', args: {} },
   'network:relay-restart:get': { kind: 'query', args: {} },
   // A partial update of the stored slot: an omitted mode or relay keeps the stored one, a null relay
-  // clears it, and lastTest patches the stored slot with a probe verdict.
+  // clears it, and lastTest patches the stored slot with a probe verdict. An absent deferApply applies
+  // the change now.
   'network:set-relay': { kind: 'command', args: {
     deferApply: { type: ARG.boolean, optional: true },
     lastTest: { type: ARG.object, optional: true },
     mode: { type: ARG.string, optional: true, max: ARG_MAX.name },
     relay: { type: ARG.object, optional: true },
+  } },
+  // The relay slot from what the person pasted: the secret half is stored first, then the slot as
+  // network:set-relay stores it. An absent input removes the relay; an absent mode keeps the stored one;
+  // an absent label stores none; an absent deferApply applies the change now.
+  'network:set-relay-ticket': { kind: 'command', args: {
+    deferApply: { type: ARG.boolean, optional: true },
+    input: { type: ARG.string, optional: true, max: ARG_MAX.text },
+    label: { type: ARG.string, optional: true, max: ARG_MAX.name },
+    mode: { type: ARG.string, optional: true, max: ARG_MAX.name },
   } },
   'network:status:get': { kind: 'query', args: {} },
   'network:test-relay': { kind: 'command', args: { publicKey: { type: ARG.string, max: ARG_MAX.key } } },
@@ -435,7 +453,7 @@ export const REQUESTS = Object.freeze({
     shareId: { type: ARG.shareId },
     spaceId: { type: ARG.spaceId },
   } },
-  'shutdown': { kind: 'command', args: {} },
+  'shutdown': { kind: 'command', hostOnly: true, args: {} },
   'space:approve-member': { kind: 'command', args: {
     publicKey: { type: ARG.personKey },
     spaceId: { type: ARG.spaceId },
@@ -495,7 +513,7 @@ export const REQUESTS = Object.freeze({
   'storage:free-up': { kind: 'command', args: {} },
   'storage:info': { kind: 'query', args: {} },
   'storage:measure': { kind: 'command', args: {} },
-  'tips:answer': { kind: 'command', args: {
+  'tips:answer': { kind: 'command', hostOnly: true, args: {
     action: { type: ARG.string, max: ARG_MAX.name },
     tip: { type: ARG.string, max: ARG_MAX.name },
   } },
@@ -506,7 +524,7 @@ export const REQUESTS = Object.freeze({
     openAtLogin: { type: ARG.boolean, optional: true },
   } },
   // The place is absent for a note that is about no space or folder.
-  'tips:noted': { kind: 'command', args: {
+  'tips:noted': { kind: 'command', hostOnly: true, args: {
     note: { type: ARG.string, max: ARG_MAX.name },
     shareId: { type: ARG.shareId, optional: true },
     spaceId: { type: ARG.spaceId, optional: true },

@@ -1,0 +1,24 @@
+{
+  "args": [
+    "activity",
+    "spaces"
+  ],
+  "exchange": [
+    {
+      "answer": [
+        {
+          "id": "s1",
+          "name": "Studio"
+        }
+      ],
+      "op": "audit:spaces"
+    }
+  ],
+  "result": [
+    {
+      "id": "s1",
+      "name": "Studio"
+    }
+  ],
+  "text": "SPACE   ID\nStudio  s1"
+}
