@@ -55,11 +55,13 @@ function bareBinary({ root, platform, arch, exists }) {
 
 /**
  * The command that starts this build's back end, or null where there is no installed build to run.
- * @param {{ isPackaged: boolean, installKind: string, appImage?: string, msixAlias?: string | null, bare: string, entry: string, dataDir: string }} input
+ * A data folder named with --storage (`dataDirNamed`) is a test profile: the system holds one
+ * service per user, for the app's own data folder, and a test profile must never take it over.
+ * @param {{ isPackaged: boolean, installKind: string, appImage?: string, msixAlias?: string | null, bare: string, entry: string, dataDir: string, dataDirNamed?: boolean }} input
  * @returns {string[] | null}
  */
-function serviceCommand({ isPackaged, installKind, appImage, msixAlias, bare, entry, dataDir }) {
-  if (!isPackaged) return null
+function serviceCommand({ isPackaged, installKind, appImage, msixAlias, bare, entry, dataDir, dataDirNamed = false }) {
+  if (!isPackaged || dataDirNamed) return null
   if (installKind === 'unpacked') return null
   // An AppImage's files are reachable only through its own mount, so the service runs the AppImage
   // file itself, and its launcher starts the bundled back end from the mount.
