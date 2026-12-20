@@ -120,6 +120,7 @@ export const REQUESTS = Object.freeze({
   // reads the very subsystems that may be stuck. A deadline here fails bundle collection on exactly
   // the worker where the bundle is needed.
   // The newest lines of the back end's own log. Redacted unless `redact` is false.
+  // An absent limit takes the handler's default count; an absent redact redacts.
   'diagnostics:log-lines': { kind: 'query', args: { limit: { type: ARG.number, optional: true }, redact: { type: ARG.boolean, optional: true } } },
   'diagnostics:export': { kind: 'query', deadlineMs: 0, args: { redact: { type: ARG.boolean, optional: true } } },
   'downloads:roots-status': { kind: 'query', args: {} },
@@ -269,7 +270,8 @@ export const REQUESTS = Object.freeze({
   'network:reconnect': { kind: 'command', args: {} },
   'network:relay-restart:get': { kind: 'query', args: {} },
   // A partial update of the stored slot: an omitted mode or relay keeps the stored one, a null relay
-  // clears it, and lastTest patches the stored slot with a probe verdict.
+  // clears it, and lastTest patches the stored slot with a probe verdict. An absent deferApply applies
+  // the change now.
   'network:set-relay': { kind: 'command', args: {
     deferApply: { type: ARG.boolean, optional: true },
     lastTest: { type: ARG.object, optional: true },
@@ -277,7 +279,8 @@ export const REQUESTS = Object.freeze({
     relay: { type: ARG.object, optional: true },
   } },
   // The relay slot from what the person pasted: the secret half is stored first, then the slot as
-  // network:set-relay stores it. An absent input removes the relay; an absent mode keeps the stored one.
+  // network:set-relay stores it. An absent input removes the relay; an absent mode keeps the stored one;
+  // an absent label stores none; an absent deferApply applies the change now.
   'network:set-relay-ticket': { kind: 'command', args: {
     deferApply: { type: ARG.boolean, optional: true },
     input: { type: ARG.string, optional: true, max: ARG_MAX.text },

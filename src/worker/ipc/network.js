@@ -95,7 +95,7 @@ export function registerNetwork(ipc, { applyRelayConfig, storagePath, identityKE
     if (msg.mode === undefined && msg.relay === undefined && msg.lastTest === undefined) {
       throw new AppError(CODES.INVALID_ARGUMENT, 'network:set-relay: nothing to change')
     }
-    return await changeRelay(msg)
+    return await changeRelay({ mode: msg.mode, relay: msg.relay, lastTest: msg.lastTest, deferApply: msg.deferApply })
   })
 
   ipc.handle('network:check-relay-ticket', async (msg) => {

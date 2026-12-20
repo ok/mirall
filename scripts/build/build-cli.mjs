@@ -9,7 +9,7 @@ import path from 'path'
 import { execFileSync } from 'child_process'
 import { fileURLToPath } from 'url'
 
-const CRATE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'cli')
+const CRATE = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..', 'cli')
 const RUST_ARCH = { x64: 'x86_64', arm64: 'aarch64' }
 // The oldest macOS the app's own runtime starts on.
 const MACOS_DEPLOYMENT_TARGET = '12.0'

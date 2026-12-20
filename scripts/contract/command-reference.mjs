@@ -12,7 +12,7 @@ if (!binary) {
   process.exit(2)
 }
 
-const EXAMPLES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'cli', 'examples')
+const EXAMPLES = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..', 'cli', 'examples')
 const examples = fs.readdirSync(EXAMPLES).filter((name) => name.endsWith('.json')).sort()
   .map((name) => JSON.parse(fs.readFileSync(path.join(EXAMPLES, name), 'utf8')))
 
