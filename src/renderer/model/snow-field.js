@@ -5,7 +5,8 @@
 //
 // The limits are the feature's contract. Settled snow never rises above a ledge's cap, which tapers
 // to nothing at its ends; the drift never rises above its own cap; and with nothing falling, all of
-// it melts away.
+// it melts away. Snow lies only where a flake came down: each one leaves a small mound where it
+// hit, and nothing spreads along a ledge by itself.
 
 /** @typedef {{ x: number, y: number }} Point */
 /** @typedef {{ left: number, top: number, width: number, height: number, radius: number }} LedgeRect */
@@ -17,9 +18,10 @@
  * @property {number} radius
  * @property {Float32Array} heights Settled snow per column.
  * @property {Float32Array} caps The most each column holds.
+ * @property {number} grain Where along its unevenness the ledge's first column is, in columns.
  */
 /** @typedef {{ x: number, y: number, prevY: number, depth: number, radius: number, speed: number, phase: number, sway: number, reach: number, lands: boolean }} Flake */
-/** @typedef {{ x: number, y: number, vx: number, vy: number, radius: number, alpha: number }} Clump */
+/** @typedef {{ x: number, y: number, prevY: number, vx: number, vy: number, radius: number, amount: number, from: Ledge }} Clump */
 
 // Width of one column of settled snow, px.
 export const COLUMN = 2
@@ -30,8 +32,14 @@ export const DRIFT_MAX = 15
 const AREA_PER_FLAKE = 6500
 // A flake that crosses a ledge settles on it this often, so the controls inside a card get their share.
 const LANDING_CHANCE = 0.45
+// Snow that fell off a ledge comes to rest on each ledge below it this often, so it lands on the
+// one right under it or one or two further down. It falls faster than a flake, up to this speed.
+const CLUMP_LANDING_CHANCE = 0.5
+const CLUMP_SPEED_MAX = 260
 const POINTER_REACH = 70
-const SPREAD = [0.1, 0.2, 0.4, 0.2, 0.1]
+// The shape of the mound one flake leaves, across the columns around where it hit.
+const SPREAD = [0.04, 0.11, 0.21, 0.28, 0.21, 0.11, 0.04]
+const REACH = (SPREAD.length - 1) / 2
 
 const clamp = (/** @type {number} */ v, /** @type {number} */ lo, /** @type {number} */ hi) => Math.max(lo, Math.min(hi, v))
 
@@ -58,7 +66,8 @@ export function ledgeTopAt(ledge, x) {
 
 /** @typedef {{ width: number, height: number, time: number, snowman: number, drift: Float32Array, driftCaps: Float32Array }} SnowExtent */
 
-// A pile tapers to nothing toward the ends of its ledge and is uneven along it.
+// A pile tapers to nothing toward the ends of its ledge and is uneven along it. The unevenness
+// belongs to the ledge, not to where it is, so a ledge that moves keeps the snow it has.
 /** @param {Ledge} ledge @param {LedgeRect} rect @param {number} radius */
 function fillCaps(ledge, rect, radius) {
   const max = ledgeMax(rect)
@@ -66,33 +75,44 @@ function fillCaps(ledge, rect, radius) {
   for (let i = 0; i < ledge.caps.length; i++) {
     const x = (i + 0.5) * COLUMN
     const d = clamp((Math.min(x, rect.width - x) - radius * 0.2) / taper, 0, 1)
-    const uneven = 0.74 + 0.26 * Math.sin(i * 0.09 + rect.left) * Math.sin(i * 0.031 + rect.top)
+    const uneven = 0.74 + 0.26 * Math.sin((i + ledge.grain) * 0.09) * Math.sin((i + ledge.grain) * 0.031)
     ledge.caps[i] = max * d * d * (3 - 2 * d) * uneven
     if (ledge.heights[i] > ledge.caps[i]) ledge.heights[i] = ledge.caps[i]
   }
 }
 
-/** @param {Float32Array} heights @param {Float32Array} caps @param {number} column @param {number} amount */
-function deposit(heights, caps, column, amount) {
-  for (let k = -2; k <= 2; k++) {
-    const j = column + k
-    if (j >= 0 && j < heights.length) heights[j] = Math.min(caps[j], heights[j] + amount * SPREAD[k + 2])
-  }
+// A ledge whose width changed: its snow stays where it lies in the window, and so does the
+// unevenness under it; what the ledge no longer reaches under is gone.
+/** @param {Ledge | undefined} was @param {number} left @param {number} columns @param {number} grain @returns {Ledge} */
+function resized(was, left, columns, grain) {
+  const ledge = { left: NaN, right: 0, top: 0, radius: 0, heights: new Float32Array(columns), caps: new Float32Array(columns), grain }
+  if (!was) return ledge
+  const shift = Math.round((left - was.left) / COLUMN)
+  ledge.grain = was.grain + shift
+  for (let i = Math.max(0, -shift); i < columns && i + shift < was.heights.length; i++) ledge.heights[i] = was.heights[i + shift]
+  return ledge
 }
 
-// Settled snow slumps toward its neighbours; `keep` below 1 melts it.
-/** @param {Float32Array} heights @param {Float32Array} caps @param {number} slump @param {number} keep */
-function relax(heights, caps, slump, keep) {
-  let previous = heights[0]
-  for (let i = 1; i < heights.length - 1; i++) {
-    const current = heights[i]
-    heights[i] = Math.min(caps[i], (current + ((previous + heights[i + 1]) / 2 - current) * slump) * keep)
-    previous = current
+/** @param {Float32Array} heights @param {Float32Array} caps @param {number} column @param {number} amount @returns {boolean} Whether any snow was added. */
+function deposit(heights, caps, column, amount) {
+  let added = false
+  for (let k = -REACH; k <= REACH; k++) {
+    const j = column + k
+    if (j < 0 || j >= heights.length || heights[j] >= caps[j]) continue
+    heights[j] = Math.min(caps[j], heights[j] + amount * SPREAD[k + REACH])
+    added = true
   }
-  if (heights.length) {
-    heights[0] *= keep
-    heights[heights.length - 1] *= keep
+  return added
+}
+
+/** @param {Float32Array} heights @param {number} keep @returns {boolean} Whether any snow was there to melt. */
+function melt(heights, keep) {
+  let any = false
+  for (let i = 0; i < heights.length; i++) {
+    if (heights[i] > 0.05) any = true
+    heights[i] *= keep
   }
+  return any
 }
 
 /** @param {SnowExtent} field @param {Flake} flake @param {number} dt @param {number} wind @param {Point | null} pointer */
@@ -113,12 +133,16 @@ function moveFlake(field, flake, dt, wind, pointer) {
   else if (flake.x > field.width + 12) flake.x -= field.width + 24
 }
 
-/** @param {SnowExtent} field @param {number} dt @param {boolean} falling */
+/** @param {SnowExtent} field @param {number} dt @param {boolean} falling @returns {boolean} Whether it changed. */
 function growSnowman(field, dt, falling) {
-  if (!falling) { field.snowman = Math.max(0, field.snowman - dt / 2); return }
-  let held = 0, room = 0
-  for (let i = 0; i < field.drift.length; i++) { held += field.drift[i]; room += field.driftCaps[i] }
-  if (room > 0 && held / room > 0.35) field.snowman = Math.min(1, field.snowman + dt / 7)
+  const before = field.snowman
+  if (!falling) field.snowman = Math.max(0, before - dt / 2)
+  else {
+    let held = 0, room = 0
+    for (let i = 0; i < field.drift.length; i++) { held += field.drift[i]; room += field.driftCaps[i] }
+    if (room > 0 && held / room > 0.35) field.snowman = Math.min(1, before + dt / 7)
+  }
+  return field.snowman !== before
 }
 
 /** @param {SnowExtent & { flakes: Flake[], clumps: Clump[], ledges: Map<unknown, Ledge> }} field */
@@ -135,6 +159,18 @@ function clear(field) {
   field.snowman = 0
   field.drift.fill(0)
   for (const ledge of field.ledges.values()) ledge.heights.fill(0)
+}
+
+// For reduced motion: nothing falls, the snow lies as if it had.
+/** @param {SnowExtent & { flakes: Flake[], clumps: Clump[], ledges: Map<unknown, Ledge> }} field */
+function layStill(field) {
+  field.flakes.length = 0
+  field.clumps.length = 0
+  for (const ledge of field.ledges.values()) {
+    for (let i = 0; i < ledge.heights.length; i++) ledge.heights[i] = ledge.caps[i] * (0.6 + 0.25 * Math.sin(i * 0.21 + ledge.left))
+  }
+  for (let i = 0; i < field.drift.length; i++) field.drift[i] = field.driftCaps[i] * 0.75
+  field.snowman = 1
 }
 
 /**
@@ -166,7 +202,7 @@ export function createSnowField({ random = Math.random } = {}) {
     warmUp,
     brush,
     shake,
-    layStill,
+    layStill: () => layStill(field),
     clear: () => clear(field),
     isEmpty: () => isEmpty(field),
   }
@@ -187,20 +223,23 @@ export function createSnowField({ random = Math.random } = {}) {
   }
 
   /**
-   * The ledges snow can lie on now. A ledge that is still there keeps its snow. One that is gone
+   * The ledges snow can lie on now. A ledge that is still there keeps its snow: one that
+   * moved takes it along, one that got wider or narrower leaves it where it lies. One that is gone
    * loses it: the snow falls from where it lay when `falls` says so, and is just gone otherwise.
    * @param {Iterable<[K, LedgeRect]>} rects
    * @param {(key: K) => boolean} [falls]
+   * @returns {boolean} Whether any ledge came, went or moved.
    */
   function setLedges(rects, falls) {
     const seen = new Set()
+    let changed = false
     for (const [key, rect] of rects) {
       seen.add(key)
       const columns = Math.ceil(rect.width / COLUMN)
       const radius = Math.min(rect.radius, rect.width / 2, rect.height / 2)
       let ledge = ledges.get(key)
       if (!ledge || ledge.heights.length !== columns) {
-        ledge = { left: NaN, right: 0, top: 0, radius: 0, heights: new Float32Array(columns), caps: new Float32Array(columns) }
+        ledge = resized(ledge, rect.left, columns, Math.round(random() * 4000))
         ledges.set(key, ledge)
       }
       const moved = ledge.left !== rect.left || ledge.top !== rect.top || ledge.radius !== radius
@@ -208,13 +247,15 @@ export function createSnowField({ random = Math.random } = {}) {
       ledge.right = rect.left + rect.width
       ledge.top = rect.top
       ledge.radius = radius
-      if (moved) fillCaps(ledge, rect, radius)
+      if (moved) { fillCaps(ledge, rect, radius); changed = true }
     }
     for (const [key, ledge] of [...ledges]) {
       if (seen.has(key)) continue
       if (falls?.(key)) spill(ledge, 0, ledge.heights.length, 0)
       ledges.delete(key)
+      changed = true
     }
+    return changed
   }
 
   /** @returns {Flake} */
@@ -227,33 +268,47 @@ export function createSnowField({ random = Math.random } = {}) {
     }
   }
 
-  /** @param {Flake} flake @returns {boolean} Whether the flake settled. */
-  function settle(flake) {
-    if (flake.lands) {
+  // Set when falling snow adds to what has settled.
+  let landed = false
+
+  /**
+   * Whether snow that fell through `x` from `prevY` to `y` came to rest: on a ledge it crossed that
+   * has room, as often as `chance` says, or on the ground.
+   * @param {number} x @param {number} prevY @param {number} y
+   * @param {number} onLedge What it leaves on a ledge; 0 when it passes them all.
+   * @param {number} onGround @param {number} chance @param {Ledge | null} from The ledge it fell off.
+   */
+  function comeToRest(x, prevY, y, onLedge, onGround, chance, from) {
+    if (onLedge > 0) {
       for (const ledge of ledges.values()) {
-        if (flake.x <= ledge.left + 2 || flake.x >= ledge.right - 2) continue
-        const column = ((flake.x - ledge.left) / COLUMN) | 0
-        const surface = ledgeTopAt(ledge, flake.x) - ledge.heights[column]
-        if (flake.prevY > surface || flake.y < surface || ledge.heights[column] >= ledge.caps[column]) continue
-        if (random() >= LANDING_CHANCE) continue
-        deposit(ledge.heights, ledge.caps, column, 5 + flake.radius * 4)
+        if (ledge === from || x <= ledge.left + 2 || x >= ledge.right - 2) continue
+        const column = ((x - ledge.left) / COLUMN) | 0
+        const surface = ledgeTopAt(ledge, x) - ledge.heights[column]
+        if (prevY > surface || y < surface || ledge.heights[column] >= ledge.caps[column]) continue
+        if (random() >= chance) continue
+        if (deposit(ledge.heights, ledge.caps, column, onLedge)) landed = true
         return true
       }
     }
-    const column = clamp((flake.x / COLUMN) | 0, 0, field.drift.length - 1)
-    if (flake.y < field.height - field.drift[column]) return false
-    deposit(field.drift, field.driftCaps, column, 2 + flake.radius * 2.5)
+    const column = clamp((x / COLUMN) | 0, 0, field.drift.length - 1)
+    if (y < field.height - field.drift[column]) return false
+    if (deposit(field.drift, field.driftCaps, column, onGround)) landed = true
     return true
   }
+
+  /** @param {Flake} flake @returns {boolean} Whether the flake settled. */
+  const settle = (flake) => comeToRest(flake.x, flake.prevY, flake.y, flake.lands ? 5 + flake.radius * 4 : 0, 2 + flake.radius * 2.5, LANDING_CHANCE, null)
 
   /**
    * Advances the snow by `dt` seconds. With `falling` false no flake is added and what has settled melts.
    * @param {number} dt
    * @param {boolean} falling
    * @param {Point | null} [pointer]
+   * @returns {boolean} Whether what has settled changed.
    */
   function step(dt, falling, pointer = null) {
     field.time += dt
+    landed = false
     const wind = Math.sin(field.time * 0.13) * 14 + Math.sin(field.time * 0.41 + 1.7) * 6
     const wanted = falling ? Math.round(field.width * field.height / AREA_PER_FLAKE) : 0
     for (let n = Math.ceil(wanted * dt * 0.5) + 1; n > 0 && flakes.length < wanted; n--) flakes.push(newFlake())
@@ -265,20 +320,21 @@ export function createSnowField({ random = Math.random } = {}) {
       else flakes.splice(i, 1)
     }
 
-    const slump = Math.min(0.4, dt * 3)
-    const keep = falling ? 1 : Math.max(0, 1 - dt * 1.4)
-    for (const ledge of ledges.values()) relax(ledge.heights, ledge.caps, slump, keep)
-    relax(field.drift, field.driftCaps, slump, keep)
+    if (!falling) {
+      const keep = Math.max(0, 1 - dt * 1.4)
+      for (const ledge of ledges.values()) if (melt(ledge.heights, keep)) landed = true
+      if (melt(field.drift, keep)) landed = true
+    }
 
     for (let i = clumps.length - 1; i >= 0; i--) {
       const clump = clumps[i]
-      clump.vy += 520 * dt
+      clump.prevY = clump.y
+      clump.vy = Math.min(CLUMP_SPEED_MAX, clump.vy + 520 * dt)
       clump.x += clump.vx * dt
       clump.y += clump.vy * dt
-      clump.alpha -= dt * 0.7
-      if (clump.y > field.height || clump.alpha <= 0) clumps.splice(i, 1)
+      if (comeToRest(clump.x, clump.prevY, clump.y, clump.amount, clump.amount, CLUMP_LANDING_CHANCE, clump.from)) clumps.splice(i, 1)
     }
-    growSnowman(field, dt, falling)
+    return growSnowman(field, dt, falling) || landed
   }
 
   // Snow never starts: when it is first shown it has already been falling for a while, so the
@@ -288,44 +344,37 @@ export function createSnowField({ random = Math.random } = {}) {
     for (let i = Math.round(seconds * 30); i > 0; i--) step(1 / 30, true)
   }
 
-  // Takes the snow off a stretch of a ledge and lets it fall as clumps.
+  // Takes the snow off a stretch of a ledge and lets it fall as clumps: one for every two columns,
+  // carrying what both held, to come to rest further down.
   /** @param {Ledge} ledge @param {number} from @param {number} to @param {number} keep */
   function spill(ledge, from, to, keep) {
     for (let i = Math.max(0, from); i < Math.min(ledge.heights.length, to); i++) {
       const held = ledge.heights[i]
       if (held > 0.4 && i % 2 === 0) {
         const x = ledge.left + (i + 0.5) * COLUMN
-        clumps.push({ x, y: ledgeTopAt(ledge, x) - held / 2, vx: between(-28, 28), vy: between(-40, 70), radius: 1 + held * 0.3, alpha: 1 })
+        const y = ledgeTopAt(ledge, x) - held / 2
+        clumps.push({ x, y, prevY: y, vx: between(-28, 28), vy: between(-40, 70), radius: 1 + held * 0.3, amount: held * 2, from: ledge })
       }
       ledge.heights[i] = held * keep
     }
   }
 
-  /** A pointer run along a snowy edge brushes it clean. @param {Point} pointer */
+  /** A pointer run along a snowy edge brushes it clean. @param {Point} pointer @returns {boolean} Whether any snow came off. */
   function brush(pointer) {
+    let brushed = false
     for (const ledge of ledges.values()) {
       if (pointer.x <= ledge.left || pointer.x >= ledge.right) continue
       const column = ((pointer.x - ledge.left) / COLUMN) | 0
       const top = ledgeTopAt(ledge, pointer.x)
-      if (ledge.heights[column] > 0.5 && pointer.y > top - ledge.heights[column] - 6 && pointer.y < top + 4) spill(ledge, column - 5, column + 6, 0.1)
+      if (ledge.heights[column] > 0.5 && pointer.y > top - ledge.heights[column] - 6 && pointer.y < top + 4) { spill(ledge, column - 5, column + 6, 0.1); brushed = true }
     }
+    return brushed
   }
 
   /** A pressed control drops its snow. @param {K} key */
   function shake(key) {
     const ledge = ledges.get(key)
     if (ledge) spill(ledge, 0, ledge.heights.length, 0)
-  }
-
-  // For reduced motion: nothing falls, the snow lies as if it had.
-  function layStill() {
-    flakes.length = 0
-    clumps.length = 0
-    for (const ledge of ledges.values()) {
-      for (let i = 0; i < ledge.heights.length; i++) ledge.heights[i] = ledge.caps[i] * (0.6 + 0.25 * Math.sin(i * 0.21 + ledge.left))
-    }
-    for (let i = 0; i < field.drift.length; i++) field.drift[i] = field.driftCaps[i] * 0.75
-    field.snowman = 1
   }
 
   return field

@@ -1,13 +1,23 @@
 // Decorative modal backdrop: a blurred tint layer plus a crystalline SVG scene
 // shown only in dark mode; clicking it dismisses the dialog.
+import { useThemeFamily } from '../../hooks/useThemeFamily.js'
+
+// The crystals brighten and dim over tens of seconds. In steps, three a second, the change is as
+// smooth to the eye as a continuous one and the scene is repainted a few times a second, not sixty.
+const FLASH_STEPS_PER_SECOND = 3
+const flash = (seconds: number) => `crystal-flash ${seconds}s steps(${seconds * FLASH_STEPS_PER_SECOND}) alternate infinite`
 interface CrystalBackdropProps {
   onClick?: () => void
 }
 
 export default function ModalBackdrop({ onClick }: CrystalBackdropProps) {
+  // Snow falling over a blurred backdrop makes the blur be worked out again with every frame of
+  // the fall, so while it snows the tint is a little stronger and there is no blur.
+  const snowing = useThemeFamily().effect === 'snow'
+  const tint = snowing ? 'bg-primary/20 dark:bg-surface/70' : 'bg-primary/10 backdrop-blur-sm dark:bg-surface/60'
   return (
     <div className="absolute inset-0 overflow-hidden" aria-hidden="true" onClick={onClick}>
-      <div className="absolute inset-0 bg-primary/10 backdrop-blur-sm dark:bg-surface/60" />
+      <div className={`absolute inset-0 ${tint}`} />
       <svg
         className="absolute inset-0 w-full h-full hidden dark:block"
         viewBox="0 0 1150 560"
@@ -17,9 +27,9 @@ export default function ModalBackdrop({ onClick }: CrystalBackdropProps) {
         <style>{`
           @keyframes crystal-flash { 0% { opacity: 0.09 } 100% { opacity: 0.24 } }
           .cf { opacity: 0.09 }
-          .cf:nth-child(2n) { animation: crystal-flash 20s ease alternate infinite }
-          .cf:nth-child(3n) { animation: crystal-flash 30s ease alternate infinite }
-          .cf:nth-child(7n) { animation: crystal-flash 70s ease alternate infinite }
+          .cf:nth-child(2n) { animation: ${flash(20)} }
+          .cf:nth-child(3n) { animation: ${flash(30)} }
+          .cf:nth-child(7n) { animation: ${flash(70)} }
         `}</style>
         <polygon className="cf" fill="#AEAEAE" stroke="#B2B2B2" strokeMiterlimit={10} points="-0.5,0 162.167,162.667 -0.5,154.334" />
         <polygon className="cf" fill="#25B272" stroke="#B2B2B2" strokeMiterlimit={10} points="-0.5,154.334 100.333,280 162.167,162.667" />
