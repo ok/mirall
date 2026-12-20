@@ -81,15 +81,17 @@ mod imp {
     const WRITE_DAC: u32 = 0x0004_0000;
     const BUSY_WAIT_MS: u32 = 1000;
 
+    // The token's answer names the user by a pointer into the answer itself, so it is kept on the
+    // heap, where handing the value on does not move it.
     struct OwnUser {
         token: HANDLE,
-        buf: [u8; 256],
+        buf: Vec<u64>,
     }
 
     impl OwnUser {
         fn read() -> Option<OwnUser> {
             let mut token: HANDLE = null_mut();
-            let mut user = OwnUser { token: null_mut(), buf: [0; 256] };
+            let mut user = OwnUser { token: null_mut(), buf: vec![0; 32] };
             let mut len = 0u32;
             unsafe {
                 if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | READ_CONTROL | WRITE_DAC, &mut token) == 0
@@ -97,7 +99,7 @@ mod imp {
                 {
                     return None;
                 }
-                if GetTokenInformation(token, TokenUser, user.buf.as_mut_ptr().cast(), user.buf.len() as u32, &mut len) == 0 {
+                if GetTokenInformation(token, TokenUser, user.buf.as_mut_ptr().cast(), std::mem::size_of_val(&user.buf[..]) as u32, &mut len) == 0 {
                     return None;
                 }
             }
@@ -211,6 +213,25 @@ mod imp {
             }
         }
         Ok(Dial::Absent)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::OwnUser;
+        use windows_sys::Win32::Security::IsValidSid;
+
+        // REGRESSION (FIX-CLI-WINDOWS-USER: every command on Windows said "not running"): the user's
+        // identifier lives in what the value itself holds, so it is still there once the value has
+        // been handed on.
+        #[test]
+        fn the_own_user_survives_being_handed_on() {
+            let user = Box::new(OwnUser::read().expect("the token's user"));
+            let held = &user.buf[..];
+            let start = held.as_ptr() as usize;
+            let sid = user.sid() as usize;
+            assert!(sid >= start && sid < start + std::mem::size_of_val(held), "the identifier points outside the value");
+            assert!(unsafe { IsValidSid(user.sid()) } != 0);
+        }
     }
 }
 
