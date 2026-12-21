@@ -55,10 +55,9 @@ pub struct Global {
 }
 
 pub fn envelope(actor: Option<&str>, outcome: &Result<Output, Failure>) -> Value {
+    // `actor` is always there: the empty one is the local user, null means no back end assigned one.
     let mut out = serde_json::Map::new();
-    if let Some(actor) = actor {
-        out.insert("actor".into(), json!(actor));
-    }
+    out.insert("actor".into(), json!(actor));
     match outcome {
         Ok(output) => {
             out.insert("result".into(), output.result.clone());
@@ -115,4 +114,55 @@ fn main() {
     ctx.disconnect();
     let code = finish(&mut ctx, outcome);
     std::process::exit(code);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::session::{Backend, Connector};
+    use crate::testing::{ctx_with, open_identity, Script, Shared};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    struct Absent;
+
+    impl Connector for Absent {
+        fn connect(&mut self) -> Result<Box<dyn Backend>, Failure> {
+            Err(Failure::NotRunning { tried: "/data/run/daemon.sock".into(), hint: String::new() })
+        }
+    }
+
+    fn printed(args: &[&str], identity: Value, absent: bool, exchange: Vec<Value>) -> Value {
+        let script: Shared = Rc::new(RefCell::new(Script { exchange: exchange.into(), ..Script::default() }));
+        let cli = Cli::try_parse_from(args).expect("the arguments parse");
+        let mut ctx = ctx_with(script.clone(), identity, false, true, PathBuf::from("/nonexistent/mirall"));
+        if absent {
+            ctx.connector = Box::new(Absent);
+        }
+        let outcome = commands::run(&mut ctx, cli.command, None);
+        finish(&mut ctx, outcome);
+        let line = script.borrow().printed.last().cloned().expect("one JSON line");
+        serde_json::from_str(&line).expect("the line is JSON")
+    }
+
+    #[test]
+    fn json_names_the_actor_a_back_end_assigned() {
+        let out = printed(&["mirall", "--json", "profile", "show"], open_identity(), false, vec![json!({ "op": "profile:get", "answer": { "avatar": null, "displayName": "Ana", "personKey": "k1" } })]);
+        assert_eq!(out["actor"], json!(""), "the local user is the empty actor: {out}");
+    }
+
+    #[test]
+    fn json_names_the_actor_of_a_locked_back_end() {
+        let locked = json!({ "locked": true, "code": "KEY_FILE_MISSING", "restore": null, "twin": null });
+        let out = printed(&["mirall", "--json", "spaces", "list"], locked, false, Vec::new());
+        assert_eq!(out["error"]["code"], json!("LOCKED"), "{out}");
+        assert_eq!(out["actor"], json!(""), "a locked back end has greeted and assigned one: {out}");
+    }
+
+    #[test]
+    fn json_carries_a_null_actor_when_no_back_end_assigned_one() {
+        let out = printed(&["mirall", "--json", "spaces", "list"], open_identity(), true, Vec::new());
+        assert_eq!(out["error"]["code"], json!("NOT_RUNNING"), "{out}");
+        assert!(out.as_object().is_some_and(|o| o.contains_key("actor")) && out["actor"].is_null(), "{out}");
+    }
 }

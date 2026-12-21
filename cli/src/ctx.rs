@@ -72,14 +72,15 @@ impl Ctx {
     fn link(&mut self, locked_too: bool) -> Result<&mut Box<dyn Backend>, Failure> {
         if self.backend.is_none() {
             let connector = &mut self.connector;
+            let actor = &mut self.actor;
             let backend = wait_through(self.wait, || {
                 let backend = connector.connect()?;
+                *actor = Some(backend.greeting().actor.clone());
                 if !locked_too && backend.greeting().locked() {
                     return Err(Failure::Locked { code: backend.greeting().identity["code"].as_str().map(str::to_string) });
                 }
                 Ok(backend)
             })?;
-            self.actor = Some(backend.greeting().actor.clone());
             self.backend = Some(backend);
         }
         let backend = self.backend.as_mut().expect("a back end was just connected");

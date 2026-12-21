@@ -9,6 +9,7 @@ import { localTestnet } from '../helpers/testnet.js'
 import { tmpDir } from '../helpers/tmp.js'
 import { scaled } from '../helpers/timing.js'
 import { waitFor } from '../helpers/poll.js'
+import { LOCAL_ACTOR } from '../../src/shared/contract/ipc-frames.js'
 
 const require = createRequire(import.meta.url)
 const pkg = require('../../package.json')
@@ -85,14 +86,19 @@ test('the command finds a back end by its data folder, and says when there is no
   const none = await mirall(empty, ['status'])
   t.is(none.code, EXIT_NOT_RUNNING, 'a data folder nothing runs on')
   t.is(none.answer?.error?.code, 'NOT_RUNNING', 'said as an error object on standard output')
+  t.ok(none.answer && 'actor' in none.answer && none.answer.actor === null, 'with no actor, since no back end assigned one')
 
   const a = await startBackend(t, 'solo', bootstrap)
   const locked = await mirall(a.dir, ['spaces', 'list'])
   t.is(locked.code, EXIT_LOCKED, 'a back end that waits for its key')
   t.is(locked.answer?.error?.code, 'LOCKED')
+  t.is(locked.answer?.actor, LOCAL_ACTOR, 'a locked back end has greeted, and named the actor')
 
   await unlock(a)
-  const status = await result(a.dir, 'status')
+  const greeted = await mirall(a.dir, ['status'])
+  t.is(greeted.code, 0, greeted.said)
+  t.is(greeted.answer?.actor, LOCAL_ACTOR, 'a command over the local socket acts as the local user')
+  const status = greeted.answer?.result
   t.is(fs.realpathSync(status.dataDir), fs.realpathSync(a.dir), 'it answers for the folder it was pointed at')
   t.is(status.commandVersion, pkg.version, 'the command is this checkout\'s version')
   t.is(status.socket, a.socket, 'over the socket the back end listens on')
