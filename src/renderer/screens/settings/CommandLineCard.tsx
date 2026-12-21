@@ -1,4 +1,4 @@
-// The `mirall` command in Developer settings. macOS and Linux install it with a switch; on Windows
+// The `mirall` command in Advanced settings. macOS and Linux install it with a switch; on Windows
 // the package registers it and the switch is Windows' own, so the row only says how it stands and
 // opens Windows' settings.
 import { useState } from 'react'
@@ -14,11 +14,11 @@ const folderOf = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'),
 
 function noteKey(status: CommandLineStatus | null): string | null {
   if (!status) return null
-  if (!status.available) return 'developerSettings.commandLine.unavailable'
-  if (status.state === 'foreign') return 'developerSettings.commandLine.foreign'
-  if (status.state === 'broken') return 'developerSettings.commandLine.broken'
-  if (status.state === 'other') return 'developerSettings.commandLine.other'
-  if (status.state === 'on' && !status.onPath) return 'developerSettings.commandLine.notOnPath'
+  if (!status.available) return 'advancedSettings.commandLine.unavailable'
+  if (status.state === 'foreign') return 'advancedSettings.commandLine.foreign'
+  if (status.state === 'broken') return 'advancedSettings.commandLine.broken'
+  if (status.state === 'other') return 'advancedSettings.commandLine.other'
+  if (status.state === 'on' && !status.onPath) return 'advancedSettings.commandLine.notOnPath'
   return null
 }
 
@@ -29,18 +29,18 @@ export default function CommandLineCard() {
   const [askTakeOver, setAskTakeOver] = useState(false)
 
   const change = async (on: boolean, takeOver = false) => {
-    const { ok, code } = await set(on, { takeOver, prompt: t('developerSettings.commandLine.adminPrompt') })
+    const { ok, code } = await set(on, { takeOver, prompt: t('advancedSettings.commandLine.adminPrompt') })
     if (code === 'other') setAskTakeOver(true)
     else if (!ok && code === 'failed') throw new Error('the command line was not changed')
   }
-  const run = (on: boolean, takeOver = false) => runAction(() => change(on, takeOver), 'developerSettings.commandLine.failed')
+  const run = (on: boolean, takeOver = false) => runAction(() => change(on, takeOver), 'advancedSettings.commandLine.failed')
 
   if (status?.kind === 'alias' && status.available) {
     return (
       <div className={ROW_GROUP}>
         <ActionRow
-          label={t('developerSettings.commandLine.alias')}
-          desc={t(status.state === 'on' ? 'developerSettings.commandLine.aliasOn' : 'developerSettings.commandLine.aliasOff')}
+          label={t('advancedSettings.commandLine.alias')}
+          desc={t(status.state === 'on' ? 'advancedSettings.commandLine.aliasOn' : 'advancedSettings.commandLine.aliasOff')}
           onClick={() => run(true)}
         />
       </div>
@@ -52,8 +52,8 @@ export default function CommandLineCard() {
   return (
     <div className={ROW_GROUP}>
       <Toggle
-        label={t('developerSettings.commandLine.install')}
-        description={t(status?.kind === 'copy' ? 'developerSettings.commandLine.copyDesc' : 'developerSettings.commandLine.linkDesc')}
+        label={t('advancedSettings.commandLine.install')}
+        description={t(status?.kind === 'copy' ? 'advancedSettings.commandLine.copyDesc' : 'advancedSettings.commandLine.linkDesc')}
         note={note ? t(note, { path, folder: folderOf(path) }) : undefined}
         checked={status?.state === 'on'}
         disabled={!status?.available || status.state === 'foreign'}
@@ -62,9 +62,9 @@ export default function CommandLineCard() {
       />
       <ConfirmDestructiveModal
         isOpen={askTakeOver}
-        title={t('developerSettings.commandLine.takeOverTitle')}
-        body={t('developerSettings.commandLine.takeOverBody')}
-        confirmLabel={t('developerSettings.commandLine.takeOverConfirm')}
+        title={t('advancedSettings.commandLine.takeOverTitle')}
+        body={t('advancedSettings.commandLine.takeOverBody')}
+        confirmLabel={t('advancedSettings.commandLine.takeOverConfirm')}
         onClose={() => setAskTakeOver(false)}
         onConfirm={() => {
           setAskTakeOver(false)

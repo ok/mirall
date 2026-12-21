@@ -25,7 +25,7 @@ changes do not appear here.
   default.
 - **Mirall from the command line.** A new `mirall` command does what the
   app does, from a terminal or a script: spaces, sharing, transfers, backup,
-  settings and more. Install it under Settings → Developers; it talks to
+  settings and more. Install it under Settings → Advanced; it talks to
   the Mirall already running on your computer.
 - **Stop Sharing and Quit.** With that switch on, the tray and the Mirall
   menu offer a command that also stops sharing, until you next open

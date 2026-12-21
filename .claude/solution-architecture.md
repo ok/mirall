@@ -2236,7 +2236,7 @@ requests, and starts no back end: with none running it says so and exits.
   `resources/cli/mirall[.exe]` elsewhere. Not beside the app's own executable, which is named
   `Mirall`: on a disk that ignores case the two would be one file. Linux builds are static, since
   the binary is copied out of the AppImage.
-- **Putting it on the PATH** is Settings → Developers (`src/main/command-line-install.js`), one
+- **Putting it on the PATH** is Settings → Advanced (`src/main/command-line-install.js`), one
   way per system: a link in `/usr/local/bin` on macOS, which follows every update; a copy in
   `~/.local/bin` on Linux, refreshed at start, because an AppImage's files sit in a mount that
   moves; on Windows the package's own execution alias, which the user switches in Windows'
