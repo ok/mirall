@@ -215,7 +215,8 @@ refactor moves a require; only a packaged install exercises asar paths.
 The updater runs with `process.noAsar` set for as long as a pass takes, and inside that window a
 `require.resolve` or a module's first `require` fails with "Cannot find module", at random, in a
 packaged build only. The tell is that error for a module that is plainly there. Resolve paths in
-`preloadEntrypoints` and load lazily required modules at boot (`loadServiceModules`).
+`preloadEntrypoints` and name every module loaded inside a function in `BOOT_MODULES`
+(`src/main/boot-modules.js`); a test fails for one that is missing.
 
 **Never retype a persisted constant during a move — export it from the new module and import it.** A
 retyped key prefix (`'file:'` for `'file/'`) re-addresses every replicated row and passes every

@@ -117,7 +117,7 @@ test('REGRESSION (FIX-818): the login service\'s modules are loaded at boot, bef
   const Module = require('module')
   const backendService = require('../../src/main/backend-service.js')
   const serviceControl = require('../../src/main/service-control.js')
-  backendService.loadServiceModules()
+  require('../../src/main/boot-modules.js').loadBootModules()
 
   const asked = []
   const resolveFilename = Module._resolveFilename
@@ -131,6 +131,6 @@ test('REGRESSION (FIX-818): the login service\'s modules are loaded at boot, bef
   t.alike(asked.filter((request) => !request.startsWith('node:') && !Module.builtinModules.includes(request)), [], 'the module loader is asked for nothing')
 
   const ready = readFileSync(path.join(REPO, 'src', 'main', 'main.js'), 'utf8').split('app.whenReady()')[1]
-  const boot = ready.indexOf('loadServiceModules()')
+  const boot = ready.indexOf('loadBootModules()')
   t.ok(boot > ready.indexOf('preloadAsarCache()') && boot < ready.indexOf('getPear()'), 'main loads them before its first getPear, which opens the window')
 })
