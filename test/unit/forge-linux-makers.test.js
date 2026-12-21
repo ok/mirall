@@ -89,7 +89,7 @@ function fakeAppDir() {
   for (const arch of ['x64', 'arm64']) {
     const prebuilds = path.join(dir, 'resources/app.asar.unpacked/node_modules/bare-sidecar/prebuilds', `linux-${arch}`)
     fs.mkdirSync(prebuilds, { recursive: true })
-    fs.writeFileSync(path.join(prebuilds, 'bare'), FAKE_BARE, { mode: 0o755 })
+    fs.writeFileSync(path.join(prebuilds, 'mirall-backend'), FAKE_BARE, { mode: 0o755 })
   }
   return dir
 }

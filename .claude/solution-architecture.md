@@ -151,7 +151,15 @@ the bundled copy a windowed program (`windowBackEnd` in `forge.config.js`; the b
 artifact): it gets no console whoever starts it, and its pipes and message channel to the app work
 as before. Started by hand from a terminal it therefore prints nothing unless its output is
 redirected; `backend.log` is unaffected, and so is a source checkout. The back end must hide every
-program it starts itself (`windowsHide`), or that program's console is a window of its own. The manifest also declares both programs'
+program it starts itself (`windowsHide`), or that program's console is a window of its own.
+On macOS and Linux the published file is called `bare`, which is all Activity Monitor and `ps` show.
+Packaging renames the bundled copy ("Mirall Back End" on macOS, `mirall-backend` on Linux; the names
+live in `src/shared/core/back-end-program.js`) and points bare-sidecar's own `#bare` map at it
+(`nameBackEnd` in `forge.config.js`; the build checks the artifact), so the app's own back end and
+the login service both run under that name. It is a rename and not a link or a second copy: a
+symbolic link leaves the process named `bare`, a hard link does not survive a copy to another disk,
+and a copy adds the program's size again. Windows keeps `bare.exe`, which its manifest names. A
+source checkout keeps the published name, so the lookup tries the packaged name first. The manifest also declares both programs'
 firewall rules (incoming, private networks only): rules the firewall prompt creates are keyed to the
 versioned path, so every update would ask again, and a back end started at login would ask with no
 window to explain it. An MSIX's folder carries its version, so every start of a packaged app compares the installed definition with the one it would write and

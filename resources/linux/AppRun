@@ -21,7 +21,7 @@ if [ "${1:-}" = "--backend-service" ]; then
   # never restart a crashed back end. As our child, its death becomes 128+signal here.
   # A stop reaches only this script (the runtime passes it on, then unmounts once we exit), so it is
   # handed to the back end and we wait for its shutdown, which still reads its files from the mount.
-  "${UNPACKED}/node_modules/bare-sidecar/prebuilds/linux-${ARCH}/bare" "${UNPACKED}/src/worker/main.js" "$@" &
+  "${UNPACKED}/node_modules/bare-sidecar/prebuilds/linux-${ARCH}/mirall-backend" "${UNPACKED}/src/worker/main.js" "$@" &
   BACKEND=$!
   trap 'kill -TERM "$BACKEND" 2>/dev/null' TERM INT HUP
   STATUS=0

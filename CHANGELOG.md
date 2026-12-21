@@ -72,6 +72,10 @@ changes do not appear here.
   around your picture pulses, the Connection row now wears the same ring and
   names the problem, such as "Limited connection", instead of a small dot.
 
+- **Mirall's sharing process is named after Mirall.** On macOS it shows in
+  Activity Monitor as "Mirall Back End" and on Linux as `mirall-backend`,
+  where both used to say `bare`, so you can tell what is running.
+
 ### Fixed
 
 - **A request to join that you approved stays approved.** Right after you

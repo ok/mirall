@@ -44,14 +44,15 @@ function msixAliasPath({ windowsStore, localAppData }) {
 
 /**
  * The bare binary bare-sidecar spawns, by the rule of its own import map (#bare): this processor's
- * build, and on macOS the universal one, which is all a packaged app keeps.
+ * build, and on macOS the universal one, which is all a packaged app keeps. A packaged build has it
+ * under Mirall's name (back-end-program.js); a source checkout under the published one.
  * @param {{ root: string, platform: string, arch: string, exists: (file: string) => boolean }} input
  */
 function bareBinary({ root, platform, arch, exists }) {
-  const name = platform === 'win32' ? 'bare.exe' : 'bare'
+  const names = require('../shared/core/back-end-program.js').backEndProgramNames(platform)
   const dirs = platform === 'darwin' ? [`darwin-${arch}`, 'darwin-universal'] : [`${platform}-${arch}`]
   const sep = platform === 'win32' ? '\\' : '/'
-  return dirs.map((dir) => [root, 'prebuilds', dir, name].join(sep)).find(exists) || null
+  return dirs.flatMap((dir) => names.map((name) => [root, 'prebuilds', dir, name].join(sep))).find(exists) || null
 }
 
 /**

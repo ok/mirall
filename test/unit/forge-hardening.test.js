@@ -9,6 +9,7 @@ import { matchesIntegrity, lockedTarball } from '../../scripts/build/install-tar
 import { SUBSYSTEM, readSubsystem } from '../../scripts/build/pe-subsystem.mjs'
 import { rustTarget } from '../../scripts/build/build-cli.mjs'
 import { bundledCommandLine } from '../../src/shared/core/command-line-path.js'
+import { packagedBackEndName } from '../../src/shared/core/back-end-program.js'
 
 test('REGRESSION (MIR-54: the packaged binary could run as a generic Node): packaged builds flip the fuses', (t) => {
   const fuses = loadConfig().plugins.find((p) => p.name === '@electron-forge/plugin-fuses')
@@ -153,4 +154,55 @@ test('the command line is staged before signing, away from the app\'s own execut
   t.is(rustTarget('darwin', 'arm64'), 'aarch64-apple-darwin')
   t.is(rustTarget('win32', 'x64', 'win32'), 'x86_64-pc-windows-msvc')
   t.exception(() => rustTarget('win32', 'ia32'), /no command line build/)
+})
+
+// Activity Monitor and `ps` show the program's file name. The packaged copy carries Mirall's, and
+// bare-sidecar's own import map follows it, so the app still finds the program by that package's rule.
+test('the packaged back end carries Mirall\'s name, and bare-sidecar\'s map points at it', (t) => {
+  const hook = loadConfig({ UPGRADE_KEY: 'none' }).packagerConfig.afterCopy.find((fn) => fn.name === 'nameBackEnd')
+  t.ok(hook, 'the packager runs it on the staged tree')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-name-'))
+  t.teardown(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const publishedMap = JSON.parse(fs.readFileSync(new URL('../../node_modules/bare-sidecar/package.json', import.meta.url), 'utf8')).imports['#bare']
+  const stage = (name, folders) => {
+    const buildPath = path.join(dir, name)
+    const sidecar = path.join(buildPath, 'node_modules', 'bare-sidecar')
+    for (const folder of folders) {
+      fs.mkdirSync(path.join(sidecar, 'prebuilds', folder), { recursive: true })
+      fs.writeFileSync(path.join(sidecar, 'prebuilds', folder, folder.startsWith('win32') ? 'bare.exe' : 'bare'), folder)
+    }
+    fs.mkdirSync(sidecar, { recursive: true })
+    fs.writeFileSync(path.join(sidecar, 'package.json'), JSON.stringify({ name: 'bare-sidecar', imports: { '#bare': publishedMap, fs: { bare: 'bare-fs', default: 'fs' } } }))
+    return { buildPath, sidecar, map: () => JSON.parse(fs.readFileSync(path.join(sidecar, 'package.json'), 'utf8')).imports }
+  }
+  const leaves = (entry) => (typeof entry === 'string' ? [entry] : Object.values(entry).flatMap(leaves))
+
+  // The universal-prebuilds plugin has already turned the Mac folder into darwin-universal.
+  const mac = stage('mac', ['darwin-universal', 'linux-x64', 'win32-x64'])
+  const source = path.join(dir, 'source-bare')
+  fs.writeFileSync(source, 'published')
+  fs.rmSync(path.join(mac.sidecar, 'prebuilds', 'darwin-universal', 'bare'))
+  fs.linkSync(source, path.join(mac.sidecar, 'prebuilds', 'darwin-universal', 'bare'))
+  hook({ buildPath: mac.buildPath, platform: 'darwin', arch: 'arm64' })
+  t.alike(fs.readdirSync(path.join(mac.sidecar, 'prebuilds', 'darwin-universal')), [packagedBackEndName('darwin')])
+  t.ok(fs.existsSync(source), 'a hard-linked source keeps its own name')
+  t.ok(leaves(mac.map()['#bare'].darwin).every((file) => file.endsWith(`/${packagedBackEndName('darwin')}`)), 'every Mac entry of the map')
+  t.alike(mac.map()['#bare'].linux, publishedMap.linux, 'another system\'s entries stay as published')
+  t.alike(mac.map().fs, { bare: 'bare-fs', default: 'fs' }, 'and so does the rest of the file')
+  t.alike(fs.readdirSync(path.join(mac.sidecar, 'prebuilds', 'linux-x64')), ['bare'])
+  hook({ buildPath: mac.buildPath, platform: 'darwin', arch: 'arm64' })
+  t.alike(fs.readdirSync(path.join(mac.sidecar, 'prebuilds', 'darwin-universal')), [packagedBackEndName('darwin')], 'a second pass changes nothing')
+
+  const linux = stage('linux', ['linux-x64', 'linux-arm64'])
+  hook({ buildPath: linux.buildPath, platform: 'linux', arch: 'x64' })
+  t.alike(fs.readdirSync(path.join(linux.sidecar, 'prebuilds', 'linux-x64')), [packagedBackEndName('linux')])
+  t.alike(leaves(linux.map()['#bare'].linux).map((file) => path.posix.basename(file)), ['mirall-backend', 'mirall-backend'])
+
+  const windows = stage('windows', ['win32-x64'])
+  hook({ buildPath: windows.buildPath, platform: 'win32', arch: 'x64' })
+  t.alike(fs.readdirSync(path.join(windows.sidecar, 'prebuilds', 'win32-x64')), ['bare.exe'], 'Windows names the file in its manifest and keeps it')
+  t.alike(windows.map()['#bare'], publishedMap)
+
+  const empty = stage('empty', ['win32-x64'])
+  t.exception(() => hook({ buildPath: empty.buildPath, platform: 'linux', arch: 'x64' }), /no linux program in the build/, 'a build without the back end fails')
 })
