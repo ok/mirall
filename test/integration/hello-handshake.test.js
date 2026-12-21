@@ -3,7 +3,7 @@ import { EventEmitter } from 'bare-events'
 import { createIPC } from '../../src/shared/core/ipc.js'
 import { helloFrame, sayHello } from '../helpers/ipc-hello.js'
 import { setRuntimeConfig, getRuntimeConfig } from '../../src/shared/core/runtime-config.js'
-import { IPC_PROTOCOL_VERSION } from '../../src/shared/contract/ipc-frames.js'
+import { IPC_PROTOCOL_VERSION, LOCAL_ACTOR } from '../../src/shared/contract/ipc-frames.js'
 
 // The handshake against a real router and real pipes: what a client is told on arrival, what it is
 // replayed before it is told, and what happens to one that never introduces itself.
@@ -155,4 +155,25 @@ test('a host greeted after the lock is taken is told the data folder; a peer is 
   ipc.attach(peer, { trust: 'peer' })
   peer.send(helloFrame())
   t.is(peer.ack().dataDir, null)
+})
+
+// The actor is the back end's to assign, never the client's to claim: a field a client fills in can
+// be forged by any script. Every connection reaching the router today is the local user's.
+test('every connection is given the local actor, whatever its hello claims, and its handlers see it', async (t) => {
+  const a = pipe()
+  const ipc = createIPC(a, { requests: REQUESTS, epoch: 'e1' })
+  const seen = []
+  ipc.handle('ping', (_msg, ctx) => { seen.push(ctx.client.actor); return { pong: true } })
+  a.send(helloFrame())
+  ipc.start()
+  t.is(a.ack().actor, LOCAL_ACTOR, 'the host is the local user')
+
+  const peer = pipe()
+  ipc.attach(peer, { trust: 'peer' })
+  peer.send({ ...helloFrame(), actor: 'anna', client: { kind: 'cli', name: 'mirall', version: '1.16.0' } })
+  t.is(peer.ack().actor, LOCAL_ACTOR, 'an actor the client names is not taken')
+
+  peer.send({ type: 'ping', id: 1 })
+  await tick()
+  t.alike(seen, [LOCAL_ACTOR], "the handler reads the connection's actor")
 })
