@@ -299,12 +299,14 @@ mod tests {
 
     #[test]
     fn the_definition_the_app_leaves_is_read_only_when_whole() {
-        let whole = r#"{"v":1,"system":"linux","label":"app.mirall.backend","unit":"mirall-backend.service","task":"Mirall Back End","file":"/home/ana/.config/systemd/user/mirall-backend.service","text":"[Unit]\n"}"#;
+        // A path with no drive is not a whole one on Windows.
+        let home = if cfg!(windows) { "C:/home/ana" } else { "/home/ana" };
+        let whole = &format!(r#"{{"v":1,"system":"linux","label":"app.mirall.backend","unit":"mirall-backend.service","task":"Mirall Back End","file":"{home}/.config/systemd/user/mirall-backend.service","text":"[Unit]\n"}}"#);
         let definition = parse(whole).expect("a definition");
         assert_eq!(definition.system, System::Systemd);
         assert_eq!(definition.name, "mirall-backend.service");
         assert_eq!(definition.text, "[Unit]\n");
-        for broken in ["", "{}", &whole.replace("\"v\":1", "\"v\":2"), &whole.replace("/home/ana", "home/ana"), &whole.replace("linux", "plan9"), &whole.replace("[Unit]\\n", "")] {
+        for broken in ["", "{}", &whole.replace("\"v\":1", "\"v\":2"), &whole.replace(home, "home/ana"), &whole.replace("linux", "plan9"), &whole.replace("[Unit]\\n", "")] {
             assert_eq!(parse(broken), None, "{broken}");
         }
     }

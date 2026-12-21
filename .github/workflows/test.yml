@@ -31,20 +31,50 @@ jobs:
       - name: Tests (unit + raw)
         run: npm run test:node:core
 
-  # The `mirall` command (cli/): its own tests, which play every recorded example and hold every
-  # request to a command, and the licences of the crates it links.
+  # The `mirall` command (cli/) on every system it ships for. Its own tests play every recorded
+  # example and hold every request to a command; the socket and pipe code under them differs per
+  # system, so they run on each. Then the built command is run against back ends that are started
+  # for it (test/flow/command-line.test.js), which is the one place the two meet outside a
+  # recording. The licences of the crates it links are read once.
   command-line:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      MIRALL_TEST_TIMEOUT_SCALE: '3'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Tests
         working-directory: cli
         run: cargo test --locked
       - name: Crate licences
+        if: runner.os == 'Linux'
         uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           manifest-path: cli/Cargo.toml
           command: check licenses
+      - name: Build the command
+        working-directory: cli
+        run: cargo build --locked
+      - uses: ./.github/actions/setup
+      - name: The command against running back ends
+        if: runner.os != 'Windows'
+        env:
+          MIRALL_COMMAND_LINE: cli/target/debug/mirall
+        run: node test/flow-runner.mjs test/flow/command-line.test.js
+      # A runner is elevated, and a back end started elevated is one neither the app nor the command
+      # uses: the step first takes the ownership an ordinary logon has (own-as-user.ps1).
+      - name: The command against running back ends (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          MIRALL_COMMAND_LINE: cli/target/debug/mirall.exe
+        run: |
+          . scripts/ci/own-as-user.ps1
+          node test/flow-runner.mjs test/flow/command-line.test.js
+          exit $LASTEXITCODE
 
   # Tier 3 two-peer flow tests: real worker subprocesses over a hermetic hyperdht
   # testnet. They measure CPU-bound eventual-consistency convergence and are ~5x
