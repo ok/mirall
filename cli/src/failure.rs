@@ -16,6 +16,7 @@ pub enum Failure {
     OtherVersion { tried: String, ours: String, theirs: String },
     Locked { code: Option<String> },
     Refused { tried: String },
+    Foreign { tried: String },
     Backend { code: String, message: String },
     Failed(String),
 }
@@ -36,7 +37,7 @@ impl Failure {
             Failure::NotAnswering { .. } => EXIT_NOT_ANSWERING,
             Failure::OtherVersion { .. } => EXIT_OTHER_VERSION,
             Failure::Locked { .. } => EXIT_LOCKED,
-            Failure::Refused { .. } => EXIT_REFUSED,
+            Failure::Refused { .. } | Failure::Foreign { .. } => EXIT_REFUSED,
             Failure::Backend { .. } | Failure::Failed(_) => EXIT_FAILED,
         }
     }
@@ -48,7 +49,7 @@ impl Failure {
             Failure::NotAnswering { .. } => "NOT_ANSWERING",
             Failure::OtherVersion { .. } => "OTHER_VERSION",
             Failure::Locked { .. } => "LOCKED",
-            Failure::Refused { .. } => "REFUSED",
+            Failure::Refused { .. } | Failure::Foreign { .. } => "REFUSED",
             Failure::Backend { code, .. } => code,
             Failure::Failed(_) => "FAILED",
         }
@@ -68,11 +69,29 @@ impl Failure {
             Failure::Refused { tried } => format!(
                 "Mirall closed the connection without an answer (tried {tried}). It serves only the user it runs as, from that user's own session."
             ),
+            Failure::Foreign { tried } => format!(
+                "A Mirall back end is running there, but not as you: it was started as an administrator or by another user, and this command uses only your own (tried {tried}). Quit that one and open Mirall the usual way."
+            ),
             Failure::Backend { code, message } => error_text::for_code(code, message),
         }
     }
 
     pub fn waits(&self) -> bool {
         matches!(self, Failure::NotRunning { .. } | Failure::NotAnswering { .. } | Failure::Locked { .. })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // REGRESSION (FIX-CLI-FOREIGN: a back end started elevated was reported as "not running")
+    #[test]
+    fn a_back_end_that_is_not_this_users_is_not_reported_as_absent() {
+        let foreign = Failure::Foreign { tried: r"\\.\pipe\mirall-1".to_string() };
+        assert_eq!(foreign.exit_code(), EXIT_REFUSED);
+        assert_eq!(foreign.code(), "REFUSED");
+        assert!(foreign.message().contains("is running there, but not as you"));
+        assert!(!foreign.waits(), "waiting does not change whose it is");
     }
 }

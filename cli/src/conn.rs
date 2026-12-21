@@ -19,6 +19,7 @@ pub struct Ack {
 #[derive(Debug)]
 pub enum OpenError {
     Absent,
+    Foreign,
     Silent,
     Dropped,
     OtherVersion { theirs: Option<u64> },
@@ -120,6 +121,7 @@ impl Connection {
         let transport = match transport::dial(socket) {
             Ok(Dial::Connected(transport)) => transport,
             Ok(Dial::Absent) => return Err(OpenError::Absent),
+            Ok(Dial::Foreign) => return Err(OpenError::Foreign),
             Err(err) => return Err(OpenError::Io(err.to_string())),
         };
         let mut conn = Connection { transport, pending: Vec::new(), next_id: 0, events: VecDeque::new(), ack: Ack::default(), last_seq: cursor.map_or(0, |c| c.1) };

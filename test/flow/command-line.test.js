@@ -25,6 +25,12 @@ if (!present && process.env.MIRALL_COMMAND_LINE) throw new Error(`MIRALL_COMMAND
 const EXIT_FAILED = 1
 const EXIT_NOT_RUNNING = 3
 const EXIT_LOCKED = 6
+const EXIT_REFUSED = 7
+
+// MIRALL_TEST_ELEVATED says this run is elevated on Windows and has not taken an ordinary logon's
+// ownership (scripts/ci/own-as-user.ps1): every pipe a back end makes is then the Administrators
+// group's, which is the one case the last test is about and one the others cannot run in.
+const elevated = process.env.MIRALL_TEST_ELEVATED === '1'
 
 // One run of the command on a data folder: its exit code and what it printed, parsed.
 function mirall(dir, args, { stdin = '' } = {}) {
@@ -73,7 +79,7 @@ async function unlock(backend) {
 
 const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
-test('the command finds a back end by its data folder, and says when there is none or it is locked', { skip: !present, timeout: scaled(90000) }, async (t) => {
+test('the command finds a back end by its data folder, and says when there is none or it is locked', { skip: !present || elevated, timeout: scaled(90000) }, async (t) => {
   const bootstrap = await localTestnet(t)
   const empty = path.join(tmpDir('mirall-cli-none', t), 'profile')
   const none = await mirall(empty, ['status'])
@@ -102,7 +108,7 @@ test('the command finds a back end by its data folder, and says when there is no
   t.is((await mirall(a.dir, ['status'])).code, EXIT_NOT_RUNNING, 'and once the back end is stopped, nothing runs there')
 })
 
-test('two people set up a space, share a folder and download it, by command alone', { skip: !present, timeout: scaled(240000) }, async (t) => {
+test('two people set up a space, share a folder and download it, by command alone', { skip: !present || elevated, timeout: scaled(240000) }, async (t) => {
   const bootstrap = await localTestnet(t)
   const ana = await startBackend(t, 'ana', bootstrap)
   const ben = await startBackend(t, 'ben', bootstrap)
@@ -155,4 +161,13 @@ test('two people set up a space, share a folder and download it, by command alon
   t.is((await result(ana.dir, 'share', 'folder', 'remove', 'Studio', 'Footage', '--yes')).removed, true)
   await waitFor(async () => !(await result(ben.dir, 'share', 'list', 'Studio')).folders.some((f) => f.name === 'Footage'), scaled(60000))
   t.pass('Ben no longer lists a folder Ana took out')
+})
+
+test('REGRESSION (FIX-CLI-FOREIGN: a back end started elevated was "not running"): the command says it is not this user\'s', { skip: !present || !elevated, timeout: scaled(60000) }, async (t) => {
+  const bootstrap = await localTestnet(t)
+  const a = await startBackend(t, 'elevated', bootstrap)
+  const refused = await mirall(a.dir, ['status'])
+  t.is(refused.code, EXIT_REFUSED, 'not the exit code of a back end that is not there')
+  t.is(refused.answer?.error?.code, 'REFUSED')
+  t.ok(refused.answer?.error?.message.includes('not as you'), 'and it says whose it is not')
 })
