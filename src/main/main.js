@@ -21,6 +21,7 @@ const { hardenStorageDirs } = require('./storage-perms.js')
 const { registerNetOnline, startNetOnlineWatch } = require('./net-online.js')
 const { parseDeepLink } = require('./deeplink')
 const { initUpdater, registerUpdater, getPear, applyPendingUpdate, updateAtQuit, onUpdateStatus } = require('./updater.js')
+const { loadBootModules } = require('./boot-modules.js')
 const {
   initWorkerHost,
   registerWorkerHost,
@@ -442,7 +443,7 @@ if (!lock) {
     }
     // Before getPear, which opens the noAsar window: see wrapWithNoAsar.
     preloadAsarCache()
-    require('./backend-service.js').loadServiceModules()
+    loadBootModules()
     registerAppProtocol()
     startNetOnlineWatch()
     require('./notifications').register({
