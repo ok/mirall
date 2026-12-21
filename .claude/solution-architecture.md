@@ -2216,7 +2216,8 @@ requests, and starts no back end: with none running it says so and exits.
   about: a copied binary (Linux) or a back end started before an update makes that difference
   ordinary.
 - **Output is a promise.** Results go to standard output and everything else to standard error;
-  `--json` prints one object with `actor` and either `result` or `error`. A command's `result` is
+  `--json` prints one object with `actor` (the empty one for the local user, `null` when no
+  back end assigned one) and either `result` or `error`. A command's `result` is
   its own shape, never the worker's answer passed through, and only ever gains fields. Text is
   English only, because scripts match on it. The command carries its own sentence for every error
   code, and a test fails when one has none.

@@ -46,5 +46,22 @@ function section(words) {
   return out
 }
 
+// What every command prints with `--json`: a promise to scripts, so it is spelled out once here.
+const ENVELOPE = [
+  '## Output for scripts',
+  '',
+  'With `--json`, a command prints one JSON object on standard output:',
+  '',
+  '- `actor`: who the command acted as. An empty string is the person using this computer; `null` means no back end answered, or the command needed none.',
+  '- `result`: what the command did, in the shape shown for it below. Fields are only ever added.',
+  '- `error`, instead of `result`, when it failed: `code` and `message`. The exit code says the same.',
+  '- `restartRequired`: `true` when a change takes effect only once the back end restarts.',
+  '',
+  '```json',
+  JSON.stringify({ actor: '', result: examples.find((example) => example.args.join(' ') === 'profile show').result }, null, 2),
+  '```',
+  '',
+]
+
 const top = help([])
-console.log(['# The mirall command', '', '```', top.trimEnd(), '```', '', ...subcommands(top).flatMap((name) => section([name]))].join('\n'))
+console.log(['# The mirall command', '', '```', top.trimEnd(), '```', '', ...ENVELOPE, ...subcommands(top).flatMap((name) => section([name]))].join('\n'))
