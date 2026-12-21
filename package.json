@@ -74,7 +74,7 @@
     "hyperdht": "~6.36.0",
     "hyperdrive": "13.3.4",
     "i18next": "^27.2.16",
-    "knip": "^6.56.0",
+    "knip": "^6.57.0",
     "marked": "^18.4.2",
     "modern-screenshot": "^4.7.0",
     "pear-runtime-updater": "^3.5.0",
