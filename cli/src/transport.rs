@@ -16,8 +16,11 @@ pub trait Transport {
 
 pub enum Dial {
     Connected(Box<dyn Transport>),
-    // Nobody listens there, or what listens is not this user's.
+    // Nobody listens there.
     Absent,
+    // Something listens there that is not this user's to use: another user's, or on Windows one
+    // started elevated, whose pipe belongs to the Administrators group.
+    Foreign,
 }
 
 #[cfg(unix)]
@@ -50,7 +53,8 @@ mod imp {
     pub fn dial(socket: &str) -> io::Result<Dial> {
         match UnixStream::connect(socket) {
             Ok(stream) => Ok(Dial::Connected(Box::new(Unix(stream)))),
-            Err(err) if matches!(err.kind(), io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused | io::ErrorKind::PermissionDenied) => Ok(Dial::Absent),
+            Err(err) if matches!(err.kind(), io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused) => Ok(Dial::Absent),
+            Err(err) if err.kind() == io::ErrorKind::PermissionDenied => Ok(Dial::Foreign),
             Err(err) => Err(err),
         }
     }
@@ -202,13 +206,13 @@ mod imp {
         for _ in 0..3 {
             match OpenOptions::new().read(true).write(true).open(socket) {
                 Ok(file) => {
-                    return Ok(if owned_by_this_user(&file) { Dial::Connected(Box::new(Pipe(file))) } else { Dial::Absent });
+                    return Ok(if owned_by_this_user(&file) { Dial::Connected(Box::new(Pipe(file))) } else { Dial::Foreign });
                 }
                 Err(err) if err.raw_os_error() == Some(ERROR_FILE_NOT_FOUND as i32) => return Ok(Dial::Absent),
                 Err(err) if err.raw_os_error() == Some(ERROR_PIPE_BUSY as i32) => unsafe {
                     WaitNamedPipeW(wide.as_ptr(), BUSY_WAIT_MS);
                 },
-                Err(err) if err.kind() == io::ErrorKind::PermissionDenied => return Ok(Dial::Absent),
+                Err(err) if err.kind() == io::ErrorKind::PermissionDenied => return Ok(Dial::Foreign),
                 Err(err) => return Err(err),
             }
         }

@@ -316,9 +316,11 @@ An MSIX-packaged install has its AppData redirected by Windows; that path is not
   or `refused`; an exit, any other answer, or none within 5 s is a refusal. The owner must be
   exactly this user. A pipe is owned by its creator's default owner, which for an elevated
   process is normally the Administrators group: that names no one, so such a back end is never
-  used, by an elevated app either, and the window gets the already-running screen. Where an
-  elevated process's default owner is the user (some managed machines, CI runners), its pipes are
-  this user's and are used. The probe judges a name, and a name can pass to another
+  used, by an elevated app either, and the window gets the already-running screen. This holds on
+  GitHub's Windows runners too, measured there: a test that starts a back end and a client of it
+  first makes its processes own what they create as the user (`scripts/ci/own-as-user.ps1`). Where
+  an elevated process's default owner is the user (some managed machines), its pipes are this
+  user's and are used. The probe judges a name, and a name can pass to another
   user's pipe once its server holds no handle on it. Two facts decide what guards that, both
   measured on Windows and kept as tests (`test/unit/pipe-name-anchor.test.js`): a client's open
   connection does **not** keep a pipe's name, and the server's end of one connection does. So

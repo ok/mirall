@@ -65,13 +65,18 @@ jobs:
           MIRALL_COMMAND_LINE: cli/target/debug/mirall
         run: node test/flow-runner.mjs test/flow/command-line.test.js
       # A runner is elevated, and a back end started elevated is one neither the app nor the command
-      # uses: the step first takes the ownership an ordinary logon has (own-as-user.ps1).
+      # uses. The first run is of that case alone; then the step takes the ownership an ordinary
+      # logon has (own-as-user.ps1) and runs the rest.
       - name: The command against running back ends (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         env:
           MIRALL_COMMAND_LINE: cli/target/debug/mirall.exe
         run: |
+          $env:MIRALL_TEST_ELEVATED = '1'
+          node test/flow-runner.mjs test/flow/command-line.test.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Remove-Item Env:MIRALL_TEST_ELEVATED
           . scripts/ci/own-as-user.ps1
           node test/flow-runner.mjs test/flow/command-line.test.js
           exit $LASTEXITCODE

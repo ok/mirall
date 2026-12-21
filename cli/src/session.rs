@@ -1,4 +1,4 @@
-// A back end a command can ask: found, greeted and checked for its lock. The four ways one cannot
+// A back end a command can ask: found, greeted and checked for its lock. The ways one cannot
 // serve are told apart here, each with the socket that was tried.
 use crate::conn::{Connection, OpenError, RequestError};
 use crate::discover;
@@ -100,6 +100,7 @@ impl LiveConnector {
         }
         Err(match last {
             OpenError::Absent => self.not_running(socket.to_string()),
+            OpenError::Foreign => Failure::Foreign { tried: socket.to_string() },
             OpenError::Silent => Failure::NotAnswering { tried: socket.to_string() },
             OpenError::Dropped if cfg!(windows) => Failure::Refused { tried: socket.to_string() },
             OpenError::Dropped => self.not_running(socket.to_string()),
