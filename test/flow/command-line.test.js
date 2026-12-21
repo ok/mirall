@@ -1,0 +1,158 @@
+import test from 'brittle'
+import fs from 'fs'
+import path from 'path'
+import crypto from 'crypto'
+import { spawn } from 'child_process'
+import { createRequire } from 'module'
+import { spawnHeadless, connectClient, stopCleanly } from '../helpers/headless.js'
+import { localTestnet } from '../helpers/testnet.js'
+import { tmpDir } from '../helpers/tmp.js'
+import { scaled } from '../helpers/timing.js'
+import { waitFor } from '../helpers/poll.js'
+
+const require = createRequire(import.meta.url)
+const pkg = require('../../package.json')
+
+// The built `mirall` command against back ends that run: the one place the command's own socket
+// and pipe code, its discovery of a back end and the back end's answers meet outside a recording.
+// The binary is `cargo build`'s, or the one MIRALL_COMMAND_LINE names. A checkout that has not built
+// it skips this file; the command-line job of test.yml names it, and there a missing binary fails.
+const BUILT = path.resolve('cli', 'target', 'debug', process.platform === 'win32' ? 'mirall.exe' : 'mirall')
+const COMMAND = process.env.MIRALL_COMMAND_LINE ? path.resolve(process.env.MIRALL_COMMAND_LINE) : BUILT
+const present = fs.existsSync(COMMAND)
+if (!present && process.env.MIRALL_COMMAND_LINE) throw new Error(`MIRALL_COMMAND_LINE names ${COMMAND}, which is not there`)
+
+const EXIT_FAILED = 1
+const EXIT_NOT_RUNNING = 3
+const EXIT_LOCKED = 6
+
+// One run of the command on a data folder: its exit code and what it printed, parsed.
+function mirall(dir, args, { stdin = '' } = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(COMMAND, ['--storage', dir, '--json', ...args], { stdio: ['pipe', 'pipe', 'pipe'] })
+    const out = []
+    const err = []
+    child.stdout.on('data', (chunk) => out.push(chunk))
+    child.stderr.on('data', (chunk) => err.push(chunk))
+    child.once('error', reject)
+    child.once('close', (code) => {
+      const text = Buffer.concat(out).toString().trim()
+      let answer = null
+      try { answer = JSON.parse(text) } catch {}
+      resolve({ code, answer, said: text || Buffer.concat(err).toString().trim() })
+    })
+    child.stdin.end(stdin)
+  })
+}
+
+async function result(dir, ...args) {
+  const run = await mirall(dir, args)
+  if (run.code !== 0 || !run.answer || !('result' in run.answer)) throw new Error(`mirall ${args.join(' ')}: exit ${run.code}, ${run.said}`)
+  return run.answer.result
+}
+
+async function startBackend(t, name, bootstrap) {
+  const root = tmpDir(`mirall-cli-${name}`, t)
+  const dir = path.join(root, 'profile')
+  const downloads = path.join(root, 'downloads')
+  fs.mkdirSync(downloads)
+  const run = spawnHeadless(['--storage', dir, '--dev', '--runtime-config', JSON.stringify({ downloadFolder: downloads }),
+    '--dht-bootstrap', bootstrap.map((node) => `${node.host}:${node.port}`).join(',')])
+  t.teardown(() => { run.child.kill('SIGKILL') })
+  const socket = await run.listening(scaled(20000))
+  return { name, dir, downloads, run, socket }
+}
+
+// The key reaches a back end the way the desktop app hands it over; no command carries one.
+async function unlock(backend) {
+  const client = connectClient(backend.socket, { name: 'flow-command-line' })
+  const answer = await client.call('identity:unlock', { kek: crypto.randomBytes(32).toString('hex') })
+  client.close()
+  if (!answer.data?.ok) throw new Error(`unlock of ${backend.name}: ${answer.code}`)
+}
+
+const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+
+test('the command finds a back end by its data folder, and says when there is none or it is locked', { skip: !present, timeout: scaled(90000) }, async (t) => {
+  const bootstrap = await localTestnet(t)
+  const empty = path.join(tmpDir('mirall-cli-none', t), 'profile')
+  const none = await mirall(empty, ['status'])
+  t.is(none.code, EXIT_NOT_RUNNING, 'a data folder nothing runs on')
+  t.is(none.answer?.error?.code, 'NOT_RUNNING', 'said as an error object on standard output')
+
+  const a = await startBackend(t, 'solo', bootstrap)
+  const locked = await mirall(a.dir, ['spaces', 'list'])
+  t.is(locked.code, EXIT_LOCKED, 'a back end that waits for its key')
+  t.is(locked.answer?.error?.code, 'LOCKED')
+
+  await unlock(a)
+  const status = await result(a.dir, 'status')
+  t.is(fs.realpathSync(status.dataDir), fs.realpathSync(a.dir), 'it answers for the folder it was pointed at')
+  t.is(status.commandVersion, pkg.version, 'the command is this checkout\'s version')
+  t.is(status.socket, a.socket, 'over the socket the back end listens on')
+
+  t.is((await result(a.dir, 'profile', 'set-name', 'Solo')).name, 'Solo')
+  t.is((await result(a.dir, 'profile', 'show')).name, 'Solo', 'a change is there for the next command')
+  t.alike(await result(a.dir, 'spaces', 'list'), [], 'no spaces yet')
+  const missing = await mirall(a.dir, ['spaces', 'show', 'No Such Space'])
+  t.is(missing.code, EXIT_FAILED, 'a space that is not there fails the command')
+  t.ok(missing.answer?.error?.message, 'with a message')
+
+  await stopCleanly(a.run.child, a.socket)
+  t.is((await mirall(a.dir, ['status'])).code, EXIT_NOT_RUNNING, 'and once the back end is stopped, nothing runs there')
+})
+
+test('two people set up a space, share a folder and download it, by command alone', { skip: !present, timeout: scaled(240000) }, async (t) => {
+  const bootstrap = await localTestnet(t)
+  const ana = await startBackend(t, 'ana', bootstrap)
+  const ben = await startBackend(t, 'ben', bootstrap)
+  await Promise.all([unlock(ana), unlock(ben)])
+  await result(ana.dir, 'profile', 'set-name', 'Ana')
+  await result(ben.dir, 'profile', 'set-name', 'Ben')
+
+  const space = await result(ana.dir, 'spaces', 'create', 'Studio')
+  t.is(space.name, 'Studio')
+  const invite = await result(ana.dir, 'members', 'invite', 'Studio')
+  const joined = await mirall(ben.dir, ['spaces', 'join', '--code-stdin'], { stdin: invite.code + '\n' })
+  t.is(joined.code, 0, 'the invite is taken from standard input')
+  t.is(joined.answer.result.id, space.id, 'and leads to the same space')
+
+  await waitFor(async () => (await result(ana.dir, 'members', 'pending', 'Studio')).some((p) => p.name === 'Ben'), scaled(60000))
+  t.is((await result(ana.dir, 'members', 'approve', 'Studio', 'Ben')).approved, true)
+  await waitFor(async () => (await result(ben.dir, 'spaces', 'list')).some((s) => s.id === space.id && s.status === 'approved'), scaled(60000))
+  t.pass('Ben is a member once Ana approved him')
+
+  const source = path.join(tmpDir('mirall-cli-source', t), 'Footage')
+  fs.mkdirSync(path.join(source, 'day1'), { recursive: true })
+  const files = { 'notes.txt': Buffer.from('take 3 is the one\n'), 'day1/a.bin': crypto.randomBytes(3 << 20) }
+  for (const [rel, bytes] of Object.entries(files)) fs.writeFileSync(path.join(source, rel), bytes)
+  t.is((await result(ana.dir, 'share', 'folder', 'add', 'Studio', source)).name, 'Footage')
+  await waitFor(async () => {
+    const listed = await result(ana.dir, 'share', 'files', 'Studio', 'Footage')
+    return listed.complete && listed.total === 2
+  }, scaled(60000))
+
+  await waitFor(async () => (await result(ben.dir, 'share', 'list', 'Studio')).folders.some((f) => f.name === 'Footage' && !f.mine), scaled(60000))
+  let offered = null
+  await waitFor(async () => {
+    offered = (await mirall(ben.dir, ['share', 'files', 'Studio', 'Footage'])).answer?.result
+    return offered?.complete && offered.total === 2
+  }, scaled(60000))
+  const started = await result(ben.dir, 'share', 'download', 'Studio', 'Footage', ...offered.files.map((f) => f.path))
+  t.is(started.started, 2, 'both files start')
+  t.is(started.failed, 0)
+
+  let here = []
+  await waitFor(async () => {
+    here = (await result(ben.dir, 'share', 'files', 'Studio', 'Footage')).files
+    return here.every((f) => ['downloaded', 'synced'].includes(f.status) && f.localPath)
+  }, scaled(120000))
+  for (const file of here) {
+    t.ok(file.localPath.startsWith(ben.downloads), `${file.path} landed in the download folder`)
+    t.is(sha256(file.localPath), sha256(path.join(source, file.path)), `${file.path} is byte for byte the shared file`)
+  }
+
+  t.is((await result(ana.dir, 'share', 'folder', 'remove', 'Studio', 'Footage', '--yes')).removed, true)
+  await waitFor(async () => !(await result(ben.dir, 'share', 'list', 'Studio')).folders.some((f) => f.name === 'Footage'), scaled(60000))
+  t.pass('Ben no longer lists a folder Ana took out')
+})
