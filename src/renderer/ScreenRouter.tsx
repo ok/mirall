@@ -13,7 +13,7 @@ import BackupSettings from './screens/settings/BackupSettings.js'
 import NotificationSettings from './screens/settings/NotificationSettings.js'
 import AppearanceSettings from './screens/settings/AppearanceSettings.js'
 import GeneralSettings from './screens/settings/GeneralSettings.js'
-import DeveloperSettings from './screens/settings/DeveloperSettings.js'
+import AdvancedSettings from './screens/settings/AdvancedSettings.js'
 import NetworkSettings from './screens/settings/NetworkSettings.js'
 import NetworkStatusScreen from './screens/NetworkStatusScreen.js'
 import AboutScreen from './screens/AboutScreen.js'
@@ -80,7 +80,7 @@ function FolderViewRoute({ nav, profile, spaceId, shareId }: {
 
 // Preference and status screens with nothing to wire but Back (which walks the screen graph) and their
 // fixed cross-links.
-const PREFERENCE_SCREENS = ['appearance-settings', 'notification-settings', 'general-settings', 'developer-settings', 'backup-settings'] as const
+const PREFERENCE_SCREENS = ['appearance-settings', 'notification-settings', 'general-settings', 'advanced-settings', 'backup-settings'] as const
 
 type PreferenceScreen = (typeof PREFERENCE_SCREENS)[number]
 
@@ -96,8 +96,8 @@ function preferenceRoute(screen: PreferenceScreen, nav: AppNavigation) {
       return <NotificationSettings onBack={nav.goBack} />
     case 'general-settings':
       return <GeneralSettings onBack={nav.goBack} />
-    case 'developer-settings':
-      return <DeveloperSettings onBack={nav.goBack} />
+    case 'advanced-settings':
+      return <AdvancedSettings onBack={nav.goBack} />
     case 'backup-settings':
       return <BackupSettings onBack={nav.goBack} />
   }

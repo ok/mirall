@@ -3,7 +3,7 @@ import { Instance } from '../instance.mjs'
 import { makeReport, waitFor } from '../assert.mjs'
 
 // Settings toggles (role=switch, aria-checked) round-trip: "Launch at login" in
-// General and "Play sound" in Notifications flip when clicked. Developers holds the command line's.
+// General and "Play sound" in Notifications flip when clicked. Advanced holds the command line's.
 // The login service's switch is shown and cannot be used here: the suite runs a source checkout,
 // which has no installed back end for a service to run, and no bundled `mirall` command to install.
 export default async function s16({ runDir, bootstrap }) {
@@ -25,13 +25,13 @@ export default async function s16({ runDir, bootstrap }) {
       await waitFor(async () => A.isDisabled({ name: 'Keep sharing when Mirall is closed' }), 8000, 'keep-sharing switch disabled')
       await A.shot('s16-general', runDir)
     })
-    await r.ok('Developers: the command line\'s switch is shown, off and disabled, since only an installed Mirall carries the command', async () => {
-      await A.gotoSettings('Developers')
-      await A.waitText('Use Mirall from a terminal and from scripts.', 8000)
+    await r.ok('Advanced: the command line\'s switch is shown, off and disabled, since only an installed Mirall carries the command', async () => {
+      await A.gotoSettings('Advanced')
+      await A.waitText('Extra tools for using Mirall in other ways, such as from a terminal.', 8000)
       await A.waitText('Install the mirall command', 8000)
       await waitFor(async () => A.isDisabled({ name: 'Install the mirall command' }), 8000, 'command line switch disabled')
       if ((await A.nodeValue({ name: 'Install the mirall command' })) === '1') throw new Error('the command line switch is on in a source checkout')
-      await A.shot('s16-developers', runDir)
+      await A.shot('s16-advanced', runDir)
     })
     await r.ok('Notifications: the play-sound switch flips', async () => {
       await A.gotoSettings('Notifications')
