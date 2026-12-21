@@ -342,6 +342,20 @@ jobs:
           esac
           node scripts/ci/check-command-line.mjs "$RESOURCES" "$PLATFORM"
 
+      # Under its published name the back end shows as `bare` in Activity Monitor and `ps`.
+      - name: Check the back end carries Mirall's name (macOS, Linux)
+        if: matrix.platform != 'win32'
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          case "$PLATFORM" in
+            darwin) RESOURCES="out/Mirall-darwin-$ARCH/Mirall.app/Contents/Resources" ;;
+            *)      RESOURCES="out/Mirall-$PLATFORM-$ARCH/resources" ;;
+          esac
+          node scripts/ci/check-backend-name.mjs "$RESOURCES" "$PLATFORM" "$ARCH"
+
       # A console back end opens a window at every sign-in once the login service starts it.
       - name: Check the back end opens no console (Windows)
         if: matrix.platform == 'win32'

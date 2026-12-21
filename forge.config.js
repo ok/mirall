@@ -77,6 +77,41 @@ function windowBackEnd({ buildPath, platform, arch }) {
   fs.writeFileSync(file, withSubsystem(bytes, SUBSYSTEM.WINDOWED), { mode: 0o755 })
 }
 
+// Bare publishes the back end's program as `bare`, which is all Activity Monitor and `ps` would
+// show. The packaged copy carries Mirall's name instead (src/shared/core/back-end-program.js), and
+// bare-sidecar's own import map is pointed at it, so the app still finds the program by that
+// package's rule. A rename leaves a hard-linked source as it was; the rewritten package.json is
+// unlinked first for the same reason. Runs after the universal-prebuilds plugin has settled the
+// macOS folder, and before the bundle is signed.
+function nameBackEnd({ buildPath, platform }) {
+  const { PUBLISHED_NAME, packagedBackEndName } = require('./src/shared/core/back-end-program.js')
+  const name = packagedBackEndName(platform)
+  if (!name) return
+  const sidecar = path.join(buildPath, 'node_modules', 'bare-sidecar')
+  const prebuilds = path.join(sidecar, 'prebuilds')
+  const dirs = fs.existsSync(prebuilds) ? fs.readdirSync(prebuilds).filter((dir) => dir.startsWith(`${platform}-`)) : []
+  let named = 0
+  for (const dir of dirs) {
+    const published = path.join(prebuilds, dir, PUBLISHED_NAME)
+    if (fs.existsSync(published)) fs.renameSync(published, path.join(prebuilds, dir, name))
+    if (fs.existsSync(path.join(prebuilds, dir, name))) named++
+  }
+  if (named === 0) throw new Error(`bare-sidecar has no ${platform} program in the build, so this build has no back end to start`)
+
+  const pkgPath = path.join(sidecar, 'package.json')
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
+  const renamed = (entry) => {
+    if (typeof entry === 'string') return entry.replace(new RegExp(`/${PUBLISHED_NAME}$`), `/${name}`)
+    if (Array.isArray(entry)) return entry.map(renamed)
+    return Object.fromEntries(Object.entries(entry).map(([key, value]) => [key, renamed(value)]))
+  }
+  const map = pkg.imports?.['#bare']?.[platform]
+  if (!map) throw new Error(`bare-sidecar's package.json maps no ${platform} program under #bare`)
+  pkg.imports['#bare'][platform] = renamed(map)
+  fs.unlinkSync(pkgPath)
+  fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
+}
+
 // The `mirall` command is built for the target and staged where the app looks for it
 // (src/shared/core/command-line-path.js), before the bundle is signed, so it is signed with it.
 function placeCommandLine({ buildPath, platform, arch }) {
@@ -230,6 +265,7 @@ let packagerConfig = {
     },
     keepTargetKeyring,
     windowBackEnd,
+    nameBackEnd,
     placeCommandLine,
   ],
   afterComplete: [stampLinuxLicense],

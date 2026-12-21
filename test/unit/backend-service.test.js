@@ -7,6 +7,7 @@ import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const { bareBinary, serviceCommand, reconcileService, leaveServiceDefinition, DEFINITION_RECORD, createLoginService, createStopSharingAndQuit, createServiceSwitch, applyUpdateWithService, msixAliasPath, MSIX_BACKEND_ALIAS } = require('../../src/main/backend-service.js')
 const { APPIMAGE_BACKEND_ARG } = require('../../src/shared/core/service-definitions.js')
+const { packagedBackEndName } = require('../../src/shared/core/back-end-program.js')
 
 // The installed app's login service: the command it runs for each kind of install, and what a start
 // of the app does with it. Installing on a real system is checked by hand on a packaged build.
@@ -61,7 +62,7 @@ test('AppRun starts the back end where the packaged tree keeps it', (t) => {
   const appRun = fs.readFileSync(new URL('../../resources/linux/AppRun', import.meta.url), 'utf8')
   t.ok(appRun.includes(`"\${1:-}" = "${APPIMAGE_BACKEND_ARG}"`), 'the first argument the service passes')
   t.ok(appRun.includes('resources/app.asar.unpacked'), 'the unpacked tree')
-  t.ok(appRun.includes('node_modules/bare-sidecar/prebuilds/linux-${ARCH}/bare'), 'bare-sidecar\'s own Linux build')
+  t.ok(appRun.includes(`node_modules/bare-sidecar/prebuilds/linux-\${ARCH}/${packagedBackEndName('linux')}" `), 'bare-sidecar\'s own Linux build, under the name the package gives it')
   t.ok(appRun.includes('src/worker/main.js'), 'the worker entry')
 })
 
@@ -82,6 +83,21 @@ test('bare is found by bare-sidecar\'s own rule: this processor, then macOS\'s u
   t.is(bareBinary({ root: 'C:\\r', platform: 'win32', arch: 'x64', exists: has('C:\\r\\prebuilds\\win32-x64\\bare.exe') }),
     'C:\\r\\prebuilds\\win32-x64\\bare.exe')
   t.is(bareBinary({ root: '/r', platform: 'linux', arch: 'x64', exists: () => false }), null)
+})
+
+// Activity Monitor and `ps` show the program's file name, so a packaged build names it after Mirall.
+test('a packaged build\'s back end is found under Mirall\'s name, a source checkout\'s under the published one', (t) => {
+  const has = (...files) => (file) => files.includes(file)
+  t.is(packagedBackEndName('darwin'), 'Mirall Back End')
+  t.is(packagedBackEndName('linux'), 'mirall-backend')
+  t.is(packagedBackEndName('win32'), null, 'Windows names the file in its manifest and keeps it')
+  t.is(bareBinary({ root: '/r', platform: 'darwin', arch: 'arm64', exists: has('/r/prebuilds/darwin-universal/Mirall Back End') }),
+    '/r/prebuilds/darwin-universal/Mirall Back End')
+  t.is(bareBinary({ root: '/r', platform: 'linux', arch: 'x64', exists: has('/r/prebuilds/linux-x64/mirall-backend') }),
+    '/r/prebuilds/linux-x64/mirall-backend')
+  t.is(bareBinary({ root: '/r', platform: 'linux', arch: 'x64', exists: has('/r/prebuilds/linux-x64/mirall-backend', '/r/prebuilds/linux-x64/bare') }),
+    '/r/prebuilds/linux-x64/mirall-backend', 'the packaged name wins')
+  t.is(bareBinary({ root: '/r', platform: 'linux', arch: 'x64', exists: has('/r/prebuilds/linux-x64/bare') }), '/r/prebuilds/linux-x64/bare')
 })
 
 test('a start never turns the service on or off, and a failure to rewrite it is logged and never stops the app', (t) => {
