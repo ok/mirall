@@ -17,7 +17,7 @@ serde_json = "1"
 rpassword = "7"
 
 [target.'cfg(unix)'.dependencies]
-libc = "0.2"
+libc = "0.2.192"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = [
