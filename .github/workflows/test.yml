@@ -60,9 +60,21 @@ jobs:
         run: cargo build --locked
       - uses: ./.github/actions/setup
       - name: The command against running back ends
+        if: runner.os != 'Windows'
         env:
-          MIRALL_COMMAND_LINE: cli/target/debug/mirall${{ runner.os == 'Windows' && '.exe' || '' }}
+          MIRALL_COMMAND_LINE: cli/target/debug/mirall
         run: node test/flow-runner.mjs test/flow/command-line.test.js
+      # A runner is elevated, and a back end started elevated is one neither the app nor the command
+      # uses: the step first takes the ownership an ordinary logon has (own-as-user.ps1).
+      - name: The command against running back ends (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          MIRALL_COMMAND_LINE: cli/target/debug/mirall.exe
+        run: |
+          . scripts/ci/own-as-user.ps1
+          node test/flow-runner.mjs test/flow/command-line.test.js
+          exit $LASTEXITCODE
 
   # Tier 3 two-peer flow tests: real worker subprocesses over a hermetic hyperdht
   # testnet. They measure CPU-bound eventual-consistency convergence and are ~5x
