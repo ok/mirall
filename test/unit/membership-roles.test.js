@@ -287,6 +287,28 @@ test('an owner grant is for one joining', (t) => {
   t.alike(sorted(fold(spec('second')).owners), [C])
 })
 
+test('REGRESSION (FIX-OWNER-REJOIN): an owner who left and came back as a member decides nothing after it', (t) => {
+  const back = (joining) => fold(space(
+    {
+      [A]: rec({
+        joining, memberSeq: 20,
+        roles: { [E]: owner(30) },
+        removals: { [B]: { seq: 5, cut: cut(9) }, [D]: { seq: 25, cut: cut(9) } },
+      }),
+      [B]: rec(), [D]: rec(), [E]: rec(),
+    },
+    { roles: { [A]: owner(20, { joining: 'first' }) } },
+  ))
+  const member = back('second')
+  t.alike(sorted(member.owners), [C], 'neither they nor whoever they named since is an owner')
+  t.alike(sorted(member.removed), [B], 'what they decided before they left stands, what they wrote since does not')
+  t.alike(sorted(member.members), [A, C, D, E])
+
+  const still = back('first')
+  t.alike(sorted(still.owners), [A, C, E], 'in the joining the grant names, all of it counts')
+  t.alike(sorted(still.removed), [B, D])
+})
+
 test('a malformed statement is ignored', (t) => {
   const r = fold(space(
     { [A]: rec(), [B]: rec() },

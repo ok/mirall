@@ -10,8 +10,8 @@ import { upsertMember, mutateMembers, getSpace } from '../../src/shared/spaces/s
 import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
 import { openMemberView, closeMemberView, isLeft, isApprovedJoiner } from '../../src/shared/spaces/member-registry.js'
 import { loadLeftTombstones, persistLeftTombstone } from '../../src/shared/spaces/leave-records.js'
-import { initLeaveProtocol, handleLeaveFrame, resetLeaveProtocol, handleLeaveAckFrame, registerPendingLeave, configurePendingLeaves, sendPendingLeaveFrames, hasPendingLeave } from '../../src/shared/network/leave-protocol.js'
-import { connectedPeers, socketToPeers, socketMsgHandlers, spaceTopics, resetRegistries } from '../../src/shared/network/swarm-registries.js'
+import { initLeaveProtocol, handleLeaveFrame, resetLeaveProtocol, handleLeaveAckFrame, registerPendingLeave, configurePendingLeaves, sendPendingLeaveFrames, hasPendingLeave, dropRemovedPeer } from '../../src/shared/network/leave-protocol.js'
+import { authorizedOn, connectedPeers, socketToPeers, socketMsgHandlers, spaceTopics, resetRegistries } from '../../src/shared/network/swarm-registries.js'
 import { signNoiseBinding, leaveFrameBound, deriveTopicRef } from '../../src/shared/network/handshake-guard.js'
 import { noteSpaceProven } from '../../src/shared/network/topic-refs.js'
 import { PEER_FRAME } from '../../src/shared/contract/peer-frames.js'
@@ -249,6 +249,48 @@ test('a leaver still admitted elsewhere on the socket keeps it', async (t) => {
   await handleLeaveFrame(withNeighbour.socket, withNeighbour.peerInfo, withNeighbour.msg, withNeighbour.spaceId)
   t.ok(withNeighbour.acked(), 'precondition: the second leave was applied')
   t.is(destroyedB(), 0, 'a socket that still carries another admitted identity stays up')
+})
+
+// A removed person on two connections: the one they are reached by, and one that is still open.
+function onTwoSockets(key, spaces) {
+  const [reached, other] = [1, 2].map(() => {
+    const socket = { destroyed: false, destroy() { this.destroyed = true }, end() { this.destroyed = true }, on() {}, once() {} }
+    socketToPeers.set(socket, new Set([key]))
+    return socket
+  })
+  connectedPeers.set(key, { socket: reached, profileKey: key, displayName: 'B', spaces: new Set(spaces), looseCatalogKeys: new Map() })
+  return { reached, other }
+}
+
+test('REGRESSION (FIX-TWO-SOCKETS): removing a person ends every connection they hold', async (t) => {
+  await freshPeer(t)
+  wire(t)
+  const key = hex()
+  const { reached, other } = onTwoSockets(key, ['space1'])
+  dropRemovedPeer('space1', key)
+  t.absent(authorizedOn(reached, key), 'not authorized on the connection they were reached by')
+  t.absent(authorizedOn(other, key), 'nor on the other one')
+  t.absent(connectedPeers.has(key))
+})
+
+test('REGRESSION (FIX-TWO-SOCKETS): a connection that outlived the peer entry is ended too', async (t) => {
+  await freshPeer(t)
+  wire(t)
+  const key = hex()
+  const { other } = onTwoSockets(key, ['space1'])
+  connectedPeers.delete(key)
+  dropRemovedPeer('space1', key)
+  t.absent(authorizedOn(other, key))
+})
+
+test('a person removed from one of two shared spaces stays connected for the other', async (t) => {
+  await freshPeer(t)
+  wire(t)
+  const key = hex()
+  const { reached, other } = onTwoSockets(key, ['space1', 'space2'])
+  dropRemovedPeer('space1', key)
+  t.ok(authorizedOn(reached, key) && authorizedOn(other, key))
+  t.alike([...connectedPeers.get(key).spaces], ['space2'])
 })
 
 test('a leave named by reference is applied and acked by reference', async (t) => {

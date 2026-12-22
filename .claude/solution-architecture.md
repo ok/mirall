@@ -1586,7 +1586,10 @@ which of two concurrent statements came first; the fold avoids one with two rule
 - **A cut replaces the clock:** a removal carries the removed member's log length and fork as the
   remover saw them, and nothing that member writes from there on counts. A demotion's cut does the
   same for owner statements only. An owner's own statements count while they held the role, again
-  by position in their own log, so a removal outlives its author leaving.
+  by position in their own log, so a removal outlives its author leaving. Someone who left and came
+  back in another joining is held to what they wrote before the record of that joining. That record
+  is their own, so a modified app could still write it later; only an owner's demotion, which
+  carries a cut measured by the owner, ends their word for certain.
 - **A word on a role stands alone:** an owner keeps one statement per member, and a later one
   replaces the earlier. Each therefore carries the stretches of the member's log in which they held
   no role, from a stepping down or a demotion's cut to the place the next grant resumed from
@@ -2616,7 +2619,9 @@ interrupted-leave and intent recovery, the membership backfill and the leftover 
 network comes up as usual, and `RestoreCatchUp` (`src/worker/restore-catch-up.js`) downloads the
 profile and lifts the hold once every connected holder is matched and a dwell has passed, or at once
 when the device holds profile data and no space it knows has another member
-(`src/shared/core/restore-hold-rules.js`). The bee stays read-only in that worker; the next one opens
+(`src/shared/core/restore-hold-rules.js`). Losing a space takes away the members who would confirm
+the profile, so while it is held leaving is refused and an owner's removal of this device is applied
+only by the first worker that opens the profile released. The bee stays read-only in that worker; the next one opens
 it writable. A device with no spaces reaches a holder through an invite:
 the co-member regrants the space, and a grant and a join leave their profile writes to the next boot's
 backfill. `identity:status` carries the progress; the renderer shows `RestoreScreen` and restarts the

@@ -25,7 +25,7 @@ import { peerLeft } from '../audit/network-watch.js'
 import { markLeft, applyLocalRevocation, adoptVouchees, isLeft, persistTombstoneWithinCap, noteLeaveApplied } from '../spaces/member-registry.js'
 import { capturePeerBee } from '../spaces/peer-bee.js'
 import { attachPeerCore, closeIfUnadmitted, holdPeerCore, withdrawOn } from './replication-gate.js'
-import { connectedPeers, socketToPeers, spaceTopics, spaceDiscoveries, socketMsgHandlers, pendingRequesters, authorizedOn, detachPeerFromSpace, forgetPeerOnSocket, forgetBoundSignerKey } from './swarm-registries.js'
+import { connectedPeers, socketToPeers, spaceTopics, spaceDiscoveries, socketMsgHandlers, pendingRequesters, authorizedOn, socketsOf, detachPeerFromSpace, forgetPeerOnSocket, forgetBoundSignerKey } from './swarm-registries.js'
 import { TARGET_KIND } from '../contract/audit-kinds.js'
 import { peerActor, spaceRef, targetRef } from '../audit/audit-record.js'
 import { controlSenderFields, getLocalBinding } from './identity-frames.js'
@@ -121,14 +121,16 @@ async function appliedStamp(spaceId, profileKey, leaveTs) {
   return rec && !rec.active ? Math.max(leaveTs, rec.memberTs || 0) : leaveTs
 }
 
-// Detaches the leaver from the socket it is reached by and the one its frame came on (they differ
-// across a reconnect). Returns those left carrying nobody admitted, for the caller to close.
+// Detaches the leaver from every socket it is authorized on, and the one its frame came on. The
+// entry goes with the socket the peer was last reached by, so another of its sockets can outlive it.
+// Returns the sockets left carrying nobody admitted, for the caller to close.
 function disconnectLeaver(profileKey, spaceId, frameSocket) {
   const peer = connectedPeers.get(profileKey)
-  if (!peer) return []
-  const sockets = [...new Set([peer.socket, frameSocket])].filter(Boolean)
+  const authorized = socketsOf(profileKey)
+  if (!peer && !authorized.length) return []
+  const sockets = [...new Set([peer?.socket, frameSocket, ...authorized])].filter(Boolean)
   // A socket that stays open, for another space or another peer, loses this space's catalogs.
-  if (!detachPeerFromSpace(peer, spaceId)) {
+  if (peer && !detachPeerFromSpace(peer, spaceId)) {
     for (const s of sockets) withdrawOn(s)
     return []
   }

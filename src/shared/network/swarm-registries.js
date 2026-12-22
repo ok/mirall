@@ -50,6 +50,14 @@ export function authorizedOn(socket, profileKeyHex) {
   return !!socketToPeers.get(socket)?.has(profileKeyHex)
 }
 
+// Every socket this identity passed the binding on, the one it is reached by and any other: a peer
+// can hold more than one connection, and one that is draining answers until it closes.
+export function socketsOf(profileKeyHex) {
+  const out = []
+  for (const [socket, keys] of socketToPeers) if (keys.has(profileKeyHex)) out.push(socket)
+  return out
+}
+
 // True when someone on this socket is in the space with us. The space is the peer's, the socket is
 // where that peer proved who it is: a peer's other socket answers for itself.
 export function socketCarriesMemberOf(socket, spaceId) {
