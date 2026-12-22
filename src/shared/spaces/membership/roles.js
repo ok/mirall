@@ -132,7 +132,8 @@ function stepDownAnswered(rec, author, word) {
 // The positions in an author's log at which an owner statement counts. Absent positions skip the
 // comparison, as a vouch without one does. Past a stepping down nothing counts unless it was
 // answered, and nothing counts in a stretch without the role or while removed. `passed` are the
-// stretches of grants a later stepping down answered.
+// stretches of grants a later stepping down answered. A grant is for one joining: someone who left
+// and came back in another holds no role, and only what they wrote before they came back counts.
 function ownerWindow(author, rec, word, removal, gaps, passed) {
   const cuts = [removal?.cut, word?.role === 'member' ? word.cut : null]
   if (!cuts.every((cut) => forkMatches(rec, cut))) return () => false
@@ -140,7 +141,8 @@ function ownerWindow(author, rec, word, removal, gaps, passed) {
   if (!measured.every((gap) => forkMatches(rec, gap.resume))) return () => false
   let end = stepDownAnswered(rec, author, word) ? Infinity : stepDownSeq(rec, author)
   for (const cut of cuts) if (cut) end = Math.min(end, cut.length)
-  if (!rec.active && rec.memberSeq !== null) end = Math.min(end, rec.memberSeq)
+  const ended = !rec.active || (word?.role === 'owner' && !sameJoining(word.joining, rec.joining))
+  if (ended && rec.memberSeq !== null) end = Math.min(end, rec.memberSeq)
   const out = passed ? [...gapsOf(word), ...passed] : gapsOf(word)
   return (seq) => seq === null || (seq < end && !inGap(out, seq) && !inGap(gaps, seq))
 }

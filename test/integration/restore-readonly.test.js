@@ -14,6 +14,8 @@ import { registerProfile } from '../../src/worker/ipc/profile.js'
 import { registerSpaces } from '../../src/worker/ipc/spaces.js'
 import { registerShares } from '../../src/worker/ipc/shares.js'
 import { registerSpaceLeave } from '../../src/worker/ipc/space-leave.js'
+import { applyOwnRemoval, registerSpaceRemoved } from '../../src/worker/ipc/space-removed.js'
+import { listRemovedNotices } from '../../src/shared/spaces/removed-notice.js'
 import { registerIdentity } from '../../src/worker/ipc/identity.js'
 import { createOwnedMounter } from '../../src/worker/owned-mount.js'
 import { registerFiles } from '../../src/worker/ipc/files.js'
@@ -118,6 +120,19 @@ test('while a restore is confirmed, every write is refused up front and changes 
   t.ok(Array.isArray((await fake.call('files:list', { spaceId })).entries), 'reading the space works')
   await fake.call('space:update', { spaceId, name: 'Renamed locally' })
   t.is((await getSpace(spaceId)).name, 'Renamed locally', 'what writes nothing replicated still works')
+})
+
+test('REGRESSION (FIX-HELD-REMOVAL): a removal does not release a profile nobody has confirmed', async (t) => {
+  const { root, fake, spaceId } = await heldDevice(t)
+  let tornDown = 0
+  registerSpaceRemoved(fake.ipc, { log: quiet, tearDownRemovedSpace: async () => { tornDown += 1 } })
+  await applyOwnRemoval(spaceId, { by: CAROL, removals: [{ by: CAROL, seq: 3 }], roles: { steppedDown: new Map([[getLocalPublicKeyHex(), 1]]) } })
+
+  t.is(tornDown, 0, 'the space stays while the profile waits on its members')
+  t.ok(await getSpace(spaceId))
+  t.is((await listRemovedNotices()).length, 0, 'and nothing says yet that it is gone')
+  await root.restoreCatchUp.tick()
+  t.absent(root.restoreCatchUp.status().profile.released, 'the profile is still held')
 })
 
 test('the restore status says what is held and is pushed as it changes', async (t) => {

@@ -94,6 +94,9 @@ changes do not appear here.
   Mirall could not open your data and you chose to start fresh, a computer
   set up with Mirall 1.15 forgot its private relay, and you had to set it up
   again.
+- **Being removed from a space no longer cuts a restore short.** Mirall then
+  took your restored profile for confirmed, though nobody had checked it, and
+  others could have refused it for good. It now waits.
 - **Downloading a folder no longer leaves files out unnoticed.** When its
   file list could not be read to the end, Mirall downloaded the part it had
   and counted it as everything. It now says so and lets you try again.
@@ -109,6 +112,11 @@ changes do not appear here.
 - **A removed member stays removed after the person who removed them leaves.**
   In a space whose owner had left, they were back for everyone once that
   person left too, and received its files again.
+- **An owner who leaves and comes back as a member no longer decides.** With
+  a modified app they could still remove people and name owners, and
+  everyone's Mirall accepted it.
+- **Removing someone ends every connection they have.** With two open at
+  once, the second stayed and could still receive the space's list of files.
 - **An organization's relay no longer learns the key of your private relay.**
   With a private relay of your own, in an organization that sets an open
   relay, Mirall now uses a fresh key with the organization's relay. When the

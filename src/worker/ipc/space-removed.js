@@ -10,6 +10,7 @@ import { TARGET_KIND } from '../../shared/contract/audit-kinds.js'
 import { record } from '../../shared/audit/audit-log.js'
 import { targetRef } from '../../shared/audit/audit-record.js'
 import { errorMessage } from '../../shared/core/errors.js'
+import { profileHeld } from '../../shared/core/restore-hold.js'
 import { isSpaceLeaving, markSpaceLeaving, unmarkSpaceLeaving } from '../../shared/network/leave-protocol.js'
 import { rosterEntryOf } from '../../shared/spaces/membership/read.js'
 import { removalStands } from '../../shared/spaces/membership/removal-notice.js'
@@ -57,6 +58,12 @@ export async function applyOwnRemoval(spaceId, removal) {
     return
   }
   if (isSpaceLeaving(spaceId)) return
+  // A held profile waits for this space's members to confirm it, and without them it would be
+  // released unconfirmed. The next worker opens it released, and its first fold says this again.
+  if (profileHeld()) {
+    bound.log.info('own removal waits until the restored profile is confirmed:', spaceId)
+    return
+  }
   const { ipc, log, tearDownRemovedSpace } = bound
   // Claimed before any await, as a leave is: two folds can say so in a row.
   markSpaceLeaving(spaceId)
