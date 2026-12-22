@@ -96,7 +96,7 @@ export function registerOwnedFolders(ipc, { log, mounts, intents, mountOwnedShar
     // By patch, not by writing back the whole `mount` this handler read at the top: validateMountPath
     // runs in between and a concurrent probe or scan settle can have persisted a status against the
     // record since, which a stale whole-object write would silently drop.
-    await patchOwnedMount(msg.spaceId, msg.shareId, { mountPath, volumeRoot: volumeRootOf(mountPath) })
+    await patchOwnedMount(msg.spaceId, msg.shareId, { mountPath, volumeRoot: volumeRootOf(mountPath), witnesses: [], innerVolumes: [] })
     mount.mountPath = mountPath
     mounts.lastMountPointStatus.set('owned-folder:' + msg.shareId, true)
 

@@ -18,9 +18,9 @@ import { createKeyedLock } from '../../core/concurrency.js'
 import { getPublishScheduler, registerPublishChannel } from '../../folders/publish-service.js'
 import { OP, PRIORITY, CANCEL_REASON } from '../../folders/work-item.js'
 import { fileStatPresent, looseSourceState, statFacts } from '../../folders/disk-presence.js'
-import { volumeRootOf } from '../../folders/volume-root.js'
+import { volumeRootOfFile } from '../../folders/volume-root.js'
 import { createLogger } from '../../core/logger.js'
-import { markOwnedSource, getOwnedSource, getOwnedSourcePath, clearOwnedSource } from '../files.js'
+import { markOwnedSource, getOwnedSource, getOwnedSourcePath, clearOwnedSource, restoreOwnedSource } from '../files.js'
 import { LOOSE_SHARE_ID, looseDrivePath, looseRelPath } from '../transfer-id.js'
 import { publishContent, retireContent } from './overlay-publish.js'
 import { makeServable } from './serve-registration.js'
@@ -395,7 +395,7 @@ async function revertUnhashedEntry(spaceId, relPath) {
 // rather than after a lane slot frees. A link that names another volume than the one the file is on
 // now is recorded anew, so the next unmount is told from a deletion.
 async function adoptServable(spaceId, relPath, { sourcePath: absPath, volumeRoot }, { contentHash, size }) {
-  if (volumeRootOf(path.dirname(absPath)) !== volumeRoot) await markOwnedSource(spaceId, looseDrivePath(relPath), absPath)
+  if (volumeRootOfFile(absPath) !== volumeRoot) await markOwnedSource(spaceId, looseDrivePath(relPath), absPath)
   await makeServable({ spaceId, shareId: LOOSE_SHARE_ID, relPath, absPath, contentHash, size })
   trackSource(absPath, spaceId, relPath)
   armWatch(spaceId, absPath)
@@ -425,9 +425,12 @@ export async function looseUnshareFile(spaceId, drivePath) {
 // once that file is published, as an add does. Every space sharing the same old source moves with it:
 // one path on disk is one file. For the same reason a file one of them already shares under another
 // name is refused: a path carries one name in a space, and the entry that lost it would go stale.
+// The other spaces follow only once this one has published: a pick cancelled here, as a wrong one
+// is, must not reach members anywhere.
 export async function looseRelocateFile(spaceId, drivePath, absPath) {
   const relPath = looseRelPath(drivePath)
   if (!(await getOwnEntry(spaceId, LOOSE_SHARE_ID, relPath))) throw new AppError(CODES.FILE_SOURCE_MISSING, 'No shared file to relocate')
+  if (!fileStatPresent(absPath)) throw new AppError(CODES.SOURCE_NOT_ON_DISK, 'The picked file is not on disk')
   const oldSrc = await getOwnedSourcePath(spaceId, drivePath)
   const targets = new Map([[spaceId, relPath]])
   for (const [otherSpace, otherRel] of (oldSrc && looseSources.get(oldSrc)) || []) if (!targets.has(otherSpace)) targets.set(otherSpace, otherRel)
@@ -435,16 +438,38 @@ export async function looseRelocateFile(spaceId, drivePath, absPath) {
     const name = looseSourceFor(absPath, target)
     if (name && name !== targetRel) throw new AppError(CODES.FILE_ALREADY_SHARED, `The picked file is already shared as ${name}`)
   }
-  const settles = []
   for (const [target, targetRel] of targets) {
-    const ticket = await withSpaceLock(target, async () => {
-      if (oldSrc) { untrackSource(oldSrc, target); disarmWatch(target, oldSrc) }
-      clearUnavailable(target, targetRel)
-      return admitLoosePublish(target, targetRel, absPath, PRIORITY.INTERACTIVE)
-    })
-    settles.push(settledWithTail(target, targetRel, ticket, absPath))
+    if (!(await relocateIn(target, targetRel, absPath))) return
   }
-  await Promise.all(settles)
+}
+
+// Resolves true once the picked file is what the space shares. Anything else, a cancel included, puts
+// the old link back: left on the pick, the next start would publish it.
+async function relocateIn(spaceId, relPath, absPath) {
+  const { before, ticket } = await withSpaceLock(spaceId, async () => {
+    const before = await getOwnedSource(spaceId, looseDrivePath(relPath))
+    if (before) { untrackSource(before.sourcePath, spaceId); disarmWatch(spaceId, before.sourcePath) }
+    clearUnavailable(spaceId, relPath)
+    return { before, ticket: await admitLoosePublish(spaceId, relPath, absPath, PRIORITY.INTERACTIVE) }
+  })
+  let shared = false
+  try {
+    const { result } = await settledWithTail(spaceId, relPath, ticket, absPath)
+    shared = result?.outcome === 'published' || (result?.outcome === 'unchanged' && fileStatPresent(absPath))
+  } finally {
+    if (!shared && before) await withSpaceLock(spaceId, () => putBackSource(spaceId, relPath, before, absPath))
+  }
+  return shared
+}
+
+async function putBackSource(spaceId, relPath, before, picked) {
+  if ((await getOwnedSourcePath(spaceId, looseDrivePath(relPath))) !== picked) return
+  untrackSource(picked, spaceId)
+  disarmWatch(spaceId, picked)
+  await restoreOwnedSource(spaceId, looseDrivePath(relPath), before)
+  trackSource(before.sourcePath, spaceId, relPath)
+  if (fileStatPresent(before.sourcePath)) armWatch(spaceId, before.sourcePath)
+  else noteUnavailable(spaceId, relPath)
 }
 
 export async function looseListOwn(spaceId) {

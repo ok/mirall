@@ -58,17 +58,22 @@ export function fileStatPresent(absPath) {
   }
 }
 
+function linkTarget(absPath) {
+  try { return path.resolve(path.dirname(absPath), fs.readlinkSync(absPath)) } catch { return absPath }
+}
+
 /** @typedef {'present' | 'deleted' | 'unavailable'} LooseSourceState */
 
 // A loose file's folder plays the part a folder share's root plays. The file missing from a folder
 // that is there is a deletion; a folder that is not there (an unmounted share, an unplugged disk, a
-// rename above it) is ambiguous and never a delete, and so is one whose volume is not mounted.
+// rename above it) is ambiguous and never a delete, and so is one whose volume is not mounted. For a
+// link, all of it is asked of the target.
 /** @param {{ sourcePath: string, volumeRoot: string | null }} source @returns {LooseSourceState} */
 export function looseSourceState({ sourcePath: absPath, volumeRoot }) {
   if (fileStatPresent(absPath)) return 'present'
   if (volumeUnmounted(volumeRoot)) return 'unavailable'
   try {
-    return fs.statSync(path.dirname(absPath)).isDirectory() ? 'deleted' : 'unavailable'
+    return fs.statSync(path.dirname(linkTarget(absPath))).isDirectory() ? 'deleted' : 'unavailable'
   } catch {
     return 'unavailable'
   }

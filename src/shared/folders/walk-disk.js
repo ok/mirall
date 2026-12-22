@@ -5,6 +5,7 @@ import path from 'bare-path'
 import { relToDriveKey, isAbsoluteDriveKey, relKeyEscapes, shouldIgnore, shouldPruneDir, stripLongPathPrefix } from './path-keys.js'
 import { createLogger } from '../core/logger.js'
 import { createLoopBudget } from '../core/loop-budget.js'
+import { createVolumeTally } from './volume-root.js'
 
 const log = createLogger('walk-disk')
 
@@ -105,7 +106,8 @@ export function noneLeftOut() {
   return { links: 0, special: 0, unreadable: 0, names: 0 }
 }
 
-// Returns { onDisk: Map<relKey, { size, mtime }>, unreadable: Set<relKey>, leftOut }.
+// Returns { onDisk: Map<relKey, { size, mtime }>, unreadable: Set<relKey>, leftOut, volumes }, where
+// `volumes` says which volumes the files are on (volume-root.js).
 // Stat-only — reads no file contents. `unreadable` holds paths that exist but
 // couldn't be stat'd; they are skipped, never reported as absent — callers must
 // not treat them as "absent" either, or the reconcile diff would see them as
@@ -117,6 +119,7 @@ export function noneLeftOut() {
 export async function walkDisk(root, ignore, { onProgress = null, signal = null, budget = createLoopBudget() } = {}) {
   const onDisk = new Map()
   const unreadable = new Set()
+  const volumes = createVolumeTally(root)
   // Under Bare on Windows, recursive readdir can return a `\\?\E:\…`-prefixed
   // parentPath while `root` has none; normalising both sides keeps path.relative
   // from emitting the absolute target verbatim as a key.
@@ -140,9 +143,10 @@ export async function walkDisk(root, ignore, { onProgress = null, signal = null,
     try { stat = fs.statSync(abs) } catch { unreadable.add(rel); leftOut.unreadable += 1; continue }
     const info = { size: stat.size, mtime: stat.mtimeMs }
     onDisk.set(rel, info)
+    volumes.saw(rel, stat.dev)
     scanned += 1
     bytes += stat.size
     onProgress?.({ phase: 'scanning', scanned, total, bytes })
   }
-  return { onDisk, unreadable, leftOut }
+  return { onDisk, unreadable, leftOut, volumes: volumes.result() }
 }
