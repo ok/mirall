@@ -16,6 +16,7 @@ import { openRepo } from './repo.js'
 import { decodePart } from './segment-codec.js'
 import { applyRecord, rootTreeHash } from './core-proofs.js'
 import { CORE_ROLE } from './inventory.js'
+import { writeRestoreMark } from '../../core/restore-mark.js'
 
 const HELD_ROLES = new Set([CORE_ROLE.PROFILE, CORE_ROLE.OWN_CATALOG])
 
@@ -77,6 +78,7 @@ export async function stageRestore(repo, snapshot, staging) {
     await store.close()
   }
   if (manifest.files?.spaceKeys) fs.writeFileSync(path.join(staging, SECRET_FILE.SPACE_KEYS), await repo.readPart(manifest.files.spaceKeys), { mode: 0o600 })
+  writeRestoreMark(staging)
   const hold = manifest.cores.filter((entry) => HELD_ROLES.has(entry.role) && entry.name).map((entry) => entry.name)
   const settings = manifest.files?.config ? b4a.toString(await repo.readPart(manifest.files.config)) : null
   return { hold, settings }

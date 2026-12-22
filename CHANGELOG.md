@@ -93,6 +93,10 @@ changes do not appear here.
   connected.** Mirall could take the empty place it leaves for a deletion
   and unshare everything on it. They now stay and return when the drive
   does. A deleted file disappears at once.
+- **Restoring a backup no longer withdraws files you have not copied back
+  yet.** A file shared on its own was unshared for everyone when its folder
+  was there and the file was not. It now stays, marked missing on disk, until
+  you copy it back or pick it with Locate file….
 - **Files in a folder Mirall may not open stay shared.** When your system
   took away its permission to read a folder, Mirall took the files in it
   for deleted and withdrew them from everyone.

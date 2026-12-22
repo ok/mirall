@@ -12,6 +12,7 @@ import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
 import { listSpaces } from '../../src/shared/spaces/space.js'
 import { advertise, ownCatalog, catalogNameForSpace } from '../../src/shared/shares/own-catalog.js'
 import { isHeld, writeRestoreHold, PROFILE_BEE } from '../../src/shared/core/restore-hold.js'
+import { readRestoreMark } from '../../src/shared/core/restore-mark.js'
 import { applyPendingIdentityChange, stagingPath } from '../../src/shared/core/identity-adopt.js'
 import { registerBackupRestore } from '../../src/worker/ipc/backup-restore.js'
 import { registerProfile } from '../../src/worker/ipc/profile.js'
@@ -131,6 +132,7 @@ test('a backup restores onto a new device: listed, staged, put in place, and hel
   t.absent(fs.existsSync(stagingPath(device.h.storage)))
 
   const { root } = await start(t, device.h)
+  t.ok(readRestoreMark(device.h.storage), 'the store says it was restored')
   t.ok(isHeld(PROFILE_BEE), 'the profile is held')
   t.is((await getProfile()).displayName, 'Original', 'the restored profile reads back')
   t.is(b4a.toString(getProfileBee().core.key, 'hex'), original.personKey, 'under the same identity')
