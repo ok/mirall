@@ -33,7 +33,7 @@ async function trio(t) {
     const opts = { bootstrap, displayName, storage: idStore(t), downloads: mkTmpDir(t), flags: { identityKEK: crypto.randomBytes(32).toString('hex') } }
     return { launch: () => launchPeer(t, opts) }
   }
-  const seats = { A: seat('Alice'), B: seat('Bob'), C: seat('Carol') }
+  const seats = { A: seat('Alice'), B: seat('Bob'), C: seat('Carol'), D: seat('Dave') }
   const [A, B, C] = [await seats.A.launch(), await seats.B.launch(), await seats.C.launch()]
   const { spaceId } = await A.request('space:create', { name: 'Vault' })
   const invite = await A.request('space:invite', { spaceId })
@@ -96,6 +96,28 @@ test('a removed member is out on every app at once, and comes back only by an ow
   await new Promise((resolve) => setTimeout(resolve, scaled(3000)))
   t.ok(listsSpace(spaceId)(await B.request('spaces:list')), 'and Bob still has the space')
   t.alike(await B.request('spaces:removed'), [])
+})
+
+test('REGRESSION (a new member was told of every past removal): one from before they joined is no news', { timeout: scaled(420000) }, async (t) => {
+  const { A, B, C, seats, spaceId, invite, bKey, cKey } = await trio(t)
+  await A.request('space:remove-member', { spaceId, publicKey: bKey })
+  for (const peer of [A, C]) await peer.until('space:members', { spaceId }, without(bKey), { ms: 60000 })
+  B.kill()
+
+  const D = await seats.D.launch()
+  const told = []
+  for (const key of [bKey, cKey]) {
+    D.waitFor('event:member-removed', (m) => m.spaceId === spaceId && m.publicKey === key, 300000).then(() => told.push(key), () => {})
+  }
+  await joinApproved(A, D, spaceId, invite)
+  await D.until('space:members', { spaceId }, (members) => members.some((m) => m.publicKey === cKey), { ms: 60000 })
+
+  // Carol's removal is applied after Bob's, so once it is told Bob's would have been too.
+  await A.request('space:remove-member', { spaceId, publicKey: cKey })
+  await D.until('audit:list', { limit: 100 }, (p) => p.entries.some((e) => e.kind === 'member.removed' && e.target?.id === cKey), { ms: 60000 })
+  const rows = (await D.request('audit:list', { limit: 100 })).entries.filter((e) => e.kind === 'member.removed')
+  t.alike(rows.map((e) => e.target?.id), [cKey], 'the log holds only the removal made since Dave joined')
+  t.alike(told, [cKey], 'and only that one was announced')
 })
 
 test('a member removed while offline is told on return, and it holds across restarts', { timeout: scaled(420000) }, async (t) => {

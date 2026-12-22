@@ -808,12 +808,12 @@ function onRoleChanged(spaceId, { key, owner, by }) {
 
 // An owner's removal of a member took effect on this device. The peer is told before its connection
 // goes: refused from here on, it could read the removal nowhere. Our own removal was recorded when
-// we made it; another owner's is recorded here, once.
-/** @param {string} spaceId @param {string} key @param {{ by: string | null, name: string | null, first: boolean }} applied */
-function onMemberRemoved(spaceId, key, { by, name, first }) {
+// we made it; another owner's is recorded here, once, when it is news to this device.
+/** @param {string} spaceId @param {string} key @param {{ by: string | null, name: string | null, news: boolean }} applied */
+function onMemberRemoved(spaceId, key, { by, name, news }) {
   sendMembershipRemoved(key, spaceId, removalOf(spaceId, key))
   dropRemovedPeer(spaceId, key)
-  if (!first) return
+  if (!news) return
   ipc.emit('event:member-removed', { spaceId, publicKey: key, displayName: name, removedBy: by })
   if (!by || by === getLocalPublicKeyHex()) return
   recordResolved('member.removed', async () => {
