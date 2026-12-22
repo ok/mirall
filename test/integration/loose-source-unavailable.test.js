@@ -8,11 +8,12 @@ import { serveIndex } from '../../src/shared/transfer/overlay/overlay-serve-inde
 import { initOverlay, teardownOverlay } from '../../src/shared/transfer/overlay/overlay-instance.js'
 import { initDownloads, getOwnedSourcePath } from '../../src/shared/transfer/files.js'
 import { initPendingTransfers } from '../../src/shared/transfer/pending-transfers.js'
-import { looseShareFile, handleLooseFsEvent, looseSources, looseUnavailablePaths, looseRelocateFile } from '../../src/shared/transfer/overlay/loose-publish.js'
+import { looseShareFile, handleLooseFsEvent, looseSources, looseUnavailablePaths, looseRelocateFile, looseCancelPublish } from '../../src/shared/transfer/overlay/loose-publish.js'
 import { rehydrateOwnedContent, sweepOwnedPresence } from '../../src/shared/transfer/overlay/overlay-maintenance.js'
 import { LOOSE_SHARE_ID } from '../../src/shared/transfer/transfer-id.js'
 import { listFiles } from '../../src/shared/transfer/file-listing.js'
 import { createLocalBee } from '../../src/shared/core/store.js'
+import { getPublishScheduler } from '../../src/shared/folders/publish-service.js'
 import { initLooseIpc } from '../helpers/overlay-ipc.js'
 
 // A loose file lives in a folder the app does not own. Its folder renamed away stands in for an
@@ -266,4 +267,64 @@ test('REGRESSION (Locate onto a file already shared): it is refused and both fil
   t.is(looseSources.get(taken)?.get(ctx.spaceId), 'b.mov', 'an edit still reaches the file shared from there')
   t.is(await getOwnedSourcePath(ctx.spaceId, '/' + file.name), file.abs, 'the missing file keeps its old link')
   t.ok(looseUnavailablePaths(ctx.spaceId).has(file.name), 'and stays marked missing')
+})
+
+// A pick large enough that its publish is still running when it is cancelled.
+async function cancelledPick(ctx, file) {
+  const picked = path.join(ctx.tmpDir('elsewhere'), 'private.pdf')
+  fs.writeFileSync(picked, Buffer.alloc(96 * 1024 * 1024, 7))
+  const relocating = looseRelocateFile(ctx.spaceId, '/' + file.name, picked)
+  while (!getPublishScheduler().isPending(ctx.spaceId, LOOSE_SHARE_ID, file.name)) await new Promise((resolve) => setTimeout(resolve, 1))
+  await looseCancelPublish(ctx.spaceId, '/' + file.name)
+  await relocating
+  return picked
+}
+
+test('REGRESSION (a cancelled Locate shared the picked file later): the old link is back, also in the other space', async (t) => {
+  const ctx = await setup(t)
+  const other = await createSpace('Borealis')
+  const file = await sharedInFolder(ctx)
+  await looseShareFile(other.spaceId, file.abs, file.name)
+  const { contentHash } = await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, file.name)
+  file.unmount()
+  await sweepOwnedPresence()
+
+  const picked = await cancelledPick(ctx, file)
+  await restart()
+  await rehydrateOwnedContent()
+
+  for (const spaceId of [ctx.spaceId, other.spaceId]) {
+    t.is((await getOwnEntry(spaceId, LOOSE_SHARE_ID, file.name))?.contentHash, contentHash, 'members keep the version they have')
+    t.is(await getOwnedSourcePath(spaceId, '/' + file.name), file.abs, 'the old link stands')
+    t.ok(looseUnavailablePaths(spaceId).has(file.name), 'and the file still reads as missing')
+  }
+  t.absent(looseSources.has(picked), 'the picked file is not followed')
+})
+
+test('REGRESSION (Locate accepted a path that is not there): it is refused and nothing moves', async (t) => {
+  const ctx = await setup(t)
+  const file = await sharedInFolder(ctx)
+  file.unmount()
+  await sweepOwnedPresence()
+  await t.exception(looseRelocateFile(ctx.spaceId, '/' + file.name, path.join(ctx.tmpDir('elsewhere'), 'typo.mov')), /not on disk/)
+  t.is(await getOwnedSourcePath(ctx.spaceId, '/' + file.name), file.abs)
+})
+
+test('REGRESSION (a shared link onto a drive that is away was unshared): the target decides, not the link', async (t) => {
+  const ctx = await setup(t)
+  const drive = path.join(ctx.tmpDir('drive'), 'volume')
+  fs.mkdirSync(drive)
+  fs.writeFileSync(path.join(drive, 'cut.mov'), 'frames')
+  const link = path.join(ctx.tmpDir('src'), 'cut.mov')
+  fs.symlinkSync(path.join(drive, 'cut.mov'), link)
+  await looseShareFile(ctx.spaceId, link, 'cut.mov')
+
+  fs.renameSync(drive, drive + '-away')
+  await sweepOwnedPresence()
+  t.ok(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'cut.mov'), 'still shared while the drive is away')
+
+  fs.renameSync(drive + '-away', drive)
+  fs.unlinkSync(path.join(drive, 'cut.mov'))
+  await sweepOwnedPresence()
+  t.absent(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'cut.mov'), 'deleted on the drive, it is unshared')
 })

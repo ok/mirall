@@ -131,14 +131,14 @@ export function patchOwnedMount(spaceId, shareId, patch) {
 
 // Stamp lastScanCompletedAt from the record as it is NOW, never from a whole mount object captured
 // before a minutes-long scan — that stale write-back would clobber a status/mountPath a concurrent
-// probe or relocate persisted mid-scan. No-op if unmounted. The volume root the scan read its files
-// from (volume-root.js) is kept with it, unless the folder was relocated meanwhile.
-/** @param {string} spaceId @param {string} shareId @param {{ mountPath: string, volumeRoot: string | null } | null} [scanned] */
+// probe or relocate persisted mid-scan. No-op if unmounted. The volumes the scan read its files from
+// (volume-root.js) are kept with it, unless the folder was relocated meanwhile.
+/** @param {string} spaceId @param {string} shareId @param {{ mountPath: string, volumeRoot: string | null, witnesses: string[], innerVolumes: import('./volume-root.js').InnerVolume[] } | null} [scanned] */
 export function touchOwnedMountScan(spaceId, shareId, scanned = null) {
   return mutateOwned(spaceId, shareId, (m) => ({
     ...m,
     lastScanCompletedAt: Date.now(),
-    ...(scanned && scanned.mountPath === m.mountPath ? { volumeRoot: scanned.volumeRoot } : {}),
+    ...(scanned && scanned.mountPath === m.mountPath ? { volumeRoot: scanned.volumeRoot, witnesses: scanned.witnesses, innerVolumes: scanned.innerVolumes } : {}),
   }))
 }
 

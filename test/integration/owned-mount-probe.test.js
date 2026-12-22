@@ -175,3 +175,45 @@ test('a folder emptied on a volume that is there retires its files', async (t) =
   await runPublishPass(spaceId, share.id, mountPath, [])
   t.alike(await listRelPaths(share, spaceId), [])
 })
+
+test('REGRESSION (a stray file on an unmounted mount point): it does not make the folder read as emptied', async (t) => {
+  const { spaceId, share, mountPath, empty } = await sharedVolume(t)
+  await runPublishPass(spaceId, share.id, mountPath, [])
+  await patchOwnedMount(spaceId, share.id, { volumeRoot: mountPath })
+  empty()
+  fs.writeFileSync(path.join(mountPath, 'notes.txt'), 'written while the drive was away')
+
+  const res = await runPublishPass(spaceId, share.id, mountPath, [])
+  t.is(res.skipped, 'mount-point-gone')
+  t.alike(await listRelPaths(share, spaceId), ['a.mov', 'b.mov'])
+})
+
+// A drive mounted on a folder inside the shared one. The record a pass makes while it is mounted is
+// planted, since a test cannot mount a drive.
+async function driveInside(t) {
+  const ctx = await setupOwnedShare(t, { files: { 'a.mov': 'frames', 'drive/b.mov': 'more', 'drive/c.mov': 'and more' } })
+  await runPublishPass(ctx.spaceId, ctx.share.id, ctx.mountPath, [])
+  await patchOwnedMount(ctx.spaceId, ctx.share.id, { innerVolumes: [{ dir: 'drive', witnesses: ['drive/b.mov', 'drive/c.mov'] }] })
+  const drive = path.join(ctx.mountPath, 'drive')
+  const unmount = () => { for (const name of fs.readdirSync(drive)) fs.unlinkSync(path.join(drive, name)) }
+  return { ...ctx, drive, unmount }
+}
+
+test('REGRESSION (a drive inside a shared folder): its files stay shared while it is not mounted', async (t) => {
+  const { spaceId, share, mountPath, unmount } = await driveInside(t)
+  unmount()
+  fs.unlinkSync(path.join(mountPath, 'a.mov'))
+  await runPublishPass(spaceId, share.id, mountPath, [])
+  await sweepOwnedPresence()
+  await sweepOwnedPresence()
+  await runPublishPass(spaceId, share.id, mountPath, [])
+  t.alike(await listRelPaths(share, spaceId), ['drive/b.mov', 'drive/c.mov'], 'and a file deleted beside it goes')
+})
+
+test('a folder a drive was mounted on, once deleted, takes its files with it', async (t) => {
+  const { spaceId, share, mountPath, drive, unmount } = await driveInside(t)
+  unmount()
+  fs.rmdirSync(drive)
+  await runPublishPass(spaceId, share.id, mountPath, [])
+  t.alike(await listRelPaths(share, spaceId), ['a.mov'])
+})

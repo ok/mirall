@@ -17,7 +17,7 @@ import { pathFromMount } from './path-guard.js'
 import { walkDisk } from './walk-disk.js'
 import { OP, PRIORITY } from './work-item.js'
 import { ownedRootAvailable, settleCatalog } from './publish-service.js'
-import { volumeRootOf } from './volume-root.js'
+import { innerVolumesAway, insideVolume, volumeRootOf } from './volume-root.js'
 import { ownedKey, publishVerdict } from './owned-policy.js'
 import { loadShareForMount } from './owned-shares.js'
 import { roomFor, setRoom } from './owned-room.js'
@@ -148,7 +148,7 @@ async function diffAndEnqueue(spaceId, shareId, { mountPath, ignore, deep, defer
   // retire for every file in the share. Bail without touching the catalog or the queue; the probe
   // loop restarts us when the path returns. The skip is announced by whoever settles this pass,
   // from the durable record — never from here, or the renderer is poked twice for one absence.
-  if (!ownedRootAvailable({ mountPath, volumeRoot: mount.volumeRoot })) {
+  if (!ownedRootAvailable({ ...mount, mountPath })) {
     log.warn('mount path unavailable, skipping reconcile:', mountPath)
     return { skipped: MOUNT_STATUS.MOUNT_POINT_GONE, totalOnDisk: 0 }
   }
@@ -168,6 +168,9 @@ async function diffAndEnqueue(spaceId, shareId, { mountPath, ignore, deep, defer
   const { walk, known, bail } = await readBothSides(spaceId, shareId, mountPath, ignore, pass, signal)
   if (bail) return bail
   const { onDisk } = walk
+  // What is on a drive inside the folder that is not mounted now is not deleted, only out of reach.
+  const away = innerVolumesAway({ ...mount, mountPath })
+  if (away.length) for (const relPath of known.keys()) if (!onDisk.has(relPath) && insideVolume(away, relPath)) walk.unreadable.add(relPath)
   passLiveness.progress(key, pass)
 
   // One budget from here to the end of the pass: none of these phases is separated from the next
@@ -205,7 +208,12 @@ async function diffAndEnqueue(spaceId, shareId, { mountPath, ignore, deep, defer
       log.debug('ensure servable failed:', relPath, '-', err.message)
     }
   }
-  await touchOwnedMountScan(spaceId, shareId, { mountPath, volumeRoot })
+  await touchOwnedMountScan(spaceId, shareId, {
+    mountPath,
+    volumeRoot,
+    witnesses: walk.volumes.witnesses,
+    innerVolumes: [...walk.volumes.innerVolumes, ...away],
+  })
   return { enqueued: specs.length, deferred, totalOnDisk: onDisk.size, leftOut: walk.leftOut, waiting }
 }
 

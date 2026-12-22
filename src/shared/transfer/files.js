@@ -20,7 +20,7 @@ import path from 'bare-path'
 
 import { getDownloadDir, getNewSpaceDownloadDir, isInsideDownloadDir } from '../core/paths.js'
 
-import { volumeRootOf } from '../folders/volume-root.js'
+import { volumeRootOfFile } from '../folders/volume-root.js'
 import { claimVerdict } from './download-claim.js'
 import { fingerprintMatches, isMirrorRecord } from './verified-copy.js'
 import { prefixRange } from '../core/bee-keys.js'
@@ -471,8 +471,14 @@ export async function isDownloadedWithHash(spaceId, filePath, contentHash) {
 export async function markOwnedSource(spaceId, filePath, sourcePath) {
   const known = await getOwnedSource(spaceId, filePath)
   const volumeRoot = statOrNull(sourcePath)
-    ? volumeRootOf(path.dirname(sourcePath))
+    ? volumeRootOfFile(sourcePath)
     : known?.sourcePath === sourcePath ? known.volumeRoot : null
+  await downloadsBee.put('src:' + spaceId + ':' + filePath, { sourcePath, addedAt: Date.now(), volumeRoot })
+}
+
+// Puts back a link read earlier, as it was: its file may be away.
+/** @param {string} spaceId @param {string} filePath @param {{ sourcePath: string, volumeRoot: string | null }} source */
+export async function restoreOwnedSource(spaceId, filePath, { sourcePath, volumeRoot }) {
   await downloadsBee.put('src:' + spaceId + ':' + filePath, { sourcePath, addedAt: Date.now(), volumeRoot })
 }
 

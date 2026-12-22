@@ -13,6 +13,7 @@ import { registerPublishChannel, settleCatalog, ownedRootAvailable, getPublishSc
 import { OP, PRIORITY } from './work-item.js'
 import { loadShare } from './owned-shares.js'
 import { fileStatPresent } from './disk-presence.js'
+import { innerVolumesAway, insideVolume } from './volume-root.js'
 import { makeServable } from '../transfer/overlay/serve-registration.js'
 
 // Injected by owned-folders.js: the channel is registered at import and the engine it belongs to
@@ -40,6 +41,7 @@ registerPublishChannel('folder', {
     // A missing root is ambiguous (unplugged, offline) and never a delete. When a root vanishes
     // the watcher emits one unlink per file, and every one of them lands here.
     if (!ownedRootAvailable(mount)) return { skip: 'skipped-root-gone' }
+    if (item.op === OP.RETIRE && insideVolume(innerVolumesAway(mount), item.relPath)) return { skip: 'skipped-root-gone' }
     const share = await loadShare(state, item.spaceId, item.shareId)
     if (!share || !isServableShare(share)) return { skip: 'skipped' }
     // A relPath that escapes the mount is catalog poison, not a file: no path, so a retire reclaims it.
