@@ -2,6 +2,7 @@ import test from 'brittle'
 import { agentArgs, isRetryable, ACTION_TIMEOUT_MS } from '../frontend/agent.mjs'
 import { agentDesktopTooOld, MIN_AGENT_DESKTOP } from '../frontend/preflight.mjs'
 import { findNode } from '../frontend/tree.mjs'
+import { PROBE_DESCRIPTION, PROBE_NAME, readsDescription } from '../frontend/description-probe.mjs'
 import { inspectorUrl, parseCombo, acceleratorMatches, keyEvents } from '../frontend/main-channel.mjs'
 
 // The frontend AX suite itself is local-only (CI can't drive the AX tree), but
@@ -173,4 +174,12 @@ test('keyEvents gives Return and Space their char event', (t) => {
   t.alike(keyEvents(parseCombo('return')).map((e) => [e.type, e.keyCode]), [['keyDown', 'Return'], ['char', '\r'], ['keyUp', 'Return']])
   t.alike(keyEvents(parseCombo('space'))[1], { type: 'char', keyCode: ' ', modifiers: [] })
   t.alike(keyEvents(parseCombo('cmd+return')).map((e) => e.type), ['keyDown', 'keyUp'])
+})
+
+const probeTree = (button) => ({ role: 'window', name: 'Mirall harness check', children: button ? [{ role: 'button', ...button }] : [] })
+
+test('readsDescription tells an unread description from a button that is not there yet', (t) => {
+  t.is(readsDescription(probeTree({ name: PROBE_NAME, description: PROBE_DESCRIPTION })), true)
+  t.is(readsDescription(probeTree({ name: PROBE_NAME })), false)
+  t.is(readsDescription(probeTree(null)), null)
 })
