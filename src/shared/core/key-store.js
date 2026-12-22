@@ -23,7 +23,8 @@ const ENTRY_OPTIONS = Object.freeze({ linux: Object.freeze({ store: 'secret-serv
 // The library's code for a store that exists and refuses: a locked collection, a dismissed prompt.
 const NO_ACCESS = 'NoStorageAccess'
 
-/** @typedef {{ kek: string, state: null } | { kek: null, state: string }} KeyRead */
+// `weak`: the key also lies in the owner-only file, whether or not the store holds it.
+/** @typedef {{ kek: string, state: null, weak?: true } | { kek: null, state: string }} KeyRead */
 /** @typedef {{ stored: true, weak?: boolean } | { stored: false, state: string, reason: string }} KeyWrite */
 /** @typedef {{ removed: true } | { removed: false, state: string, reason: string }} KeyRemoval */
 /**
@@ -75,8 +76,9 @@ export function systemKeyStore({ Entry, account, service = KEY_STORE_SERVICE }) 
 }
 
 // A system with no store keeps the key in an owner-only file, the weak protection the app reports.
-// The file is read whenever the store has no key, and written only when no store answers; a key the
-// store took makes the file a weaker copy, so it goes.
+// The file is read whenever the store has no key, and written only when no store answers: one that
+// can still be read and fails a write answers, and the next opening tries it again. A key the store
+// took makes the file a weaker copy, so it goes.
 /**
  * @param {KeyStore} system
  * @param {{ read: () => string | null, write: (kekHex: string) => void, remove: () => void }} file
@@ -86,9 +88,10 @@ export function withKeyFile(system, file) {
   return {
     async read() {
       const found = await system.read()
-      if (found.kek) return found
-      const kek = file.read()
-      return kek ? { kek, state: null } : found
+      const kept = file.read()
+      const kek = found.kek ?? kept
+      if (!kek) return found
+      return kept ? { kek, state: null, weak: true } : { kek, state: null }
     },
     async write(kekHex) {
       const wrote = await system.write(kekHex)
@@ -96,7 +99,7 @@ export function withKeyFile(system, file) {
         file.remove()
         return wrote
       }
-      if (wrote.state !== KEY_STORE_STATE.NONE) return wrote
+      if (wrote.state !== KEY_STORE_STATE.NONE || (await system.read()).state !== KEY_STORE_STATE.NONE) return wrote
       file.write(kekHex)
       return { stored: true, weak: true }
     },
@@ -127,10 +130,11 @@ export function keyFileStore(file) {
   }
 }
 
-// Stores the key an identity just opened with, unless the store already holds it.
+// Stores the key an identity just opened with, unless the store already holds it. A key in the file
+// is written again, which moves it into a store that answers by now.
 /** @param {KeyStore} store @param {string} kekHex @returns {Promise<KeyWrite | { stored: true, held: true }>} */
 export async function rememberKey(store, kekHex) {
   const held = await store.read()
-  if (held.kek === kekHex) return { stored: true, held: true }
+  if (held.kek === kekHex && !held.weak) return { stored: true, held: true }
   return store.write(kekHex)
 }

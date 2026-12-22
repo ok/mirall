@@ -2697,7 +2697,9 @@ needs Node's `process`. The rules, each of which a later change would be tempted
   Service answers, the key is kept in `kek.key`, mode 0600, a device file like `kek.enc` (inside
   the store, beside it after a set-aside, never in the set-aside folder): the weak protection the
   app already reports there, and the reason the file is never written while a store answers, locked
-  or not. Once a store takes the key the file is removed.
+  or not. Once a store takes the key the file is removed: a key found in the file is written to the
+  store again at every opening, and a store that can be read but failed one write counts as
+  answering.
 - **A development build uses no store unless told to.** The item is keyed by the data folder, which a
   checkout can share with the installed app, and an item rewritten by another program prompts on
   macOS. Tests name the file store (`--key-store file`) and never touch a system store.
