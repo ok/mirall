@@ -81,6 +81,9 @@ changes do not appear here.
 - **Cancelling a download no longer deletes a file you put there yourself.**
   A file of the same name, copied into the download folder while Mirall was
   still downloading it, was removed with the download.
+- **A waiting transfer no longer replaces a file you saved meanwhile.** With
+  many in line, a file you saved or edited under the name one of them was
+  about to use was lost when its turn came.
 - **A request to join that you approved stays approved.** Right after you
   approved it, the request could come back and ask you again.
 - **Members are not asked about someone a join link may let in.** When
@@ -90,6 +93,9 @@ changes do not appear here.
   connected.** Mirall could take the empty place it leaves for a deletion
   and unshare everything on it. They now stay and return when the drive
   does. A deleted file disappears at once.
+- **Files in a folder Mirall may not open stay shared.** When your system
+  took away its permission to read a folder, Mirall took the files in it
+  for deleted and withdrew them from everyone.
 - **Starting fresh on a locked computer keeps your private relay.** When
   Mirall could not open your data and you chose to start fresh, a computer
   set up with Mirall 1.15 forgot its private relay, and you had to set it up

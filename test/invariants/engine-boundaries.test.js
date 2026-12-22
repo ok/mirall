@@ -17,6 +17,7 @@ const ENTRIES = new Map([
   ['store/file-index.js', [`${WRAPPER}/migrate-overlay-index-encrypt.js`, 'scripts/bench-prepare.mjs', 'scripts/bench-prepare-threads.mjs', 'scripts/bench-receive-thread.mjs']],
   ['transfer/journal.js', [`${WRAPPER}/overlay-journals.js`]],
   ['transfer/prepare.js', ['scripts/bench-prepare.mjs', 'scripts/bench-prepare-threads.mjs']],
+  ['transfer/target.js', [`${WRAPPER}/overlay-download.js`, 'src/shared/folders/mirror-fetch.js']],
   ['transfer/transfer-manager.js', ['scripts/bench-receive-thread.mjs']],
   ['transfer/hash-threads.js', ['scripts/bench-prepare-threads.mjs']],
 ])

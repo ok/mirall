@@ -37,6 +37,7 @@ import { faultAwaitsOwner, faultCleared } from './download-faults.js'
 import { traceEvent } from '../trace/trace-sink.js'
 import { TRACE_EVENTS } from '../trace/trace-record.js'
 import { LAYOUT, landingRoot } from './download-job.js'
+import { copyToTarget } from './engine/transfer/target.js'
 import { tipHint, TIP_HINT } from '../../tips/tip-hints.js'
 
 const log = createLogger('overlay-download')
@@ -45,13 +46,15 @@ const log = createLogger('overlay-download')
 // copy, integrity-verified during the transfer. A local hit returns the source path → copy it to
 // finalPath so the download is real. Returns { ok:true } | { ok:false, code, cause? } (EHASHMISMATCH
 // or an error message, cause = the underlying Error for classification) | { ok:false } (no holder).
-export async function fetchContentToFile(contentHash, { finalPath, by, ownerKey, size, parentMustExist, onProgress, onVerify, onEnd }) {
+// finalPath was free when the job took it, and the wait for a slot and a holder is unbounded: a file
+// saved there since is the user's (`expectTarget` null: nothing may be there).
+export async function fetchContentToFile(contentHash, { finalPath, by, ownerKey, size, parentMustExist, expectTarget = null, onProgress, onVerify, onEnd }) {
   const overlay = getOverlay()
   if (!overlay) return { ok: false }
   let res
   traceEvent(TRACE_EVENTS.FETCH_START, { key: finalPath })
   try {
-    res = await overlay.fetchFile(contentHash, { destPath: finalPath, by, ownerKey, size, parentMustExist, onProgress, onVerify, onEnd })
+    res = await overlay.fetchFile(contentHash, { destPath: finalPath, by, ownerKey, size, parentMustExist, expectTarget, onProgress, onVerify, onEnd })
   } catch (err) {
     traceEvent(TRACE_EVENTS.FETCH_END, { key: finalPath, ok: false })
     if (err?.code === 'EHASHMISMATCH') return { ok: false, code: 'EHASHMISMATCH' }
@@ -61,7 +64,11 @@ export async function fetchContentToFile(contentHash, { finalPath, by, ownerKey,
   traceEvent(TRACE_EVENTS.FETCH_END, { key: finalPath, ok: !!res })
   if (!res) return { ok: false }
   if (res.local && res.destPath !== finalPath) {
-    try { fs.copyFileSync(res.destPath, finalPath) } catch (err) { return { ok: false, code: err?.message || 'copy-failed', cause: err } }
+    try { copyToTarget(res.destPath, finalPath, expectTarget) } catch (err) {
+      // The engine's own answer for a changed target: no code, so the retry picks a fresh name.
+      if (err.code === 'ETARGETCHANGED') return { ok: false }
+      return { ok: false, code: err?.message || 'copy-failed', cause: err }
+    }
   }
   return { ok: true }
 }

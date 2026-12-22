@@ -143,8 +143,8 @@ export function createFetchSettle({
         // The stable transferId's slot is free now, and start() re-reserves it synchronously, so
         // has() never observes a gap.
         diag.finish(FETCH_OUTCOME.SUPERSEDED)
-        restartAfterSupersede(slot.restartJob)
-        return
+        dropLanded(job, result.ok) // the restart takes the same name, which has to be free
+        return void restartAfterSupersede(slot.restartJob)
       case SETTLE.CANCELLED:
         settleCancelled(job, diag, { landed: result.ok })
         return

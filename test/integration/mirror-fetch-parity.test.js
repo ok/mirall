@@ -168,6 +168,61 @@ test('a stop that lands while a pass is parked fetches nothing and leaves the us
   t.is(fetchClaimedBy(transferIdFor(spaceId, shareId, 'a.txt')), null, 'and no claim was left behind')
 })
 
+// Parks a pass for a.txt on the gate, runs `meanwhile`, and lets it go on.
+async function parkedPass({ ctx }, meanwhile) {
+  const hog = await acquireFetchSlot({})
+  const pass = runMaterializeTick(ctx.spaceId, ctx.share.id)
+  await waitFor(() => fetchSlotStats().queued === 1, 5000, { interval: 10, label: 'the pass to park on the gate' })
+  meanwhile()
+  hog()
+  await pass
+}
+
+test('REGRESSION (FIX-TARGET-WAIT): a file saved at the path while the pass is parked is kept', async (t) => {
+  const m = await mirror(t, { 'a.txt': 'owner' }, { concurrency: 1 })
+  const { ctx } = m
+  const landed = path.join(ctx.mirrorPath, 'a.txt')
+  await parkedPass(m, () => fs.writeFileSync(landed, 'saved by the user'))
+  t.is(read(landed), 'saved by the user', 'the pass did not write over a file it never judged')
+
+  requestMirrorWalk(ctx.spaceId, ctx.share.id)
+  await runMaterializeTick(ctx.spaceId, ctx.share.id)
+  t.is(read(landed), 'saved by the user', 'the user\'s file keeps its name')
+  t.is(read(path.join(ctx.mirrorPath, 'a (1).txt')), 'owner', 'and the next pass delivers the owner\'s beside it')
+})
+
+test('REGRESSION (FIX-TARGET-WAIT): an edit made while an update is parked is kept', async (t) => {
+  const m = await mirror(t, { 'a.txt': 'v1' }, { concurrency: 1 })
+  const { ctx } = m
+  const landed = path.join(ctx.mirrorPath, 'a.txt')
+  await runMaterializeTick(ctx.spaceId, ctx.share.id)
+  t.is(read(landed), 'v1', 'precondition: the first version landed')
+  fs.writeFileSync(path.join(ctx.mountPath, 'a.txt'), 'version 2')
+  await runPublishPass(ctx.spaceId, ctx.share.id, ctx.mountPath, [])
+  requestMirrorWalk(ctx.spaceId, ctx.share.id)
+
+  await parkedPass(m, () => fs.writeFileSync(landed, 'my edit of version 1'))
+  t.is(read(landed), 'my edit of version 1', 'the edit was not replaced')
+
+  requestMirrorWalk(ctx.spaceId, ctx.share.id)
+  await runMaterializeTick(ctx.spaceId, ctx.share.id)
+  t.is(read(landed), 'version 2')
+  t.is(read(path.join(ctx.mirrorPath, 'a (conflicted copy).txt')), 'my edit of version 1')
+})
+
+test('REGRESSION (FIX-TARGET-WAIT): bytes held here are not copied over a file saved during the fetch', async (t) => {
+  const { ctx, byPath } = await mirror(t, { 'a.txt': 'owner' })
+  const v = vendor(t)
+  const landed = path.join(ctx.mirrorPath, 'a.txt')
+  v.inner = async () => {
+    fs.writeFileSync(landed, 'saved by the user')
+    return { destPath: path.join(ctx.mountPath, 'a.txt'), local: true, size: 5 }
+  }
+  t.is(await materializeCatalogFile(ctx.mount, ctx.share, byPath['a.txt']), 'missing')
+  t.is(v.opts[0].expectTarget, null, 'the vendor is told the path was free')
+  t.is(read(landed), 'saved by the user')
+})
+
 test('an owner who leaves while a pass is parked costs that pass one fetch, then ends it', async (t) => {
   const { ctx, byPath } = await mirror(t, { 'a.txt': '1', 'b.txt': '2', 'c.txt': '3' }, { concurrency: 1 })
   const { spaceId } = ctx

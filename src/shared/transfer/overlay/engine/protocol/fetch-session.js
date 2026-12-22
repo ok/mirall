@@ -9,9 +9,9 @@
 // holders we asked; chunk lists, chunks and keep-alives are taken only from a peer the hash's
 // scheduler awaits them from.
 
-import fs from 'bare-fs'
 import { ChunkScheduler } from '../scheduler/scheduler.js'
 import { fetchStats } from '../scheduler/fetch-stats.js'
+import { copyToTarget } from '../transfer/target.js'
 import { codedError, isDestinationFault } from '../local-faults.js'
 import { contentHashOf, contentPath } from '../content-path.js'
 import { CONTROL_PAUSED, CONTROL_STOPPED } from '../wire/messages.js'
@@ -69,6 +69,7 @@ export class FetchSession {
       destPath: opts.destPath,
       size: opts.size,
       parentMustExist: opts.parentMustExist,
+      expectTarget: opts.expectTarget,
       transfer: this._transfer,
       sendNeed: (peer, indices) => peer.msgs.chunkNeed.send({ path: synthPath, indices }),
       cap: opts.cap ?? this._cap,
@@ -205,7 +206,7 @@ export class FetchSession {
     const shared = inflight.done.then(
       (res) => {
         if (!inflight.joiners.delete(joiner)) return res
-        if (opts.destPath && opts.destPath !== inflight.sched.destPath) fs.copyFileSync(inflight.sched.destPath, opts.destPath)
+        if (opts.destPath && opts.destPath !== inflight.sched.destPath) copyToTarget(inflight.sched.destPath, opts.destPath, opts.expectTarget)
         return res
       },
       (err) => {

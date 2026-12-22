@@ -794,6 +794,14 @@ re-diffable against upstream while it was tracked. Categories:
     `{ dropped: true }` for a chunk nobody waits for once its hash is back; the scheduler keeps
     such a chunk in flight until then. `hash-threads.js` exports its thread start-up for reuse.
     Covered by `test/integration/receive-thread.test.js`.
+33. **The target is held to what the caller judged (`transfer/transfer-manager.js` +
+    `scheduler/scheduler.js` + `protocol/fetch-session.js` + `overlay-v2.js`; new
+    `transfer/target.js`).** `fetchFile` takes `opts.expectTarget`, a `targetFingerprint` or null
+    for a free name, passed through to `startReceive`: §4.25 compares the target only from the
+    start of the receive, while a caller chooses it before waiting for a slot and a holder. A
+    target that differs is refused with `ETARGETCHANGED` before a chunk is asked for, and a
+    joiner's copy checks it too. Without the option nothing changes. Covered by
+    `test/integration/overlay-engine-partial.test.js`.
 
 ## Re-diffing against the snapshot (archaeology only)
 

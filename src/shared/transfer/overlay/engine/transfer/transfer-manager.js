@@ -16,6 +16,7 @@ import { openSyncTracked, closeSyncTracked } from './fd-accounting.js'
 import { openChunkSource, readChunkAt, closeChunkSource } from './serve-reads.js'
 import { prepareForServe, hostReadBlock } from './prepare.js'
 import { createHashThreads } from './hash-threads.js'
+import { targetFingerprint, targetIsAs } from './target.js'
 import { createReceiveThread, ARENA_BYTES_DEFAULT } from './receive-thread.js'
 import { advanceHash, settleHash, recoverPartial, hashedFraction } from './receive-hash.js'
 import { JOURNAL_FLUSH_EVERY, journalPathFor, bitmapOf, loadJournal, flushJournal, flushJournalSync, cleanupOrphanedJournals } from './journal.js'
@@ -36,16 +37,6 @@ const VERIFY_REPORT_MIN_BYTES = 32 * 1024 * 1024
 
 function isDirectory(dir) {
   try { return fs.statSync(dir).isDirectory() } catch { return false }
-}
-
-// What sits at a receive's target, compared across the receive.
-function targetFingerprint(targetPath) {
-  try {
-    const st = fs.lstatSync(targetPath)
-    return st.ino + ':' + st.size + ':' + st.mtimeMs
-  } catch {
-    return null
-  }
 }
 
 function unlinkQuietly(file) {
@@ -91,7 +82,9 @@ export class TransferManager {
   // and hash snapshot in O(1); failing that, an async, yielding re-verify rebuilds them.
   // opts.isCancelled aborts a long re-verify, opts.onVerifyProgress(0..1, recoveredBytes) reports
   // it with the intact bytes found so far, and
-  // opts.parentMustExist refuses to recreate a folder the caller made and the user deleted since.
+  // opts.parentMustExist refuses to recreate a folder the caller made and the user deleted since, and
+  // opts.expectTarget (a targetFingerprint, or null for a free name) refuses a target that is no
+  // longer what the caller judged before it asked for the bytes.
   async startReceive(targetPath, meta, opts = {}) {
     const isCancelled = opts.isCancelled || (() => false)
     const dir = path.dirname(targetPath)
@@ -103,6 +96,11 @@ export class TransferManager {
     } else {
       fs.mkdirSync(dir, { recursive: true })
     }
+    if (!targetIsAs(targetPath, opts.expectTarget)) {
+      unlinkQuietly(partialPath)
+      unlinkQuietly(journalPath)
+      throw codedError('target changed before the receive', 'ETARGETCHANGED')
+    }
     const resumed = isResumablePartial(partialPath, meta.size)
     const resume = resumed ? await this._resumeState(journalPath, partialPath, meta, isCancelled, opts.onVerifyProgress) : freshState(meta)
     if (!resumed) unlinkQuietly(journalPath)
@@ -111,7 +109,7 @@ export class TransferManager {
     const state = {
       partialPath,
       targetPath,
-      targetFingerprint: targetFingerprint(targetPath),
+      targetFingerprint: opts.expectTarget === undefined ? targetFingerprint(targetPath) : opts.expectTarget,
       journalPath,
       chunks: meta.chunks,
       received: resume.received,

@@ -19,6 +19,8 @@ import { getOverlay, initOverlay, teardownOverlay } from '../../src/shared/trans
 import { overlayBackend } from '../../src/shared/transfer/overlay/index.js'
 import { looseShareFile, looseSources } from '../../src/shared/transfer/overlay/loose-publish.js'
 import { rehydrateOwnedContent, sweepOwnedPresence } from '../../src/shared/transfer/overlay/overlay-maintenance.js'
+import { getPublishScheduler } from '../../src/shared/folders/publish-service.js'
+import { OP, PRIORITY } from '../../src/shared/folders/work-item.js'
 import { LOOSE_SHARE_ID } from '../../src/shared/transfer/transfer-id.js'
 
 const silentLog = { debug() {}, info() {}, warn() {}, error() {} }
@@ -123,6 +125,45 @@ test('a folder root that vanished is skipped whole, and walked again once it ret
   await sweepOwnedPresence()
   t.absent(await getOwnEntry(ctx.spaceId, ctx.share.id, 'a.txt'), 'a file really gone is retired')
   t.ok(await getOwnEntry(ctx.spaceId, ctx.share.id, 'b.txt'), 'and its sibling stays')
+})
+
+// Takes away the right to list or enter a folder. False where the process may read it anyway.
+function sealFolder(t, dir) {
+  fs.chmodSync(dir, 0o000)
+  t.teardown(() => { try { fs.chmodSync(dir, 0o755) } catch {} }, { order: -1 })
+  try { fs.readdirSync(dir); return false } catch { return true }
+}
+
+test('REGRESSION (FIX-SEALED-FOLDER): files in a folder that may not be read stay shared', { skip: Bare.platform === 'win32' }, async (t) => {
+  const ctx = await setup(t)
+  fs.mkdirSync(path.join(ctx.mountPath, 'sealed'))
+  fs.writeFileSync(path.join(ctx.mountPath, 'sealed', 'a.txt'), 'A')
+  await publishFolderFile(ctx, 'sealed/a.txt')
+  const loose = await shareLooseFile(ctx, 'note.txt', 'loose bytes')
+  if (!sealFolder(t, path.join(ctx.mountPath, 'sealed')) || !sealFolder(t, path.dirname(loose.abs))) {
+    t.pass('running with rights that ignore the mode bits')
+    return
+  }
+
+  await sweepOwnedPresence()
+  await sweepOwnedPresence()
+  t.ok(await getOwnEntry(ctx.spaceId, ctx.share.id, 'sealed/a.txt'), 'the folder file is not withdrawn by the sweep')
+  t.ok(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'note.txt'), 'nor is the single file')
+
+  const { settled } = getPublishScheduler().enqueue({ spaceId: ctx.spaceId, shareId: ctx.share.id, relPath: 'sealed/a.txt', op: OP.RETIRE, priority: PRIORITY.INTERACTIVE })
+  await settled
+  t.ok(await getOwnEntry(ctx.spaceId, ctx.share.id, 'sealed/a.txt'), 'nor by a retire a file event asked for')
+})
+
+test('a file whose whole subfolder was deleted is retired', async (t) => {
+  const ctx = await setup(t)
+  fs.mkdirSync(path.join(ctx.mountPath, 'sub'))
+  fs.writeFileSync(path.join(ctx.mountPath, 'sub', 'a.txt'), 'A')
+  await publishFolderFile(ctx, 'sub/a.txt')
+  fs.rmSync(path.join(ctx.mountPath, 'sub'), { recursive: true })
+  await sweepOwnedPresence()
+  await sweepOwnedPresence()
+  t.absent(await getOwnEntry(ctx.spaceId, ctx.share.id, 'sub/a.txt'))
 })
 
 test('a folder key that escapes the mount is reclaimed by the sweep', async (t) => {
