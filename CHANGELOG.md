@@ -78,6 +78,9 @@ changes do not appear here.
 
 ### Fixed
 
+- **Cancelling a download no longer deletes a file you put there yourself.**
+  A file of the same name, copied into the download folder while Mirall was
+  still downloading it, was removed with the download.
 - **A request to join that you approved stays approved.** Right after you
   approved it, the request could come back and ask you again.
 - **Members are not asked about someone a join link may let in.** When
