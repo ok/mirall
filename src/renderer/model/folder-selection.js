@@ -87,7 +87,7 @@ export function nextRuleSelection(state, id, gesture, ctx) {
   if (id === TOP_BOX) {
     if (!state.mode) return { ...state, mode: true }
     const on = folderBoxState(state.rule, '', ctx.needle) !== 'on'
-    return { ...state, rule: on ? markFolder(state.rule, '', true, ctx.needle) : EMPTY_RULE }
+    return { ...state, rule: markFolder(state.rule, '', on, ctx.needle) }
   }
   if (!state.mode && gesture !== 'toggle-mod') return null
   const target = ctx.locate(id)

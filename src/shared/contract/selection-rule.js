@@ -2,18 +2,23 @@
 // files it has not loaded, and a folder may hold more names than a request can carry.
 //
 // Three kinds of mark, most specific first: a file by its path; a run of the files directly in one
-// folder, between two names in listing order; a folder with everything below it. A file is covered
-// when the most specific mark that reaches it is on: its own, else a run it sits in, else the
-// nearest marked folder above it. Each mark carries the filter terms it was made under, and covers
-// only what all of them keep, so a folder ticked while filtering is those matches and not the
-// folder.
+// folder, between two names in listing order; a folder with everything below it. Each mark carries
+// the filter terms it was made under and speaks only for the files all of them keep, so a folder
+// ticked while filtering is those matches and not the folder. A file is covered when the most
+// specific mark that speaks for it is on: its own, else a run it sits in, else the nearest marked
+// folder above it.
+//
+// A folder marked under a filter replaces what was marked below it for the files the filter shows
+// alone. Where marks for the others remain, they go under it as an earlier layer, which is asked
+// about a file only when no mark above it speaks.
 //
 // Pure and shared: the window edits the rule, the worker resolves it against the catalog.
 import { foldSearchText } from './text-fold.js'
 
 /** @typedef {{ on: boolean, needles: string[] }} SelectionMark */
 /** @typedef {SelectionMark & { dir: string, from: string | null, to: string | null }} SelectionRun */
-/** @typedef {{ dirs: Record<string, SelectionMark>, files: Record<string, SelectionMark>, runs: SelectionRun[] }} SelectionRule */
+/** @typedef {{ dirs: Record<string, SelectionMark>, files: Record<string, SelectionMark>, runs: SelectionRun[] }} SelectionLayer */
+/** @typedef {SelectionLayer & { earlier?: SelectionLayer[] }} SelectionRule `earlier` is newest first */
 /** @typedef {'on' | 'off' | 'mixed'} BoxState */
 
 /** @type {Readonly<SelectionRule>} */
@@ -43,14 +48,26 @@ export function needleKeeps(needle, relPath) {
 }
 
 /** @param {SelectionMark} mark @param {string} relPath @returns {boolean} */
-const markCovers = (mark, relPath) => mark.on && mark.needles.every((needle) => needleKeeps(needle, relPath))
+const speaksOf = (mark, relPath) => mark.needles.every((needle) => needleKeeps(needle, relPath))
 
-/** @param {SelectionRule} rule @param {string} dir @returns {SelectionMark | null} */
-function nearestDirMark(rule, dir) {
+/** @param {SelectionRule} rule @returns {SelectionLayer[]} newest first */
+const layersOf = (rule) => [rule, ...(rule.earlier ?? [])]
+
+/** @param {SelectionLayer} layer @returns {boolean} */
+const saysNothing = ({ dirs, files, runs }) => !runs.length && !Object.keys(dirs).length && !Object.keys(files).length
+
+/** @param {SelectionLayer[]} layers @returns {SelectionRule} */
+function ruleOf([{ dirs, files, runs }, ...rest]) {
+  const earlier = rest.filter((layer) => !saysNothing(layer)).map((layer) => ({ dirs: layer.dirs, files: layer.files, runs: layer.runs }))
+  return earlier.length ? { dirs, files, runs, earlier } : { dirs, files, runs }
+}
+
+/** The marked folders from `dir` up, nearest first. @param {SelectionLayer} layer @param {string} dir @returns {SelectionMark[]} */
+function dirMarksFrom(layer, dir) {
+  const marks = []
   for (let up = dir; ; up = parentOf(up)) {
-    const mark = rule.dirs[up]
-    if (mark) return mark
-    if (up === '') return null
+    if (layer.dirs[up]) marks.push(layer.dirs[up])
+    if (up === '') return marks
   }
 }
 
@@ -70,21 +87,33 @@ function runHolds(run, dir, name, compare) {
  * @returns {boolean}
  */
 export function ruleCovers(rule, relPath, compare) {
-  const own = rule.files[relPath]
-  if (own) return markCovers(own, relPath)
+  for (const layer of layersOf(rule)) {
+    const mark = markFor(layer, relPath, compare)
+    if (mark) return mark.on
+  }
+  return false
+}
+
+/**
+ * @param {SelectionLayer} layer @param {string} relPath @param {(a: string, b: string) => number} compare
+ * @returns {SelectionMark | null}
+ */
+function markFor(layer, relPath, compare) {
+  const own = layer.files[relPath]
+  if (own && speaksOf(own, relPath)) return own
   const dir = parentOf(relPath)
   const name = nameOf(relPath)
   // The run made last is the one that speaks: a later gesture over the same files replaces an earlier one.
-  for (let i = rule.runs.length - 1; i >= 0; i--) {
-    if (runHolds(rule.runs[i], dir, name, compare)) return markCovers(rule.runs[i], relPath)
+  for (let i = layer.runs.length - 1; i >= 0; i--) {
+    const run = layer.runs[i]
+    if (runHolds(run, dir, name, compare) && speaksOf(run, relPath)) return run
   }
-  const above = nearestDirMark(rule, dir)
-  return above !== null && markCovers(above, relPath)
+  return dirMarksFrom(layer, dir).find((mark) => speaksOf(mark, relPath)) ?? null
 }
 
 /** @param {SelectionRule} rule @returns {boolean} */
 export function ruleIsEmpty(rule) {
-  return ![...Object.values(rule.dirs), ...Object.values(rule.files), ...rule.runs].some((mark) => mark.on)
+  return !layersOf(rule).some(({ dirs, files, runs }) => [...Object.values(dirs), ...Object.values(files), ...runs].some((mark) => mark.on))
 }
 
 /**
@@ -94,20 +123,42 @@ export function ruleIsEmpty(rule) {
  */
 const pick = (record, keep) => Object.fromEntries(Object.entries(record).filter(([key]) => keep(key)))
 
+/** The marks at or below a folder. @param {SelectionLayer} layer @param {string} dir @returns {SelectionMark[]} */
+const marksWithin = (layer, dir) => [
+  ...Object.entries(layer.dirs).filter(([path]) => path === dir || isBelow(dir, path)).map(([, mark]) => mark),
+  ...Object.entries(layer.files).filter(([path]) => isBelow(dir, path)).map(([, mark]) => mark),
+  ...layer.runs.filter((run) => run.dir === dir || isBelow(dir, run.dir)),
+]
+
 /**
- * Tick or untick a folder with everything below it, under the filter in force. Every mark below it
- * goes: the folder now speaks for them. An untick that leaves nothing above it on needs no mark.
+ * A layer without the marks at or below a folder that speak only for files the filter shows.
+ * @param {SelectionLayer} layer @param {string} dir @param {string} needle @returns {SelectionLayer}
+ */
+function clearedWithin(layer, dir, needle) {
+  /** @param {SelectionMark} mark */
+  const shownOnly = (mark) => needle === '' || mark.needles.includes(needle)
+  return {
+    dirs: pick(layer.dirs, (path) => !((path === dir || isBelow(dir, path)) && shownOnly(layer.dirs[path]))),
+    files: pick(layer.files, (path) => !(isBelow(dir, path) && needleKeeps(needle, path))),
+    runs: layer.runs.filter((run) => !((run.dir === dir || isBelow(dir, run.dir)) && shownOnly(run))),
+  }
+}
+
+/**
+ * Tick or untick a folder with everything below it that the filter in force shows. The folder now
+ * speaks for those files; marks below it stay for the ones the filter hides. An untick with nothing
+ * left on that could reach them needs no mark.
  * @param {SelectionRule} rule @param {string} dir @param {boolean} on @param {string} needle
  * @returns {SelectionRule}
  */
 export function markFolder(rule, dir, on, needle) {
-  const outside = (/** @type {string} */ path) => !isBelow(dir, path)
-  const dirs = pick(rule.dirs, (path) => path !== dir && outside(path))
-  const files = pick(rule.files, outside)
-  const runs = rule.runs.filter((run) => run.dir !== dir && outside(run.dir))
-  const above = dir === '' ? null : nearestDirMark({ ...rule, dirs }, parentOf(dir))
-  if (on || above?.on) dirs[dir] = { on, needles: needlesFor(needle) }
-  return { dirs, files, runs }
+  const layers = layersOf(rule).map((layer) => clearedWithin(layer, dir, needle))
+  const reached = layers.some((layer) => [...dirMarksFrom(layer, dir), ...marksWithin(layer, dir)].some((mark) => mark.on))
+  if (!on && !reached) return ruleOf(layers)
+  const dirs = { [dir]: { on, needles: needlesFor(needle) } }
+  const [top, ...earlier] = layers
+  if (marksWithin(top, dir).length) return ruleOf([{ dirs, files: {}, runs: [] }, top, ...earlier])
+  return ruleOf([{ ...top, dirs: { ...top.dirs, ...dirs } }, ...earlier])
 }
 
 /**
@@ -121,14 +172,15 @@ export function markFile(rule, relPath, on, needle) {
 
 /**
  * Tick the files directly in a folder from one name to another, both included; null stands for the
- * folder's first or last file. Marks on single files inside the folder go: the run speaks for them.
+ * folder's first or last file. Marks on single files in it that the filter shows go: the run speaks
+ * for them.
  * @param {SelectionRule} rule @param {{ dir: string, from: string | null, to: string | null }} span @param {string} needle
  * @param {(a: string, b: string) => number} compare
  * @returns {SelectionRule}
  */
 export function markRun(rule, { dir, from, to }, needle, compare) {
   const run = { dir, from, to, on: true, needles: needlesFor(needle) }
-  const files = pick(rule.files, (path) => !(parentOf(path) === dir && runHolds(run, dir, nameOf(path), compare)))
+  const files = pick(rule.files, (path) => !(parentOf(path) === dir && runHolds(run, dir, nameOf(path), compare) && needleKeeps(needle, path)))
   return { ...rule, files, runs: [...rule.runs, run] }
 }
 
@@ -140,11 +192,11 @@ export function restrictRule(rule, needle) {
   if (needle === '') return rule
   /** @template {SelectionMark} M @param {M} mark @returns {M} */
   const narrow = (mark) => (mark.on && !mark.needles.includes(needle) ? { ...mark, needles: [...mark.needles, needle] } : mark)
-  return {
-    dirs: Object.fromEntries(Object.entries(rule.dirs).map(([path, mark]) => [path, narrow(mark)])),
-    files: pick(rule.files, (path) => !rule.files[path].on || needleKeeps(needle, path)),
-    runs: rule.runs.map(narrow),
-  }
+  return ruleOf(layersOf(rule).map((layer) => ({
+    dirs: Object.fromEntries(Object.entries(layer.dirs).map(([path, mark]) => [path, narrow(mark)])),
+    files: pick(layer.files, (path) => !layer.files[path].on || needleKeeps(needle, path)),
+    runs: layer.runs.map(narrow),
+  })))
 }
 
 /** @param {SelectionMark} mark @param {string} needle @returns {boolean} */
@@ -157,16 +209,20 @@ const speaksFor = (mark, needle) => mark.needles.every((own) => own === needle)
  * @param {SelectionRule} rule @param {string} dir @param {string} needle @returns {BoxState}
  */
 export function folderBoxState(rule, dir, needle) {
-  const above = nearestDirMark(rule, dir)
-  const on = above !== null && above.on
-  const below = [
-    ...Object.entries(rule.dirs).filter(([path]) => path !== dir && isBelow(dir, path)).map(([, mark]) => mark),
-    ...Object.entries(rule.files).filter(([path]) => isBelow(dir, path)).map(([, mark]) => mark),
-    ...rule.runs.filter((run) => run.dir === dir || isBelow(dir, run.dir)),
-  ]
-  if (!on) return below.some((mark) => mark.on) ? 'mixed' : 'off'
-  if (!speaksFor(/** @type {SelectionMark} */ (above), needle)) return 'mixed'
-  return below.some((mark) => !mark.on || !speaksFor(mark, needle)) ? 'mixed' : 'on'
+  // Down to the first mark on the folder, or above it, that speaks for every file shown.
+  /** @type {SelectionMark[]} */
+  const partial = []
+  let on = false
+  for (const layer of layersOf(rule)) {
+    const reaching = dirMarksFrom(layer, dir)
+    const whole = reaching.findIndex((mark) => speaksFor(mark, needle))
+    partial.push(...marksWithin(layer, dir).filter((mark) => mark !== layer.dirs[dir]))
+    partial.push(...(whole < 0 ? reaching : reaching.slice(0, whole)))
+    if (whole < 0) continue
+    on = reaching[whole].on
+    break
+  }
+  return partial.some((mark) => mark.on !== on) ? 'mixed' : on ? 'on' : 'off'
 }
 
 /** @param {unknown} mark @returns {mark is SelectionMark} */
@@ -185,6 +241,12 @@ function isRun(run) {
   return isMark(run) && typeof r.dir === 'string' && end(r.from) && end(r.to)
 }
 
+/** @param {unknown} layer @returns {layer is SelectionLayer} */
+function isLayer(layer) {
+  const l = /** @type {SelectionLayer | null} */ (layer)
+  return typeof l === 'object' && l !== null && isMarkRecord(l.dirs) && isMarkRecord(l.files) && Array.isArray(l.runs) && l.runs.every(isRun)
+}
+
 /**
  * A rule that crossed a process boundary as JSON, or null when it is not one.
  * @param {string} text @returns {SelectionRule | null}
@@ -193,7 +255,8 @@ export function readRule(text) {
   /** @type {SelectionRule | null} */
   let rule
   try { rule = JSON.parse(text) } catch { return null }
-  if (typeof rule !== 'object' || rule === null) return null
-  if (!isMarkRecord(rule.dirs) || !isMarkRecord(rule.files) || !Array.isArray(rule.runs) || !rule.runs.every(isRun)) return null
-  return { dirs: rule.dirs, files: rule.files, runs: rule.runs }
+  if (!isLayer(rule)) return null
+  const { earlier = [] } = /** @type {SelectionRule} */ (rule)
+  if (!Array.isArray(earlier) || !earlier.every(isLayer)) return null
+  return ruleOf([rule, ...earlier])
 }

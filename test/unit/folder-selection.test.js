@@ -88,3 +88,11 @@ test('deselect hidden keeps what the filter shows', (t) => {
   const all = selectAllShown(RULE_AT_REST, '')
   t.alike(covered(keepShown(all, 'mov')), ['media/m1.mov', 'media/m2.mov'])
 })
+
+test('REGRESSION (clearing the top box under a filter cleared the whole selection): what it hides stays', (t) => {
+  let state = selectAllShown(RULE_AT_REST, 'mov')
+  state = nextRuleSelection(state, TOP_BOX, 'toggle', ctxFor([], { needle: 'pdf' }))
+  t.is(covered(state).length, 6, 'both filters\' files')
+  state = nextRuleSelection(state, TOP_BOX, 'toggle', ctxFor([], { needle: 'pdf' }))
+  t.alike(covered(state), ['media/m1.mov', 'media/m2.mov'])
+})
