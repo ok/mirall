@@ -22,6 +22,7 @@ import { mountRootAvailable, ownedRootAvailable } from '../shared/folders/publis
 import { resumeAutoPausedForeignMount, autoPauseForeignMountGone } from '../shared/folders/foreign-pause.js'
 import { scanForeignMount, startForeignLoop } from '../shared/folders/foreign-verbs.js'
 import { ensureMirror } from '../shared/folders/mirror-records.js'
+import { rehydrateLooseContent } from '../shared/transfer/overlay/overlay-maintenance.js'
 import { announceSourcesUnavailable } from '../shared/network/source-availability.js'
 
 const RECONCILE_INTERVAL_MS = 6 * 60 * 60 * 1000
@@ -273,8 +274,9 @@ export class MountsRuntime extends Subsystem {
   }
 
   // Publishes what an own catalog refused while a restore held it or a twin stopped it: every owned
-  // folder of the space takes its catch-up pass.
+  // folder of the space takes its catch-up pass, and its single files are judged against the disk.
   async rescanSpace(spaceId) {
+    rehydrateLooseContent(spaceId).catch((err) => this.log.warn('single files of', spaceId, 'not rescanned:', err.message))
     for (const mount of await listOwnedMounts()) {
       if (mount.spaceId !== spaceId || mount.indexPaused) continue
       this.armCatchUpScan(spaceId, mount.shareId, mount)

@@ -8,6 +8,10 @@ import { setProfile, getProfile, getProfileBee } from '../../src/shared/spaces/p
 import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
 import { listSpaces } from '../../src/shared/spaces/space.js'
 import { meetTwin, TWIN_STOP_FILE } from '../../src/shared/core/twin-stop.js'
+import { initDownloads } from '../../src/shared/transfer/files.js'
+import { looseShareFile, handleLooseFsEvent } from '../../src/shared/transfer/overlay/loose-publish.js'
+import { getOwnEntry } from '../../src/shared/shares/own-catalog.js'
+import { LOOSE_SHARE_ID } from '../../src/shared/transfer/transfer-id.js'
 import { registerProfile } from '../../src/worker/ipc/profile.js'
 import { registerSpaces } from '../../src/worker/ipc/spaces.js'
 import { registerIdentity } from '../../src/worker/ipc/identity.js'
@@ -31,8 +35,8 @@ function dirs(t) {
   return { home, storage, downloads }
 }
 
-async function start(t, d, masterSecret) {
-  const config = { storage: d.storage, appVersion: 't', dev: true, verbose: false, downloadFolder: d.downloads }
+async function start(t, d, masterSecret, extra = {}) {
+  const config = { storage: d.storage, appVersion: 't', dev: true, verbose: false, downloadFolder: d.downloads, ...extra }
   setRuntimeConfig(config)
   setDownloadFolder(d.downloads)
   const fake = createFakeIpc()
@@ -107,4 +111,31 @@ test('two signatures at one length on an own core stop writes as a split', async
   meetTwin(twinSocket())
   t.is((await fake.call('identity:status', {})).twin.reason, 'split', 'a later sighting does not hide the split')
   t.is(await codeOf(fake.call('profile:set', { displayName: 'Changed', avatar: null })), 'TWIN_STOPPED')
+})
+
+test('REGRESSION (single file edited during a twin stop): choosing this computer publishes the edit', async (t) => {
+  const d = dirs(t)
+  // No watcher: the edit's one event is the one refused below, and none arrives after the resume.
+  const { fake } = await start(t, d, crypto.randomBytes(32), { testFileWatchersOff: true })
+  await initDownloads()
+  await setProfile({ displayName: 'Original' })
+  const { spaceId } = await createSpace('Kept')
+  const source = path.join(tmpDir('twin-source'), 'plan.pdf')
+  fs.writeFileSync(source, 'first')
+  await looseShareFile(spaceId, source, 'plan.pdf')
+  const before = await getOwnEntry(spaceId, LOOSE_SHARE_ID, 'plan.pdf')
+
+  const socket = twinSocket()
+  meetTwin(socket)
+  await waitFor(() => fs.existsSync(path.join(d.home, TWIN_STOP_FILE)), 5000, { interval: 50, label: 'the stop holds' })
+  fs.writeFileSync(source, 'second, and longer')
+  t.is(await codeOf(handleLooseFsEvent({ spaceId, absPath: source, action: 'change' })), 'TWIN_STOPPED', 'the edit is refused while stopped')
+
+  socket.close()
+  await fake.call('identity:twin-resume', {})
+  await waitFor(async () => {
+    const entry = await getOwnEntry(spaceId, LOOSE_SHARE_ID, 'plan.pdf')
+    return entry?.contentHash && entry.contentHash !== before.contentHash
+  }, 5000, { interval: 50, label: 'the edit is published after the resume' })
+  t.is((await getOwnEntry(spaceId, LOOSE_SHARE_ID, 'plan.pdf')).size, 18)
 })

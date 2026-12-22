@@ -98,18 +98,29 @@ async function forEachOwnContent(cb) {
 // the end, so no share waits on another share's hashing.
 export async function rehydrateOwnedContent() {
   const tails = []
-  const skip = (shareId, relPath) => (err) => log.warn('skip file during rehydrate:', shareId, relPath, '-', err.message)
-  await forEachOwnContent(async ({ spaceId, shareId, channel, root }) => {
-    for await (const entry of listOwnShare(spaceId, shareId)) {
-      try {
-        const out = await channel.rehydrate({ root, spaceId, shareId, entry })
-        if (out?.settled) tails.push(out.settled.catch(skip(shareId, entry.relPath)))
-      } catch (err) {
-        skip(shareId, entry.relPath)(err)
-      }
-    }
-  })
+  await forEachOwnContent(async (ctx) => { tails.push(...await rehydrateShare(ctx)) })
   await Promise.all(tails)
+}
+
+// The single files of one space, judged again: an edit or a deletion the catalog refused while it
+// was held has no event left to deliver it.
+/** @param {string} spaceId */
+export async function rehydrateLooseContent(spaceId) {
+  await Promise.all(await rehydrateShare({ spaceId, shareId: LOOSE_SHARE_ID, channel: publishChannelFor(LOOSE_SHARE_ID), root: null }))
+}
+
+async function rehydrateShare({ spaceId, shareId, channel, root }) {
+  const tails = []
+  const skip = (relPath) => (err) => log.warn('skip file during rehydrate:', shareId, relPath, '-', err.message)
+  for await (const entry of listOwnShare(spaceId, shareId)) {
+    try {
+      const out = await channel.rehydrate({ root, spaceId, shareId, entry })
+      if (out?.settled) tails.push(out.settled.catch(skip(entry.relPath)))
+    } catch (err) {
+      skip(entry.relPath)(err)
+    }
+  }
+  return tails
 }
 
 // Proposes on two consecutive misses (an atomic-save window must not transiently unshare a
