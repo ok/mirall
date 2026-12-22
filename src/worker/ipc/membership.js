@@ -109,7 +109,10 @@ const memberRegistry = {
     ipc.emit('event:files-updated', { spaceId })
   },
   emitRolesUpdated: (/** @type {string} */ spaceId) => ipc.emit('event:members-updated', { spaceId }),
-  rolesSettled: (/** @type {string} */ spaceId, /** @type {any} */ roles) => { void keepStandIns(spaceId, roles) },
+  rolesSettled: (/** @type {string} */ spaceId, /** @type {any} */ roles) => {
+    void keepStandIns(spaceId, roles)
+    void withdrawLapsedGrants(spaceId, roles)
+  },
   memberRemoved: onMemberRemoved,
   roleChanged: onRoleChanged,
   selfRemoved: (/** @type {string} */ spaceId, /** @type {import('./space-removed.js').OwnRemoval} */ removal) => { void applyOwnRemoval(spaceId, removal) },
@@ -747,6 +750,38 @@ async function keepStandIns(spaceId, roles) {
     log.warn('keeping the stand-in owners failed:', spaceId, errorMessage(err))
   } finally {
     keepingStandIns.delete(spaceId)
+  }
+}
+
+/** @type {Set<string>} */
+const withdrawingGrants = new Set()
+
+// An owner who left and came back as a member still holds the grant for their earlier joining. It is
+// answered here by the owner whose word on them would count, without anyone asking: until then only
+// the returned member's own record says the grant is over. Nothing they decided before they left goes.
+/** @param {string} spaceId @param {any} roles */
+async function withdrawLapsedGrants(spaceId, roles) {
+  if (!roles.lapsedGrants?.size || withdrawingGrants.has(spaceId) || profileWritesPaused()) return
+  withdrawingGrants.add(spaceId)
+  try {
+    const self = requireLocalPublicKeyHex()
+    let wrote = false
+    for (const [key, cut] of roles.lapsedGrants) {
+      const standing = roleStanding(spaceId)
+      if (!standing || roleChangeBlock(standing, self, key)) continue
+      // A grant just made for the joining they are in is not in the fold yet.
+      const own = (await readMembershipRecord(self, spaceId))?.roles.get(key)
+      if (own && (own.role !== 'owner' || own.joining === standing.joinings.get(key))) continue
+      const gaps = gapsToCarry(standing.outOfRole.get(key), { down: standing.steppedDown?.get(key) ?? null })
+      await markOwnerRole(spaceId, key, 'member', { cut, gaps })
+      log.info('old owner role withdrawn from a member who came back:', key.slice(0, 12), '→', spaceId)
+      wrote = true
+    }
+    if (wrote) recomputeMemberView(spaceId)
+  } catch (err) {
+    log.warn('withdrawing an old owner role failed:', spaceId, errorMessage(err))
+  } finally {
+    withdrawingGrants.delete(spaceId)
   }
 }
 

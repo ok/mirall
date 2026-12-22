@@ -35,6 +35,7 @@ One row per file in `scenarios/`; the id is the `run.mjs` argument (`node test/f
 | s201 | `s201-transfers-page.mjs` | The header's Transfers and Send Feedback icon buttons keep their names; Transfers opens the page from the list and from Settings, Back returns to the screen it was opened from, and the palette reaches it. |
 | s202 | `s202-transfers-list.mjs` | Two peers: a throttled download is listed on the Transfers page under its space and as Sending on its owner; the header names the active count and then the paused one; Pause All / Resume All, the filter and Open Space work. |
 | s211 | `s211-transfers-mirrored-folder.mjs` | Two peers: a folder mirrored while its owner is away is one row on the Transfers page, counted under Needs attention; Pause, Resume Downloads and the row's Open work, and Back from the folder leads to its space. |
+| s222 | `s222-transfers-many.mjs` | Two peers: a 70-file folder download is listed on the Transfers page up to its limit, with a line for the rest; Pause Downloads holds every file, those not started yet included. |
 | s133 | `s133-modal-keyboard.mjs` | The dialog keyboard contract: Escape dismisses, ⌘Enter submits from a text field once, Enter reaches the primary action of a fieldless dialog and never fires a destructive confirm. |
 | s136 | `s136-screen-header-parity.mjs` | Space and folder screens share one `EntityHeader`: back control, name and actions are present and going back restores the space header. |
 
@@ -149,6 +150,7 @@ One row per file in `scenarios/`; the id is the `run.mjs` argument (`node test/f
 | s214 | `s214-add-folder-left-out.mjs` | A folder with a link in it: the Add Folder preview counts the files, says one entry is left out and why, and the Activity Log entry for sharing it carries the same number. |
 | s215 | `s215-folder-grows-past-limit.mjs` | A shared folder grows past the file limit: the folder screen says how many new files are waiting and does not list them; when files leave the folder the waiting ones are shared and the notice goes. |
 | s224 | `s224-folder-after-restore.mjs` | A shared folder after a restore: files not copied back stay listed and are counted in a notice, one copied back clears, and Stop sharing missing files asks first and then withdraws the rest. |
+| s223 | `s223-subfolder-refilled.mjs` | Two peers: a subfolder open on the browser's folder screen is emptied by its owner and filled again; the new file is listed without leaving the screen. |
 | s219 | `s219-tip-each.mjs` | Every feature tip as the Spaces card shows it, in order, through the `MIRALL_TEST_TIPS` lever: its title, its words with the space and folder filled in, its button or "Got it" alone, and a screenshot of each. |
 | s119 | `s119-folder-indexing-labels.mjs` | Dropped files are indexed, not transferred: the owner reads "Adding", the member "Preparing…", neither says downloading; both settle once indexed. |
 | s120 | `s120-folder-index-summary.mjs` | A batch dropped in is announced on both screens including the files still queued; the notice clears when the scan drains; an owner that quits takes its notice with it. |

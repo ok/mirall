@@ -77,7 +77,7 @@ export function foldMembership(records, creatorKey) {
     const [target, by, seq] = key.split('/')
     lifted.set(target, [...(lifted.get(target) || []), { by, seq: Number(seq) }])
   }
-  return { members, authorized, approved, vouchedJoinings, outJoinings, owners, standIns, removed: new Set(roles.removed.keys()), removals, lifted, roleBy: roles.roleBy, steppedDown: roles.steppedDown, outOfRole: roles.outOfRole, cuts: roles.cuts, authors: roles.authors }
+  return { members, authorized, approved, vouchedJoinings, outJoinings, owners, standIns, removed: new Set(roles.removed.keys()), removals, lifted, roleBy: roles.roleBy, steppedDown: roles.steppedDown, outOfRole: roles.outOfRole, cuts: roles.cuts, authors: roles.authors, lapsedGrants: new Map([...roles.lapsedGrants].filter(([key]) => members.has(key))) }
 }
 
 function settle(norm, creatorKey, standIns) {

@@ -625,7 +625,8 @@ export interface TransferMirror {
   blocked: number
 }
 
-export interface TransferSpace { spaceId: string, downloads: TransferDownload[], serving: TransferServing[], mirrors: TransferMirror[] }
+// `downloads` may be cut to the request's limit of rows per status; `downloadCounts` counts them all.
+export interface TransferSpace { spaceId: string, downloads: TransferDownload[], downloadCounts: Partial<Record<FileStatus, number>>, serving: TransferServing[], mirrors: TransferMirror[] }
 
 // One point of the transfer rate history: bytes per second down and up, averaged over the step
 // that ends at `t`.

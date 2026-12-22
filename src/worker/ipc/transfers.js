@@ -27,7 +27,7 @@ import { LOOSE_SHARE_ID, transferIdFor } from '../../shared/transfer/transfer-id
 import { downloadRowFor, groupTransfers, mirrorRowFor } from '../../shared/transfer/transfer-overview.js'
 import { rateSamples } from '../../shared/transfer/transfer-meter.js'
 import { overlayBackend } from '../../shared/transfer/overlay/index.js'
-import { downloadChannel, looseShareOfOwner, pauseShareDownload, shareDownloadPhase } from '../../shared/transfer/overlay/share-downloads.js'
+import { downloadChannel, looseShareOfOwner, pauseHandovers, pauseShareDownload, resumeHandovers, shareDownloadPhase } from '../../shared/transfer/overlay/share-downloads.js'
 import { rosterEntryOf } from '../../shared/spaces/membership/read.js'
 
 /** @typedef {{ spaceId: string, shareId: string, relPath: string, ownerKey: string, download: TransferDownload }} ListedDownload */
@@ -136,12 +136,13 @@ const PAUSABLE = new Set([FILE_STATUS.DOWNLOADING, FILE_STATUS.WAITING, FILE_STA
 
 /** @param {WorkerIpc} ipc @param {{ log: Logger }} deps */
 export function registerTransfers(ipc, { log }) {
-  ipc.handle('transfers:list', async () => groupTransfers({ downloads: await listedDownloads(), serving: listServing(), mirrors: await listedMirrors() }))
+  ipc.handle('transfers:list', async (msg) => groupTransfers({ downloads: await listedDownloads(), serving: listServing(), mirrors: await listedMirrors(), limit: msg.limit ?? undefined }))
 
   ipc.handle('transfers:rates', async (msg) => rateSamples(msg.window))
 
+  // The batches first: a file they start while the list is read is then already paused.
   ipc.handle('transfers:pause-all', async () => {
-    let count = 0
+    let count = pauseHandovers()
     for (const { download } of await listedDownloads()) {
       const { status, transferId } = download.file
       if (!transferId || !PAUSABLE.has(status)) continue
@@ -153,6 +154,7 @@ export function registerTransfers(ipc, { log }) {
 
   // Each row resumes into the folder it was going to, as its own Resume does.
   ipc.handle('transfers:resume-all', async () => {
+    resumeHandovers()
     let count = 0
     for (const d of await listedDownloads()) {
       if (d.download.file.status !== FILE_STATUS.PAUSED_INTERRUPTED) continue

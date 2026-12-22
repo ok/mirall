@@ -6,7 +6,7 @@ import { usePeerDownloads } from '../../hooks/usePeerDownloads.js'
 import { useMembers } from '../../hooks/useMembers.js'
 import { useTransferControls } from '../../hooks/useTransferControls.js'
 import { gradientForSpaceId, joinMeta } from '../../format/utils.js'
-import { spaceTransferSummary } from '../../model/transfers-view.js'
+import { downloadsNotShown, spaceTransferSummary } from '../../model/transfers-view.js'
 import { shareDecoKey } from '../../../shared/contract/decoration-key.js'
 import type { Space } from '../../types/types.js'
 import type { IconName } from '../../types/ui.js'
@@ -37,6 +37,7 @@ export default function TransferSpaceGroup({ group, space, selfKey, onOpenSpace,
   const { pauseDownload, cancelDownload } = useTransferControls()
   const name = space?.name ?? ''
   const summary = spaceTransferSummary(group)
+  const notShown = downloadsNotShown(group)
   const line = joinMeta(
     t('transfers.groupCount', { count: summary.transfers }),
     summary.paused > 0 ? t('transfers.groupPaused', { count: summary.paused }) : null,
@@ -71,6 +72,9 @@ export default function TransferSpaceGroup({ group, space, selfKey, onOpenSpace,
             onCancel={cancelDownload}
           />
         ))}
+        {notShown > 0 && (
+          <p className="text-xs text-on-surface-variant tabular-nums px-5 py-2">{t('transfers.moreDownloads', { count: notShown })}</p>
+        )}
         {selfKey && group.serving.map((serving) => (
           <TransferServingRow
             key={`${serving.shareId}:${serving.path}`}

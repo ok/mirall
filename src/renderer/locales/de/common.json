@@ -1547,6 +1547,8 @@
     "openSpaceNamed": "Raum öffnen {{name}}",
     "groupCount_one": "{{count}} Übertragung",
     "groupCount_other": "{{count}} Übertragungen",
+    "moreDownloads_one": "{{count}} weiterer Download",
+    "moreDownloads_other": "{{count}} weitere Downloads",
     "groupPaused": "{{count}} pausiert",
     "groupFailed": "{{count}} fehlgeschlagen",
     "speed": "Geschwindigkeit",

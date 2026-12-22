@@ -30,9 +30,9 @@ async function joinApproved(approver, joiner, spaceId, inviteCode) {
   return joinerKey
 }
 
-async function trio(t) {
+async function trio(t, extra = {}) {
   const bootstrap = await localTestnet(t)
-  const mk = (displayName) => launchPeer(t, { bootstrap, displayName, storage: idStore(t), downloads: mkTmpDir(t), flags: flags() })
+  const mk = (displayName) => launchPeer(t, { bootstrap, displayName, storage: idStore(t), downloads: mkTmpDir(t), flags: { ...flags(), ...extra } })
   const [A, B, C] = [await mk('Alice'), await mk('Bob'), await mk('Carol')]
   const { spaceId } = await A.request('space:create', { name: 'Roles' })
   const invite = await A.request('space:invite', { spaceId })
@@ -189,4 +189,24 @@ test('a removal by an owner who came back after stepping down stands when the ro
     const roles = await peer.until('space:member-roles', { spaceId }, bobIs('owner'), { ms: 60000 })
     t.absent(entryOf(roles, cKey), 'and when he is made an owner once more')
   }
+})
+
+test('REGRESSION (FIX-OWNER-RETURN): an owner who leaves and comes back has the old role withdrawn by the owner who gave it', { timeout: scaled(300000) }, async (t) => {
+  const { A, B, C, spaceId, bKey, cKey } = await trio(t, { verbose: true })
+  const setBob = (owner) => A.request('space:set-member-role', { spaceId, publicKey: bKey, owner })
+  await setBob(true)
+  await B.until('space:member-roles', { spaceId }, (r) => r?.viewerIsOwner, { ms: 60000 })
+  await B.request('space:leave', { spaceId })
+  await A.until('space:member-roles', { spaceId }, (r) => r && !entryOf(r, bKey), { ms: 60000 })
+
+  await joinApproved(A, B, spaceId, await A.request('space:invite', { spaceId }))
+  for (const peer of [A, B, C]) await peer.until('space:member-roles', { spaceId }, (r) => roleOf(r, bKey) === 'member', { ms: 60000 })
+  await A.until('diagnostics:log-lines', {}, (r) => JSON.stringify(r).includes('old owner role withdrawn'), { ms: 60000 })
+  t.pass('the creator\'s app withdraws the role by itself')
+
+  await setBob(true)
+  await B.until('space:member-roles', { spaceId }, (r) => r?.viewerIsOwner, { ms: 60000 })
+  await B.request('space:remove-member', { spaceId, publicKey: cKey })
+  await A.until('space:member-roles', { spaceId }, (r) => r && !entryOf(r, cKey), { ms: 60000 })
+  t.pass('made an owner again, what he decides counts')
 })

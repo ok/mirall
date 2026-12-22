@@ -113,12 +113,21 @@ changes do not appear here.
 - **Downloading a folder no longer leaves files out unnoticed.** When its
   file list could not be read to the end, Mirall downloaded the part it had
   and counted it as everything. It now says so and lets you try again.
+- **Mirall stays responsive with tens of thousands of files waiting.** The
+  Transfers page listed every one and froze the window. It now lists the
+  first 50 in each state and says how many more there are.
+- **Pause Downloads pauses the whole download.** On a large selection it
+  missed the files that had not begun yet, and they went on downloading.
 - **Changing only upper and lower case in a name works in shared folders.**
   On macOS and Windows a mirror deleted the file and downloaded it again, and
   a folder renamed this way showed every file in it twice.
 - **Files ticked under one filter stay ticked under the next.** In a shared
   folder, selecting everything under a second filter, or clearing it, also
   dropped what was ticked before, so fewer files were downloaded.
+- **An open subfolder shows files that come back to it.** Once it had been
+  emptied, it stayed blank until you closed and reopened the shared folder.
+- **Shift-clicking no longer ticks files you did not mean.** When the file
+  you started from was gone or filtered out, the range began at a wrong row.
 - **On Windows and Linux, a second update in one session installs too.**
   When a newer version arrived before Mirall was restarted, it showed as
   ready but was never installed, and was downloaded again on the next start.

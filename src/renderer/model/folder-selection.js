@@ -91,8 +91,9 @@ export function nextRuleSelection(state, id, gesture, ctx) {
   }
   if (!state.mode && gesture !== 'toggle-mod') return null
   const target = ctx.locate(id)
-  if (state.mode && gesture === 'range' && state.anchor && target) {
-    const anchor = ctx.locate(state.anchor.id) ?? state.anchor
+  // An anchor that is not shown any more is at no known row, so the target is toggled alone.
+  const anchor = state.mode && gesture === 'range' && state.anchor && ctx.locate(state.anchor.id)
+  if (anchor && target) {
     return { ...state, rule: markRange(state.rule, anchor, target, ctx) }
   }
   const rule = toggled(state.rule, id, ctx)

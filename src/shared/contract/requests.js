@@ -537,7 +537,8 @@ export const REQUESTS = Object.freeze({
   } },
   'tips:palette-opened': { kind: 'command', args: {} },
   'tips:space-opened': { kind: 'command', args: { spaceId: { type: ARG.spaceId } } },
-  'transfers:list': { kind: 'query', args: {} },
+  // No limit: every download, which is what a script asks for.
+  'transfers:list': { kind: 'query', args: { limit: { type: ARG.number, optional: true } } },
   'transfers:pause-all': { kind: 'command', args: {} },
   'transfers:rates': { kind: 'query', args: { window: { type: ARG.string, max: ARG_MAX.key } } },
   'transfers:resume-all': { kind: 'command', args: {} },
