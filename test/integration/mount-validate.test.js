@@ -381,3 +381,11 @@ test('a folder a pending download names stays guarded while it is missing', asyn
   t.absent(fs.existsSync(gone), 'precondition: the folder is not there')
   t.is(await asyncCodeOf(validateMountPath(base, 'owned-folder')), CODES.MOUNT_CONTAINS_DOWNLOADS)
 })
+
+test('REGRESSION (a mistyped path emptied a shared folder): a folder to share must be there, and is not made', async (t) => {
+  const { tmpDir } = await freshPeer(t)
+  const missing = path.join(tmpDir('src'), 'Photo')
+  t.is(await asyncCodeOf(validateMountPath(missing, 'owned-folder')), CODES.MOUNT_PATH_MISSING)
+  t.absent(fs.existsSync(missing), 'nothing was created')
+  t.is(await asyncCodeOf(validateMountPath(missing, 'foreign-folder')), null, 'a mirror may name a new folder')
+})

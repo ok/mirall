@@ -56,6 +56,10 @@ export const BATCH_MAX_ITEMS = 5000
 // materialises every row cannot grow with the folder.
 export const LIST_FILES_CAP = 5000
 
+// How long an invite that admits by itself lasts when no end was asked for. It cannot be withdrawn,
+// so it always has one.
+export const AUTO_ADMIT_DEFAULT_MS = 2 * 60 * 60 * 1000
+
 // The most file rows one page of one folder carries (share:list-folder).
 export const FOLDER_PAGE_MAX = 500
 

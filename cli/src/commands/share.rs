@@ -470,16 +470,18 @@ fn single<'a>(files: &'a Value, name: &str) -> Result<&'a Value, Failure> {
         .ok_or_else(|| Failure::failed(format!("No single file named \"{name}\" is shared in this space.")))
 }
 
+fn file_on_disk(full: &str) -> Result<std::fs::Metadata, Failure> {
+    let meta = std::fs::metadata(full).map_err(|err| Failure::failed(format!("{full}: {err}")))?;
+    if meta.is_file() { Ok(meta) } else { Err(Failure::usage(format!("{full} is not a file. Share a folder with: mirall share folder add"))) }
+}
+
 fn file(ctx: &mut Ctx, command: FileCommand) -> Result<Output, Failure> {
     match command {
         FileCommand::Add { space, paths } => {
             let mut files = Vec::new();
             for path in &paths {
                 let full = absolute(path)?;
-                let meta = std::fs::metadata(&full).map_err(|err| Failure::failed(format!("{full}: {err}")))?;
-                if !meta.is_file() {
-                    return Err(Failure::usage(format!("{full} is not a file. Share a folder with: mirall share folder add")));
-                }
+                let meta = file_on_disk(&full)?;
                 let name = std::path::Path::new(&full).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 files.push((full, name, meta.len()));
             }
@@ -499,6 +501,7 @@ fn file(ctx: &mut Ctx, command: FileCommand) -> Result<Output, Failure> {
         }
         FileCommand::Moved { space, name, path } => {
             let path = absolute(&path)?;
+            file_on_disk(&path)?;
             let space = find_space(ctx, &space)?;
             let files = ctx.call(&ops::FILES_LIST, json!({ "spaceId": space["spaceId"] }))?;
             let listed = single(&files, &name)?["path"].clone();

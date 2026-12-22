@@ -7,6 +7,7 @@
 /** @import { FolderChooser } from '../download-folder-push.js' */
 import { AppError } from '../../shared/core/errors.js'
 import { tipHint, TIP_HINT } from '../../shared/tips/tip-hints.js'
+import { AUTO_ADMIT_DEFAULT_MS } from '../../shared/contract/limits.js'
 import { CODES } from '../../shared/contract/errors.js'
 import { joiningOf } from '../../shared/spaces/participation.js'
 import { TARGET_KIND } from '../../shared/contract/audit-kinds.js'
@@ -177,10 +178,9 @@ export function registerSpaces(ipc, { log, chooseFolder }) {
     // first connect. Display name is a snapshot at invite time; the handshake later
     // corrects it if we've since renamed.
     const profile = await getProfile()
-    // Mint a replicated per-link record when the caller asks for auto-approve OR an expiry — the
-    // new UI always sends an expiry. A bare programmatic call (no opts) stays record-less = a
-    // plain manual, never-expiring invite.
-    const ttlMs = msg.expiresInMs != null && Number.isInteger(msg.expiresInMs) ? msg.expiresInMs : null
+    // Mint a replicated per-link record when the caller asks for auto-approve OR an expiry. A bare
+    // call (no opts) stays record-less: a plain manual, never-expiring invite.
+    const ttlMs = msg.expiresInMs != null && Number.isInteger(msg.expiresInMs) ? msg.expiresInMs : msg.autoAdmit ? AUTO_ADMIT_DEFAULT_MS : null
     let inviteId, expiresAt
     if (msg.autoAdmit || ttlMs !== null) {
       inviteId = mintInviteId()

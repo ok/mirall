@@ -223,11 +223,21 @@ export function validateMountPath(absPath, role, ctx = {}) {
   return validateOverlapAndWrite(normalized, role, ctx)
 }
 
+// The write probe makes a folder that is missing, which a mirror may ask for. A folder to share made
+// that way would read as emptied, and everything it shared would be withdrawn from every member.
+function requireSourceFolder(normalized, role) {
+  if (role !== 'owned-folder') return
+  let there = false
+  try { there = fs.statSync(normalized).isDirectory() } catch {}
+  if (!there) throw new AppError(CODES.MOUNT_PATH_MISSING, 'No folder at this path')
+}
+
 async function validateOverlapAndWrite(normalized, role, ctx) {
   rejectIfOverlapsAnyMount(normalized, role, await listAllMounts(), ctx)
 
   rejectIfOverlapsAnyDownloadFolder(normalized, role, await downloadLandingFolders())
 
+  requireSourceFolder(normalized, role)
   if (!writeProbe(normalized)) {
     throw new AppError(CODES.MOUNT_NOT_WRITABLE, normalized)
   }
@@ -249,6 +259,7 @@ export function validateMountPathSync(absPath, role, existingMounts, ctx = {}) {
 
   rejectIfOverlapsAnyDownloadFolder(normalized, role, listCurrentDownloadFolders())
 
+  requireSourceFolder(normalized, role)
   if (!writeProbe(normalized)) {
     throw new AppError(CODES.MOUNT_NOT_WRITABLE, normalized)
   }
