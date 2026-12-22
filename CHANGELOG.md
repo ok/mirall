@@ -129,6 +129,10 @@ changes do not appear here.
   another person had joined since, or the owner who removed them was gone
   too, the space stayed in their list with everyone offline.
 
+- **A new member is no longer told about people removed before they joined.**
+  Joining a space brought a notice and an Activity Log entry for every
+  removal in its past, mostly of people the new member had never seen.
+
 ### Security
 
 - **A removed member stays removed after the person who removed them leaves.**

@@ -101,7 +101,7 @@ const DEFAULT_DEPS = {
   emitRolesUpdated: () => {},       // (spaceId) => void — who owns the space, or what an owner may do, changed
   rolesSettled: () => {},           // (spaceId, roles) => void — a fold that read every record it reaches
   roleChanged: () => {},            // (spaceId, { key, owner, by }) => void — a role this device's person is told about changed hands
-  memberRemoved: () => {},          // (spaceId, key, { by, name, first }) => void — an owner's removal of this member is applied here
+  memberRemoved: () => {},          // (spaceId, key, { by, name, news }) => void — an owner's removal of this member is applied here; `news` when it is to be told
   selfRemoved: () => {},            // (spaceId, { by, removals, roles }) => void — the fold says an owner removed this device's person
   emitJoinRequest: () => {},        // (spaceId, { publicKey, displayName, avatar }) => void
   emitJoinRequestsUpdated: () => {},// (spaceId) => void
@@ -444,10 +444,14 @@ function applyRemovals(spaceId, entry, { removed, removals }) {
     persistAppliedRemoval(spaceId, key, ts).catch((err) => log.warn('applied-removal stamp not kept:', spaceId, key.slice(0, 12), err.message))
   }
   const others = [...now].filter((key) => key !== self)
-  if (others.length) enforceRemovals(spaceId, others, { fresh, removals }).catch((err) => log.warn('removals not applied:', spaceId, err.message))
+  // Read here: the same fold may go on to record the owners it saw.
+  const caughtUp = entry.seenOwners !== null
+  if (others.length) enforceRemovals(spaceId, others, { fresh, removals, caughtUp }).catch((err) => log.warn('removals not applied:', spaceId, err.message))
 }
 
-async function enforceRemovals(spaceId, keys, { fresh, removals }) {
+// Until this device has read the space in full once, a removal it finds may be older than its own
+// joining: it is applied all the same, and told only when it takes someone off the roster here.
+async function enforceRemovals(spaceId, keys, { fresh, removals, caughtUp }) {
   // Read before the roster drops anyone: the Activity Log row keeps the name.
   const space = await getSpace(spaceId)
   let dropped = false
@@ -458,7 +462,7 @@ async function enforceRemovals(spaceId, keys, { fresh, removals }) {
     if (first) clearJoinRequest(spaceId, key)
     if (held && await removeMember(spaceId, key)) dropped = true
     membershipRevokedHook?.(spaceId, key)
-    deps.memberRemoved(spaceId, key, { by: removals?.get(key)?.by ?? null, name: held?.displayName ?? null, first })
+    deps.memberRemoved(spaceId, key, { by: removals?.get(key)?.by ?? null, name: held?.displayName ?? null, news: first && (caughtUp || !!held) })
     log.info('removal applied:', key.slice(0, 12) + '...', '→', spaceId)
   }
   if (dropped) deps.emitMembersUpdated(spaceId)
