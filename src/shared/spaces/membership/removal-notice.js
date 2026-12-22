@@ -50,20 +50,29 @@ export function allLifted(named, lifted) {
   return named.length > 0 && named.every((r) => lifted.some((l) => l.by === r.by && l.seq === r.seq))
 }
 
+// Whether the fold has read enough to act on our own removal. Only an owner's record can lift it or
+// take its author's role away, so the others are not waited for: a removed member is sent the
+// owners' records alone, never that of someone let in since. Without an owner any member may have
+// spoken as one.
+/** @param {{ roles: { seniority?: readonly string[], standIns?: boolean }, unread: Set<string> }} facts */
+export function ownRemovalSettled({ roles, unread }) {
+  return roles.standIns ? unread.size === 0 : !(roles.seniority ?? []).some((key) => unread.has(key))
+}
+
 // Does a removal this device's fold found stand? Not when every removal named was lifted by the
 // readmission that let us back in, and not when the rest of our records contradict it: the owner
-// named is one we know to be removed, or one we outrank as an owner ourselves. The creator is
+// named is one we outrank as an owner ourselves. That they were removed since says nothing: the fold
+// counts what an owner decided until then. The creator is
 // removed by nobody until they stepped down, which is their own statement and so one they know of.
 /**
  * @param {{ named: readonly NamedRemoval[], liftedOver: readonly NamedRemoval[], by: string | null, selfKey: string,
- *   owners?: Set<string> | null, removed?: Set<string> | null, seniority?: readonly string[] | null,
+ *   owners?: Set<string> | null, seniority?: readonly string[] | null,
  *   creatorKey?: string | null, steppedDown?: { has: (key: string) => boolean } | null }} facts
  */
-export function removalStands({ named, liftedOver, by, selfKey, owners = null, removed = null, seniority = null, creatorKey = null, steppedDown = null }) {
+export function removalStands({ named, liftedOver, by, selfKey, owners = null, seniority = null, creatorKey = null, steppedDown = null }) {
   if (allLifted(named, liftedOver)) return false
   if (!by || by === selfKey) return false
   if (selfKey === creatorKey && !steppedDown?.has(selfKey)) return false
-  if (removed?.has(by)) return false
   if (owners?.has(selfKey) && seniority) {
     const mine = seniority.indexOf(selfKey)
     const theirs = seniority.indexOf(by)
@@ -117,23 +126,25 @@ export function asksToComeBack(request, vouched, appliedAt) {
 }
 
 // A fold that could not read every record says nothing about what the unread ones hold, a removal
-// included. One this device applied therefore stands through such a fold while the record of an
-// owner who made it is among the unread, or, before a fold of this session named its authors, while
-// anything is: otherwise one failed read would let the removed peer back in on an old vouch.
+// included. One this device applied therefore stands through such a fold while an owner's record is
+// among the unread, that of one who made it or of one its author's role comes from, or, before a
+// fold of this session named the owners, while anything is: otherwise one failed read would let the removed peer back in on an old vouch.
 /**
  * @template {{ removed?: Set<string>, removals?: Map<string, { by: string, standing: { by: string }[] }> }} R
  * @param {{ roles: R, unread: { size: number, has: (key: string) => boolean }, applied: { size: number, keys: () => Iterable<string> },
- *   before?: Map<string, { by: string, standing: { by: string }[] }> | null }} facts `applied` holds the
- *   removals this device applied, `before` who made each as the fold before this one named them
+ *   before?: { removals?: Map<string, { by: string, standing: { by: string }[] }>, seniority?: readonly string[] } | null }} facts
+ *   `applied` holds the removals this device applied, `before` who made each, and who the owners
+ *   were, as the fold before this one named them
  * @returns {R}
  */
 export function keptThroughUnread({ roles, unread, applied, before = null }) {
   if (!unread.size || !applied.size) return roles
+  const owners = before?.seniority ?? []
   let kept = null
   for (const key of applied.keys()) {
     if (roles.removed?.has(key)) continue
-    const held = before?.get(key)
-    if (held && !held.standing.some((s) => unread.has(s.by))) continue
+    const held = before?.removals?.get(key)
+    if (held && ![...held.standing.map((s) => s.by), ...owners].some((by) => unread.has(by))) continue
     kept ??= { removed: new Set(roles.removed), removals: new Map(roles.removals) }
     kept.removed.add(key)
     if (held) kept.removals.set(key, held)

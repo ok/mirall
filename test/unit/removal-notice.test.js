@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { MAX_LENT_RECORDS, MAX_NAMED_REMOVALS, allLifted, asksToComeBack, keptThroughUnread, lentRecords, namedRemovals, recordsToLend, removalStands } from '../../src/shared/spaces/membership/removal-notice.js'
+import { MAX_LENT_RECORDS, MAX_NAMED_REMOVALS, allLifted, asksToComeBack, keptThroughUnread, lentRecords, namedRemovals, ownRemovalSettled, recordsToLend, removalStands } from '../../src/shared/spaces/membership/removal-notice.js'
 
 const key = (c) => c.repeat(64)
 const SELF = key('a')
@@ -50,7 +50,7 @@ test('a removal we are told of stands when nothing we hold speaks against it', (
   t.ok(removalStands({ named: [], liftedOver: [], by: OWNER, selfKey: SELF }), 'a member that names no removal is still believed')
   t.ok(removalStands({
     named: [{ by: OTHER, seq: 2 }], liftedOver: [], by: OTHER, selfKey: SELF,
-    owners: new Set([OWNER]), removed: new Set(), seniority: [OWNER],
+    owners: new Set([OWNER]), seniority: [OWNER],
   }), 'a remover our records do not know as an owner: we may have been offline when they became one')
 })
 
@@ -60,22 +60,21 @@ test('a removal the readmission that let us back in lifted does not stand again'
   t.ok(removalStands({ named: [{ by: OWNER, seq: 7 }], liftedOver, by: OWNER, selfKey: SELF }), 'a removal written after it does')
 })
 
-test('our own records outweigh the word of a member that is behind', (t) => {
+test('a removal does not stand against what our own records say of the one who made it', (t) => {
   const named = [{ by: OTHER, seq: 2 }]
   t.absent(removalStands({ named, liftedOver: [], by: null, selfKey: SELF }), 'nobody is named')
   t.absent(removalStands({ named, liftedOver: [], by: SELF, selfKey: SELF }), 'nobody removes themselves')
-  t.absent(removalStands({ named, liftedOver: [], by: OTHER, selfKey: SELF, removed: new Set([OTHER]) }), 'the remover is removed')
   t.absent(removalStands({
     named, liftedOver: [], by: OTHER, selfKey: SELF,
-    owners: new Set([SELF, OTHER]), removed: new Set(), seniority: [SELF, OTHER],
+    owners: new Set([SELF, OTHER]), seniority: [SELF, OTHER],
   }), 'an owner we outrank cannot remove us')
   t.ok(removalStands({
     named, liftedOver: [], by: OTHER, selfKey: SELF,
-    owners: new Set([SELF, OTHER]), removed: new Set(), seniority: [OTHER, SELF],
+    owners: new Set([SELF, OTHER]), seniority: [OTHER, SELF],
   }), 'a more senior owner can')
   t.ok(removalStands({
     named, liftedOver: [], by: OTHER, selfKey: SELF,
-    owners: new Set([OTHER]), removed: new Set(), seniority: [SELF, OTHER],
+    owners: new Set([OTHER]), seniority: [SELF, OTHER],
   }), 'seniority protects owners only')
 })
 
@@ -111,7 +110,7 @@ test('with no joining to go by, a request counts when heard after the removal wa
 test('an applied removal stands through a fold that could not read the owner who made it', (t) => {
   const X = 'e'.repeat(64)
   const held = { by: OWNER, standing: [{ by: OWNER, seq: 4 }] }
-  const before = new Map([[X, held]])
+  const before = { removals: new Map([[X, held]]), seniority: [OWNER] }
   const applied = new Map([[X, 1000]])
   const bare = { removed: new Set(), removals: new Map(), owners: new Set([SELF]) }
 
@@ -123,4 +122,20 @@ test('an applied removal stands through a fold that could not read the owner who
   t.is(keptThroughUnread({ roles: bare, unread: new Set(), applied, before }), bare, 'a fold that read everything is believed')
   t.is(keptThroughUnread({ roles: bare, unread: new Set([OTHER]), applied, before }), bare, 'so is one that read the owner who made it')
   t.ok(keptThroughUnread({ roles: bare, unread: new Set([OTHER]), applied, before: null }).removed.has(X), 'before any fold named who made it, any unread record keeps it')
+})
+
+test('REGRESSION (a removed member waited for records nobody sends them): only an unread owner holds our own removal back', (t) => {
+  const roles = { seniority: [OWNER], standIns: false }
+  t.ok(ownRemovalSettled({ roles, unread: new Set() }))
+  t.ok(ownRemovalSettled({ roles, unread: new Set([OTHER]) }), 'a member let in since')
+  t.absent(ownRemovalSettled({ roles, unread: new Set([OWNER]) }), 'an owner may have let us back in')
+  t.absent(ownRemovalSettled({ roles: { ...roles, standIns: true }, unread: new Set([OTHER]) }), 'without an owner, any member may have')
+})
+
+test('REGRESSION (a removal was forgotten while the owner who made the remover one was unread): it stands', (t) => {
+  const X = 'e'.repeat(64)
+  const held = { by: OTHER, standing: [{ by: OTHER, seq: 4 }] }
+  const facts = { roles: { removed: new Set(), removals: new Map() }, applied: new Map([[X, 1000]]), before: { removals: new Map([[X, held]]), seniority: [OWNER, OTHER] } }
+  t.ok(keptThroughUnread({ ...facts, unread: new Set([OWNER]) }).removed.has(X))
+  t.absent(keptThroughUnread({ ...facts, unread: new Set([SELF]) }).removed.has(X), 'a member\'s record says nothing of it')
 })

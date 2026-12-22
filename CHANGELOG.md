@@ -103,6 +103,9 @@ changes do not appear here.
 - **Mirall opens its window again after installing an update.** When it
   had been started in the background at login, it came back hidden after
   the restart.
+- **Someone removed while Mirall was closed is told when they return.** If
+  another person had joined since, or the owner who removed them was gone
+  too, the space stayed in their list with everyone offline.
 
 ### Security
 

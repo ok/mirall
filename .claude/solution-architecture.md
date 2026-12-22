@@ -1600,12 +1600,17 @@ which of two concurrent statements came first; the fold avoids one with two rule
   senior owner said otherwise or they stepped down. This is how a space from before roles gets
   its owners when its creator is gone, and it is a property of the records, because devices share
   no moment at which "the members at the time" could be fixed. An unread creator record is not a
-  departure. These stand-ins rank after the real chain, by distance from the creator along
+  departure, nor is that of anyone they made an owner: until it is read, nobody stands in. These stand-ins rank after the real chain, by distance from the creator along
   approvals and then by key: by key alone, any member could approve an account with a low key that
   outranks everyone, while by distance a newcomer is junior to whoever let them in.
   Someone who has left keeps their place in that order, so what they decided as a stand-in still
   counts and a member they removed stays out; what they write after leaving does not. An approved
   person who never joined has no place in it.
+
+- **A removed member's own app waits for the owners' records alone** (`ownRemovalSettled` in
+  `membership/removal-notice.js`): nobody sends it the record of someone let in since, so waiting
+  for every record would leave the space there for good. That the remover was removed later does not
+  undo the removal.
 
 - **Coming back is an owner's record too:** `readmitted/<S>/<member>` names each removal it lifts,
   by its author and its place in that author's log, and the place in the member's own log from

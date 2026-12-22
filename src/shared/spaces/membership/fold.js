@@ -50,8 +50,9 @@ import { MAX_ROLE_GAPS, foldRoles, forkMatches, inGap, sameJoining, validCut } f
  *   vouch that names none), so a caller can tell a peer vouched for another joining from one
  *   vouched for this one before that peer's own record is readable.
  *   `removals` names, per removed peer, who removed them and every removal a readmission must lift;
- *   `lifted` the removals a readmission did lift, per peer.
- * @returns {{ members: Set<string>, authorized: Set<string>, approved: Set<string>, vouchedJoinings: Map<string, Set<string | null>>, owners: Set<string>, removed: Set<string>, removals: Map<string, { by: string, standing: { by: string, seq: number | null, cut: import('./roles.js').Cut }[] }>, roleBy: Map<string, string>, cuts: Map<string, { all?: import('./roles.js').Cut, owner?: import('./roles.js').Cut }>, authors: Set<string> }}
+ *   `lifted` the removals a readmission did lift, per peer. `standIns` says the space has no owner,
+ *   so its members stand in as owners.
+ * @returns {{ members: Set<string>, authorized: Set<string>, approved: Set<string>, vouchedJoinings: Map<string, Set<string | null>>, owners: Set<string>, standIns: boolean, removed: Set<string>, removals: Map<string, { by: string, standing: { by: string, seq: number | null, cut: import('./roles.js').Cut }[] }>, roleBy: Map<string, string>, cuts: Map<string, { all?: import('./roles.js').Cut, owner?: import('./roles.js').Cut }>, authors: Set<string> }}
  */
 export function foldMembership(records, creatorKey) {
   const norm = new Map()
@@ -59,8 +60,10 @@ export function foldMembership(records, creatorKey) {
 
   let { roles, tree, members, owners } = settle(norm, creatorKey, null)
   // A space without an owner: every member stands in, and what they say as owners is folded, as is
-  // what those who left said until they did.
-  if (!owners.size && norm.has(creatorKey)) {
+  // what those who left said until they did. One who was made an owner and whose record is not read
+  // may still be one, so nobody stands in for them yet.
+  const standIns = !owners.size && [creatorKey, ...roles.authors].every((key) => norm.has(key))
+  if (standIns) {
     ({ roles, tree, members, owners } = settle(norm, creatorKey, distances(norm, creatorKey, roles)))
   }
   const { authorized, approved, vouchedJoinings, outJoinings } = tree
@@ -74,7 +77,7 @@ export function foldMembership(records, creatorKey) {
     const [target, by, seq] = key.split('/')
     lifted.set(target, [...(lifted.get(target) || []), { by, seq: Number(seq) }])
   }
-  return { members, authorized, approved, vouchedJoinings, outJoinings, owners, removed: new Set(roles.removed.keys()), removals, lifted, roleBy: roles.roleBy, steppedDown: roles.steppedDown, outOfRole: roles.outOfRole, cuts: roles.cuts, authors: roles.authors }
+  return { members, authorized, approved, vouchedJoinings, outJoinings, owners, standIns, removed: new Set(roles.removed.keys()), removals, lifted, roleBy: roles.roleBy, steppedDown: roles.steppedDown, outOfRole: roles.outOfRole, cuts: roles.cuts, authors: roles.authors }
 }
 
 function settle(norm, creatorKey, standIns) {

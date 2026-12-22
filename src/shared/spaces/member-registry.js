@@ -17,7 +17,7 @@ import { recordResolved } from '../audit/audit-log.js'
 import { TARGET_KIND } from '../contract/audit-kinds.js'
 import { systemActor, spaceRef, targetRef } from '../audit/audit-record.js'
 import { verifiedMembersOf, rosterEntryOf } from './membership/read.js'
-import { allLifted, asksToComeBack, keptThroughUnread, recordsToLend } from './membership/removal-notice.js'
+import { allLifted, asksToComeBack, keptThroughUnread, ownRemovalSettled, recordsToLend } from './membership/removal-notice.js'
 
 // Set by the worker. A hook, not an import: the overlay reaches back into spaces/ for the
 // membership gate, so importing it here would close the cycle.
@@ -167,7 +167,7 @@ export async function openMemberView(spaceId) {
       selfKey: getLocalPublicKeyHex(),
       onMembers: ({ members, considered, approved, vouchedJoinings, requests, denied, memberTs, inactive, unread, departedTs, foldStartedAt, ...folded }) => {
         entry.unread = unread || new Set()
-        const roles = keptThroughUnread({ roles: withLocalLifts(entry, folded), unread: entry.unread, applied: entry.removalsApplied, before: entry.roles?.removals })
+        const roles = keptThroughUnread({ roles: withLocalLifts(entry, folded), unread: entry.unread, applied: entry.removalsApplied, before: entry.roles })
         entry.vouchedJoinings = vouchedJoinings || null
         noteRoles(spaceId, entry, roles)
         applyRemovals(spaceId, entry, roles)
@@ -214,10 +214,9 @@ function withoutLeavers(spaceId, members, left, memberTs) {
   return eff
 }
 
-// Our own removal is acted on only once every record the fold reaches has been read.
 function noteOwnRemoval(spaceId, entry, roles) {
   const self = getLocalPublicKeyHex()
-  if (!roles.removed?.has(self) || entry.unread.size) return
+  if (!roles.removed?.has(self) || !ownRemovalSettled({ roles, unread: entry.unread })) return
   const held = roles.removals?.get(self)
   deps.selfRemoved(spaceId, { by: held?.by ?? null, removals: namedStanding(held), roles })
 }

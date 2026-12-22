@@ -41,7 +41,7 @@ async function trio(t) {
   const bKey = await joinApproved(A, B, spaceId, invite)
   const cKey = await joinApproved(A, C, spaceId, invite)
   for (const peer of [A, B, C]) await peer.until('space:member-roles', { spaceId }, (r) => r?.members.length === 3, { ms: 60000 })
-  return { A, B, C, seats, spaceId, invite, aKey, bKey, cKey }
+  return { A, B, C, seats, bootstrap, spaceId, invite, aKey, bKey, cKey }
 }
 
 const without = (key) => (members) => !members.some((m) => m.publicKey === key)
@@ -127,6 +127,25 @@ test('a member removed while offline is told on return, and it holds across rest
   t.absent(listsSpace(spaceId)(await B3.request('spaces:list')), 'and the space is not rejoined')
   await B3.request('space:dismiss-removed', { spaceId })
   t.alike(await B3.request('spaces:removed'), [], 'once seen, it is gone')
+})
+
+test('REGRESSION (a removed member waited for the record of someone let in since): they are told on return', { timeout: scaled(420000) }, async (t) => {
+  const { A, B, C, seats, bootstrap, spaceId, invite, bKey, cKey } = await trio(t)
+  B.kill()
+  const D = await launchPeer(t, { bootstrap, displayName: 'Dana', storage: idStore(t), downloads: mkTmpDir(t), flags: { identityKEK: crypto.randomBytes(32).toString('hex') } })
+  await joinApproved(A, D, spaceId, invite)
+  await A.request('space:set-member-role', { spaceId, publicKey: cKey, owner: true })
+  await C.until('space:member-roles', { spaceId }, (r) => r?.members.filter((m) => m.role === 'owner').length === 2, { ms: 60000 })
+  await C.request('space:remove-member', { spaceId, publicKey: bKey })
+  for (const peer of [A, C, D]) await peer.until('space:members', { spaceId }, without(bKey), { ms: 60000 })
+  // The remover goes too: what they decided while an owner stands.
+  await A.request('space:remove-member', { spaceId, publicKey: cKey })
+  for (const peer of [A, D]) await peer.until('space:members', { spaceId }, without(cKey), { ms: 60000 })
+
+  const B2 = await seats.B.launch()
+  await B2.until('spaces:removed', {}, (list) => list.some((n) => n.spaceId === spaceId), { ms: 90000 })
+  await B2.until('spaces:list', {}, (spaces) => !listsSpace(spaceId)(spaces), { ms: 60000 })
+  t.is((await B2.request('spaces:removed'))[0].removedBy?.publicKey, cKey)
 })
 
 // REGRESSION (FIX-3: a member removed twice could not be let back in by the same owner)
