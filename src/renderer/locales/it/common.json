@@ -1537,6 +1537,8 @@
     "openSpaceNamed": "Apri spazio {{name}}",
     "groupCount_one": "{{count}} trasferimento",
     "groupCount_other": "{{count}} trasferimenti",
+    "moreDownloads_one": "{{count}} altro download",
+    "moreDownloads_other": "{{count}} altri download",
     "groupPaused": "{{count}} in pausa",
     "groupFailed": "{{count}} non riusciti",
     "speed": "Velocità",

@@ -1537,6 +1537,8 @@
     "openSpaceNamed": "Open Space {{name}}",
     "groupCount_one": "{{count}} transfer",
     "groupCount_other": "{{count}} transfers",
+    "moreDownloads_one": "{{count}} more download",
+    "moreDownloads_other": "{{count}} more downloads",
     "groupPaused": "{{count}} paused",
     "groupFailed": "{{count}} failed",
     "speed": "Speed",

@@ -6,8 +6,11 @@ import { TRANSFERS_SCOPES } from '../store/scopes.js'
 import type { TransferSpace } from '../../shared/contract/responses.js'
 
 const NONE: TransferSpace[] = []
+// The rows of each status a space lists. Tens of thousands can wait at once, and the header reads
+// this list on every screen; the counts beside the rows say how many there are.
+const LIMIT = 50
 
 export function useTransfers(): TransferSpace[] {
-  const { data } = useQuery('transfers:list', {}, TRANSFERS_SCOPES, { coalesceMs: 250 })
+  const { data } = useQuery('transfers:list', { limit: LIMIT }, TRANSFERS_SCOPES, { coalesceMs: 250 })
   return data ?? NONE
 }

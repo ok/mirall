@@ -21,7 +21,7 @@ import { initPendingTransfers, recordPending, recordPendingError, getPendingFor,
 import { memberWaits } from '../../src/shared/network/share-wait.js'
 import { createOverlayDownloadEngine } from '../../src/shared/transfer/overlay/overlay-download.js'
 import {
-  cancelListingDownloads, cancelShareDownload, downloadChannel, downloadsNotStarted, listPeerWithMeta, requestShareDownload, requestShareDownloads, setDownloadEngine, watchedCatalogVersion,
+  cancelListingDownloads, cancelShareDownload, downloadChannel, downloadsNotStarted, listPeerWithMeta, requestShareDownload, requestShareDownloads, pauseHandovers, resumeHandovers, setDownloadEngine, watchedCatalogVersion,
 } from '../../src/shared/transfer/overlay/share-downloads.js'
 import { downloadJob, looseShareFor } from '../../src/shared/transfer/overlay/download-job.js'
 import { LOOSE_SHARE_ID, looseTransferIdFor, transferIdFor } from '../../src/shared/transfer/transfer-id.js'
@@ -578,6 +578,7 @@ async function batchOfEight(t, kind, onStart) {
   for (const [i, relPath] of relPaths.entries()) await advertise(ctx.spaceId, share.id, relPath, { size: 4, mtime: 1, contentHash: String(i).repeat(64) })
   const realStart = engine.start
   let starts = 0
+  const remembered = (relPath) => engine.isPaused(transferIdFor(ctx.spaceId, share.id, relPath))
   engine.start = async (job) => {
     const res = await realStart(job)
     starts += 1
@@ -586,8 +587,10 @@ async function batchOfEight(t, kind, onStart) {
   }
   const res = await requestShareDownloads(ctx.spaceId, share, relPaths)
   const rows = async () => (await listPendingForSpace(ctx.spaceId)).filter((row) => row.shareId === share.id)
-  return { ctx, share, res, rows, starts: () => starts, slots: () => [...engine.activeSlots()].length }
+  return { ctx, share, res, rows, remembered, starts: () => starts, slots: () => [...engine.activeSlots()].length }
 }
+
+const relPathsPaused = (s) => Array.from({ length: 8 }, (_, i) => 'f' + i + '.bin').filter(s.remembered)
 
 for (const kind of ['folder', 'loose']) {
   test(`REGRESSION (FIX-800: Cancel All stopped only the files already started): cancelling a ${kind} listing stops the batch still starting its files`, async (t) => {
@@ -620,4 +623,27 @@ test('cancelling a listing leaves a failed row, another listing and a later batc
 
   const again = await requestShareDownloads(s.ctx.spaceId, s.share, ['f1.bin', 'f2.bin'])
   t.alike([again.waitingOnOwner, again.cancelled, (await s.rows()).length], [2, undefined, 3], 'a batch asked for after the cancel runs')
+})
+
+for (const kind of ['folder', 'loose']) {
+  test(`REGRESSION (FIX-PAUSE-HANDOVER: Pause Downloads missed the files still being started): a paused ${kind} batch leaves its remaining files paused`, async (t) => {
+    let reached = null
+    const s = await batchOfEight(t, kind, (n) => { if (n === 3) reached = pauseHandovers() })
+    t.is(reached, 5, 'the files not started yet are the ones it reaches')
+    t.is((await s.rows()).length, 8, 'every file keeps a row to resume from')
+    t.is(s.res.cancelled, undefined)
+    t.is(s.slots(), 0)
+    const paused = relPathsPaused(s)
+    t.alike(paused, ['f3.bin', 'f4.bin', 'f5.bin', 'f6.bin', 'f7.bin'], 'and none of them starts by itself')
+    t.alike([s.res.started, s.res.waitingOnOwner], [5, 3], 'a paused file is not reported as waiting for its owner')
+  })
+}
+
+test('a batch resumed while it still starts its files goes on as before', async (t) => {
+  const s = await batchOfEight(t, 'folder', (n) => {
+    if (n === 2) pauseHandovers()
+    if (n === 5) resumeHandovers()
+  })
+  t.alike(relPathsPaused(s), ['f2.bin', 'f3.bin', 'f4.bin'])
+  t.is((await s.rows()).length, 8)
 })

@@ -76,18 +76,25 @@ export function mirrorRowFor(mount, { name, ownerName, recordState, mayFetch, bl
 }
 
 /**
- * @param {{ downloads: Array<{ spaceId: string, download: TransferDownload }>, serving: TransferServing[], mirrors: Array<{ spaceId: string, mirror: TransferMirror }> }} input
+ * `limit` bounds the download rows of each status in a space, so a failed one is listed however many
+ * wait; `downloadCounts` counts them all.
+ * @param {{ downloads: Array<{ spaceId: string, download: TransferDownload }>, serving: TransferServing[], mirrors: Array<{ spaceId: string, mirror: TransferMirror }>, limit?: number }} input
  * @returns {TransferSpace[]}
  */
-export function groupTransfers({ downloads, serving, mirrors }) {
+export function groupTransfers({ downloads, serving, mirrors, limit = Infinity }) {
   /** @type {Map<string, TransferSpace>} */
   const bySpace = new Map()
   const group = (spaceId) => {
     let g = bySpace.get(spaceId)
-    if (!g) bySpace.set(spaceId, (g = { spaceId, downloads: [], serving: [], mirrors: [] }))
+    if (!g) bySpace.set(spaceId, (g = { spaceId, downloads: [], downloadCounts: {}, serving: [], mirrors: [] }))
     return g
   }
-  for (const { spaceId, download } of downloads) group(spaceId).downloads.push(download)
+  for (const { spaceId, download } of downloads) {
+    const g = group(spaceId)
+    const count = (g.downloadCounts[download.file.status] ?? 0) + 1
+    g.downloadCounts[download.file.status] = count
+    if (count <= limit) g.downloads.push(download)
+  }
   for (const s of serving) if (s.peers.length > 0) group(s.spaceId).serving.push(s)
   for (const { spaceId, mirror } of mirrors) group(spaceId).mirrors.push(mirror)
   return [...bySpace.values()]

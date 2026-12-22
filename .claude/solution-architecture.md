@@ -2184,9 +2184,11 @@ they belong to.
   folder's numbers (files and bytes still to fetch) are not carried in `transfers:list`: the row
   reads them itself, at most one read every two seconds, so screens that only count transfers pay
   nothing for them. A finished transfer has no pending row and leaves the list; it is found in the
-  Activity Log. `transfers:pause-all` marks every download that is moving or would start by itself,
-  including one held by an offline owner, and pauses every mirrored folder that is syncing or
-  waiting; `transfers:resume-all` resumes interrupted downloads and paused folders. Serves are
+  Activity Log. The window asks with a `limit`, the rows per status and space, because tens of
+  thousands of files can wait at once; `downloadCounts` always counts them all, and every figure the
+  window shows is read from it. `transfers:pause-all` marks every download that is moving or would start by itself,
+  including one held by an offline owner and the files a batch has not started yet, and pauses every
+  mirrored folder that is syncing or waiting; `transfers:resume-all` resumes interrupted downloads and paused folders. Serves are
   never paused from here.
 - `transfers:rates { window }` returns the rate history for `5m`, `1h` or `today`. The history is
   kept in memory by the `TransferMeter` subsystem and starts empty with the app: nothing about

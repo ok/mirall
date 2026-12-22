@@ -71,6 +71,12 @@ export function createStart({
       // carried through explicitly: a start() that then bails would otherwise zero it.
       await recordPending(job.spaceId, job.pendingKey, pendingRowFor(job))
       noteLandedFolders([job.destRoot])
+      // A batch paused while it still starts its files hands the rest over already paused: a row to
+      // resume from, marked before anything could fetch it.
+      if (job.heldPaused?.() && !slot.cancelled) {
+        slot.paused = true
+        pausedHashes.remember(transferId, null)
+      }
       const reason = abandonReason(slot, { ownerOnline })
       if (reason) return bailBeforeFetch(slot, job, reason)
       // A TREE job's probe asks about the download root; its own folders are created under it once
@@ -116,6 +122,8 @@ export function createStart({
     if (reason === ABANDON.CANCELLED) return { queued: true }
     if (reason === ABANDON.OFFLINE) log.debug('overlay download queued — owner not present on the control plane:', job.relPath)
     channel.emitUpdated(job.spaceId, job.shareId)
+    // A paused download waits for the user, not for its owner.
+    if (reason === ABANDON.PAUSED) return { transferId: job.transferId, finalPath: job.finalPath }
     return { queued: true }
   }
 
