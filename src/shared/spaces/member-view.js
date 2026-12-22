@@ -70,7 +70,7 @@ export async function deriveMemberSet({ creatorKey, selfKey, readRecord }) {
   await fetch(selfKey)
 
   for (let cutRounds = 0; ;) {
-    const { members, authorized, approved, vouchedJoinings, outJoinings, authors, owners, removed, removals, lifted, roleBy, steppedDown, outOfRole, cuts } = foldMembership(records, creatorKey)
+    const { members, authorized, approved, vouchedJoinings, outJoinings, authors, owners, standIns, removed, removals, lifted, roleBy, steppedDown, outOfRole, cuts } = foldMembership(records, creatorKey)
     let grew = false
     // Authorization is reachability from the root, so `authorized` already names every peer the
     // tree reaches — including the approvees of a departed member, whose bees must still be
@@ -85,7 +85,7 @@ export async function deriveMemberSet({ creatorKey, selfKey, readRecord }) {
     }
     if (!grew) {
       return {
-        members, approved, vouchedJoinings, outJoinings, owners, removed, removals, lifted, roleBy, steppedDown, outOfRole, seniority: [...authors],
+        members, approved, vouchedJoinings, outJoinings, owners, standIns, removed, removals, lifted, roleBy, steppedDown, outOfRole, seniority: [...authors],
         ownerless: selfKey === creatorKey ? withoutCreator(records, creatorKey) : null,
         ...summarize(records, fetched, members),
       }
@@ -193,7 +193,7 @@ export async function approvalPath({ creatorKey, key, maxLength, readRecord }) {
 // fires on EVERY append to a roster bee, including ones that don't change membership
 // (avatar/displayName/drive writes share the same bee); an identical signature means the
 // fold produced the same view, so the downstream reconcile + IPC emit can be skipped.
-export function viewSignature({ members, approved, requests, denied, memberTs, inactive, unread, departedTs, owners, removed, removals, lifted, enforcing, vouchedJoinings, outJoinings, roleBy, steppedDown, outOfRole, seniority }) {
+export function viewSignature({ members, approved, requests, denied, memberTs, inactive, unread, departedTs, owners, removed, removals, lifted, enforcing, vouchedJoinings, outJoinings, roleBy, steppedDown, outOfRole, seniority, standIns }) {
   const keys = (set) => [...(set || [])].sort().join(',')
   const stamped = (map) => [...(map || [])].map(([k, v]) => k + ':' + (typeof v === 'number' ? v : (v?.ts ?? 0) + (v?.joining ? '/' + v.joining : ''))).sort().join(',')
   // memberTs is folded in so a rejoin (a strictly-later member/<S> ts, without any member-set change)
@@ -215,7 +215,7 @@ export function viewSignature({ members, approved, requests, denied, memberTs, i
     + '|' + [...(lifted || [])].map(([k, lifts]) => k + ':' + lifts.map((s) => s.by + '@' + s.seq).sort().join('+')).sort().join(',')
   const named = (map) => [...(map || [])].map(([k, set]) => k + ':' + [...set].map(String).sort().join('+')).sort().join(',')
   const joinings = named(vouchedJoinings) + '|' + named(outJoinings)
-  const canon = keys(members) + '|' + keys(approved) + '|' + stamped(requests) + '|' + stamped(denied) + '|' + stamped(memberTs) + '|' + keys(inactive) + '|' + keys(unread) + '|' + stamped(departedTs) + '|' + keys(owners) + '|' + keys(removed) + '|' + joinings + '|' + removers + '|' + keys(enforcing) + '|' + said
+  const canon = keys(members) + '|' + keys(approved) + '|' + stamped(requests) + '|' + stamped(denied) + '|' + stamped(memberTs) + '|' + keys(inactive) + '|' + keys(unread) + '|' + stamped(departedTs) + '|' + keys(owners) + '|' + keys(removed) + '|' + joinings + '|' + removers + '|' + keys(enforcing) + '|' + !!standIns + '|' + said
   return b4a.toString(crypto.hash(b4a.from(canon)), 'hex')
 }
 

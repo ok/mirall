@@ -30,7 +30,7 @@ const early = new Map()
  * What this device knows of its own removal: who removed us and which removals stand, as our own
  * records name them, and what those records say of the owners.
  * @typedef {{ by: string | null, removals: readonly { by: string, seq: number | null }[],
- *   roles?: { owners?: Set<string>, removed?: Set<string>, seniority?: readonly string[], creatorKey?: string | null, steppedDown?: Map<string, number> } | null }} OwnRemoval
+ *   roles?: { owners?: Set<string>, seniority?: readonly string[], creatorKey?: string | null, steppedDown?: Map<string, number> } | null }} OwnRemoval
  */
 
 /** @param {StoredSpace} space @param {OwnRemoval} removal */
@@ -42,7 +42,6 @@ function stands(space, { by, removals, roles }) {
     by,
     selfKey: requireLocalPublicKeyHex(),
     owners: roles?.owners ?? null,
-    removed: roles?.removed ?? null,
     seniority: roles?.seniority ?? null,
     creatorKey: space.creatorKey ?? roles?.creatorKey ?? null,
     steppedDown: roles?.steppedDown ?? null,

@@ -914,3 +914,17 @@ test('someone approved who never joined decides nothing in a space without an ow
   const r = fold(space({ [A]: rec({ active: false, memberSeq: null, removals: { [B]: { seq: 5, cut: cut(9) } } }), [B]: rec() }, gone))
   t.alike(sorted(r.members), [B])
 })
+
+test('REGRESSION (an owner whose record was not read made everyone an owner): a space waits for them', (t) => {
+  const left = { active: false, memberSeq: 99, roles: { [A]: owner(20) } }
+  const others = { [B]: rec({ removals: { [D]: { seq: 5, cut: cut(9) } } }), [D]: rec() }
+  const creator = rec({ ...left, approvals: { [A]: 10, [B]: 11, [D]: 12 } })
+  const unread = fold({ [C]: creator, ...others })
+  t.alike(sorted(unread.owners), [], 'nobody stands in')
+  t.alike(sorted(unread.members), [B, D])
+  t.alike(sorted(fold({ [C]: creator, [A]: rec(), ...others }).owners), [A])
+  const gone = fold({ [C]: creator, [A]: rec({ active: false, memberSeq: 30 }), ...others })
+  t.alike(sorted(gone.members), [B], 'read and gone, the members stand in')
+  t.ok(gone.standIns)
+  t.absent(unread.standIns)
+})
