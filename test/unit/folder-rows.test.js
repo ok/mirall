@@ -39,7 +39,9 @@ test('nothing read yet is one pending row for the top', (t) => {
 test('the reads a slice of rows rests on: its pages, and the first page of each folder in view', (t) => {
   const { segments } = buildSegments(contentsOf, open('Docs'))
   const keys = (first, last) => pagesInRange(segments, first, last, 100).map((p) => p.dir + '@' + p.offset).sort()
-  t.alike(keys(0, 0), ['@0'], 'a folder row rests on the folder it sits in')
+  t.alike(keys(251, 251), ['Docs@0', 'Docs@200'], 'a file rests on its page and its folder\'s first')
+  t.alike(keys(252, 252), ['@0'], 'a closed folder row rests on the folder it sits in')
+  t.alike(keys(0, 0), ['@0', 'Docs@0'], 'an open one on its own first page as well')
   t.alike(keys(1, 1), ['Docs@0'])
   t.alike(keys(110, 215), ['Docs@0', 'Docs@100', 'Docs@200'], 'rows 108 to 213 of Docs')
   t.alike(keys(250, 254), ['@0', 'Docs@0', 'Docs@200'])
@@ -54,4 +56,18 @@ test('a row is found again by what it is', (t) => {
   t.is(indexOfRow(segments, { dir: 'Docs', at: 250 }), -1, 'past the folder\'s end')
   t.is(indexOfRow(segments, { dir: 'media', at: 0 }), -1, 'a closed folder shows none of its files')
   t.is(indexOfRow(segments, { folder: 'Docs/old/x' }), -1)
+})
+
+// An open folder with nothing in it has no rows of its own, so only its folder row can ask for it.
+test('REGRESSION (FIX-FOLDER-REFILL: an open folder emptied and refilled stayed blank): an open folder read as empty is still read', (t) => {
+  const emptied = (dir) => (dir === '' ? { folders: [folder('Docs')], count: 0 } : { folders: [], count: 0 })
+  const { segments, length } = buildSegments(emptied, open('Docs'))
+  t.is(length, 1)
+  t.alike(pagesInRange(segments, 0, 0, 100), [{ dir: '', offset: 0 }, { dir: 'Docs', offset: 0 }])
+})
+
+test('REGRESSION (FIX-FOLDER-RANGE: a file in no page read was placed one row above its folder\'s files): it is not shown', (t) => {
+  const { segments } = buildSegments(contentsOf, open('Docs'))
+  t.is(indexOfRow(segments, { dir: 'Docs', at: -1 }), -1)
+  t.is(indexOfRow(segments, { dir: '', at: -1 }), -1)
 })

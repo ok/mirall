@@ -80,7 +80,7 @@ export const pageOffset = (at, pageSize) => Math.floor(at / pageSize) * pageSize
 
 /**
  * The reads rows `first` to `last` rest on: each page of files in view, and the first page of every
- * folder in view, which is what carries its subfolder rows and its file count.
+ * folder in view or open there, which is what carries its subfolder rows and its file count.
  * @param {readonly Segment[]} segments @param {number} first @param {number} last @param {number} pageSize
  * @returns {{ dir: string, offset: number }[]}
  */
@@ -92,7 +92,12 @@ export function pagesInRange(segments, first, last, pageSize) {
   for (const s of segments) {
     if (s.start > last) break
     if (s.start + s.size <= first) continue
-    if (s.kind === 'folder') { want(parentOf(s.row.path), 0); continue }
+    if (s.kind === 'folder') {
+      want(parentOf(s.row.path), 0)
+      // An open folder that was read as empty has no row that asks for it, so its own row does.
+      if (s.open) want(s.row.path, 0)
+      continue
+    }
     want(s.dir, 0)
     if (s.kind === 'pending') continue
     const from = Math.max(first, s.start) - s.start
@@ -105,9 +110,11 @@ export function pagesInRange(segments, first, last, pageSize) {
 /**
  * Where a row sits in the list: a folder by its path, a file by its folder and its place in it.
  * @param {readonly Segment[]} segments @param {{ folder: string } | { dir: string, at: number }} row
+ *   `at` is -1 for a file in no page that has been read
  * @returns {number} -1 when the row is not shown
  */
 export function indexOfRow(segments, row) {
+  if ('at' in row && row.at < 0) return -1
   for (const s of segments) {
     if ('folder' in row) {
       if (s.kind === 'folder' && s.row.path === row.folder) return s.start

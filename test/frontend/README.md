@@ -148,6 +148,7 @@ One row per file in `scenarios/`; the id is the `run.mjs` argument (`node test/f
 | s104 | `s104-add-folder-over-limit.mjs` | A folder over the share file limit is refused in the preview step, naming count and limit, with the confirm disabled. |
 | s214 | `s214-add-folder-left-out.mjs` | A folder with a link in it: the Add Folder preview counts the files, says one entry is left out and why, and the Activity Log entry for sharing it carries the same number. |
 | s215 | `s215-folder-grows-past-limit.mjs` | A shared folder grows past the file limit: the folder screen says how many new files are waiting and does not list them; when files leave the folder the waiting ones are shared and the notice goes. |
+| s223 | `s223-subfolder-refilled.mjs` | Two peers: a subfolder open on the browser's folder screen is emptied by its owner and filled again; the new file is listed without leaving the screen. |
 | s219 | `s219-tip-each.mjs` | Every feature tip as the Spaces card shows it, in order, through the `MIRALL_TEST_TIPS` lever: its title, its words with the space and folder filled in, its button or "Got it" alone, and a screenshot of each. |
 | s119 | `s119-folder-indexing-labels.mjs` | Dropped files are indexed, not transferred: the owner reads "Adding", the member "Preparing…", neither says downloading; both settle once indexed. |
 | s120 | `s120-folder-index-summary.mjs` | A batch dropped in is announced on both screens including the files still queued; the notice clears when the scan drains; an owner that quits takes its notice with it. |
