@@ -198,8 +198,8 @@ export class HyperOverlayV2 extends ReadyResource {
   // Fetch a file by content hash: from the local copy when it verifies, else from every connected
   // holder in parallel into opts.destPath (required for a remote fetch). opts: by (the caller's key,
   // which its cancelFetch names), ownerKey (handed to holderAuthorizer), size (the size the map
-  // must describe), parentMustExist (the receive never creates destPath's folder), timeout (idle),
-  // peerWaitMs, onProgress, onVerify, onEnd. Resolves
+  // must describe), parentMustExist (the receive never creates destPath's folder), expectTarget (what the
+  // caller found at destPath: a targetFingerprint, or null for nothing), timeout (idle), peerWaitMs, onProgress, onVerify, onEnd. Resolves
   // { destPath, local, size }, or null when no holder answered; rejects with every coded local
   // fault (local-faults.js).
   async fetchFile(contentHash, opts = {}) {
@@ -230,6 +230,7 @@ export class HyperOverlayV2 extends ReadyResource {
         by: opts.by ?? null,
         size: opts.size,
         parentMustExist: opts.parentMustExist,
+        expectTarget: opts.expectTarget,
         timeout: opts.timeout,
         onProgress: opts.onProgress || (() => {}),
         onVerify: opts.onVerify,

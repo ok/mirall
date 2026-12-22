@@ -29,7 +29,7 @@ export class ChunkScheduler {
   // opts: path ('content:<hash>'), destPath, transfer (TransferManager), sendNeed(peer, indices),
   // cap (per-holder inflight), timeout (idle ms), onProgress(received, total),
   // onVerify(fraction, recoveredBytes), onBaseline(have), onEnd(report), contentHash (verified
-  // incrementally), size (the catalog size the map must describe), parentMustExist (handed to
+  // incrementally), size (the catalog size the map must describe), parentMustExist and expectTarget (handed to
   // startReceive), limiter (the download cap), peerBytes(peer) (transport RX counter),
   // keepAliveMaxSilence, minLivenessBytes, abandonSlackBytes, reportInterval, onStall().
   constructor(opts) {
@@ -41,6 +41,7 @@ export class ChunkScheduler {
     this._onProgress = opts.onProgress || null
     this._onVerify = opts.onVerify || null
     this._parentMustExist = !!opts.parentMustExist
+    this._expectTarget = opts.expectTarget
     this._onBaseline = opts.onBaseline || null
     this._reportInterval = opts.reportInterval ?? DEFAULT_REPORT_INTERVAL
     this._lastReportAt = 0
@@ -249,7 +250,7 @@ export class ChunkScheduler {
       state = await this._transfer.startReceive(
         this.destPath,
         { size: offset, chunks: this._chunks, contentHash: this._contentHash },
-        { isCancelled: () => this._done, onVerifyProgress: this._onVerify, parentMustExist: this._parentMustExist },
+        { isCancelled: () => this._done, onVerifyProgress: this._onVerify, parentMustExist: this._parentMustExist, expectTarget: this._expectTarget },
       )
     } catch (err) {
       this._settingUp = false

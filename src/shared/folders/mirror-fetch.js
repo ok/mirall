@@ -26,6 +26,7 @@ import { claimFetch, dropFetchClaim, fetchClaimedBy } from '../transfer/overlay/
 import { classifyMiss, isTerminalFault } from '../transfer/overlay/fetch-policy.js'
 import { callVendor, runGatedFetch } from '../transfer/overlay/fetch-run.js'
 import { FETCH_OWNER_MIRROR } from '../transfer/overlay/fetch-gate.js'
+import { copyToTarget, targetFingerprint, targetIsAs } from '../transfer/overlay/engine/transfer/target.js'
 import { overlayHashFile } from '../transfer/overlay/overlay-hash.js'
 import { getVerifiedHash, getVerifiedRecord, isVerifiedUnchanged, markVerified } from '../transfer/files.js'
 import { fingerprintMatches } from '../transfer/verified-copy.js'
@@ -138,14 +139,15 @@ async function preserveLocalEdit(mount, entry, { verifyKey, diskHash, abs, local
   // rewrites the same key — must not answer for it. No record leaves the verdict UNKNOWN, which
   // fails closed into a conflict copy.
   const ancestorHash = await getVerifiedHash(mount.spaceId, verifyKey, { expectLocal: localRelPath }).catch(() => null)
-  if (mayOverwriteInPlace(classifyLocalCopy({ diskHash, ownerHash: entry.contentHash, ancestorHash }))) return
-  if (halted()) return
+  if (mayOverwriteInPlace(classifyLocalCopy({ diskHash, ownerHash: entry.contentHash, ancestorHash }))) return false
+  if (halted()) return false
 
   const conflictRel = freeMirrorRel(mount.mountPath, entry.relPath, conflictCopyName)
   try {
     await fs.promises.rename(abs, pathFromMount(mount.mountPath, conflictRel))
     log.warn('mirror conflict on', entry.relPath, '- the local copy was not the one we delivered; kept it as', conflictRel)
     tipHint(TIP_HINT.MIRROR_EDITED, { spaceId: mount.spaceId, shareId: mount.shareId })
+    return true
   } catch (err) {
     // Could not move it aside, so do not overwrite it either: leaving the mirror one file stale is
     // recoverable on the next tick, and destroying the edit is not.
@@ -306,6 +308,8 @@ export async function materializeOverlayFile(mount, share, entry, opts = {}) {
   // match and the mirror re-fetches every file every tick.
   const localRelPath = await state.resolveLocalRelPath(mount, entry.relPath, entry.contentHash, hashOf, opts.synced || state.syncedSetFor(mount))
   const abs = pathFromMount(mount.mountPath, localRelPath)
+  // Before the stat and the hash, so whatever is written from here on shows as a change.
+  const seen = targetFingerprint(abs)
   const { onDisk, unreadable } = await statLocal(abs, entry)
   // Retained past the checks below: it is the evidence the ancestor comparison needs, and a pass
   // hashes a file at most once (foreign-mirror-rehash.test.js).
@@ -357,7 +361,7 @@ export async function materializeOverlayFile(mount, share, entry, opts = {}) {
     },
     abandon: () => 'missing',
     holding: () => fetchOverlayEntry(mount, share, entry, {
-      overlay, abs, verifyKey, localRelPath, streamKey, writer, diskHash, localExists: !!onDisk || unreadable,
+      overlay, abs, verifyKey, localRelPath, streamKey, writer, diskHash, localExists: !!onDisk || unreadable, seen,
     }),
   })
 }
@@ -394,7 +398,7 @@ async function mkdirUnderMount(mountPath, localRelPath) {
 // The gated half of a materialize, run holding the slot: everything past it owns a chunk
 // scheduler, a watchdog, an fd and a ticker. `overlay` is the one the re-check past the slot wait
 // found live.
-async function fetchOverlayEntry(mount, share, entry, { overlay, abs, verifyKey, localRelPath, streamKey, writer, diskHash = null, localExists = false }) {
+async function fetchOverlayEntry(mount, share, entry, { overlay, abs, verifyKey, localRelPath, streamKey, writer, diskHash = null, localExists = false, seen }) {
   const transferId = transferIdFor(mount.spaceId, mount.shareId, entry.relPath)
   // The in-flight record, written now and issued at the vendor call (activeOverlayFetches says why).
   const inflight = { contentHash: entry.contentHash, relPath: entry.relPath, transferId, issued: false }
@@ -428,15 +432,21 @@ async function fetchOverlayEntry(mount, share, entry, { overlay, abs, verifyKey,
   let res = null
   let attempted = false
   let diag = null
+  let expectTarget = seen
   // Everything from here is inside the try, so no throw between the claim and the fetch can leak it,
   // and a failed fetch is settled before the finally releases the claim.
   try {
+    // The wait for a slot is unbounded. A file written meanwhile was never judged, so the entry is
+    // left for the next pass, which judges the file as it is then.
+    if (!targetIsAs(abs, seen)) return 'missing'
     // Move a local edit aside before the fetch renames over it — here, past the gate, rather than
     // in the caller: every early-out before it (a stop landing during the unbounded slot wait, the
     // overlay torn down, a claim the engine holds) would otherwise have moved the user's file and
     // then not replaced it, leaving the canonical path empty until a later tick.
     if (localExists) {
-      try { await preserveLocalEdit(mount, entry, { verifyKey, diskHash, abs, localRelPath, halted }) } catch { return 'missing' }
+      try {
+        if (await preserveLocalEdit(mount, entry, { verifyKey, diskHash, abs, localRelPath, halted })) expectTarget = null
+      } catch { return 'missing' }
     }
     // Again past the move: a stop that landed during the rename itself.
     if (halted()) return 'missing'
@@ -455,6 +465,7 @@ async function fetchOverlayEntry(mount, share, entry, { overlay, abs, verifyKey,
       // mkdirUnderMount made the parent: a parent gone by the time the receive starts is a mount
       // root the user deleted, which the receive must not recreate.
       parentMustExist: true,
+      expectTarget,
       // Its cancel then reaches this fetch alone, never a download of the same bytes it joined.
       by: transferId,
       onProgress: ({ bytes, speed, eta }) => emitMirrorEvent('event:decoration', {
@@ -498,7 +509,7 @@ async function fetchOverlayEntry(mount, share, entry, { overlay, abs, verifyKey,
   }
   diag.finish('done')
   try {
-    return await finishLandedFetch(mount, entry, res, { abs, verifyKey, localRelPath, writer })
+    return await finishLandedFetch(mount, entry, res, { abs, verifyKey, localRelPath, writer, expectTarget })
   } finally {
     emitMirrorEvent('event:share-files-updated', { spaceId: mount.spaceId, shareId: mount.shareId, cause: 'transfer' })
   }
@@ -524,11 +535,14 @@ function chargeLocalFault(mount, entry, what, err) {
 // "verified" indicator without re-hashing. Stat the file we just landed, so the record
 // fingerprints the bytes the transfer proved; a stat we cannot take costs the record its
 // fingerprint, never its hash.
-async function finishLandedFetch(mount, entry, res, { abs, verifyKey, localRelPath, writer }) {
+async function finishLandedFetch(mount, entry, res, { abs, verifyKey, localRelPath, writer, expectTarget }) {
   // a local hit returns the source path without writing abs — copy the bytes by
   // path (never buffering a possibly multi-GB file in memory).
   if (res.local && res.destPath !== abs) {
-    try { fs.copyFileSync(res.destPath, abs) } catch (err) { return await settleFailedCopy(mount, entry, err, { writer, dir: path.dirname(abs) }) }
+    try { copyToTarget(res.destPath, abs, expectTarget) } catch (err) {
+      if (err.code === 'ETARGETCHANGED') return 'missing'
+      return await settleFailedCopy(mount, entry, err, { writer, dir: path.dirname(abs) })
+    }
   }
   let landed = null
   try {

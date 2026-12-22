@@ -2,6 +2,7 @@ import test from 'brittle'
 import { tmpStore, tmpDir, fs, path } from './overlay-engine-helpers.js'
 import { FileIndex } from '../../src/shared/transfer/overlay/engine/store/file-index.js'
 import { TransferManager } from '../../src/shared/transfer/overlay/engine/transfer/transfer-manager.js'
+import { targetFingerprint } from '../../src/shared/transfer/overlay/engine/transfer/target.js'
 import crypto from 'hypercore-crypto'
 
 // The receive side writes into folders the user also writes into: the partial beside the target
@@ -99,4 +100,37 @@ test('REGRESSION (MIR-13): a receive whose folder must exist never recreates it'
 
   await rx.transfer.startReceive(rx.targetPath, rx.meta)
   t.ok(fs.existsSync(path.dirname(rx.targetPath)), 'without the option the folder is made, as upstream')
+})
+
+// The caller judged the target before it waited for its turn, so what it saw then is what the
+// receive holds the target to, not what the receive finds when it begins.
+
+test('REGRESSION (FIX-TARGET-WAIT): a target that appeared before the receive began is not replaced', async (t) => {
+  const rx = await receiver(t)
+  fs.writeFileSync(rx.targetPath, 'saved while the fetch waited')
+
+  await t.exception(rx.transfer.startReceive(rx.targetPath, rx.meta, { expectTarget: null }), /target changed/)
+
+  t.is(fs.readFileSync(rx.targetPath, 'utf8'), 'saved while the fetch waited')
+  t.absent(fs.existsSync(rx.partialPath), 'no partial is left behind')
+})
+
+test('REGRESSION (FIX-TARGET-WAIT): a target edited since the caller judged it is not replaced', async (t) => {
+  const rx = await receiver(t)
+  fs.writeFileSync(rx.targetPath, 'the copy the caller judged')
+  const seen = targetFingerprint(rx.targetPath)
+  fs.writeFileSync(rx.targetPath, 'an edit made since, of another size')
+
+  await t.exception(rx.transfer.startReceive(rx.targetPath, rx.meta, { expectTarget: seen }), /target changed/)
+
+  t.is(fs.readFileSync(rx.targetPath, 'utf8'), 'an edit made since, of another size')
+})
+
+test('a target still as the caller judged it is replaced', async (t) => {
+  const rx = await receiver(t)
+  fs.writeFileSync(rx.targetPath, 'the copy the caller judged')
+  await rx.transfer.startReceive(rx.targetPath, rx.meta, { expectTarget: targetFingerprint(rx.targetPath) })
+  rx.deliverAll()
+  t.ok((await rx.transfer.finalize(rx.targetPath)).ok)
+  t.alike(fs.readFileSync(rx.targetPath), rx.original)
 })

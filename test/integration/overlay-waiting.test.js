@@ -2,11 +2,11 @@ import test from 'brittle'
 import fs from 'bare-fs'
 import path from 'bare-path'
 import { freshPeer } from '../helpers/store.js'
-import { initOverlay, teardownOverlay } from '../../src/shared/transfer/overlay/overlay-instance.js'
+import { getOverlay, initOverlay, teardownOverlay } from '../../src/shared/transfer/overlay/overlay-instance.js'
 import { initPendingTransfers, getPendingFor } from '../../src/shared/transfer/pending-transfers.js'
 import { initDownloads, listDownloadClaimsForShare } from '../../src/shared/transfer/files.js'
 import { getDownloadDir, listDownloadRoots } from '../../src/shared/core/paths.js'
-import { createOverlayDownloadEngine } from '../../src/shared/transfer/overlay/overlay-download.js'
+import { createOverlayDownloadEngine, fetchContentToFile } from '../../src/shared/transfer/overlay/overlay-download.js'
 import { resetFetchSlots } from '../../src/shared/transfer/overlay/fetch-gate.js'
 import { setRuntimeConfig, getRuntimeConfig } from '../../src/shared/core/runtime-config.js'
 import { LAYOUT } from '../../src/shared/transfer/overlay/download-job.js'
@@ -65,11 +65,13 @@ function makeJob(ctx, name, over = {}) {
 function heldFetch() {
   const calls = []
   const release = () => { for (const c of calls) c.resolve({ ok: true }) }
+  const freeAtStart = []
   const fetchImpl = (hash, { finalPath }) => new Promise((resolve) => {
+    freeAtStart.push(!fs.existsSync(finalPath))
     fs.writeFileSync(finalPath, 'landed')
     calls.push({ resolve })
   })
-  return { calls, release, fetchImpl }
+  return { calls, release, fetchImpl, freeAtStart }
 }
 
 const tick = () => new Promise((r) => setTimeout(r, scaled(50)))
@@ -99,6 +101,54 @@ test('the second bulk job parks and reads waiting; it flips to active on the fir
   fetch.release()
   await tick()
   t.is(engine.phase(b.transferId), null)
+})
+
+test('REGRESSION (FIX-TARGET-WAIT): a download holds its destination to being free, from before its wait', async (t) => {
+  const ctx = await setup(t)
+  const asked = []
+  const overlay = getOverlay()
+  const prev = overlay.fetchFile
+  overlay.fetchFile = async (_hash, opts) => { asked.push(opts.expectTarget); return null }
+  t.teardown(() => { overlay.fetchFile = prev }, { order: -1 })
+  const engine = createOverlayDownloadEngine(testChannel([]), { stallRetry: { dryLimit: 0 } })
+  await engine.start({ ...makeJob(ctx, 'a.bin'), express: false })
+  await tick()
+  t.alike(asked, [null], 'the fetch is told that nothing may be at the destination')
+})
+
+test('REGRESSION (FIX-TARGET-WAIT): bytes this device already holds are not copied over a file saved meanwhile', async (t) => {
+  const ctx = await setup(t)
+  const source = path.join(ctx.tmpDir('held'), 'a.bin')
+  fs.writeFileSync(source, 'the held copy')
+  const overlay = getOverlay()
+  const prev = overlay.fetchFile
+  overlay.fetchFile = async () => ({ destPath: source, local: true, size: 13 })
+  t.teardown(() => { overlay.fetchFile = prev }, { order: -1 })
+  const finalPath = path.join(ctx.tmpDir('dl'), 'a.bin')
+
+  fs.writeFileSync(finalPath, 'saved by the user')
+  t.is((await fetchContentToFile(HASH, { finalPath })).ok, false)
+  t.is(fs.readFileSync(finalPath, 'utf8'), 'saved by the user')
+
+  fs.unlinkSync(finalPath)
+  t.is((await fetchContentToFile(HASH, { finalPath })).ok, true)
+  t.is(fs.readFileSync(finalPath, 'utf8'), 'the held copy')
+})
+
+test('a version replaced as it landed leaves its name to the next one', async (t) => {
+  const ctx = await setup(t)
+  const fetch = heldFetch()
+  const engine = createOverlayDownloadEngine(testChannel([]), { fetchImpl: fetch.fetchImpl })
+  const job = makeJob(ctx, 'a.bin')
+  await engine.start({ ...job, express: false })
+  await tick()
+  engine.supersede(job.transferId, { ...job, contentHash: 'b'.repeat(64) })
+  fetch.release()
+  await tick()
+  t.is(fetch.calls.length, 2, 'the new version is fetched')
+  t.alike(fetch.freeAtStart, [true, true], 'with nothing at its destination')
+  fetch.release()
+  await tick()
 })
 
 test('pausing a parked job releases it without a fetch', async (t) => {

@@ -53,7 +53,7 @@ test('REGRESSION (FIX-462): a local edit is walked on the watcher event, with no
   await fsEvent(ctx, 'change', 'a.txt')
 
   const conflicted = path.join(ctx.mirrorPath, 'a (conflicted copy).txt')
-  await waitFor(() => fs.existsSync(conflicted), 5000, { label: 'the requested walk' })
+  await waitFor(() => fs.existsSync(conflicted) && fs.existsSync(abs), 5000, { label: 'the requested walk' })
   t.is(fs.readFileSync(conflicted, 'utf8'), 'cccc', 'the edit is kept aside')
   t.is(fs.readFileSync(abs, 'utf8'), 'aaaa', 'and the owner’s version is back')
 })
