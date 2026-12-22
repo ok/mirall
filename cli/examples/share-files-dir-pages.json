@@ -1,0 +1,168 @@
+{
+  "args": [
+    "share",
+    "files",
+    "Studio",
+    "Footage",
+    "--dir",
+    "day1",
+    "--limit",
+    "1200",
+    "--offset",
+    "100"
+  ],
+  "exchange": [
+    {
+      "answer": [
+        {
+          "created": 1797465600000,
+          "downloadFolder": "/home/ana/Downloads/Studio",
+          "favorite": false,
+          "memberCount": 2,
+          "name": "Studio",
+          "pendingCount": 1,
+          "spaceId": "s1",
+          "status": "approved"
+        }
+      ],
+      "op": "spaces:list"
+    },
+    {
+      "answer": [
+        {
+          "displayName": "Footage",
+          "id": "f1",
+          "name": "Footage",
+          "owner": "k1"
+        },
+        {
+          "displayName": "Stills",
+          "id": "f2",
+          "name": "Stills",
+          "owner": "k2"
+        }
+      ],
+      "args": {
+        "spaceId": "s1"
+      },
+      "op": "share:list"
+    },
+    {
+      "answer": {
+        "complete": true,
+        "count": 1500,
+        "dir": "day1",
+        "entries": [
+          {
+            "localPath": null,
+            "relPath": "day1/100.mov",
+            "size": 1000000,
+            "status": "available"
+          }
+        ],
+        "folders": [],
+        "offset": 100,
+        "total": 1512,
+        "totalBytes": 1512000000
+      },
+      "args": {
+        "dir": "day1",
+        "filter": "",
+        "limit": 500,
+        "offset": 100,
+        "ownerKey": "k1",
+        "shareId": "f1",
+        "spaceId": "s1"
+      },
+      "op": "share:list-folder"
+    },
+    {
+      "answer": {
+        "complete": true,
+        "count": 1500,
+        "dir": "day1",
+        "entries": [
+          {
+            "localPath": null,
+            "relPath": "day1/600.mov",
+            "size": 1000000,
+            "status": "available"
+          }
+        ],
+        "folders": [],
+        "offset": 600,
+        "total": 1512,
+        "totalBytes": 1512000000
+      },
+      "args": {
+        "dir": "day1",
+        "filter": "",
+        "limit": 500,
+        "offset": 600,
+        "ownerKey": "k1",
+        "shareId": "f1",
+        "spaceId": "s1"
+      },
+      "op": "share:list-folder"
+    },
+    {
+      "answer": {
+        "complete": true,
+        "count": 1500,
+        "dir": "day1",
+        "entries": [
+          {
+            "localPath": null,
+            "relPath": "day1/1100.mov",
+            "size": 1000000,
+            "status": "available"
+          }
+        ],
+        "folders": [],
+        "offset": 1100,
+        "total": 1512,
+        "totalBytes": 1512000000
+      },
+      "args": {
+        "dir": "day1",
+        "filter": "",
+        "limit": 200,
+        "offset": 1100,
+        "ownerKey": "k1",
+        "shareId": "f1",
+        "spaceId": "s1"
+      },
+      "op": "share:list-folder"
+    }
+  ],
+  "result": {
+    "complete": true,
+    "count": 1500,
+    "dir": "day1",
+    "files": [
+      {
+        "localPath": null,
+        "path": "day1/100.mov",
+        "size": 1000000,
+        "status": "available"
+      },
+      {
+        "localPath": null,
+        "path": "day1/600.mov",
+        "size": 1000000,
+        "status": "available"
+      },
+      {
+        "localPath": null,
+        "path": "day1/1100.mov",
+        "size": 1000000,
+        "status": "available"
+      }
+    ],
+    "folders": [],
+    "offset": 100,
+    "total": 1512,
+    "totalBytes": 1512000000
+  },
+  "text": "PATH           SIZE    STATUS\nday1/100.mov   1.0 MB  available\nday1/600.mov   1.0 MB  available\nday1/1100.mov  1.0 MB  available\nThis folder holds 1500 files. Pass --offset 1300 to see the next ones."
+}

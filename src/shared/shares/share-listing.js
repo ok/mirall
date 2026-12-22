@@ -34,6 +34,7 @@ import {
 } from '../transfer/files.js'
 import { COPY_VERDICT, verifiedCopyVerdict } from '../transfer/verified-copy.js'
 import { isDetachedCopy } from '../transfer/download-claim.js'
+import { FOLDER_PAGE_MAX } from '../contract/limits.js'
 import { FILE_STATUS } from '../contract/statuses.js'
 import { createFolderSummary, filterNeedle, parentDir } from './folder-summary.js'
 import { createListingJournal } from './listing-journal.js'
@@ -429,9 +430,6 @@ function folderRows(summary, dir, fetching) {
     return { name, path, fileCount, totalBytes, folderCount, preparing, onDevice, downloading: fetching.get(name) ?? 0 }
   })
 }
-
-// How many file rows one request may ask for.
-export const FOLDER_PAGE_MAX = 500
 
 // One page of one folder of a share: its subfolders with their numbers (with the page at offset 0
 // only), then `limit` of the files directly in it from `offset` on, both in listing order. `count`

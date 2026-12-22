@@ -4,6 +4,9 @@
     "min": 5,
     "maxFrameBytes": 1048576
   },
+  "limits": {
+    "folderPage": 500
+  },
   "clientKinds": [
     "electron-main",
     "electron-window",

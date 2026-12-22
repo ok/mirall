@@ -48,6 +48,7 @@
     {
       "answer": {
         "complete": true,
+        "count": 1,
         "dir": "day1",
         "entries": [
           {
@@ -64,6 +65,7 @@
             "totalBytes": 734003200
           }
         ],
+        "offset": 0,
         "total": 1,
         "totalBytes": 2147483648
       },
@@ -81,6 +83,7 @@
   ],
   "result": {
     "complete": true,
+    "count": 1,
     "dir": "day1",
     "files": [
       {
@@ -97,6 +100,7 @@
         "path": "day1/proxies"
       }
     ],
+    "offset": 0,
     "total": 1,
     "totalBytes": 2147483648
   },

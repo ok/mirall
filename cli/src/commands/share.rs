@@ -292,13 +292,31 @@ pub fn run(ctx: &mut Ctx, command: Command) -> Result<Output, Failure> {
         }
         Command::Files { space, folder: Some(folder), dir: Some(dir), filter, limit, offset } => {
             let place = Place::find(ctx, &space, &folder)?;
-            let listing = ctx.call(&ops::SHARE_LIST_FOLDER, with(place.with_owner(), json!({ "dir": dir.trim_matches('/'), "filter": filter.unwrap_or_default(), "limit": limit, "offset": offset })))?;
+            let inside = json!({ "dir": dir.trim_matches('/'), "filter": filter.unwrap_or_default() });
+            let end = offset.saturating_add(limit);
+            let mut page = |at: u64| ctx.call(&ops::SHARE_LIST_FOLDER, with(place.with_owner(), with(inside.clone(), json!({ "limit": (end - at).min(ops::FOLDER_PAGE), "offset": at }))));
+            let mut listing = page(offset)?;
+            let mut files = list(&listing["entries"]).to_vec();
+            let mut complete = listing["complete"] == true;
+            // By what was asked for, not by what came: a page leaves out a file that is gone by now.
+            let mut at = offset.saturating_add(ops::FOLDER_PAGE);
+            while at < end && at < listing["count"].as_u64().unwrap_or(0) {
+                let next = page(at)?;
+                files.extend_from_slice(list(&next["entries"]));
+                complete &= next["complete"] == true;
+                listing["count"] = next["count"].clone();
+                at = at.saturating_add(ops::FOLDER_PAGE);
+            }
             let folders: Vec<Value> = list(&listing["folders"]).iter().map(|f| json!({ "path": f["path"], "files": f["fileCount"], "bytes": f["totalBytes"] })).collect();
-            let rows: Vec<Value> = list(&listing["entries"]).iter().map(|file| file_row(&file["relPath"], file)).collect();
+            let rows: Vec<Value> = files.iter().map(|file| file_row(&file["relPath"], file)).collect();
             let mut cells = folders.iter().map(|f| vec![format!("{}/", text(&f["path"])), bytes(f["bytes"].as_u64().unwrap_or(0)), format!("{} files", f["files"])]).collect::<Vec<_>>();
             cells.extend(rows.iter().map(|row| vec![text(&row["path"]), bytes(row["size"].as_u64().unwrap_or(0)), text(&row["status"])]));
-            let said = if cells.is_empty() { "Nothing here.".to_string() } else { table(&["PATH", "SIZE", "STATUS"], &cells) };
-            Ok(Output::new(json!({ "dir": listing["dir"], "folders": folders, "files": rows, "total": listing["total"], "totalBytes": listing["totalBytes"], "complete": listing["complete"] }), said))
+            let mut said = if cells.is_empty() { "Nothing here.".to_string() } else { table(&["PATH", "SIZE", "STATUS"], &cells) };
+            let count = listing["count"].as_u64().unwrap_or(0);
+            if end < count {
+                said.push_str(&format!("\nThis folder holds {count} files. Pass --offset {end} to see the next ones."));
+            }
+            Ok(Output::new(json!({ "dir": listing["dir"], "folders": folders, "files": rows, "total": listing["total"], "totalBytes": listing["totalBytes"], "count": count, "offset": offset, "complete": complete }), said))
         }
         Command::Files { space, folder: Some(folder), dir: None, .. } => {
             let place = Place::find(ctx, &space, &folder)?;
