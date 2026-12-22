@@ -12,14 +12,19 @@ test('the deb install root is /usr/lib/<package name>/, the tree the maker insta
   t.is(DEB_INSTALL_ROOT, `/usr/lib/${pkg.name}/`)
 })
 
-test('APPIMAGE set on a packaged Linux build is an AppImage wherever execPath points', (t) => {
+test('APPIMAGE set on a packaged Linux build outside the deb root is an AppImage', (t) => {
   t.is(packaged({ APPIMAGE: '/home/u/Mirall.AppImage' }, '/tmp/.mount_x/Mirall'), 'appimage')
-  t.is(packaged({ APPIMAGE: '/x' }, DEB_EXEC), 'appimage', 'APPIMAGE wins over the path')
 })
 
 test('a packaged Linux build under the deb root with no APPIMAGE is a deb', (t) => {
   t.is(packaged({}, DEB_EXEC), 'deb')
   t.is(packaged({ APPIMAGE: '' }, DEB_EXEC), 'deb', 'an empty APPIMAGE is unset')
+})
+
+test('REGRESSION (FIX-DEB-APPIMAGE: a .deb opened from an AppImage program installed its update over that program): a deb stays a deb with an inherited APPIMAGE', (t) => {
+  const installKind = packaged({ APPIMAGE: '/home/u/Terminal.AppImage', APPDIR: '/tmp/.mount_Term' }, DEB_EXEC)
+  t.is(installKind, 'deb')
+  t.is(updatesOffReason({ installKind, updatesFlag: undefined, upgrade: 'pear://key' }), 'deb-install', 'so the app installs no update itself')
 })
 
 test('a packaged Linux build anywhere else is unpacked, never mistaken for a deb', (t) => {

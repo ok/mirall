@@ -84,6 +84,9 @@ changes do not appear here.
 - **A waiting transfer no longer replaces a file you saved meanwhile.** With
   many in line, a file you saved or edited under the name one of them was
   about to use was lost when its turn came.
+- **On Linux, Mirall from the .deb no longer replaces another program.** Opened
+  from a program that is an AppImage, such as a terminal, it could install its
+  own update over that program's file, and start that program at login.
 - **A request to join that you approved stays approved.** Right after you
   approved it, the request could come back and ask you again.
 - **Members are not asked about someone a join link may let in.** When
@@ -93,6 +96,10 @@ changes do not appear here.
   connected.** Mirall could take the empty place it leaves for a deletion
   and unshare everything on it. They now stay and return when the drive
   does. A deleted file disappears at once.
+- **Restoring a backup no longer withdraws files you have not copied back
+  yet.** A file shared on its own was unshared for everyone when its folder
+  was there and the file was not. It now stays, marked missing on disk, until
+  you copy it back or pick it with Locate file….
 - **Files in a folder Mirall may not open stay shared.** When your system
   took away its permission to read a folder, Mirall took the files in it
   for deleted and withdrew them from everyone.
@@ -111,6 +118,9 @@ changes do not appear here.
   first 50 in each state and says how many more there are.
 - **Pause Downloads pauses the whole download.** On a large selection it
   missed the files that had not begun yet, and they went on downloading.
+- **Changing only upper and lower case in a name works in shared folders.**
+  On macOS and Windows a mirror deleted the file and downloaded it again, and
+  a folder renamed this way showed every file in it twice.
 - **Files ticked under one filter stay ticked under the next.** In a shared
   folder, selecting everything under a second filter, or clearing it, also
   dropped what was ticked before, so fewer files were downloaded.

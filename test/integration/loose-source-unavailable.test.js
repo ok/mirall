@@ -1,7 +1,8 @@
 import test from 'brittle'
 import fs from 'bare-fs'
 import path from 'bare-path'
-import { freshPeer } from '../helpers/store.js'
+import { freshPeer, rebootPeer } from '../helpers/store.js'
+import { writeRestoreMark } from '../../src/shared/core/restore-mark.js'
 import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
 import { getOwnEntry } from '../../src/shared/shares/own-catalog.js'
 import { serveIndex } from '../../src/shared/transfer/overlay/overlay-serve-index.js'
@@ -14,6 +15,7 @@ import { LOOSE_SHARE_ID } from '../../src/shared/transfer/transfer-id.js'
 import { listFiles } from '../../src/shared/transfer/file-listing.js'
 import { createLocalBee } from '../../src/shared/core/store.js'
 import { getPublishScheduler } from '../../src/shared/folders/publish-service.js'
+import { waitFor } from '../helpers/bare-poll.js'
 import { initLooseIpc } from '../helpers/overlay-ipc.js'
 
 // A loose file lives in a folder the app does not own. Its folder renamed away stands in for an
@@ -327,4 +329,39 @@ test('REGRESSION (a shared link onto a drive that is away was unshared): the tar
   fs.unlinkSync(path.join(drive, 'cut.mov'))
   await sweepOwnedPresence()
   t.absent(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'cut.mov'), 'deleted on the drive, it is unshared')
+})
+
+// The state after a backup is put in place: every link comes from another computer's store.
+async function restoreStore(t, ctx) {
+  await teardownOverlay()
+  writeRestoreMark(ctx.storage)
+  const { fake } = await rebootPeer(t, ctx)
+  await restart()
+  initLooseIpc(fake.ipc)
+}
+
+test('REGRESSION (FIX-RESTORE-LOOSE: a backup restored before its files were copied back withdrew them from everyone): a missing file stays shared until it was seen here', async (t) => {
+  const ctx = await setup(t)
+  const file = await sharedInFolder(ctx)
+  const bytes = fs.readFileSync(file.abs)
+  const { mtime } = fs.statSync(file.abs)
+  fs.unlinkSync(file.abs)
+  await restoreStore(t, ctx)
+
+  await rehydrateOwnedContent()
+  await sweepOwnedPresence()
+  await sweepOwnedPresence()
+  t.ok(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, file.name), 'still shared, though its folder is there')
+  t.is(await getOwnedSourcePath(ctx.spaceId, '/' + file.name), file.abs, 'and its link kept')
+  t.ok(looseUnavailablePaths(ctx.spaceId).has(file.name), 'members are told it is not available')
+
+  fs.writeFileSync(file.abs, bytes)
+  fs.utimesSync(file.abs, mtime, mtime)
+  await sweepOwnedPresence()
+  t.absent(looseUnavailablePaths(ctx.spaceId).has(file.name), 'available once it is copied back')
+  await waitFor(() => !getPublishScheduler().isPending(ctx.spaceId, LOOSE_SHARE_ID, file.name), 10000)
+
+  fs.unlinkSync(file.abs)
+  await sweepOwnedPresence()
+  t.absent(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, file.name), 'and deleting it from then on withdraws it')
 })

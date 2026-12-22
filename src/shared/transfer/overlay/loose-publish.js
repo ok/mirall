@@ -51,8 +51,9 @@ export function looseSourceFor(abs, spaceId) {
   return looseSources.get(abs)?.get(spaceId) || null
 }
 
-// spaceId -> relPaths whose source sits in a folder that is not there. Live state, never persisted:
-// the boot rehydrate, the channel and the probe re-derive it from the disk.
+// spaceId -> relPaths whose source sits in a folder that is not there, or was not copied back after
+// a restore. Live state, never persisted: the boot rehydrate, the channel and the probe re-derive it
+// from the disk.
 const unavailable = new Map()
 
 /** The own loose files whose folder cannot be reached right now. @param {string} spaceId @returns {ReadonlySet<string>} */
@@ -393,9 +394,10 @@ async function revertUnhashedEntry(spaceId, relPath) {
 
 // Re-register a healthy, unchanged entry with the serve gate directly, so it is servable at once
 // rather than after a lane slot frees. A link that names another volume than the one the file is on
-// now is recorded anew, so the next unmount is told from a deletion.
-async function adoptServable(spaceId, relPath, { sourcePath: absPath, volumeRoot }, { contentHash, size }) {
-  if (volumeRootOfFile(absPath) !== volumeRoot) await markOwnedSource(spaceId, looseDrivePath(relPath), absPath)
+// now is recorded anew, so the next unmount is told from a deletion; so is one a restore brought, so
+// the next deletion is told from a file not copied back yet.
+async function adoptServable(spaceId, relPath, { sourcePath: absPath, volumeRoot, seenHere }, { contentHash, size }) {
+  if (!seenHere || volumeRootOfFile(absPath) !== volumeRoot) await markOwnedSource(spaceId, looseDrivePath(relPath), absPath)
   await makeServable({ spaceId, shareId: LOOSE_SHARE_ID, relPath, absPath, contentHash, size })
   trackSource(absPath, spaceId, relPath)
   armWatch(spaceId, absPath)

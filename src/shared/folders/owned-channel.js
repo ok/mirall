@@ -47,7 +47,7 @@ registerPublishChannel('folder', {
     // A relPath that escapes the mount is catalog poison, not a file: no path, so a retire reclaims it.
     let absPath = null
     try { absPath = pathFromMount(mount.mountPath, item.relPath) } catch {}
-    return { share, absPath }
+    return { share, absPath, root: mount.mountPath }
   },
   async publish(item, { share, absPath }, opts) {
     return { changed: await overlayBackend.publishAdd(item.spaceId, share, item.relPath, absPath, opts) }
@@ -71,7 +71,7 @@ registerPublishChannel('folder', {
   // Exact-name presence, as the retire executor judges it, read from the pass's folder listing.
   // A relPath that escapes the mount is catalog poison, not a file: absent, so the lane reclaims it.
   async presentAt({ root, relPath, listing }) {
-    try { return await listing.filePresent(pathFromMount(root, relPath)) } catch { return false }
+    try { return await listing.filePresent(pathFromMount(root, relPath), root) } catch { return false }
   },
   // Drift is the reconcile pass's job, not the rehydrate's: a hashed entry whose file is still
   // there is re-registered as it stands.

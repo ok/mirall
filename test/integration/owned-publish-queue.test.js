@@ -359,6 +359,17 @@ test('REGRESSION (FIX-RETIRE-EXACT): a file replaced by a symlink is retired', {
   t.alike(await listRelPaths(share, spaceId), ['other.txt'], 'a link is not the file that was shared')
 })
 
+test('REGRESSION (FIX-FOLDER-CASE: a folder renamed by letter case was listed twice): the old paths are retired', { timeout: scaled(60000) }, async (t) => {
+  const { spaceId, share, mountPath } = await setupOwnedShare(t, { files: { 'Reel/Day/a.mov': 'one' } })
+  if (!caseFolds(mountPath)) { t.comment('case-sensitive volume — a renamed folder is another folder'); return }
+  await runPublishPass(spaceId, share.id, mountPath, [])
+  fs.renameSync(path.join(mountPath, 'Reel'), path.join(mountPath, 'reel'))
+  await runPublishPass(spaceId, share.id, mountPath, [])
+  const listed = []
+  for await (const entry of listOwnShare(spaceId, share.id)) listed.push(entry.relPath)
+  t.alike(listed, ['reel/Day/a.mov'])
+})
+
 test('REGRESSION (FIX-RETIRE-EXACT): a case-only rename retires the old key', { timeout: scaled(60000) }, async (t) => {
   const { spaceId, share, mountPath } = await setupOwnedShare(t)
   t.teardown(() => stopOwnedFolder(spaceId, share.id))

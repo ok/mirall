@@ -52,7 +52,7 @@ function writeLinuxAutostart(enabled) {
     try { fs.rmSync(file, { force: true }) } catch {}
     return
   }
-  const exec = process.env.APPIMAGE || process.execPath
+  const exec = installKind === 'appimage' ? process.env.APPIMAGE : process.execPath
   const icon = installKind === 'deb' ? pkg.name : appName
   const lines = [
     '[Desktop Entry]',
