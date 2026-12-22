@@ -518,6 +518,9 @@ module.exports = {
           maintainer: DEB_MAINTAINER,
           homepage: 'https://mirall.app',
           icon: linuxIconMap(),
+          // The installer's own entry with the app's full path: a bare name would start the command-line
+          // program, which the app installs under the same name in ~/.local/bin.
+          desktopTemplate: path.join(__dirname, 'resources', 'linux', 'mirall.desktop.ejs'),
           categories: ['Network', 'FileTransfer'],
           // xz: dpkg-deb on the Ubuntu runners defaults to zstd, which dpkg before Debian 12
           // cannot unpack.

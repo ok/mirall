@@ -227,7 +227,9 @@ Each job: patch `package.json#version` → `npm ci` → fail if `package-lock.js
   rewritten `-beta.N` → `~beta.N` (Debian ordering); the file name follows it. `make:linux` runs the
   deb maker *before* the AppImage script, because forge's `preMake` wipes `out/make`. The deb uses
   xz members (dpkg before Debian 12 cannot read zstd) and turns OTA off (`src/main/install-kind.js`:
-  root owns the install, the package manager owns updates). The AppImage's launcher is
+  root owns the install, the package manager owns updates). Its menu entry
+  (`resources/linux/mirall.desktop.ejs`) starts `/usr/bin/mirall` by full path: `~/.local/bin/mirall`,
+  the command-line program, comes first on the session's PATH. The AppImage's launcher is
   `resources/linux/AppRun`, passed to app-builder as `--template` (a file copied into the stage is
   overwritten); it starts Electron as the stock launcher did, sandbox on. The AppImage swaps its
   FUSE runtime for uruntime (`URUNTIME_VERSION` in the script) because current distros lack `libfuse2`. Both use
