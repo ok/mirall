@@ -125,14 +125,16 @@ async function selectionOf(spaceId, ownerKey, shareId, text) {
 function registerShareSelection(ipc, chooseFolder) {
   ipc.handle('share:selection-summary', async (msg, ctx) => {
     const { share, rule } = await selectionOf(msg.spaceId, msg.ownerKey, msg.shareId, msg.rule)
-    const { relPaths: _relPaths, ...summary } = await resolveSelection(msg.spaceId, share, backend, { rule, filter: msg.filter, signal: ctx?.signal ?? null })
+    const { relPaths: _relPaths, cut: _cut, ...summary } = await resolveSelection(msg.spaceId, share, backend, { rule, filter: msg.filter, signal: ctx?.signal ?? null })
     return summary
   })
 
   ipc.handle('share:read-selection', async (msg, ctx) => {
     const { share, rule } = await selectionOf(msg.spaceId, msg.ownerKey, msg.shareId, msg.rule)
     const destDir = await chooseFolder.validate(msg.destDir)
-    const { relPaths, bytes } = await resolveSelection(msg.spaceId, share, backend, { rule })
+    const { relPaths, bytes, cut } = await resolveSelection(msg.spaceId, share, backend, { rule })
+    // Part of a selection would read as all of it.
+    if (cut) throw new AppError(CODES.SHARE_LIST_UNREAD, 'selection: the file list could not be read to its end')
     if (relPaths.length === 0) return { started: 0, alreadyHere: 0, waitingOnOwner: 0, removed: 0, failed: 0 }
     // A rule names no file, so it is bound by what a folder may hold, not by what a request may list.
     if (relPaths.length > SHARE_FILE_CEILING) throw new AppError(CODES.INVALID_ARGUMENT, 'selection: more files than a folder may hold')

@@ -10,6 +10,7 @@ import { initDownloads } from '../../src/shared/transfer/files.js'
 import { initPendingTransfers } from '../../src/shared/transfer/pending-transfers.js'
 import { generateShareId } from '../../src/shared/shares/shares.js'
 import { listSharesForSpace } from '../../src/shared/shares/share-registry.js'
+import { EMPTY_RULE, markFolder } from '../../src/shared/contract/selection-rule.js'
 import { fileKey } from '../../src/shared/shares/catalog-keys.js'
 import { getStore } from '../../src/shared/core/store.js'
 import { createCancellation } from '../../src/shared/core/cancellation.js'
@@ -266,4 +267,34 @@ test('a cancelled listing does not flag the space, even when its read stalled', 
   await t.exception(listOverlayShareFiles(ctx.spaceId, share, backend, undefined, { signal: cancellation.signal }), /cancelled/)
   t.is(reads[0]?.stalled, true, 'the read stalled')
   t.alike(takeIncompleteListSpaces(), [], 'the superseded listing flags nothing')
+})
+
+test('REGRESSION (a selection read in part downloaded as if whole): it is refused, and runs once the list can be read', { timeout: scaled(30000) }, async (t) => {
+  const ctx = await setup(t)
+  const { share, ownerKey, releaseBlocks } = await seedHeadOnlyShare(t, ctx.spaceId, [
+    { relPath: 'a.bin', size: 4, contentHash: 'ha' },
+    { relPath: 'b.bin', size: 4, contentHash: 'hb' },
+  ])
+  const requested = []
+  const inner = overlayBackend.requestDownloads
+  overlayBackend.requestDownloads = async (_spaceId, _share, relPaths) => {
+    requested.push(relPaths)
+    return { started: relPaths.length, alreadyHere: 0, waitingOnOwner: 0, removed: 0, failed: 0 }
+  }
+  t.teardown(() => { overlayBackend.requestDownloads = inner }, { order: -1 })
+  const fake = createFakeIpc()
+  registerShares(fake.ipc, { log: { debug() {}, info() {}, warn() {}, error() {} }, intents: null, mountOwnedShare: async () => {}, chooseFolder: createFolderChooser({ ipc: fake.ipc, publishRevealRoots: () => {} }) })
+  const req = { spaceId: ctx.spaceId, ownerKey, shareId: share.id, rule: JSON.stringify(markFolder(EMPTY_RULE, '', true, '')) }
+
+  const refusal = await fake.call('share:read-selection', req).catch((err) => err)
+  t.is(refusal.code, 'SHARE_LIST_UNREAD')
+  t.alike(requested, [], 'nothing was started')
+
+  releaseBlocks()
+  let res = null
+  t.ok(await waitFor(async () => {
+    res = await fake.call('share:read-selection', req).catch(() => null)
+    return res !== null
+  }, scaled(10000)), 'a retry runs')
+  t.alike(requested, [['a.bin', 'b.bin']], 'with every file')
 })
