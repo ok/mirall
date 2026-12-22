@@ -7,6 +7,7 @@ import { drainReports } from './assert.mjs'
 import { WORK } from './paths.mjs'
 import { agentDesktopTooOld, MIN_AGENT_DESKTOP } from './preflight.mjs'
 import { focusedMirallWindows } from './ax-support.mjs'
+import { agentDesktopReadsDescriptions } from './description-probe.mjs'
 
 const REPO = path.resolve(import.meta.dirname, '../..')
 const runDir = path.join(REPO, 'test/frontend/evidence', new Date().toISOString().replace(/[:.]/g, '-'))
@@ -78,6 +79,16 @@ function isolateAgentDesktopState() {
   process.env.AGENT_DESKTOP_HOME = home
 }
 
+// Scenarios that read a button's description fail one by one without this, spread over a full run.
+// A picked run only warns: most scenarios read no description.
+async function checkDescriptions(picked) {
+  if (await agentDesktopReadsDescriptions()) return
+  const message = 'the agent-desktop on PATH cannot read a button\'s description (aria-describedby), so scenarios that check one will fail.\n' +
+    'Put a build that can first on PATH: see "Button descriptions" in test/frontend/README.md.'
+  if (!picked) throw new Error(message)
+  console.error(`warning: ${message}`)
+}
+
 async function keepFailureEvidence(key, instances) {
   mkdirSync(runDir, { recursive: true })
   for (const i of instances) {
@@ -98,6 +109,7 @@ const slugByKey = Object.fromEntries(SCENARIOS.map((s) => [s.key, s.slug]))
   rmSync(WORK, { recursive: true, force: true })
   mkdirSync(WORK, { recursive: true })
   isolateAgentDesktopState()
+  await checkDescriptions(pick.length > 0)
   console.log(`mode: ${foreground ? 'foreground (raises windows, real keystrokes)' : 'background (the desktop stays yours)'}`)
   if (!args.includes('--no-build')) execFileSync('npm', ['run', 'build'], { cwd: REPO, stdio: 'inherit' })
   const net = await startTestnet()
