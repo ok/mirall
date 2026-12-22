@@ -19,6 +19,7 @@
  * @property {boolean} mirrorEnabled
  * @property {boolean} indexing
  * @property {boolean} mirrorSyncing
+ * @property {boolean} [filesMissing]
  * @property {boolean} [ownerOnline]
  * @property {boolean} [incomplete]
  */
@@ -27,7 +28,7 @@
 
 /** @param {FolderStatusInput} input @returns {FolderStatus} */
 export function deriveFolderStatus(input) {
-  const { role, sourceMissing, fault, paused, mirrorEnabled, indexing, mirrorSyncing, ownerOnline, incomplete } = input
+  const { role, sourceMissing, fault, paused, mirrorEnabled, indexing, mirrorSyncing, filesMissing, ownerOnline, incomplete } = input
   if (sourceMissing) return { labelKey: 'folder.statusMissing', badge: 'paused' }
   // Above both pauses, for the same reason the fault strip is: an auto-paused mirror is
   // enabled === false, so without this the tile calls a stopped folder "Paused".
@@ -35,6 +36,8 @@ export function deriveFolderStatus(input) {
   if (role === 'mine' && paused) return { labelKey: 'folder.statusPaused', badge: 'paused' }
   if (role === 'mirrored' && mirrorEnabled === false) return { labelKey: 'folder.statusPaused', badge: 'paused' }
   if (role === 'mine' && indexing) return { labelKey: 'folder.statusAdding', badge: 'publishing' }
+  // Files a restore did not bring back stay shared, but nobody can fetch them from here.
+  if (role === 'mine' && filesMissing) return { labelKey: 'folder.statusFilesMissing', badge: 'paused' }
   if (role === 'mirrored' && mirrorSyncing) return { labelKey: 'folder.statusSyncing', badge: 'downloading' }
   // A mirror demonstrably short of the owner's listing must not claim completeness while the one
   // peer who could close the gap is away. Gated on PROVEN incompleteness rather than on the outage

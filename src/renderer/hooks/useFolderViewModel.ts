@@ -164,6 +164,7 @@ export function useFolderViewModel(input: FolderViewModelInput) {
     // Same rule the strip applies: with the owner away nothing is being fetched, so the tile must
     // not read "Syncing" beside a strip that says they are offline.
     mirrorSyncing: !!mirrorSync?.active && ownerOnline,
+    filesMissing: indexing.missing > 0,
     ownerOnline,
     incomplete: mirrorIncomplete,
   })
