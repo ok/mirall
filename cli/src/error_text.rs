@@ -66,6 +66,7 @@ const TEXT: &[(&str, &str)] = &[
     ("SERVICE_NOT_STARTED", "Mirall couldn't start its sharing service."),
     ("SHARE_FILE_LIMIT", "Shared folders are limited to 50,000 files. Choose a smaller folder, or split it into several shares."),
     ("SHARE_MODE_UNSUPPORTED", "This folder was shared in a way this version of Mirall can't open."),
+    ("SHARE_LIST_UNREAD", "This folder's file list can't be read in full yet, so nothing was downloaded. Try again in a moment."),
     ("SHARE_NAME_COLLISION", "Another folder in this space already uses that name."),
     ("SHARE_NAME_INVALID", "That name can't be used. Try a shorter one without slashes."),
     ("SHARE_NOT_FOUND", "That folder isn't in this space any more; the owner may have removed it."),

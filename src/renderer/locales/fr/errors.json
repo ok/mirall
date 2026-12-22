@@ -29,6 +29,7 @@
   "downloadFolderOverlapsMount": "Ce dossier chevauche un dossier que vous partagez ou mettez en miroir. Les téléchargements y seraient publiés à vos pairs — choisissez un autre dossier.",
   "downloadFolderInvalid": "Mirall ne peut pas utiliser ce dossier. Il a peut-être été déplacé ou supprimé, ou Mirall ne peut pas y écrire.",
   "spaceUnsupported": "Cet espace a été créé avec une version bien plus ancienne de Mirall et ne peut plus être utilisé.",
+  "shareListUnread": "La liste des fichiers de ce dossier ne peut pas encore être lue en entier, rien n'a donc été téléchargé. Réessayez dans un instant.",
   "shareNameInvalid": "Ce nom ne peut pas être utilisé. Essayez un nom plus court, sans barres obliques.",
   "shareNameCollision": "Un autre dossier de cet espace porte déjà ce nom.",
   "spaceNotFound": "Cet espace n'est plus sur cet appareil.",

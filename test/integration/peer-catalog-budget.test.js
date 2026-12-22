@@ -83,6 +83,7 @@ test('REGRESSION (FIX-LIST-DEADLINE): a stalled owner costs one budget, not two'
   t.ok(res.stalled, 'the read is reported stalled')
   t.absent(res.complete, 'and not complete')
   t.is(res.entries.length, 0, 'no rows: the blocks never arrived')
+  t.ok(res.cut, 'the walk did not reach the end')
   // Two budgets today (~600 ms); one budget after (~300 ms). 1.5 budgets separates them.
   t.ok(dt < 1.5 * BUDGET, 'head sync and drain share one budget (' + dt + 'ms)')
 })
@@ -101,6 +102,7 @@ test('rows already on disk survive a head-sync timeout', { timeout: scaled(15000
 
   t.is(res.entries.length, 3, 'the replicated rows are returned from disk')
   t.ok(res.stalled, 'still flagged stalled — the head could not be confirmed')
+  t.absent(res.cut, 'but the list held here was walked to its end, so a selection over it can be downloaded')
   t.ok(dt < 1.5 * BUDGET, 'within one budget (' + dt + 'ms)')
 })
 

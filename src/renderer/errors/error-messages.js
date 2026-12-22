@@ -35,6 +35,7 @@ export const ERROR_I18N_KEY_BY_CODE = {
   FILE_NOT_ON_DEVICE: 'fileNotOnDevice',
   LOOSE_FILE_LIMIT: 'looseFileLimit',
   SHARE_FILE_LIMIT: 'shareFileLimit',
+  SHARE_LIST_UNREAD: 'shareListUnread',
   SHARE_NAME_INVALID: 'shareNameInvalid',
   SHARE_NAME_COLLISION: 'shareNameCollision',
   MOUNT_PATH_MISSING: 'mountNoPath',

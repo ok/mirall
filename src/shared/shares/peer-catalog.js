@@ -112,7 +112,7 @@ async function syncPeerHead(bee, timeoutMs = peerReadTimeoutMs()) {
 // reported complete:false and stalled, so the renderer keeps its previous list for that owner.
 const LOCAL_DRAIN_MS = 250
 
-const EMPTY_STALLED = { entries: [], complete: false, stalled: true, total: 0, totalBytes: 0, version: null }
+const EMPTY_STALLED = { entries: [], complete: false, stalled: true, cut: true, total: 0, totalBytes: 0, version: null }
 
 // Single-pass peer read: head-sync, then drain the prefix. ONE `timeoutMs` covers both; a budget
 // spent on the head degrades the drain to a local-only read, so an unreachable owner costs one
@@ -120,7 +120,8 @@ const EMPTY_STALLED = { entries: [], complete: false, stalled: true, total: 0, t
 // partial read is flagged so the renderer keeps its last list. A complete read also returns the
 // `version` its drain started from (null otherwise), for a caller that memoises it to compare
 // against peerCatalogVersion later: an append landing mid-drain leaves the live version past it,
-// and that caller reads again.
+// and that caller reads again. `cut` says the walk ended before the list this device holds did, or
+// that it holds none: an offline owner's list read whole from disk is incomplete, but not cut.
 export async function collectPeerShare(catalogKeyHex, shareId, { sck = null, limit = Infinity, timeoutMs = peerReadTimeoutMs(), onEach = null } = {}) {
   const bee = openPeerCatalog(catalogKeyHex, sck)
   if (!bee) return { ...EMPTY_STALLED }
@@ -143,7 +144,7 @@ export async function collectPeerShare(catalogKeyHex, shareId, { sck = null, lim
     // empty catalog is fully read, NOT stalled, so a re-poll keyed on stalled won't churn.
     const traversed = headSynced && complete
     const whole = traversed && bee.core.length > 0
-    return { entries, total, totalBytes, version: whole ? version : null, complete: whole, stalled: !traversed }
+    return { entries, total, totalBytes, version: whole ? version : null, complete: whole, stalled: !traversed, cut: !complete || (!headSynced && bee.core.length === 0) }
   } finally {
     peerCatalogs.release(catalogKeyHex)
   }

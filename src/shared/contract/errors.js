@@ -68,6 +68,7 @@ export const CODES = Object.freeze({
   REVEAL_REFUSED: 'REVEAL_REFUSED',  // the client's shell gate declined a path the worker answered
   SERVICE_NOT_STARTED: 'SERVICE_NOT_STARTED',  // the login service was turned on and its back end did not come up
   SHARE_FILE_LIMIT: 'SHARE_FILE_LIMIT',
+  SHARE_LIST_UNREAD: 'SHARE_LIST_UNREAD',  // a member's file list could not be read to its end
   SHARE_NAME_COLLISION: 'SHARE_NAME_COLLISION',
   SHARE_NAME_INVALID: 'SHARE_NAME_INVALID',
   SHARE_MODE_UNSUPPORTED: 'SHARE_MODE_UNSUPPORTED',

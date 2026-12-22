@@ -13,13 +13,14 @@ import { readShareCatalog, heldBy, listingDeps } from './share-listing.js'
 /**
  * `hidden` counts the covered files the filter in force does not show. `onDevice` goes by this
  * device's download records, and `download` is what a batch would still ask for: covered, not held
- * and not already under way.
+ * and not already under way. `cut` says the read ended before the list did, so `relPaths` misses
+ * files the rule covers.
  * @param {string} spaceId
  * @param {import('./share-listing.js').StoredShare} share
  * @param {typeof import('../transfer/overlay/index.js').overlayBackend} backend
  * @param {{ rule: SelectionRule, filter?: string, signal?: CancellationSignal | null }} selection
  * @param {typeof listingDeps} [deps]
- * @returns {Promise<ShareSelectionSummary & { relPaths: string[] }>}
+ * @returns {Promise<ShareSelectionSummary & { relPaths: string[], cut: boolean }>}
  */
 export async function resolveSelection(spaceId, share, backend, { rule, filter = '', signal = null }, deps = listingDeps) {
   throwIfAborted(signal)
@@ -43,5 +44,5 @@ export async function resolveSelection(spaceId, share, backend, { rule, filter =
       }
     },
   })
-  return { ...out, complete: read.complete !== false }
+  return { ...out, complete: read.complete !== false, cut: read.cut === true }
 }

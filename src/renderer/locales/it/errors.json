@@ -29,6 +29,7 @@
   "downloadFolderOverlapsMount": "Questa cartella si sovrappone a una cartella che condividi o replichi. I download finirebbero pubblicati ai tuoi peer: scegli un'altra cartella.",
   "downloadFolderInvalid": "Mirall non può usare questa cartella. Potrebbe essere stata spostata o rimossa, oppure Mirall non può scriverci.",
   "spaceUnsupported": "Questo spazio è stato creato con una versione molto più vecchia di Mirall e non può più essere usato.",
+  "shareListUnread": "L'elenco dei file di questa cartella non può ancora essere letto per intero, quindi non è stato scaricato nulla. Riprova tra un momento.",
   "shareNameInvalid": "Questo nome non è utilizzabile. Provane uno più corto e senza barre.",
   "shareNameCollision": "Un’altra cartella in questo spazio usa già questo nome.",
   "spaceNotFound": "Questo spazio non è più su questo dispositivo.",
