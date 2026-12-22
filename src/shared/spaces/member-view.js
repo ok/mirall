@@ -70,7 +70,7 @@ export async function deriveMemberSet({ creatorKey, selfKey, readRecord }) {
   await fetch(selfKey)
 
   for (let cutRounds = 0; ;) {
-    const { members, authorized, approved, vouchedJoinings, outJoinings, authors, owners, standIns, removed, removals, lifted, roleBy, steppedDown, outOfRole, cuts } = foldMembership(records, creatorKey)
+    const { members, authorized, approved, vouchedJoinings, outJoinings, authors, owners, standIns, removed, removals, lifted, roleBy, steppedDown, outOfRole, cuts, lapsedGrants } = foldMembership(records, creatorKey)
     let grew = false
     // Authorization is reachability from the root, so `authorized` already names every peer the
     // tree reaches — including the approvees of a departed member, whose bees must still be
@@ -85,7 +85,7 @@ export async function deriveMemberSet({ creatorKey, selfKey, readRecord }) {
     }
     if (!grew) {
       return {
-        members, approved, vouchedJoinings, outJoinings, owners, standIns, removed, removals, lifted, roleBy, steppedDown, outOfRole, seniority: [...authors],
+        members, approved, vouchedJoinings, outJoinings, owners, standIns, removed, removals, lifted, roleBy, steppedDown, outOfRole, lapsedGrants, seniority: [...authors],
         ownerless: selfKey === creatorKey ? withoutCreator(records, creatorKey) : null,
         ...summarize(records, fetched, members),
       }

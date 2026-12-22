@@ -950,3 +950,22 @@ test('REGRESSION (an owner whose record was not read made everyone an owner): a 
   t.ok(gone.standIns)
   t.absent(unread.standIns)
 })
+
+// What the granting owner's app then writes: a demotion cut where the member's new record stands.
+test('REGRESSION (FIX-OWNER-RETURN): a grant for an earlier joining is named, and the demotion it calls for cannot be got around', (t) => {
+  const back = (extra = {}, word = owner(20, { joining: 'first' })) => fold(space(
+    { [A]: rec({ joining: 'second', memberSeq: 20, fork: 0, removals: { [B]: { seq: 5, cut: cut(9) } }, ...extra }), [B]: rec(), [D]: rec() },
+    { roles: { [A]: word } },
+  ))
+  t.alike([...back().lapsedGrants], [[A, cut(20)]], 'with the place their new record stands at')
+  t.alike([...back({ joining: 'first' }).lapsedGrants], [], 'a grant for the joining they are in stands')
+  t.alike([...back({ active: false }).lapsedGrants], [], 'one who is away is left alone')
+
+  const demoted = member(30, { cut: cut(20) })
+  t.alike([...back({}, demoted).lapsedGrants], [], 'answered once')
+  t.alike(sorted(back({}, demoted).removed), [B], 'what they decided before they left still stands')
+  const rewritten = { memberSeq: 40, removals: { [D]: { seq: 35, cut: cut(9) } } }
+  t.alike(sorted(back(rewritten).removed), [D], 'without it, a record written later lets them decide again')
+  t.alike(sorted(back(rewritten, demoted).removed), [])
+  t.alike(sorted(back({ joining: 'first', removals: { [D]: { seq: 35, cut: cut(9) } } }, demoted).owners), [C], 'nor does naming the old joining bring the role back')
+})
