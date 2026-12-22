@@ -103,6 +103,9 @@ changes do not appear here.
 
 ### Security
 
+- **A removed member stays removed after the person who removed them leaves.**
+  In a space whose owner had left, they were back for everyone once that
+  person left too, and received its files again.
 - **An organization's relay no longer learns the key of your private relay.**
   With a private relay of your own, in an organization that sets an open
   relay, Mirall now uses a fresh key with the organization's relay. When the
