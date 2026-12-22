@@ -171,7 +171,9 @@ put in place during the run (Windows, Linux) restarts it. At start, an app that 
 another version on its profile restarts the service once and uses the back end that comes up: this
 covers a build installed by hand, where no quit of the app applied anything. A back end of another
 version that is still there afterwards is not the service's (a second copy of Mirall), and the
-already-running screen stands. Every such stop first asks the back end to shut down over its socket
+already-running screen stands. On Linux an update replaces the AppImage while the app runs, so a
+service restarted meanwhile runs the new version and restarting it again changes nothing: the app
+restarts itself into that version (`relaunchInto`, `src/main/updater.js`). Every such stop first asks the back end to shut down over its socket
 (`stopServing`, `src/main/backend-discovery.js`), because ending a task on Windows ends the process
 with no shutdown; the system's own stop follows as the backstop. A source checkout never restarts an
 installed app's service. The service applying updates itself comes later.

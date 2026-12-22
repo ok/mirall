@@ -85,6 +85,13 @@ function createUpdateModeControl({ running, config, status, getUpdater, prestage
       return policy.mayInstall(getUpdater().nextVersion)
     },
 
+    // Whether this run has put `version` in place under the running app: whatever starts from the
+    // app's files is then that version, and ahead of this process.
+    inPlace(version) {
+      const u = getUpdater()
+      return Boolean(version && u?.applied && u.nextVersion === version)
+    },
+
     // The user's go-ahead for the version they were shown. One already staged is ready at once; any
     // other downloads now. False when no version is waiting.
     install() {

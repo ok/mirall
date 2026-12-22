@@ -269,6 +269,22 @@ function updateAtQuit() {
   return { staged: !u.applied && modeControl.mayApply(), applied: Boolean(u.applied) }
 }
 
+function relaunch() {
+  const args = relaunchArgs(process.argv)
+  app.relaunch(isLinux ? { execPath: process.env.APPIMAGE, args } : { args })
+  app.quit()
+}
+
+// Restarts the app into `next` when this run has already put that version in place, as a Linux
+// update is while the app runs.
+/** @param {string | null} next */
+function relaunchInto(next) {
+  if (!updatesEnabled || !modeControl.inPlace(next) || !canRelaunchIntoUpdate()) return false
+  console.log('restarting into the update already in place:', next)
+  relaunch()
+  return true
+}
+
 function waitForPeer(core, ms) {
   if (core.peers.length > 0) return Promise.resolve()
   return new Promise((resolve) => {
@@ -379,9 +395,7 @@ function registerUpdater() {
   // process starts the new bundle.
   ipcMain.handle('app:relaunch', () => {
     if (!updateStatus.get().canRestart) return false
-    const args = relaunchArgs(process.argv)
-    app.relaunch(isLinux ? { execPath: process.env.APPIMAGE, args } : { args })
-    app.quit()
+    relaunch()
     return true
   })
 
@@ -392,4 +406,4 @@ function registerUpdater() {
   })
 }
 
-module.exports = { initUpdater, registerUpdater, getPear, getAppPath, applyPendingUpdate, updateAtQuit, onUpdateStatus }
+module.exports = { initUpdater, registerUpdater, getPear, getAppPath, applyPendingUpdate, updateAtQuit, relaunchInto, onUpdateStatus }
