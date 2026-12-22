@@ -1,10 +1,11 @@
 import test from 'brittle'
-import { transferCounts, filterTransfers, orderTransferSpaces, spaceTransferSummary, transferBulkVerb, needsAttention } from '../../src/renderer/model/transfers-view.js'
+import { transferCounts, filterTransfers, orderTransferSpaces, downloadsNotShown, spaceTransferSummary, transferBulkVerb, needsAttention } from '../../src/renderer/model/transfers-view.js'
 
 const dl = (status) => ({ kind: 'loose', shareId: '__loose__', ownerKey: 'o', folder: null, file: { path: '/' + status, status } })
 const serve = (path) => ({ spaceId: 's', path, peers: ['p'], bytes: 0, total: 0, pausedKeys: [], waitingKeys: [], shareId: '__loose__', size: 1 })
 const mirror = (state) => ({ shareId: 'm-' + state, ownerKey: 'o', ownerName: 'Maya', name: state, state, faultCode: null, blocked: 0 })
-const space = (spaceId, statuses, serving = [], mirrors = []) => ({ spaceId, downloads: statuses.map(dl), serving: serving.map(serve), mirrors: mirrors.map(mirror) })
+const tally = (statuses) => statuses.reduce((counts, s) => ({ ...counts, [s]: (counts[s] ?? 0) + 1 }), {})
+const space = (spaceId, statuses, serving = [], mirrors = [], downloadCounts = tally(statuses)) => ({ spaceId, downloads: statuses.map(dl), downloadCounts, serving: serving.map(serve), mirrors: mirrors.map(mirror) })
 
 const SPACES = [
   space('dailies', ['downloading', 'downloading', 'waiting'], ['/luts.zip']),
@@ -83,4 +84,16 @@ test('Pause Downloads and Resume Downloads reach mirrored folders', (t) => {
   t.is(transferBulkVerb([space('a', [], [], ['paused', 'syncing'])]), 'pause', 'while anything moves')
   t.is(transferBulkVerb([space('a', [], [], ['waiting'])]), null, 'a folder waiting for its owner resumes by itself')
   t.is(transferBulkVerb([space('a', [], [], ['fault'])]), null)
+})
+
+// The worker sends a bounded number of rows of each state, and how many there are.
+test('REGRESSION (FIX-TRANSFERS-MANY: figures counted from the rows sent): every figure counts the downloads the list leaves out', (t) => {
+  const many = [space('big', ['downloading', 'waiting', 'error'], [], [], { downloading: 3, waiting: 30000, error: 20, 'paused-interrupted': 4 })]
+  t.alike(transferCounts(many), { all: 30027, downloading: 30003, sending: 0, attention: 24 })
+  t.alike(spaceTransferSummary(many[0]), { transfers: 30027, paused: 4, failed: 20 })
+  t.is(downloadsNotShown(many[0]), 30024)
+  const attention = filterTransfers(many, 'attention')
+  t.alike([attention[0].downloads.length, downloadsNotShown(attention[0])], [1, 23], 'a filter counts only what it keeps')
+  t.is(downloadsNotShown(filterTransfers([space('s', ['waiting'], ['/a'])], 'sending')[0]), 0)
+  t.is(transferBulkVerb([space('s', [], [], [], { 'paused-interrupted': 2 })]), 'resume')
 })

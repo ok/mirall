@@ -106,6 +106,11 @@ changes do not appear here.
 - **Downloading a folder no longer leaves files out unnoticed.** When its
   file list could not be read to the end, Mirall downloaded the part it had
   and counted it as everything. It now says so and lets you try again.
+- **Mirall stays responsive with tens of thousands of files waiting.** The
+  Transfers page listed every one and froze the window. It now lists the
+  first 50 in each state and says how many more there are.
+- **Pause Downloads pauses the whole download.** On a large selection it
+  missed the files that had not begun yet, and they went on downloading.
 - **Files ticked under one filter stay ticked under the next.** In a shared
   folder, selecting everything under a second filter, or clearing it, also
   dropped what was ticked before, so fewer files were downloaded.

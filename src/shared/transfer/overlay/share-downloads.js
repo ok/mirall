@@ -60,14 +60,14 @@ const isLoose = (share) => share.id === LOOSE_SHARE_ID
 // a space's loose files. A batch starts its files one after the other, so for as long as that runs
 // the engine holds only the files reached so far. This is where the rest are counted, and where
 // a cancel of the listing reaches the files not yet started.
-/** @type {Map<string, Set<{ files: number, bytes: number | null, signal: import('../../core/cancellation.js').CancellationSignal, abort: () => void }>>} */
+/** @type {Map<string, Set<{ files: number, bytes: number | null, starting: boolean, paused: boolean, signal: import('../../core/cancellation.js').CancellationSignal, abort: () => void }>>} */
 const handovers = new Map()
 const listingKey = (spaceId, shareId) => spaceId + '|' + shareId
 
 function beginHandover(spaceId, shareId, files) {
   const { signal, abort } = createCancellation()
   // `bytes` is unknown until the batch has read what it still has to fetch.
-  const handover = { files, bytes: /** @type {number | null} */ (null), signal, abort: () => abort() }
+  const handover = { files, bytes: /** @type {number | null} */ (null), starting: false, paused: false, signal, abort: () => abort() }
   const key = listingKey(spaceId, shareId)
   const set = handovers.get(key) ?? new Set()
   handovers.set(key, set.add(handover))
@@ -93,6 +93,27 @@ export function downloadsNotStarted(spaceId, shareId) {
     bytes = bytes === null || handover.bytes === null ? null : bytes + handover.bytes
   }
   return { files, bytes }
+}
+
+/**
+ * Pauses every batch still starting its files: the files it has not reached are handed over paused,
+ * each with a row to resume from. A batch asked for later is not affected.
+ * @returns {number} how many files that reaches, beside the one being started, which has its row
+ */
+export function pauseHandovers() {
+  let files = 0
+  for (const set of handovers.values()) {
+    for (const handover of set) {
+      if (handover.signal.aborted) continue
+      handover.paused = true
+      files += handover.files - (handover.starting ? 1 : 0)
+    }
+  }
+  return files
+}
+
+export function resumeHandovers() {
+  for (const set of handovers.values()) for (const handover of set) handover.paused = false
 }
 
 // The engine's folder probe, which the convergence tick also judges a row's folder by, so a row's
@@ -321,14 +342,14 @@ async function openCatalog(spaceId, share) {
 // tombstone means the owner removed the file: a null entry may be an offline owner or replication
 // lag, so a loose click still records its intent row for it. A batch hands over the entry it
 // already read; a click reads it here.
-async function downloadOne(spaceId, share, cat, relPath, { express, destDir, entry = undefined }) {
+async function downloadOne(spaceId, share, cat, relPath, { express, destDir, entry = undefined, heldPaused = undefined }) {
   const transferId = transferIdFor(spaceId, share.id, relPath)
   if (entry === undefined) entry = cat.readable ? await getPeerEntryState(cat.keyHex, share.id, relPath, { sck: cat.sck }) : null
   if (entry?.removed) return { queued: false }
   if (entry?.contentHash) {
     const layout = express ? clickLayout(share, relPath) : layoutFor(share)
     const job = await jobFor({ spaceId, share, relPath, pendingKey: pendingKeyFor(share, relPath), cat, entry, layout, destDir })
-    return engine().start({ ...job, express })
+    return engine().start({ ...job, express, heldPaused })
   }
   if (isLoose(share)) return await recordLooseIntent({ spaceId, share, relPath, entry, destDir })
   if (entry) memberWaits.wait(share.owner, transferId, SHARE_WAIT_SOURCE.CLICK)
@@ -378,9 +399,9 @@ function tally(counts, res) {
 
 // One file of a batch. A throw here is that file's failure, never the batch's: the files ahead of
 // it have started and the ones behind it still can.
-async function downloadBatchFile(spaceId, share, cat, relPath, entry, destDir) {
+async function downloadBatchFile(spaceId, share, cat, relPath, { entry, destDir, heldPaused }) {
   try {
-    return await downloadOne(spaceId, share, cat, relPath, { express: false, destDir, entry })
+    return await downloadOne(spaceId, share, cat, relPath, { express: false, destDir, entry, heldPaused })
   } catch (err) {
     log.warn('batch file could not start:', relPath, '-', err.message)
     return { failed: true }
@@ -441,9 +462,12 @@ export async function requestShareDownloads(spaceId, share, relPaths, { destDir 
     if (cat.readable && !handover.signal.aborted) assertBatchFits(destDir || getDownloadDir(spaceId), needBytes)
     handover.files = wanted.length
     handover.bytes = wanted.reduce((sum, { entry }) => sum + (entry?.size || 0), 0)
+    const heldPaused = () => handover.paused
     for (const { relPath, entry } of wanted) {
       if (handover.signal.aborted) break
-      const res = await downloadBatchFile(spaceId, share, cat, relPath, entry, destDir)
+      handover.starting = true
+      const res = await downloadBatchFile(spaceId, share, cat, relPath, { entry, destDir, heldPaused })
+      handover.starting = false
       handover.files -= 1
       handover.bytes -= entry?.size || 0
       // A cancel that arrived while this file was starting has already swept the engine.

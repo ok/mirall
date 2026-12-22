@@ -460,6 +460,7 @@ export function createOverlayDownloadEngine(channel, { fetchImpl = fetchContentT
   return {
     start: starter.start,
     pause,
+    isPaused: (transferId) => pausedHashes.has(transferId),
     clearPauseMarker,
     cancel,
     cancelByKey,

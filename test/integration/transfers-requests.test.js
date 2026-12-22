@@ -80,3 +80,17 @@ test('transfers:resume-all resumes nothing while no download is paused by an int
   await recordPending(a.spaceId, '/waiting-on-owner.mov', looseRow('waiting-on-owner.mov'))
   t.alike(await p.fake.call('transfers:resume-all', {}), { count: 0 })
 })
+
+// The window reads this list on every screen, up to four times a second while files move.
+test('REGRESSION (FIX-TRANSFERS-MANY: tens of thousands of waiting files froze the window): a limit bounds the rows and the counts stay whole', async (t) => {
+  const p = await setup(t)
+  const a = await createSpace('Dailies')
+  for (let i = 0; i < 12; i++) await recordPending(a.spaceId, `/w${i}.mov`, looseRow(`w${i}.mov`))
+  await recordPending(a.spaceId, '/z-failed.mov', looseRow('z-failed.mov', { errorCode: 'TRANSFER_STALLED' }))
+  const [group] = await p.fake.call('transfers:list', { limit: 5 })
+  t.alike(group.downloads.map((d) => d.file.status), ['paused-offline', 'paused-offline', 'paused-offline', 'paused-offline', 'paused-offline', 'error'], 'five of each state, so a failed one is never crowded out')
+  t.alike(group.downloadCounts, { 'paused-offline': 12, error: 1 })
+  const [whole] = await p.fake.call('transfers:list', {})
+  t.is(whole.downloads.length, 13, 'without a limit every row is there')
+  t.alike(whole.downloadCounts, group.downloadCounts)
+})
