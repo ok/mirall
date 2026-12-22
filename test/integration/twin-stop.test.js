@@ -5,7 +5,7 @@ import crypto from 'hypercore-crypto'
 import { setRuntimeConfig, setDownloadFolder } from '../../src/shared/core/runtime-config.js'
 import { boot } from '../../src/worker/boot.js'
 import { setProfile, getProfile, getProfileBee } from '../../src/shared/spaces/profile.js'
-import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
+import { createSpace, joinSpace, materializeSpace } from '../../src/shared/spaces/space-lifecycle.js'
 import { listSpaces } from '../../src/shared/spaces/space.js'
 import { meetTwin, stopForTwin, TWIN_STOP_FILE } from '../../src/shared/core/twin-stop.js'
 import { initDownloads } from '../../src/shared/transfer/files.js'
@@ -176,4 +176,22 @@ test('choosing this computer does not write a restored profile that is still bei
   const { length } = getProfileBee().core
   await fake.call('identity:twin-resume', {})
   t.is(getProfileBee().core.length, length)
+})
+
+test('a join approved while writing is stopped is announced once this computer is chosen', async (t) => {
+  const d = dirs(t)
+  const { fake } = await start(t, d, crypto.randomBytes(32))
+  await setProfile({ displayName: 'Original' })
+  const { spaceId } = await joinSpace(crypto.randomBytes(32).toString('hex'), 'Joined')
+  await stopForTwin('seen')
+  await materializeSpace(spaceId, crypto.randomBytes(32))
+  const announced = async () => {
+    const keys = []
+    for await (const { key } of getProfileBee().createReadStream()) if (String(key).includes(spaceId)) keys.push(String(key))
+    return keys.sort()
+  }
+  t.alike(await announced(), [], 'nothing is written while stopped')
+
+  await fake.call('identity:twin-resume', {})
+  t.alike(await announced(), ['drive/', 'loosecatEnc/', 'loosecatEpoch/', 'member/'].map((prefix) => prefix + spaceId))
 })
