@@ -6,6 +6,7 @@
 /** @import { WorkerIpc } from '../../shared/core/ipc.js' */
 /** @import { Logger } from '../../shared/core/logger.js' */
 /** @import { FolderChooser } from '../download-folder-push.js' */
+import path from 'bare-path'
 import { getSpace } from '../../shared/spaces/space.js'
 import { AppError, errorMessage } from '../../shared/core/errors.js'
 import { CODES } from '../../shared/contract/errors.js'
@@ -71,10 +72,12 @@ export function registerFiles(ipc, { log, chooseFolder }) {
   })
   ipc.handle('files:add', async (msg) => {
     await assertCatalogWritable(msg.spaceId)
-    log.info('adding file:', msg.fileName, 'from', msg.filePath)
+    // The file watcher reports the plain path, so a source is kept under that one.
+    const filePath = path.resolve(msg.filePath)
+    log.info('adding file:', msg.fileName, 'from', filePath)
     let added
     try {
-      added = await addFile(msg.spaceId, msg.filePath, msg.fileName)
+      added = await addFile(msg.spaceId, filePath, msg.fileName)
     } catch (err) {
       // An add Mirall gave up on is in the log beside the toast: the user may have walked away.
       if (err instanceof AppError && err.code === CODES.PUBLISH_STALLED) {
@@ -91,7 +94,7 @@ export function registerFiles(ipc, { log, chooseFolder }) {
     }
     // A file cancelled before it finished was never shared.
     if (added?.outcome !== 'cancelled') {
-      tipHint(TIP_HINT.FILE_ADDED, { spaceId: msg.spaceId, path: msg.filePath })
+      tipHint(TIP_HINT.FILE_ADDED, { spaceId: msg.spaceId, path: filePath })
       record('file.shared', {
         actor: selfActor(),
         space: spaceRefOf(await getSpace(msg.spaceId)),
@@ -157,8 +160,9 @@ export function registerFiles(ipc, { log, chooseFolder }) {
 
   ipc.handle('files:relocate', async (msg) => {
     await assertCatalogWritable(msg.spaceId)
-    log.info('relocating shared file:', msg.path, 'to', msg.sourcePath)
-    await looseRelocateFile(msg.spaceId, msg.path, msg.sourcePath)
+    const sourcePath = path.resolve(msg.sourcePath)
+    log.info('relocating shared file:', msg.path, 'to', sourcePath)
+    await looseRelocateFile(msg.spaceId, msg.path, sourcePath)
     return { ok: true }
   })
 }

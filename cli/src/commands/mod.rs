@@ -22,6 +22,7 @@ use crate::session::LOST;
 use crate::target;
 use clap::Subcommand;
 use serde_json::{json, Value};
+use std::path::{Component, PathBuf};
 use std::time::{Duration, Instant};
 
 #[derive(Subcommand)]
@@ -170,6 +171,33 @@ pub fn find_member(ctx: &mut Ctx, space_id: &str, wanted: &str) -> Result<Value,
     pick("member", wanted, list(&members), "publicKey", &["displayName"])
 }
 
+// Without "." and "..": the back end keeps a path as it is sent, and its file watcher reports the
+// plain one.
 pub fn absolute(path: &str) -> Result<String, Failure> {
-    std::path::absolute(path).map(|full| full.display().to_string()).map_err(|err| Failure::usage(format!("\"{path}\" is not a path: {err}")))
+    let plain = |full: PathBuf| {
+        full.components().fold(PathBuf::new(), |mut out, part| {
+            if part == Component::ParentDir {
+                out.pop();
+            } else {
+                out.push(part);
+            }
+            out
+        })
+    };
+    std::path::absolute(path).map(|full| plain(full).display().to_string()).map_err(|err| Failure::usage(format!("\"{path}\" is not a path: {err}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // REGRESSION (FIX-CLI-DOTDOT: a shared file kept the ".." it was named with, and its changes were missed)
+    #[cfg(unix)]
+    #[test]
+    fn a_path_is_sent_without_dots() {
+        let here = std::env::current_dir().unwrap();
+        assert_eq!(absolute("../report.pdf").unwrap(), here.parent().unwrap().join("report.pdf").display().to_string());
+        assert_eq!(absolute("/a/b/../../c/./d.txt").unwrap(), "/c/d.txt");
+        assert_eq!(absolute("/../a").unwrap(), "/a", "nothing is above the root");
+    }
 }

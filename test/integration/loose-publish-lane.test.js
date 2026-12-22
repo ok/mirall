@@ -438,3 +438,24 @@ test('a queued add whose source link is gone by its turn fails and leaves no ent
   t.is(outcomes[2].reason?.code, 'FILE_SOURCE_MISSING', 'the add reports the missing link')
   t.absent(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'lost.txt'), 'no placeholder left for members')
 })
+
+// REGRESSION (FIX-LOOSE-DOTDOT: a client's path was stored with its "..", while the file watcher
+// reports the plain one, so a later edit of the shared file reached nobody.)
+test('REGRESSION (FIX-LOOSE-DOTDOT): a file shared or re-pointed by a path with ".." is known by its plain path', { timeout: scaled(60000) }, async (t) => {
+  const ctx = await setup(t)
+  const quiet = { info() {}, warn() {}, debug() {}, error() {} }
+  registerFiles(ctx.fake.ipc, { log: quiet, chooseFolder: createFolderChooser({ ipc: ctx.fake.ipc, publishRevealRoots: () => {} }) })
+  const roundabout = (abs) => path.dirname(abs) + path.sep + 'sub' + path.sep + '..' + path.sep + path.basename(abs)
+  const abs = writeSource(ctx, 'report.pdf', 'first')
+  fs.mkdirSync(path.join(path.dirname(abs), 'sub'))
+
+  await ctx.fake.call('files:add', { spaceId: ctx.spaceId, filePath: roundabout(abs), fileName: 'report.pdf', fileSize: 5 })
+  t.is(looseSourceFor(abs, ctx.spaceId), 'report.pdf', 'the added file is tracked where the watcher reports it')
+  t.is(await getOwnedSourcePath(ctx.spaceId, '/report.pdf'), abs)
+
+  const moved = writeSource(ctx, 'moved.pdf', 'second')
+  fs.mkdirSync(path.join(path.dirname(moved), 'sub'), { recursive: true })
+  await ctx.fake.call('files:relocate', { spaceId: ctx.spaceId, path: '/report.pdf', sourcePath: roundabout(moved) })
+  t.is(looseSourceFor(moved, ctx.spaceId), 'report.pdf', 'so is the one it was re-pointed at')
+  t.is(await getOwnedSourcePath(ctx.spaceId, '/report.pdf'), moved)
+})
