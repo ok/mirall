@@ -17,7 +17,7 @@ import { initDownloads } from '../../src/shared/transfer/files.js'
 import { initPendingTransfers } from '../../src/shared/transfer/pending-transfers.js'
 import { initLoosePublish, looseShareFile, looseSources, looseUnavailablePaths } from '../../src/shared/transfer/overlay/loose-publish.js'
 import { sweepOwnedPresence } from '../../src/shared/transfer/overlay/overlay-maintenance.js'
-import { connectedPeers, socketToPeers, socketMsgHandlers, resetRegistries } from '../../src/shared/network/swarm-registries.js'
+import { connectedPeers, socketToPeers, socketMsgHandlers, spaceTopics, resetRegistries } from '../../src/shared/network/swarm-registries.js'
 import {
   initSourceAvailability, resetSourceAvailability, handleSourcesUnavailableFrame, announceSourcesUnavailable,
   sendSourcesUnavailableTo, forgetSourceClaims, ownerSourceMissing, ownerFolderMissing, ownerLooseMissing,
@@ -37,6 +37,7 @@ function wire(t) {
     getIpc: () => ({ emit: (name, payload) => emitted.push({ name, payload }) }),
     onSourceBack: (ownerKey, spaceId) => back.push({ ownerKey, spaceId }),
   })
+  spaceTopics.set(SPACE, hex())
   t.teardown(() => { resetSourceAvailability(); resetRegistries() })
   return { emitted, back }
 }
@@ -76,6 +77,17 @@ test('a claim speaks only for its sender: a frame naming another owner, or on a 
   handleSourcesUnavailableFrame(socketOf(other), frame(other, 1, { shares: ['nas'] }))
   t.absent(ownerFolderMissing(owner, SPACE, 'nas'), 'its own claim is filed under itself, never the owner')
   t.ok(ownerFolderMissing(other, SPACE, 'nas'))
+})
+
+test('REGRESSION (a peer could make this device keep claims without end): a snapshot for a space we are not in is dropped', (t) => {
+  const { emitted } = wire(t)
+  const owner = hex()
+  const socket = socketOf(owner)
+  for (let i = 0; i < 50; i++) handleSourcesUnavailableFrame(socket, frame(owner, 1, { spaceId: 'made-up-' + i, shares: ['nas'], loose: ['grade.mov'] }))
+  t.absent(ownerFolderMissing(owner, 'made-up-0', 'nas'), 'nothing is kept')
+  t.is(emitted.length, 0, 'and no screen is told')
+  handleSourcesUnavailableFrame(socket, frame(owner, 1, { shares: ['nas'] }))
+  t.ok(ownerFolderMissing(owner, SPACE, 'nas'), 'our own space still counts')
 })
 
 test('an older snapshot never replaces a newer one, and a newer empty one clears it and resumes what waited', (t) => {
