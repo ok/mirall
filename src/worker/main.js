@@ -315,6 +315,7 @@ registerIdentity(ipc, {
   storagePath: bootstrap.storage, identityKEK: heldKEK, log, lockedBy: () => keyWait.code, recover: keyWait.recover, openRecovery,
   restoreStatus: () => root?.restoreCatchUp?.status() ?? null,
   rescanSpace: async (spaceId) => { await root?.mounts.rescanSpace(spaceId) },
+  resumeWrites: async () => { await root?.resumeWrites() },
 })
 registerBackupRestore(ipc, {
   storagePath: bootstrap.storage, identityKEK: heldKEK, log, lockedBy: () => keyWait.code, recover: keyWait.recover, openRecovery,
