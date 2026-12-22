@@ -2236,7 +2236,8 @@ requests, and starts no back end: with none running it says so and exits.
   settings does, through the system's own tools. It works out no path: at each start the app
   leaves the definition this build would install in `service-definition.json` beside the data
   (`leaveServiceDefinition` in `src/main/backend-service.js`), and the command installs that text.
-  Without the file it says to open Mirall once. `mirall service stop` holds the service off as
+  Without the file it says to open Mirall once. `mirall service on` refuses while a back end the
+  service does not run is there: only the app can hand its own over. `mirall service stop` holds the service off as
   "Stop Sharing and Quit" does.
 - **Where it ships.** The packager builds it for the target and stages it before signing
   (`placeCommandLine` in `forge.config.js`): `Contents/Helpers/mirall` on macOS,

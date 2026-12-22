@@ -26,6 +26,8 @@ pub struct Script {
     pub ran: Vec<String>,
     pub tools: Vec<(String, Option<String>)>,
     pub connects: usize,
+    // How many connects find nobody there before the back end answers.
+    pub absent: usize,
 }
 
 pub type Shared = Rc<RefCell<Script>>;
@@ -73,6 +75,10 @@ struct ScriptedConnector {
 impl Connector for ScriptedConnector {
     fn connect(&mut self) -> Result<Box<dyn Backend>, Failure> {
         self.script.borrow_mut().connects += 1;
+        if self.script.borrow().absent > 0 {
+            self.script.borrow_mut().absent -= 1;
+            return Err(Failure::NotRunning { tried: "the back end".into(), hint: String::new() });
+        }
         Ok(Box::new(Scripted { script: self.script.clone(), greeting: self.greeting.clone() }))
     }
 }
