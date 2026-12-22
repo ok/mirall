@@ -1,0 +1,58 @@
+{
+  "args": [
+    "backup",
+    "restore",
+    "/mnt/backup",
+    "--passphrase-stdin",
+    "--old-computer-gone"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "otherComputerAt": null,
+        "snapshots": [
+          {
+            "appVersion": "1.16.0",
+            "beforeLoss": false,
+            "createdAt": "2026-12-16T00:00:00Z",
+            "name": "2026-12-16T000000",
+            "spaces": 2,
+            "suspect": null
+          },
+          {
+            "appVersion": "1.16.0",
+            "beforeLoss": false,
+            "createdAt": "2026-12-17T00:00:00Z",
+            "name": "2026-12-17T000000",
+            "spaces": 2,
+            "suspect": null
+          }
+        ]
+      },
+      "op": "backup:inspect"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "settings": null
+      },
+      "args": {
+        "folder": "/mnt/backup",
+        "oldComputerGone": true,
+        "passphrase": "correct horse battery staple",
+        "snapshot": "2026-12-17T000000"
+      },
+      "op": "backup:restore"
+    }
+  ],
+  "restartRequired": true,
+  "result": {
+    "appSettingsWaiting": false,
+    "restored": false,
+    "snapshot": "2026-12-17T000000"
+  },
+  "stdin": [
+    "correct horse battery staple"
+  ],
+  "text": "The backup of 2026-12-17T00:00:00Z is ready and replaces this computer's data at the next start. Setting a name before that drops it."
+}

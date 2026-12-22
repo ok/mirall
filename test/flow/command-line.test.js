@@ -63,17 +63,21 @@ async function startBackend(t, name, bootstrap) {
   const dir = path.join(root, 'profile')
   const downloads = path.join(root, 'downloads')
   fs.mkdirSync(downloads)
+  return { name, dir, downloads, ...await serve(t, dir, downloads, bootstrap) }
+}
+
+async function serve(t, dir, downloads, bootstrap) {
   const run = spawnHeadless(['--storage', dir, '--dev', '--runtime-config', JSON.stringify({ downloadFolder: downloads }),
     '--dht-bootstrap', bootstrap.map((node) => `${node.host}:${node.port}`).join(',')])
   t.teardown(() => { run.child.kill('SIGKILL') })
   const socket = await run.listening(scaled(20000))
-  return { name, dir, downloads, run, socket }
+  return { run, socket }
 }
 
 // The key reaches a back end the way the desktop app hands it over; no command carries one.
-async function unlock(backend) {
+async function unlock(backend, kek = crypto.randomBytes(32).toString('hex')) {
   const client = connectClient(backend.socket, { name: 'flow-command-line' })
-  const answer = await client.call('identity:unlock', { kek: crypto.randomBytes(32).toString('hex') })
+  const answer = await client.call('identity:unlock', { kek })
   client.close()
   if (!answer.data?.ok) throw new Error(`unlock of ${backend.name}: ${answer.code}`)
 }
@@ -176,4 +180,37 @@ test('REGRESSION (FIX-CLI-FOREIGN: a back end started elevated was "not running"
   t.is(refused.code, EXIT_REFUSED, 'not the exit code of a back end that is not there')
   t.is(refused.answer?.error?.code, 'REFUSED')
   t.ok(refused.answer?.error?.message.includes('not as you'), 'and it says whose it is not')
+})
+
+// REGRESSION (FIX-CLI-RESTORE-STAGED: a restore over an unused identity was said to be done, and
+// `backup run` ended well with nothing backed up)
+test('a backup made by command is restored on a new computer at its next start', { skip: !present || elevated, timeout: scaled(180000) }, async (t) => {
+  const bootstrap = await localTestnet(t)
+  const old = await startBackend(t, 'old', bootstrap)
+  await unlock(old)
+  await result(old.dir, 'profile', 'set-name', 'Ana')
+  t.is((await mirall(old.dir, ['backup', 'run'])).code, EXIT_FAILED, 'with no backup set up, a run fails')
+
+  const folder = tmpDir('mirall-cli-backup', t)
+  const passphrase = 'correct horse battery staple\n'
+  const setUp = await mirall(old.dir, ['backup', 'setup', folder, '--same-disk', '--passphrase-stdin'], { stdin: passphrase })
+  t.is(setUp.code, 0, setUp.said)
+  const ran = await mirall(old.dir, ['backup', 'run'])
+  t.is(ran.code, 0, ran.said)
+  await stopCleanly(old.run.child, old.socket)
+
+  const fresh = await startBackend(t, 'fresh', bootstrap)
+  const kek = crypto.randomBytes(32).toString('hex')
+  await unlock(fresh, kek)
+  const restore = await mirall(fresh.dir, ['backup', 'restore', folder, '--old-computer-gone', '--passphrase-stdin'], { stdin: passphrase })
+  t.is(restore.code, 0, restore.said)
+  t.is(restore.answer?.result?.restored, false, 'not in place yet')
+  t.is(restore.answer?.restartRequired, true, 'and it says what is owed')
+  t.not((await result(fresh.dir, 'profile', 'show')).name, 'Ana')
+
+  await stopCleanly(fresh.run.child, fresh.socket)
+  const again = { ...fresh, ...await serve(t, fresh.dir, fresh.downloads, bootstrap) }
+  await unlock(again, kek)
+  t.is((await result(again.dir, 'profile', 'show')).name, 'Ana', 'the next start is on the restored data')
+  await stopCleanly(again.run.child, again.socket)
 })

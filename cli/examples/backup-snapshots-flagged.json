@@ -1,0 +1,65 @@
+{
+  "args": [
+    "backup",
+    "snapshots",
+    "/mnt/backup",
+    "--passphrase-stdin"
+  ],
+  "exchange": [
+    {
+      "answer": {
+        "otherComputerAt": null,
+        "snapshots": [
+          {
+            "appVersion": "1.16.0",
+            "beforeLoss": false,
+            "createdAt": "2026-12-17T00:00:00Z",
+            "name": "2026-12-17T000000",
+            "spaces": 2,
+            "suspect": [
+              "spaces"
+            ]
+          },
+          {
+            "appVersion": "1.16.0",
+            "beforeLoss": true,
+            "createdAt": "2026-12-16T00:00:00Z",
+            "name": "2026-12-16T000000",
+            "spaces": 2,
+            "suspect": null
+          }
+        ]
+      },
+      "args": {
+        "folder": "/mnt/backup",
+        "passphrase": "correct horse battery staple"
+      },
+      "op": "backup:inspect"
+    }
+  ],
+  "result": {
+    "otherComputerAt": null,
+    "snapshots": [
+      {
+        "appVersion": "1.16.0",
+        "beforeLoss": false,
+        "createdAt": "2026-12-17T00:00:00Z",
+        "name": "2026-12-17T000000",
+        "spaces": 2,
+        "suspect": true
+      },
+      {
+        "appVersion": "1.16.0",
+        "beforeLoss": true,
+        "createdAt": "2026-12-16T00:00:00Z",
+        "name": "2026-12-16T000000",
+        "spaces": 2,
+        "suspect": false
+      }
+    ]
+  },
+  "stdin": [
+    "correct horse battery staple"
+  ],
+  "text": "BACKUP             MADE                  SPACES  VERSION  NOTE\n2026-12-17T000000  2026-12-17T00:00:00Z  2       1.16.0   holds less than an earlier one\n2026-12-16T000000  2026-12-16T00:00:00Z  2       1.16.0   the last one before that loss"
+}
