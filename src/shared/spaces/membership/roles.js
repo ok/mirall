@@ -20,7 +20,8 @@
 // owner unless a more senior owner said otherwise or they stepped down. Stand-ins rank after the
 // real chain, by their distance from the creator along approvals and then by key: by key alone, a
 // member could approve an account with a low key that would outrank everyone, while by distance a
-// newcomer is always junior to whoever let them in.
+// newcomer is always junior to whoever let them in. One who left is ranked among them too: what they
+// decided until then stands, as an owner's does.
 //
 // STEPPING DOWN is the owner's own statement that they are a member, and it holds until an owner
 // makes them an owner again with a grant that names it: its position in their own log, and the
@@ -237,8 +238,8 @@ function stepDownsOf(records) {
  * @param {Map<string, { active: boolean, memberSeq: number | null, joining: string | null, fork: number | null, roles: Map<string, RoleStatement>, removals: Map<string, RemovalStatement>, readmissions: Map<string, ReadmissionStatement> }>} records
  *   normalized records, keyed by peer key hex
  * @param {string} creatorKey
- * @param {Map<string, number> | null} [standIns] the members of a space without an owner, each with
- *   its distance from the creator along approvals
+ * @param {Map<string, number> | null} [standIns] the members of a space without an owner and those
+ *   who left it, each with its distance from the creator along approvals
  * @returns {{ owners: Set<string>, removed: Map<string, { cut: Cut, by: string, standing: { by: string, seq: number | null, cut: Cut }[] }>, cuts: Map<string, { all?: Cut, owner?: Cut }>, gaps: Map<string, Gap[]>, authors: Set<string>, roleBy: Map<string, string>, outOfRole: Map<string, OutOfRole> }}
  *   `owners` hold the role now; `authors` is everyone whose owner statements were read, so a caller
  *   that fetches records knows whose it needs; `cuts` is where each cut member's log stops counting;

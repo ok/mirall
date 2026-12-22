@@ -1603,6 +1603,9 @@ which of two concurrent statements came first; the fold avoids one with two rule
   departure. These stand-ins rank after the real chain, by distance from the creator along
   approvals and then by key: by key alone, any member could approve an account with a low key that
   outranks everyone, while by distance a newcomer is junior to whoever let them in.
+  Someone who has left keeps their place in that order, so what they decided as a stand-in still
+  counts and a member they removed stays out; what they write after leaving does not. An approved
+  person who never joined has no place in it.
 
 - **Coming back is an owner's record too:** `readmitted/<S>/<member>` names each removal it lifts,
   by its author and its place in that author's log, and the place in the member's own log from

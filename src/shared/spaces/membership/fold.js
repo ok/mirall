@@ -58,9 +58,10 @@ export function foldMembership(records, creatorKey) {
   for (const [k, rec] of records) norm.set(k, normalizeRecord(rec))
 
   let { roles, tree, members, owners } = settle(norm, creatorKey, null)
-  // A space without an owner: every member stands in, and what they say as owners is folded.
+  // A space without an owner: every member stands in, and what they say as owners is folded, as is
+  // what those who left said until they did.
   if (!owners.size && norm.has(creatorKey)) {
-    ({ roles, tree, members, owners } = settle(norm, creatorKey, distances(norm, creatorKey, members, roles)))
+    ({ roles, tree, members, owners } = settle(norm, creatorKey, distances(norm, creatorKey, roles)))
   }
   const { authorized, approved, vouchedJoinings, outJoinings } = tree
 
@@ -86,9 +87,14 @@ function settle(norm, creatorKey, standIns) {
   return { roles, tree, members, owners }
 }
 
-// Each member's distance from the creator along the vouches that admit it: the shortest, so the
-// order the records arrived in does not matter.
-function distances(norm, creatorKey, members, { removed, gaps }) {
+// Whether the peer is or was in the space: an approval alone gives nobody a say.
+function everJoined(rec) {
+  return !!rec && (rec.active || rec.memberSeq !== null)
+}
+
+// The distance from the creator, along the vouches that admit it, of each member and of each who left
+// by themselves: the shortest, so the order the records arrived in does not matter.
+function distances(norm, creatorKey, { removed, gaps }) {
   const dist = new Map()
   const seen = new Set([creatorKey])
   for (let depth = 1, frontier = [creatorKey]; frontier.length; depth++) {
@@ -101,7 +107,7 @@ function distances(norm, creatorKey, members, { removed, gaps }) {
         if (seen.has(j) || !vouchStands(rec, j, standing)) continue
         if (!sameJoining(rec.approvalJoinings?.get(j), norm.get(j)?.joining)) continue
         seen.add(j)
-        if (members.has(j)) dist.set(j, depth)
+        if (everJoined(norm.get(j)) && !removed.has(j)) dist.set(j, depth)
         next.push(j)
       }
     }
