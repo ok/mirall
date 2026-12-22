@@ -291,13 +291,13 @@ let commandLineHandle = null
 function commandLineInstall() {
   if (commandLineHandle) return commandLineHandle
   const { execFile } = require('child_process')
-  const { createCommandLineInstall, macLink, linuxCopy, windowsAlias, elevatedAppleScript } = require('./command-line-install.js')
+  const { createCommandLineInstall, macLink, linuxCopy, windowsAlias, elevatedAppleScript, macShellPath } = require('./command-line-install.js')
   const { bundledCommandLine, commandFileName } = require('../shared/core/command-line-path.js')
   const bundled = app.isPackaged ? bundledCommandLine({ resourcesPath: process.resourcesPath, platform: process.platform }) : null
   const ways = {
     darwin: () => macLink({
       bundled,
-      pathEnv: process.env.PATH,
+      pathEnv: macShellPath(process.env.PATH),
       elevate: (script, prompt) => new Promise((resolve, reject) => {
         execFile('/usr/bin/osascript', ['-e', elevatedAppleScript(script, prompt)], (err) => (err ? reject(err) : resolve()))
       }),
