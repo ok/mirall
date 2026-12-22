@@ -103,6 +103,9 @@ changes do not appear here.
 - **Mirall opens its window again after installing an update.** When it
   had been started in the background at login, it came back hidden after
   the restart.
+- **Files ticked under one filter stay ticked under the next.** In a shared
+  folder, selecting everything under a second filter, or clearing it, also
+  dropped what was ticked before, so fewer files were downloaded.
 
 ### Security
 

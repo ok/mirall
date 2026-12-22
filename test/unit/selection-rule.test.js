@@ -1,6 +1,6 @@
 import test from 'brittle'
 import {
-  EMPTY_RULE, ruleCovers, ruleIsEmpty, markFolder, markFile, markRun, restrictRule, folderBoxState, needleKeeps, needleOf,
+  EMPTY_RULE, ruleCovers, ruleIsEmpty, markFolder, markFile, markRun, restrictRule, folderBoxState, needleKeeps, needleOf, readRule,
 } from '../../src/shared/contract/selection-rule.js'
 
 const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }) || (a < b ? -1 : a > b ? 1 : 0)
@@ -81,4 +81,53 @@ test('a folder box: on, off, or mixed, from the marks alone', (t) => {
   t.is(folderBoxState(markFolder(EMPTY_RULE, 'Docs', true, 'pdf'), 'Docs', 'pdf'), 'on', 'ticked under the filter in force')
   t.is(folderBoxState(markFolder(EMPTY_RULE, 'Docs', true, 'pdf'), 'Docs', ''), 'mixed', 'the filter is gone: the folder now shows more than was ticked')
   t.is(folderBoxState(markFolder(EMPTY_RULE, 'Docs', true, ''), 'Docs', 'pdf'), 'on', 'ticked whole, so every match shown is covered')
+})
+
+// Every gesture under a filter speaks for the files it shows; what is ticked among the others stays.
+test('REGRESSION (a tick under a second filter dropped the first filter\'s files): both stay', (t) => {
+  let rule = markFolder(markFolder(EMPTY_RULE, '', true, 'pdf'), '', true, 'mov')
+  t.alike(covered(rule), FILES.filter((f) => /\.(pdf|mov)$/.test(f)))
+  t.is(folderBoxState(rule, '', 'mov'), 'on')
+  t.is(folderBoxState(rule, '', 'pdf'), 'on')
+  t.is(folderBoxState(rule, '', ''), 'mixed')
+
+  rule = markFolder(rule, '', false, 'mov')
+  t.alike(covered(rule), FILES.filter((f) => f.endsWith('.pdf')), 'an untick clears what the filter shows')
+  t.is(folderBoxState(rule, '', 'mov'), 'off')
+  t.is(folderBoxState(rule, '', 'pdf'), 'mixed', 'read from the marks alone: a file can match both')
+
+  t.alike(covered(markFolder(rule, '', false, '')), [], 'with no filter, everything is shown')
+  t.absent(markFolder(rule, '', false, '').earlier)
+})
+
+test('single files, runs and folders marked before keep speaking for what a filter hides', (t) => {
+  let rule = markFile(EMPTY_RULE, 'Docs/a.pdf', true, '')
+  rule = markRun(rule, { dir: 'media', from: null, to: null }, 'clip', byName)
+  rule = markFolder(rule, '', true, 'txt')
+  t.alike(covered(rule), ['top.txt', 'Docs/a.pdf', 'media/clip 2.mov', 'media/clip 10.mov'].sort((a, b) => FILES.indexOf(a) - FILES.indexOf(b)))
+
+  rule = markFolder(markFolder(EMPTY_RULE, '', true, ''), 'Docs', false, 'a.')
+  t.alike(covered(rule), FILES.filter((f) => f !== 'Docs/a.pdf'), 'an untick under a ticked folder takes the matches alone')
+
+  rule = markRun(markFile(EMPTY_RULE, 'Docs/a.pdf', true, ''), { dir: 'Docs', from: null, to: null }, 'b.', byName)
+  t.alike(covered(rule), ['Docs/a.pdf', 'Docs/b.pdf'], 'a run leaves a ticked file it does not show')
+})
+
+test('deselect hidden reaches what was ticked under an earlier filter', (t) => {
+  const rule = markFolder(markFolder(EMPTY_RULE, '', true, 'pdf'), '', true, 'mov')
+  t.alike(covered(restrictRule(rule, 'mov')), FILES.filter((f) => f.endsWith('.mov')))
+  t.alike(covered(restrictRule(rule, 'old')), ['Docs/old/c.pdf'])
+})
+
+test('going back and forth between two filters does not grow the rule', (t) => {
+  let rule = EMPTY_RULE
+  for (let i = 0; i < 20; i++) rule = markFolder(rule, '', i % 3 !== 0, i % 2 ? 'pdf' : 'mov')
+  t.ok((rule.earlier ?? []).length <= 1)
+})
+
+test('a rule with earlier marks crosses a process boundary, and a malformed one does not', (t) => {
+  const rule = markFolder(markFolder(EMPTY_RULE, '', true, 'pdf'), '', true, 'mov')
+  t.alike(readRule(JSON.stringify(rule)), rule)
+  t.is(readRule(JSON.stringify({ ...rule, earlier: [{ dirs: 1 }] })), null)
+  t.is(readRule(JSON.stringify({ ...rule, earlier: 'x' })), null)
 })
