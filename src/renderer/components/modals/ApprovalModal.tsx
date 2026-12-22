@@ -26,6 +26,9 @@ export default function ApprovalModal({ isOpen, requests, busyKeys, onApproveMan
   const held = useHeldControl(!useRestoreHold().canWriteProfile, 'approval-held-reason')
   const [selected, setSelected] = useState<Set<string>>(new Set())
 
+  // Only requests still listed count: one that was denied or answered elsewhere keeps its tick here.
+  const chosen = requests.filter((r) => selected.has(r.publicKey)).map((r) => r.publicKey)
+
   // Close once every request is resolved (approved or denied) so the dialog never
   // lingers empty.
   useEffect(() => {
@@ -41,6 +44,12 @@ export default function ApprovalModal({ isOpen, requests, busyKeys, onApproveMan
     })
   }
 
+  // A request that comes back after a deny is a new one, so it starts unticked.
+  function deny(key: string) {
+    if (selected.has(key)) toggle(key)
+    onDeny(key)
+  }
+
   // Approve closes rather than waiting, and busyKeys gates Deny alone. The asymmetry is
   // deliberate: approving is the expected outcome and its progress is visible on the space screen
   // the modal closes onto, while a deny is destructive and must not be issued twice. The batch goes
@@ -51,12 +60,12 @@ export default function ApprovalModal({ isOpen, requests, busyKeys, onApproveMan
   }
 
   function approveSelected() {
-    onApproveMany([...selected])
+    onApproveMany(chosen)
     onClose()
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} onConfirm={selected.size > 0 && !held.held ? approveSelected : undefined} ariaLabel={t('space.joinRequests')} panelClassName="glass-modal w-full max-w-xl rounded-3xl shadow-2xl shadow-black/30 overflow-hidden relative">
+    <Modal isOpen={isOpen} onClose={onClose} onConfirm={chosen.length > 0 && !held.held ? approveSelected : undefined} ariaLabel={t('space.joinRequests')} panelClassName="glass-modal w-full max-w-xl rounded-3xl shadow-2xl shadow-black/30 overflow-hidden relative">
       <ModalHeader
         title={t('space.joinRequests')}
         description={t('space.joinRequestsDesc')}
@@ -80,7 +89,7 @@ export default function ApprovalModal({ isOpen, requests, busyKeys, onApproveMan
                 <p className="text-xs text-on-surface-variant">{t('space.removedRequester', { name: r.removedBy.displayName || t('member.unknown') })}</p>
               )}
             </div>
-            <IconButton icon="close" disabled={busyKeys.has(r.publicKey) || held.held} onClick={() => onDeny(r.publicKey)} ariaLabel={t('member.denyNamed', { name: r.displayName })} iconClassName="text-secondary" />
+            <IconButton icon="close" disabled={busyKeys.has(r.publicKey) || held.held} onClick={() => deny(r.publicKey)} ariaLabel={t('member.denyNamed', { name: r.displayName })} iconClassName="text-secondary" />
           </li>
         ))}
       </ul>
@@ -88,8 +97,8 @@ export default function ApprovalModal({ isOpen, requests, busyKeys, onApproveMan
         <Button size="lg" variant="secondary" onClick={held.guard(approveAll)} {...held.attrs}>
           {t('space.approveAll', { count: requests.length })}
         </Button>
-        <Button size="lg" variant="primary" disabled={selected.size === 0} onClick={held.guard(approveSelected)} {...held.attrs}>
-          {t('space.approveSelected', { count: selected.size })}
+        <Button size="lg" variant="primary" disabled={chosen.length === 0} onClick={held.guard(approveSelected)} {...held.attrs}>
+          {t('space.approveSelected', { count: chosen.length })}
         </Button>
       </ModalFooter>
     </Modal>

@@ -128,14 +128,16 @@ export default function SpaceDialogs({
 }) {
   return (
     <>
-      <ApprovalModal
-        isOpen={dialog?.kind === 'approval'}
-        requests={requests}
-        busyKeys={busyKeys}
-        onApproveMany={onApproveMany}
-        onDeny={onDeny}
-        onClose={onClose}
-      />
+      {dialog?.kind === 'approval' && (
+        <ApprovalModal
+          isOpen
+          requests={requests}
+          busyKeys={busyKeys}
+          onApproveMany={onApproveMany}
+          onDeny={onDeny}
+          onClose={onClose}
+        />
+      )}
       <InviteModal
         isOpen={dialog?.kind === 'invite'}
         onCreate={onCreateInvite}

@@ -37,3 +37,12 @@ test('nothing re-clears share state during render now that the key does it', (t)
   t.ok(/live\]\.join|live \]\.join|, live\]/.test(src('hooks/useIndexProgress.ts')),
     'useIndexProgress still watches liveness, which changes without a remount')
 })
+
+// SpaceScreen holds which dialog is open and what was picked in it, and none of it names its space:
+// carried into another space, a confirmed dialog would act there.
+test('the router keys SpaceRoute by space', (t) => {
+  const router = src('ScreenRouter.tsx')
+  const at = router.search(/<SpaceRoute\b/)
+  t.ok(at > 0, 'found the SpaceRoute render')
+  t.ok(/key=\{selectedSpaceId\}/.test(router.slice(at, router.indexOf('onBack', at))), 'rendered with key={selectedSpaceId}')
+})
