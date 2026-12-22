@@ -3,6 +3,7 @@ import fs from 'bare-fs'
 import path from 'bare-path'
 import Corestore from 'corestore'
 import { setAsideLockedData } from '../../src/shared/core/identity-set-aside.js'
+import { TWIN_STOP_FILE } from '../../src/shared/core/twin-stop.js'
 import { resolveSecretFile } from '../../src/shared/contract/secret-files.js'
 import { tmpDir } from '../helpers/bare-tmp.js'
 
@@ -32,6 +33,14 @@ test('the locked store and the envelopes that belong to it move aside together',
   for (const kept of ['kek.enc', 'relay-ticket.enc', 'config.json']) {
     t.ok(fs.existsSync(path.join(root, kept)), `${kept} stays: it belongs to the device, not the identity`)
   }
+})
+
+test('REGRESSION (a fresh start kept the old identity\'s write stop): the stop for another computer goes with its identity', (t) => {
+  const { root, storage } = lockedProfile(t)
+  fs.writeFileSync(path.join(root, TWIN_STOP_FILE), '{}')
+  const folder = setAsideLockedData(storage)
+  t.absent(fs.existsSync(path.join(root, TWIN_STOP_FILE)), 'the next identity may write')
+  t.ok(fs.existsSync(path.join(folder, TWIN_STOP_FILE)), 'and the set-aside one still may not')
 })
 
 test('an envelope inside the store and one beside it both survive the move', (t) => {
