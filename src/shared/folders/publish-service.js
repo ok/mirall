@@ -13,6 +13,7 @@ import { LOOSE_SHARE_ID } from '../transfer/transfer-id.js'
 import { Subsystem } from '../core/subsystem.js'
 import { createPublishScheduler } from './publish-scheduler.js'
 import fs from 'bare-fs'
+import { volumeUnmounted } from './volume-root.js'
 import { OP, PRIORITY } from './work-item.js'
 import { fileExactlyPresent } from './disk-presence.js'
 import { noteSpaceActivity } from '../audit/space-activity.js'
@@ -155,6 +156,16 @@ export function mountRootAvailable(mountPath) {
   } catch {
     return false
   }
+}
+
+// Whether an owned folder's source can be read as it stands. An empty folder whose recorded volume is
+// not mounted is the mount point that volume left behind, not a folder someone emptied. One that
+// holds files is read whatever was recorded: the disks were laid out anew around it.
+/** @param {{ mountPath: string, volumeRoot?: string | null }} mount */
+export function ownedRootAvailable({ mountPath, volumeRoot = null }) {
+  if (!mountRootAvailable(mountPath)) return false
+  if (!volumeUnmounted(volumeRoot)) return true
+  try { return fs.readdirSync(mountPath).length > 0 } catch { return false }
 }
 
 // Absence from a stale observation is a candidate; only a file that is really gone is a delete. A

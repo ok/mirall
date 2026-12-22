@@ -9,7 +9,7 @@ import { getOwnedMount } from './mount-store.js'
 import { isServableShare } from '../transfer/content-mode.js'
 import { overlayBackend } from '../transfer/overlay/index.js'
 import { pathFromMount } from './path-guard.js'
-import { registerPublishChannel, settleCatalog, mountRootAvailable, getPublishScheduler } from './publish-service.js'
+import { registerPublishChannel, settleCatalog, ownedRootAvailable, getPublishScheduler } from './publish-service.js'
 import { OP, PRIORITY } from './work-item.js'
 import { loadShare } from './owned-shares.js'
 import { fileStatPresent } from './disk-presence.js'
@@ -39,7 +39,7 @@ registerPublishChannel('folder', {
     if (mount.indexPaused) return { skip: 'skipped-index-paused' }
     // A missing root is ambiguous (unplugged, offline) and never a delete. When a root vanishes
     // the watcher emits one unlink per file, and every one of them lands here.
-    if (!mountRootAvailable(mount.mountPath)) return { skip: 'skipped-root-gone' }
+    if (!ownedRootAvailable(mount)) return { skip: 'skipped-root-gone' }
     const share = await loadShare(state, item.spaceId, item.shareId)
     if (!share || !isServableShare(share)) return { skip: 'skipped' }
     // A relPath that escapes the mount is catalog poison, not a file: no path, so a retire reclaims it.
@@ -64,7 +64,7 @@ registerPublishChannel('folder', {
   // must never read as an empty folder and mass-retire.
   async contentRoot({ spaceId, shareId }) {
     const mount = await getOwnedMount(spaceId, shareId)
-    return mount?.mountPath && mountRootAvailable(mount.mountPath) ? mount.mountPath : null
+    return mount?.mountPath && ownedRootAvailable(mount) ? mount.mountPath : null
   },
   // Exact-name presence, as the retire executor judges it, read from the pass's folder listing.
   // A relPath that escapes the mount is catalog poison, not a file: absent, so the lane reclaims it.

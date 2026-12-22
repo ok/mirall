@@ -16,7 +16,8 @@ import { ensureServable } from '../transfer/overlay/serve-registration.js'
 import { pathFromMount } from './path-guard.js'
 import { walkDisk } from './walk-disk.js'
 import { OP, PRIORITY } from './work-item.js'
-import { mountRootAvailable, settleCatalog } from './publish-service.js'
+import { ownedRootAvailable, settleCatalog } from './publish-service.js'
+import { volumeRootOf } from './volume-root.js'
 import { ownedKey, publishVerdict } from './owned-policy.js'
 import { loadShareForMount } from './owned-shares.js'
 import { roomFor, setRoom } from './owned-room.js'
@@ -147,10 +148,12 @@ async function diffAndEnqueue(spaceId, shareId, { mountPath, ignore, deep, defer
   // retire for every file in the share. Bail without touching the catalog or the queue; the probe
   // loop restarts us when the path returns. The skip is announced by whoever settles this pass,
   // from the durable record — never from here, or the renderer is poked twice for one absence.
-  if (!mountRootAvailable(mountPath)) {
+  if (!ownedRootAvailable({ mountPath, volumeRoot: mount.volumeRoot })) {
     log.warn('mount path unavailable, skipping reconcile:', mountPath)
     return { skipped: MOUNT_STATUS.MOUNT_POINT_GONE, totalOnDisk: 0 }
   }
+  // Taken while the source is known to be there, and kept by a pass that ran.
+  const volumeRoot = volumeRootOf(mountPath)
   // Before the walk rather than before the enqueue: the walk is the expensive half on a large tree.
   // It is also what makes a pause survive a restart by construction — boot's resume pass, the
   // reconcile timer and the watcher's catch-up all call in through here.
@@ -202,7 +205,7 @@ async function diffAndEnqueue(spaceId, shareId, { mountPath, ignore, deep, defer
       log.debug('ensure servable failed:', relPath, '-', err.message)
     }
   }
-  await touchOwnedMountScan(spaceId, shareId)
+  await touchOwnedMountScan(spaceId, shareId, { mountPath, volumeRoot })
   return { enqueued: specs.length, deferred, totalOnDisk: onDisk.size, leftOut: walk.leftOut, waiting }
 }
 
