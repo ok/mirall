@@ -113,6 +113,11 @@ changes do not appear here.
   With a private relay of your own, in an organization that sets an open
   relay, Mirall now uses a fresh key with the organization's relay. When the
   organization changes this while Mirall runs, Mirall reconnects by itself.
+- **"Approve selected" no longer lets in someone you just denied.** A person
+  whose request you had ticked before denying it was approved with the rest.
+- **A dialog closes when Mirall moves to another space.** Left open while a
+  notification or an invite link opened a different space, it then acted
+  there: a folder picked for one space was shared with the other.
 
 ## v1.15.0
 

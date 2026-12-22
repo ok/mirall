@@ -199,6 +199,7 @@ export default function ScreenRouter({ nav, profile, onSaveProfile, openDialog }
     case 'space-view':
       return selectedSpaceId ? (
         <SpaceRoute
+          key={selectedSpaceId}
           spaceId={selectedSpaceId}
           pendingAction={nav.pendingSpaceAction}
           onActionConsumed={nav.clearPendingSpaceAction}

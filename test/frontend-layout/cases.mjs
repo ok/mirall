@@ -23,6 +23,7 @@ export const CASES = [
       rpcDelayMs: 400,
       delayTypes: ['space:deny-member'],`,
   },
+  { name: "approvalselect", title: "Mirall join-request selection harness" },
   // Mounts every avatar the app draws and sweeps for one that is not recessed.
   // The Activity Log reads its faces from the profile and the space roster, so both carry one here.
   {
