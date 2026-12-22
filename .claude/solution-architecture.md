@@ -847,6 +847,11 @@ Mechanics are in §4.5, §7.2 and §7.6; these are the data-model invariants.
   disks were laid out anew, as on a restored computer. A drive mounted inside a shared folder is
   recorded the same way, and only its own files wait. For a link, the volume is its target's. One
   recorded before its drive was next seen has no root and is not protected.
+- **After a restore, a loose file is missing until it was seen here.** A backup brings the links, not
+  the files, and their folder often exists before they are copied back. A restore marks the store
+  (`src/shared/core/restore-mark.js`), a link made under another mark whose file is not there reads
+  as unavailable, and the link takes the store's mark once the file is found. An owned folder has no
+  such rule: files not copied back yet are withdrawn, and published again when they arrive.
   A polled network path that stops answering is reported once and never trips the watch host's
   storm cut-off, which would stop every other loose file's watch with it.
 - **sources-unavailable** `{ profileKey, spaceId, seq, shares, loose }` is an owner's snapshot of

@@ -8,12 +8,13 @@
 // separator, so a scan of one must not see another:
 //   <spaceId>:<filePath>            the downloaded-copy claim
 //   verified:<spaceId>:<key>        a hash-verified record: { hash, at, local, mtime, ino }
-//   src:<spaceId>:<filePath>        the owned source of a loose file: { sourcePath, addedAt, volumeRoot }
+//   src:<spaceId>:<filePath>        the owned source of a loose file: { sourcePath, addedAt, volumeRoot, restoreMark }
 import { verifiedPrefix } from '../contract/entry-ref.js'
 import { createLogger } from '../core/logger.js'
 import { Subsystem } from '../core/subsystem.js'
 
-import { createLocalBee, storeEpoch } from '../core/store.js'
+import { createLocalBee, getStoragePath, storeEpoch } from '../core/store.js'
+import { readRestoreMark } from '../core/restore-mark.js'
 
 import fs from 'bare-fs'
 import path from 'bare-path'
@@ -32,6 +33,8 @@ const log = createLogger('files')
 
 let downloadsBee
 let downloadsStore = -1
+/** @type {string | null} */
+let restoreMark = null
 
 /** @internal production opens downloads through this file's own _open() */
 export async function initDownloads() {
@@ -39,6 +42,7 @@ export async function initDownloads() {
   downloadsStore = storeEpoch()
   downloadsBee = createLocalBee('downloads-meta')
   await downloadsBee.ready()
+  restoreMark = readRestoreMark(getStoragePath())
   log.info('download history initialized')
 }
 
@@ -467,25 +471,37 @@ export async function isDownloadedWithHash(spaceId, filePath, contentHash) {
 // guessing <Downloads>/<basename>. Kept under a separate `src:` key namespace so
 // it never trips the downloaded check (which would mis-flag a peer copy as "downloaded").
 // The volume root (folders/volume-root.js) is read only while the file is there: a link re-recorded
-// for a file that is away keeps what it knew.
+// for a file that is away keeps what it knew. The same goes for `restoreMark` (core/restore-mark.js):
+// it is this store's once the file was seen on this computer.
 export async function markOwnedSource(spaceId, filePath, sourcePath) {
   const known = await getOwnedSource(spaceId, filePath)
-  const volumeRoot = statOrNull(sourcePath)
-    ? volumeRootOfFile(sourcePath)
-    : known?.sourcePath === sourcePath ? known.volumeRoot : null
-  await downloadsBee.put('src:' + spaceId + ':' + filePath, { sourcePath, addedAt: Date.now(), volumeRoot })
+  const here = statOrNull(sourcePath) !== null
+  const kept = known?.sourcePath === sourcePath ? known : null
+  await putOwnedSource(spaceId, filePath, {
+    sourcePath,
+    volumeRoot: here ? volumeRootOfFile(sourcePath) : kept?.volumeRoot ?? null,
+    seenHere: here || (kept?.seenHere ?? true),
+  })
 }
 
 // Puts back a link read earlier, as it was: its file may be away.
-/** @param {string} spaceId @param {string} filePath @param {{ sourcePath: string, volumeRoot: string | null }} source */
-export async function restoreOwnedSource(spaceId, filePath, { sourcePath, volumeRoot }) {
-  await downloadsBee.put('src:' + spaceId + ':' + filePath, { sourcePath, addedAt: Date.now(), volumeRoot })
+/** @param {string} spaceId @param {string} filePath @param {OwnedSource} source */
+export async function restoreOwnedSource(spaceId, filePath, source) {
+  await putOwnedSource(spaceId, filePath, source)
 }
 
-/** @param {string} spaceId @param {string} filePath @returns {Promise<{ sourcePath: string, volumeRoot: string | null } | null>} */
+async function putOwnedSource(spaceId, filePath, { sourcePath, volumeRoot, seenHere }) {
+  await downloadsBee.put('src:' + spaceId + ':' + filePath, { sourcePath, addedAt: Date.now(), volumeRoot, restoreMark: seenHere ? restoreMark : null })
+}
+
+// `seenHere` is false for a link a restored backup brought whose file has not been on this computer
+// since: a missing file is then one not copied back yet, not a deleted one.
+/** @typedef {{ sourcePath: string, volumeRoot: string | null, seenHere: boolean }} OwnedSource */
+/** @param {string} spaceId @param {string} filePath @returns {Promise<OwnedSource | null>} */
 export async function getOwnedSource(spaceId, filePath) {
   const { value } = (await downloadsBee.get('src:' + spaceId + ':' + filePath)) ?? {}
-  return value?.sourcePath ? { sourcePath: value.sourcePath, volumeRoot: value.volumeRoot ?? null } : null
+  if (!value?.sourcePath) return null
+  return { sourcePath: value.sourcePath, volumeRoot: value.volumeRoot ?? null, seenHere: (value.restoreMark ?? null) === restoreMark }
 }
 
 export async function getOwnedSourcePath(spaceId, filePath) {

@@ -77,15 +77,17 @@ function linkTarget(absPath) {
 // A loose file's folder plays the part a folder share's root plays. The file missing from a folder
 // that is there is a deletion; a folder that is not there (an unmounted share, an unplugged disk, a
 // rename above it) is ambiguous and never a delete, and so is one whose volume is not mounted. For a
-// link, all of it is asked of the target. A file that may not be looked at is out of reach too.
-/** @param {{ sourcePath: string, volumeRoot: string | null }} source @returns {LooseSourceState} */
-export function looseSourceState({ sourcePath: absPath, volumeRoot }) {
+// link, all of it is asked of the target. A file that may not be looked at is out of reach too, and
+// so is one a restored backup names that has not been on this computer since: its folder can be there
+// long before the files are copied back into it.
+/** @param {{ sourcePath: string, volumeRoot: string | null, seenHere: boolean }} source @returns {LooseSourceState} */
+export function looseSourceState({ sourcePath: absPath, volumeRoot, seenHere }) {
   try {
     if (fs.statSync(absPath).isFile()) return 'present'
   } catch (err) {
     if (!saysGone(err)) return 'unavailable'
   }
-  if (volumeUnmounted(volumeRoot)) return 'unavailable'
+  if (!seenHere || volumeUnmounted(volumeRoot)) return 'unavailable'
   try {
     return fs.statSync(path.dirname(linkTarget(absPath))).isDirectory() ? 'deleted' : 'unavailable'
   } catch {
