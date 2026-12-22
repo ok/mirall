@@ -250,7 +250,8 @@ function stepDownsOf(records) {
  *   `roleBy` names whose word on each member's role stands: what decides whether an owner's next
  *   statement about someone would count. `steppedDown` gives, per member who ever stepped down, the
  *   position of that statement: what a grant has to name to lift it. `outOfRole` gives, per member,
- *   what the next statement about their role has to carry (`gapsToCarry`).
+ *   what the next statement about their role has to carry (`gapsToCarry`). `lapsedGrants` gives, per
+ *   member back in another joining than their grant names, the cut of the demotion that ends it.
  */
 export function foldRoles(records, creatorKey, standIns = null) {
   const said = new Map()
@@ -317,7 +318,20 @@ export function foldRoles(records, creatorKey, standIns = null) {
   }
   const roleBy = new Map()
   for (const [key, word] of said) if (word.by) roleBy.set(key, word.by)
-  return { owners, removed, cuts, gaps, authors, roleBy, outOfRole: outOfRoleOf(said, passed), lifts, steppedDown: stepDownsOf(records) }
+  return { owners, removed, cuts, gaps, authors, roleBy, outOfRole: outOfRoleOf(said, passed), lifts, steppedDown: stepDownsOf(records), lapsedGrants: lapsedGrantsOf(records, said) }
+}
+
+// The members whose standing grant is for an earlier joining: they left and came back. The grant gives
+// them nothing, but only their own record says so, and they can write that again. A demotion with the
+// cut given here, the place their new record stands at, ends their word by the owner's own statement.
+function lapsedGrantsOf(records, said) {
+  const out = new Map()
+  for (const [key, word] of said) {
+    const rec = records.get(key)
+    if (word.role !== 'owner' || !rec?.active || rec.memberSeq === null || sameJoining(word.joining, rec.joining)) continue
+    out.set(key, { length: rec.memberSeq, fork: rec.fork })
+  }
+  return out
 }
 
 // What the word about each member says of the stretches they held no role in: the word that
