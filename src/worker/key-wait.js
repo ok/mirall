@@ -4,7 +4,7 @@
 // recovery seals the identity under; another unlock may replace it. While locked, a recovery action
 // runs and then opens the identity again with the held key, in the same process. Attempts and
 // recoveries run one at a time, each against the state the one before it left; once the identity is
-// open nothing runs again.
+// open only a change of the key it is sealed under runs.
 import { AppError } from '../shared/core/errors.js'
 import { CODES, isIdentityLock } from '../shared/contract/errors.js'
 
@@ -85,15 +85,27 @@ export function createKeyWait({ open }) {
     return reply
   }
 
+  /** @param {string} kek @param {(from: string, to: string) => Promise<void>} reseal */
+  async function changeKey(kek, reseal) {
+    if (state !== 'open' || !held) throw new AppError(CODES.NOT_AUTHORIZED, 'the identity is not open')
+    if (held.kek === kek) return
+    await reseal(held.kek, kek)
+    held = { ...held, kek }
+  }
+
   return {
     /** Why the identity is not open: waiting for a key, the code the held key failed with, or null once open. */
     get code() { return code },
     /** The key the last attempt handed over, which a recovery seals under. */
     get key() { return held },
+    /** The key the open identity is sealed under, or null while it is not open. */
+    get openKey() { return state === 'open' ? held?.kek ?? null : null },
     /** Settles with the root once the identity opens, or with the boot failure that ends the chance. */
     booted,
     /** @param {HandedKey} key @returns {Promise<void>} */
     unlock: (key) => inTurn(() => attempt(key)),
+    /** Seals the open identity under another key, through `reseal`, and holds that one from then on. @param {string} kek @param {(from: string, to: string) => Promise<void>} reseal @returns {Promise<void>} */
+    rekey: (kek, reseal) => inTurn(() => changeKey(kek, reseal)),
     /** @type {Recover} */
     recover: (action, refusal) => inTurn(() => recovery(action, refusal)),
   }

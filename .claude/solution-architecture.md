@@ -187,7 +187,11 @@ its back end, which hands it the key that it then stores for a start with no app
 back end does not come up is removed again and the app's own back end returns
 (`SERVICE_NOT_STARTED`). Turning it off (`takeFromService`) asks the service's back end to remove
 the stored key (`identity:forget-key`) while it still runs, because only that back end reads and
-writes the item, then stops it cleanly, removes the service and starts the app's own. A window that
+writes the item. The request names the app's own key. When `kek.enc` could not be read the app
+minted another, and the stored key is the only one that opens the identity: the back end then seals
+the identity under the app's key before it removes the stored one. While no host has shown a key it
+keeps the stored one, which is why `mirall service off` can leave it. The app then stops the back
+end cleanly, removes the service and starts its own. A window that
 starts during a hand-over waits for it: a spawn in the gap would take the profile from the service.
 The renderer runs the switch as a deliberate restart (`switchService` in `src/renderer/ipc/ipc.ts`),
 so it spends no respawn budget. When the service is installed and the app runs a back end of its

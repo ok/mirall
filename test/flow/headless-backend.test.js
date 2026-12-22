@@ -185,6 +185,44 @@ test('a back end told to forget its stored key keeps running, and the next start
   c.close()
 })
 
+// REGRESSION (FIX-FORGET-KEY-1: turning the login service off removed the only key that opened the
+// identity, when the app had minted another because its own could not be read)
+test('REGRESSION (FIX-FORGET-KEY-1): a back end opened by its stored key leaves an identity the app can open', { timeout: scaled(120000) }, async (t) => {
+  const dir = dataDir(t)
+  const stored = kekHex()
+  const app = kekHex()
+  const keyFile = path.join(dir, 'app-storage', 'kek.key')
+  const start = async (args) => {
+    const run = spawnHeadless(['--storage', dir, '--dev', ...args])
+    t.teardown(() => { run.child.kill('SIGKILL') })
+    const socket = await run.listening(scaled(20000))
+    return { run, socket, client: connectClient(socket) }
+  }
+  const first = await start(['--key-store', 'file'])
+  t.alike((await first.client.call('identity:unlock', { kek: stored })).data, { ok: true })
+  const { personKey } = (await first.client.call('profile:set', { displayName: 'Ana' })).data
+  await waitFor(() => fs.existsSync(keyFile), 10000)
+  first.client.close()
+  await stopCleanly(first.run.child, first.socket)
+
+  const service = await start(['--key-store', 'file'])
+  await waitFor(async () => (await service.client.call('identity:status')).data?.locked === false, 60000)
+  t.alike((await service.client.call('identity:forget-key')).data, { removed: false }, 'kept while no client has shown a key')
+  t.alike((await service.client.call('identity:forget-key', { kek: app })).data, { removed: true })
+  t.absent(fs.existsSync(keyFile))
+  service.client.close()
+  await stopCleanly(service.run.child, service.socket)
+
+  const own = await start([])
+  t.alike((await own.client.call('identity:unlock', { kek: app })).data, { ok: true }, 'the app\'s own back end opens with the app\'s key')
+  t.is((await own.client.call('profile:get')).data.personKey, personKey, 'on the same identity')
+  own.client.close()
+  const printed = [first, service, own].map(({ run }) => run.stdout() + run.stderr()).join('') + fs.readFileSync(path.join(dir, 'backend.log'), 'utf8')
+  for (const key of [stored, app]) {
+    for (const [form, text] of Object.entries(keyForms(key))) t.absent(printed.includes(text.slice(0, 12)), `no ${form} form of a key is logged`)
+  }
+})
+
 test('a stored key that no longer fits locks the back end; the client\'s key opens it and replaces the stored one', { timeout: scaled(120000) }, async (t) => {
   const dir = dataDir(t)
   const kek = kekHex()

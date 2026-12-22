@@ -169,6 +169,19 @@ export async function sealPendingAdoption({ storagePath, provider, masterSecret 
   await sealInto(path.join(path.dirname(storagePath), ADOPT_FILE), provider, masterSecret)
 }
 
+// The open identity sealed under another key of this machine's, for a host whose key is not the one
+// that opened it. An adoption still waiting for the next boot is sealed again with it.
+/** @param {{ storagePath: string, from: { name: string, getKEK: () => Promise<Uint8Array> }, to: { name: string, getKEK: () => Promise<Uint8Array> } }} keys */
+export async function resealIdentity({ storagePath, from, to }) {
+  const pending = path.join(path.dirname(storagePath), ADOPT_FILE)
+  for (const file of [insideFile(storagePath), ...(fs.existsSync(pending) ? [pending] : [])]) {
+    const masterSecret = unsealMasterSecret(readEnvelope(file), await from.getKEK())
+    if (!masterSecret) throw unreadable('the envelope does not open with the key in use')
+    await sealInto(file, to, masterSecret)
+    b4a.fill(masterSecret, 0)
+  }
+}
+
 async function sealInto(file, provider, masterSecret) {
   const kek = await provider.getKEK()
   if (!kek) throw new AppError(CODES.IDENTITY_NO_KEK, 'identity: no unlock key available')

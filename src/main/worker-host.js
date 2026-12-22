@@ -506,7 +506,7 @@ async function forgetStoredKey(backend) {
   const late = new Promise((_resolve, reject) => { timer = setTimeout(() => reject(new Error('it has not started')), keyAskStartMs) })
   try {
     const socketPath = backend.attached ? backend.socketPath : await Promise.race([started.get(backend), late])
-    const { removed } = await askAttached(backend)(socketPath, 'identity:forget-key', {})
+    const { removed } = await askAttached(backend)(socketPath, 'identity:forget-key', { kek: identityKEK() })
     if (!removed) console.warn('[service] the back end did not remove the stored key')
   } catch (err) {
     console.warn('[service] the back end was not asked to remove the stored key:', err.code || err.message)

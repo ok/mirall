@@ -136,7 +136,7 @@ pub fn run(ctx: &mut Ctx, command: Command) -> Result<Output, Failure> {
                 ctx.disconnect();
             }
             service::remove(&definition, ctx.runner.as_mut())?;
-            let note = if key_removed { "" } else { " The key the service used stays stored on this computer; turning the service off in Mirall's settings removes it." };
+            let note = if key_removed { "" } else { " The key the service used stays stored on this computer; to remove it, turn the service on and off again in Mirall's settings." };
             Ok(Output::new(json!({ "state": "off", "keyRemoved": key_removed }), format!("The service is off.{note}")))
         }
         Command::Start => {

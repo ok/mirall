@@ -15,6 +15,7 @@ import { createLogger } from '../../src/shared/core/logger.js'
 import { registerIdentity } from '../../src/worker/ipc/identity.js'
 import { registerIdentityUnlock } from '../../src/worker/ipc/identity-unlock.js'
 import { registerBackupRestore } from '../../src/worker/ipc/backup-restore.js'
+import { resealUnder } from '../../src/worker/reseal.js'
 import { createKeyWait } from '../../src/worker/key-wait.js'
 import { createPassphraseThrottle } from '../../src/shared/core/identity-recovery.js'
 import { applyPendingIdentityChange, requestSetAside } from '../../src/shared/core/identity-adopt.js'
@@ -105,7 +106,7 @@ function clientPipe() {
   return ee
 }
 
-function waitingWorker(t, config, { log = quiet } = {}) {
+function waitingWorker(t, config, { log = quiet, keyStore = null } = {}) {
   const ipc = createIPC(null)
   const opened = []
   const keyWait = createKeyWait({
@@ -120,7 +121,7 @@ function waitingWorker(t, config, { log = quiet } = {}) {
   const deps = { storagePath: config.storage, identityKEK: () => keyWait.key?.kek, log, lockedBy: () => keyWait.code, recover: keyWait.recover, openRecovery: createPassphraseThrottle() }
   registerIdentity(ipc, deps)
   registerBackupRestore(ipc, deps)
-  registerIdentityUnlock(ipc, { unlock: keyWait.unlock })
+  registerIdentityUnlock(ipc, { unlock: keyWait.unlock, keyInUse: () => keyWait.openKey, rekey: (kek) => keyWait.rekey(kek, (from, to) => resealUnder({ storagePath: config.storage, from, to })), keyStore, log })
   ipc.start()
   const host = clientPipe()
   ipc.attach(host, { trust: TRUST.HOST })
@@ -286,14 +287,15 @@ test('REGRESSION (FIX-UNLOCK-2): a connection with identity:unlock in flight sur
 // A worker under a host keeps no key of its own, and still removes the one a login service of its
 // build left, through a store it opens for that removal only.
 test('identity:forget-key removes through the removal store when the worker keeps no key, and answers false with neither', async (t) => {
+  const kek = kekHex()
   const ask = async (deps) => {
     const ipc = createIPC(null)
-    registerIdentityUnlock(ipc, { unlock: async () => {}, keyStore: null, log: { warn() {} }, ...deps })
+    registerIdentityUnlock(ipc, { unlock: async () => {}, keyInUse: () => kek, rekey: async () => {}, keyStore: null, log: { warn() {} }, ...deps })
     ipc.start()
     const host = clientPipe()
     ipc.attach(host, { trust: TRUST.HOST })
     sayHello(host)
-    return (await host.request('identity:forget-key', {})).data
+    return (await host.request('identity:forget-key', { kek })).data
   }
   let opened = 0
   let removals = 0
@@ -304,4 +306,52 @@ test('identity:forget-key removes through the removal store when the worker keep
   let kept = 0
   t.alike(await ask({ keyStore: { remove: async () => { kept++; return { removed: true } } }, removalStore }), { removed: true })
   t.alike([kept, opened], [1, 1], 'a worker that keeps a key removes its own and opens no other')
+})
+
+// REGRESSION (FIX-FORGET-KEY-1: turning the login service off removed the only key that opened the
+// identity, when the app had minted another because its own could not be read)
+const storedKey = (held) => {
+  const store = { held, read: async () => ({ kek: store.held, state: null }), write: async (kek) => { store.held = kek; return { stored: true } }, remove: async () => { store.held = null; return { removed: true } } }
+  return store
+}
+
+test('REGRESSION (FIX-FORGET-KEY-1): an identity open under another key is sealed under the app\'s before the stored one goes', async (t) => {
+  const { config } = peerConfig(t)
+  const service = kekHex()
+  const app = kekHex()
+  const keyStore = storedKey(service)
+  const { host, keyWait } = waitingWorker(t, config, { keyStore })
+  await keyWait.unlock({ kek: service, relaySeed: null })
+  const root = await keyWait.booted
+  const profileKey = b4a.from(getProfileKey())
+  t.alike((await host.request('identity:forget-key', { kek: app })).data, { removed: true })
+  t.is(keyStore.held, null)
+  t.is(keyWait.openKey, app, 'the back end holds the app\'s key from then on')
+  await root.close()
+
+  await bootOnce(t, { ...config, identityKEK: app })
+  t.alike(getProfileKey(), profileKey, 'the app\'s key opens the same identity')
+})
+
+test('REGRESSION (FIX-FORGET-KEY-1): the stored key stays while nothing shows the app can open the identity', async (t) => {
+  const { config } = peerConfig(t)
+  const service = kekHex()
+  const keyStore = storedKey(service)
+  const { host, keyWait } = waitingWorker(t, config, { keyStore })
+  t.alike((await host.request('identity:forget-key', { kek: kekHex() })).data, { removed: false }, 'not open yet')
+  await keyWait.unlock({ kek: service, relaySeed: null })
+  t.alike((await host.request('identity:forget-key')).data, { removed: false }, 'a client that shows no key')
+  t.is(keyStore.held, service)
+  t.is((await host.request('identity:forget-key', { kek: 'short' })).code, 'INVALID_ARGUMENT')
+  t.is(keyStore.held, service)
+})
+
+test('a stored key goes without a key shown once a client opened the identity with it', async (t) => {
+  const { config } = peerConfig(t)
+  const kek = kekHex()
+  const keyStore = storedKey(kek)
+  const { host } = waitingWorker(t, config, { keyStore })
+  t.alike((await host.request('identity:unlock', { kek })).data, { ok: true })
+  t.alike((await host.request('identity:forget-key')).data, { removed: true })
+  t.is(keyStore.held, null)
 })

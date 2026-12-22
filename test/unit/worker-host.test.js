@@ -594,6 +594,7 @@ function socketServer(t, { unlock: answer = () => ({ data: { ok: true } }), hold
   const hellos = []
   const requests = []
   // Main's own kept connection to a pipe and the questions it confirms with (pipe-owner.js) are
+  const forgets = []
   // counted apart: `peers` and `requests` are the connections and questions the app has to make.
   const anchors = []
   let confirms = 0
@@ -630,6 +631,7 @@ function socketServer(t, { unlock: answer = () => ({ data: { ok: true } }), hold
         }
         if (frame.type === 'identity:forget-key') {
           sock.write(JSON.stringify({ id: frame.id, type: 'response', data: { removed: true } }) + '\n')
+          forgets.push(frame.kek)
           continue
         }
         if (frame.type === 'shutdown') {
@@ -651,7 +653,7 @@ function socketServer(t, { unlock: answer = () => ({ data: { ok: true } }), hold
   })
   const close = () => new Promise((resolve) => { for (const p of [...peers, ...anchors]) p.destroy(); server.close(resolve) })
   t.teardown(close)
-  return new Promise((resolve) => server.listen(socketPath, () => resolve({ socketPath, peers, unlocks, hellos, requests, anchors, confirms: () => confirms, releaseUnlock: () => release(), setUnlock: (fn) => { unlock = fn }, close })))
+  return new Promise((resolve) => server.listen(socketPath, () => resolve({ socketPath, peers, unlocks, hellos, requests, forgets, anchors, confirms: () => confirms, releaseUnlock: () => release(), setUnlock: (fn) => { unlock = fn }, close })))
 }
 
 const announce = (socketPath) => Buffer.from(JSON.stringify({ type: 'main-request', command: 'socket:listening', args: { path: socketPath } }) + '\n')
@@ -1290,6 +1292,7 @@ socketFileTest('turning the service off has its back end forget the key and stop
   const remove = () => { askedBeforeRemoval = service.requests.slice(-2) }
   t.alike(await host.takeFromService(MAIN_WORKER_SPEC, { remove }), { ok: true })
   t.alike(askedBeforeRemoval, ['identity:forget-key', 'shutdown'], 'the key is removed while its back end still runs, and the stop is a clean one')
+  t.alike(service.forgets, [KEK], 'the back end is shown the key the app opens the identity with')
   t.alike(exits(sender), [0], 'the window heard its back end end')
   t.is(spawned.length, 1, 'the app serves the profile itself')
 })
