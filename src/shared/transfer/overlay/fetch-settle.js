@@ -47,6 +47,13 @@ async function flushProgress(job) {
   await persistProgress(job, job.lastBytes).catch(() => {})
 }
 
+// `landed` says the fetch finished and put its file at the final path. Until then a file of that
+// name is not this download's: someone put it there, and stopping a download never deletes it.
+function dropLanded(job, landed) {
+  if (!landed) return
+  try { fs.unlinkSync(job.finalPath) } catch {}
+}
+
 export function createFetchSettle({
   registry, terminalCodes, retries, channel, log,
   fetchImpl, hasOverlay, ownerOnline, destProbeFor, discardPartial, pauseReasonFor,
@@ -124,7 +131,7 @@ export function createFetchSettle({
     if (verdict === SETTLE.PARK) {
       diag.finish(FETCH_OUTCOME.AWAITING_REPUBLISH)
       retries.cancel(transferId)
-      releasePark(transferId, slot)
+      releasePark(transferId, slot, { landed: result.ok })
       return
     }
     release(slot)
@@ -139,7 +146,7 @@ export function createFetchSettle({
         restartAfterSupersede(slot.restartJob)
         return
       case SETTLE.CANCELLED:
-        settleCancelled(job, diag)
+        settleCancelled(job, diag, { landed: result.ok })
         return
       case SETTLE.DISCARDED:
         diag.finish(FETCH_OUTCOME.CANCELLED)
@@ -163,15 +170,15 @@ export function createFetchSettle({
     }
   }
 
-  // The republish park's release: drop every trace of the OLD content (partial, journal, a
-  // finalPath the fetch may have completed before the abort) but keep the pending ROW, so status
+  // The republish park's release: drop every trace of the OLD content (partial, journal, a file
+  // the fetch completed before the abort) but keep the pending ROW, so status
   // derives 'preparing' and the materialized-hash append restarts it. The owner is re-hashing, so
   // from here we are waiting on it.
-  function releasePark(transferId, slot) {
+  function releasePark(transferId, slot, { landed = false } = {}) {
     release(slot)
     memberWaits.wait(slot.ownerKey, transferId, SHARE_WAIT_SOURCE.ROW)
     discardPartial(slot.finalPath)
-    try { fs.unlinkSync(slot.finalPath) } catch {}
+    dropLanded(slot, landed)
     updatePendingProgress(slot.spaceId, slot.pendingKey, 0).catch(() => {})
     channel.emitDecorationDone?.(slot.job)
     channel.emitUpdated(slot.spaceId, slot.job.shareId)
@@ -181,9 +188,9 @@ export function createFetchSettle({
   // drop any bytes that landed — never re-mark a cancelled file as downloaded — and re-emit: the
   // earlier emit fired while the slot was still registered, so a list read racing the abort could
   // re-derive 'downloading'.
-  function settleCancelled(job, diag) {
+  function settleCancelled(job, diag, { landed }) {
     diag.finish(FETCH_OUTCOME.CANCELLED)
-    try { fs.unlinkSync(job.finalPath) } catch {}
+    dropLanded(job, landed)
     discardPartial(job.finalPath)
     channel.emitUpdated(job.spaceId, job.shareId)
   }

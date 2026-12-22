@@ -368,3 +368,38 @@ test('REGRESSION (FIX-DLTO-R2: a republish restart deletes the partial of a live
   t.ok(await until(async () => !(await getPendingFor(S2, '/report.pdf')), 4000), 'C completes')
   t.is(fs.existsSync(pin) && fs.readFileSync(pin, 'utf8'), 'bytes of ' + HASH_C.slice(0, 4), 'with its own bytes at its own name')
 })
+
+// REGRESSION (a cancel deleted a file the download never wrote): the final name belongs to the
+// download only once its fetch finished there; until then a file of that name is the person's own.
+for (const [title, stop] of [
+  ['a cancel', (engine, job) => engine.cancelByKey(job.spaceId, job.pendingKey, job.transferId)],
+  ['a re-publish by the owner', (engine, job) => engine.releaseForRepublish(job.transferId)],
+]) {
+  test('REGRESSION (a stopped download deleted a file it never wrote): ' + title + ' leaves the file someone put there', async (t) => {
+    const ctx = await setup(t)
+    let settle = null
+    const engine = createOverlayDownloadEngine(testChannel([]), { hasOverlay: () => true, fetchImpl: () => new Promise((resolve) => { settle = resolve }) })
+    getOverlay().cancelFetch = () => settle({ ok: false, code: 'ECANCELLED' })
+    const job = makeJob(ctx)
+    await engine.start(job)
+    fs.writeFileSync(job.finalPath, 'copied from a stick')
+    await stop(engine, job)
+    await tick()
+    t.absent(engine.has(job.transferId), 'the download stopped')
+    t.ok(fs.existsSync(job.finalPath), 'the file is still there')
+  })
+}
+
+test('a cancel that lost the race to the last byte removes the file the download wrote', async (t) => {
+  const ctx = await setup(t)
+  let settle = null
+  const engine = createOverlayDownloadEngine(testChannel([]), { hasOverlay: () => true, fetchImpl: () => new Promise((resolve) => { settle = resolve }) })
+  getOverlay().cancelFetch = () => {}
+  const job = makeJob(ctx)
+  await engine.start(job)
+  await engine.cancelByKey(job.spaceId, job.pendingKey, job.transferId)
+  fs.writeFileSync(job.finalPath, 'downloaded')
+  settle({ ok: true })
+  await tick()
+  t.absent(fs.existsSync(job.finalPath))
+})
