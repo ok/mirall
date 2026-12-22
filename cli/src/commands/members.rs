@@ -16,7 +16,7 @@ pub enum Command {
     Invite {
         space: String,
         /// Admit whoever holds the code without an owner's approval
-        #[arg(long)]
+        #[arg(long, requires = "expires_hours")]
         auto_admit: bool,
         /// How long the code is valid
         #[arg(long, value_name = "HOURS")]
@@ -129,5 +129,19 @@ pub fn run(ctx: &mut Ctx, command: Command) -> Result<Output, Failure> {
             ctx.call(&ops::SPACE_SET_MEMBER_ROLE, json!({ "spaceId": space["spaceId"], "publicKey": member["publicKey"], "owner": role == "owner" }))?;
             Ok(Output::new(json!({ "key": member["publicKey"], "name": member["displayName"], "role": role }), format!("{} is {} now.", text(&member["displayName"]), if role == "owner" { "an owner" } else { "a member" })))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::Cli;
+    use clap::Parser;
+
+    // Such a code cannot be withdrawn, so how long it lasts is said by whoever makes it.
+    #[test]
+    fn an_invite_that_admits_by_itself_needs_an_end() {
+        assert!(Cli::try_parse_from(["mirall", "members", "invite", "Studio", "--auto-admit"]).is_err());
+        assert!(Cli::try_parse_from(["mirall", "members", "invite", "Studio", "--auto-admit", "--expires-hours", "2"]).is_ok());
+        assert!(Cli::try_parse_from(["mirall", "members", "invite", "Studio"]).is_ok());
     }
 }

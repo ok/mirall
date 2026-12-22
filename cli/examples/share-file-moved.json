@@ -5,7 +5,7 @@
     "moved",
     "Studio",
     "notes.txt",
-    "/home/ana/docs/notes.txt"
+    "/etc/hosts"
   ],
   "exchange": [
     {
@@ -60,7 +60,7 @@
       "answer": {},
       "args": {
         "path": "/notes.txt",
-        "sourcePath": "/home/ana/docs/notes.txt",
+        "sourcePath": "/etc/hosts",
         "spaceId": "s1"
       },
       "op": "files:relocate"
@@ -68,7 +68,7 @@
   ],
   "result": {
     "path": "/notes.txt",
-    "source": "/home/ana/docs/notes.txt"
+    "source": "/etc/hosts"
   },
-  "text": "/notes.txt is shared from /home/ana/docs/notes.txt now."
+  "text": "/notes.txt is shared from /etc/hosts now."
 }
