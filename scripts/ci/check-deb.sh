@@ -53,7 +53,7 @@ grep -qE '^ Homepage: https://mirall\.app$' <<<"$info" || err "Homepage"
 ar t "$DEB" | grep -qx 'data.tar.xz' || err "data member is not xz: $(ar t "$DEB" | tr '\n' ' ')"
 
 desktop=$(dpkg-deb --fsys-tarfile "$DEB" | tar -xO ./usr/share/applications/mirall.desktop)
-grep -qx 'Exec=mirall %U' <<<"$desktop" || err "Exec line: $(grep '^Exec=' <<<"$desktop" || echo '<none>')"
+grep -qx 'Exec=/usr/bin/mirall %U' <<<"$desktop" || err "Exec line: $(grep '^Exec=' <<<"$desktop" || echo '<none>')"
 grep -qx 'MimeType=x-scheme-handler/mirall;' <<<"$desktop" || err "scheme handler missing from the desktop entry"
 grep -q 'no-sandbox' <<<"$desktop" && err "the deb must not launch with --no-sandbox"
 

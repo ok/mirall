@@ -8,6 +8,7 @@ import { loadConfig } from '../helpers/forge-config.js'
 
 const require = createRequire(import.meta.url)
 const pkg = require('../../package.json')
+const { generateTemplate } = require('electron-installer-common/src/template')
 
 test('the deb maker names the package, the executable and the scheme handler the rest of the tree uses', (t) => {
   const cfg = loadConfig()
@@ -29,6 +30,17 @@ test('the deb maker names the package, the executable and the scheme handler the
     t.ok(fs.existsSync(file), `icon ${size} exists`)
     t.is(path.basename(file), `${size}.png`, `icon ${size} is the matching source file`)
   }
+})
+
+test('REGRESSION (the `mirall` command took over the menu entry and invite links): the deb starts the app by its full path', async (t) => {
+  const { options } = loadConfig().makers.find((m) => m.name === '@electron-forge/maker-deb').config
+  t.ok(options.desktopTemplate, 'the stock template names a bare command, which ~/.local/bin answers first')
+  if (!options.desktopTemplate) return
+  const entry = await generateTemplate(options.desktopTemplate, options)
+  t.ok(entry.split('\n').includes(`Exec=/usr/bin/${pkg.name} %U`))
+  // Everything else is the installer's own entry, so a line it gains is not missed here.
+  const stock = await generateTemplate(new URL('../../node_modules/electron-installer-debian/resources/desktop.ejs', import.meta.url), options)
+  t.is(entry.replace(`Exec=/usr/bin/${pkg.name} `, `Exec=${pkg.name} `), stock)
 })
 
 test('the packaged Linux tree gets the app licence at its root, where the deb reads its copyright from', async (t) => {
