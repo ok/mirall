@@ -1,0 +1,28 @@
+{
+  "args": [
+    "backup",
+    "run"
+  ],
+  "error": {
+    "code": "FAILED",
+    "exit": 1
+  },
+  "exchange": [
+    {
+      "answer": {
+        "folder": null,
+        "key": {
+          "checkedAt": 1797465600000,
+          "inFolder": true,
+          "reminders": true
+        },
+        "lastError": null,
+        "lastSuccessAt": null,
+        "state": "off",
+        "verdict": null,
+        "verdictReason": null
+      },
+      "op": "backup:run"
+    }
+  ]
+}

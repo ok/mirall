@@ -1,4 +1,4 @@
-use super::{absolute, list, text};
+use super::{absolute, list, service, text};
 use crate::ctx::Ctx;
 use crate::failure::Failure;
 use crate::ops;
@@ -58,7 +58,7 @@ pub enum Command {
     #[command(long_about = "Restore a backup onto this computer. An identity must run on one computer only: restoring while the computer that made the backup still runs Mirall splits it for everyone you share with. The command asks to confirm that the old computer is gone, or takes --old-computer-gone.")]
     Restore {
         folder: String,
-        /// The backup to restore, as `backup snapshots` names it; the newest unless given
+        /// The backup to restore, as `backup snapshots` names it; unless given, the newest that does not hold less than an earlier one
         #[arg(long)]
         snapshot: Option<String>,
         #[arg(long)]
@@ -66,6 +66,12 @@ pub enum Command {
         /// State that the computer that made the backup no longer runs Mirall
         #[arg(long)]
         old_computer_gone: bool,
+        /// Restart the back end when the restore waits for that
+        #[arg(long)]
+        restart: bool,
+        /// With --restart, do not ask while transfers are moving
+        #[arg(long, requires = "restart")]
+        force: bool,
     },
 }
 
@@ -106,8 +112,21 @@ fn snapshot_rows(inspected: &Value) -> Vec<Value> {
         .collect()
 }
 
-fn newest(rows: &[Value]) -> Option<&Value> {
-    rows.iter().max_by(|a, b| a["createdAt"].as_str().unwrap_or_default().cmp(b["createdAt"].as_str().unwrap_or_default()))
+fn newest<'a>(rows: impl Iterator<Item = &'a Value>) -> Option<&'a Value> {
+    rows.max_by(|a, b| a["createdAt"].as_str().unwrap_or_default().cmp(b["createdAt"].as_str().unwrap_or_default()))
+}
+
+// The newest backup that was not found to hold less than an earlier one, or the newest of all.
+fn preferred(rows: &[Value]) -> Option<&Value> {
+    newest(rows.iter().filter(|row| row["suspect"] != true)).or_else(|| newest(rows.iter()))
+}
+
+fn snapshot_note(row: &Value) -> &'static str {
+    match (row["suspect"] == true, row["beforeLoss"] == true) {
+        (true, _) => "holds less than an earlier one",
+        (false, true) => "the last one before that loss",
+        (false, false) => "",
+    }
 }
 
 pub fn run(ctx: &mut Ctx, command: Command) -> Result<Output, Failure> {
@@ -145,7 +164,14 @@ pub fn run(ctx: &mut Ctx, command: Command) -> Result<Output, Failure> {
         }
         Command::Run => {
             ctx.term.working("Backing up. This can take a while.");
-            Ok(status_output(&ctx.call(&ops::BACKUP_RUN, json!({}))?, ""))
+            let status = ctx.call(&ops::BACKUP_RUN, json!({}))?;
+            if status["state"] == "off" {
+                return Err(Failure::failed("No backup is set up. Set one up with: mirall backup setup"));
+            }
+            match status["lastError"].as_str() {
+                Some(code) => Err(Failure::Backend { code: code.into(), message: String::new() }),
+                None => Ok(status_output(&status, "")),
+            }
         }
         Command::TurnOff { yes } => {
             ctx.confirm("Turn the backup off? What was backed up stays in its folder.", yes, "--yes")?;
@@ -175,31 +201,52 @@ pub fn run(ctx: &mut Ctx, command: Command) -> Result<Output, Failure> {
             let passphrase = ctx.secret("Passphrase", passphrase_stdin, "--passphrase-stdin")?;
             let inspected = ctx.call_locked_too(&ops::BACKUP_INSPECT, json!({ "folder": folder, "passphrase": passphrase }))?;
             let rows = snapshot_rows(&inspected);
-            let cells = rows.iter().map(|row| vec![text(&row["name"]), text(&row["createdAt"]), row["spaces"].as_u64().map_or(String::new(), |n| n.to_string()), text(&row["appVersion"])]).collect::<Vec<_>>();
-            let mut said = if rows.is_empty() { "This folder holds no backup that can be restored.".to_string() } else { table(&["BACKUP", "MADE", "SPACES", "VERSION"], &cells) };
+            let cells = rows.iter().map(|row| vec![text(&row["name"]), text(&row["createdAt"]), row["spaces"].as_u64().map_or(String::new(), |n| n.to_string()), text(&row["appVersion"]), snapshot_note(row).to_string()]).collect::<Vec<_>>();
+            let mut said = if rows.is_empty() { "This folder holds no backup that can be restored.".to_string() } else { table(&["BACKUP", "MADE", "SPACES", "VERSION", "NOTE"], &cells) };
             if !inspected["otherComputerAt"].is_null() {
                 said.push_str(&format!("\nAnother computer last backed up into this folder at {}.", when_or(&inspected["otherComputerAt"], "")));
             }
             Ok(Output::new(json!({ "snapshots": rows, "otherComputerAt": inspected["otherComputerAt"] }), said))
         }
-        Command::Restore { folder, snapshot, passphrase_stdin, old_computer_gone } => {
+        Command::Restore { folder, snapshot, passphrase_stdin, old_computer_gone, restart, force } => {
             let folder = absolute(&folder)?;
             let passphrase = ctx.secret("Passphrase", passphrase_stdin, "--passphrase-stdin")?;
             let inspected = ctx.call_locked_too(&ops::BACKUP_INSPECT, json!({ "folder": folder, "passphrase": passphrase }))?;
             let rows = snapshot_rows(&inspected);
             let chosen = match &snapshot {
                 Some(name) => rows.iter().find(|row| row["name"] == name.as_str()).ok_or_else(|| Failure::failed(format!("This folder holds no backup named \"{name}\". See: mirall backup snapshots")))?,
-                None => newest(&rows).ok_or_else(|| Failure::failed("This folder holds no backup that can be restored."))?,
+                None => preferred(&rows).ok_or_else(|| Failure::failed("This folder holds no backup that can be restored."))?,
+            };
+            let made = text(&chosen["createdAt"]);
+            let passed_over = match newest(rows.iter()) {
+                Some(row) if snapshot.is_none() && row["name"] != chosen["name"] => {
+                    format!("\nThe newest backup, of {}, holds less than an earlier one and was passed over. To restore it, pass --snapshot {}.", text(&row["createdAt"]), text(&row["name"]))
+                }
+                _ => String::new(),
             };
             let other = match inspected["otherComputerAt"].as_u64() {
                 Some(at) => format!("Another computer last backed up into this folder at {}. ", crate::output::when(at)),
                 None => String::new(),
             };
             ctx.confirm(&format!("{other}An identity must run on one computer only. Is the computer that made this backup gone, or Mirall removed from it?"), old_computer_gone, "--old-computer-gone")?;
+            // A locked back end puts the backup in place before it answers; an unused identity's data is
+            // open, so there it waits for the next start.
+            let in_place = ctx.greeting()?.locked();
             ctx.term.working("Restoring. This can take a while.");
             let answer = ctx.call_locked_too(&ops::BACKUP_RESTORE, json!({ "folder": folder, "passphrase": passphrase, "snapshot": chosen["name"], "oldComputerGone": true }))?;
-            let result = json!({ "restored": answer["ok"] == true, "snapshot": chosen["name"], "appSettingsWaiting": !answer["settings"].is_null() });
-            Ok(Output::new(result, format!("Restored the backup of {}. Mirall now checks with the people you share with; see mirall status.", text(&chosen["createdAt"]))))
+            if !in_place && restart {
+                service::restart(ctx, force).map_err(|err| Failure::failed(format!("The backup of {made} is ready and takes effect at the next start, but the restart failed: {}", err.message())))?;
+            }
+            let restored = in_place || restart;
+            let said = if restored {
+                format!("Restored the backup of {made}. Mirall now checks with the people you share with; see mirall status.")
+            } else {
+                format!("The backup of {made} is ready and replaces this computer's data at the next start. Setting a name before that drops it.")
+            };
+            let result = json!({ "restored": restored, "snapshot": chosen["name"], "appSettingsWaiting": !answer["settings"].is_null() });
+            let mut output = Output::new(result, said + &passed_over);
+            output.restart_required = !restored;
+            Ok(output)
         }
     }
 }

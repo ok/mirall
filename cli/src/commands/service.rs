@@ -197,6 +197,7 @@ mod tests {
     use super::{run, Command};
     use crate::failure::Failure;
     use crate::output::Output;
+    use crate::commands::backup;
     use crate::service::DEFINITION_FILE;
     use crate::testing::{ctx_with, open_identity, Script, Shared};
     use serde_json::{json, Value};
@@ -376,5 +377,34 @@ mod tests {
         let failure = play(&rig, Command::Restart { force: true }, false).unwrap_err();
         assert!(failure.message().contains("The app runs"));
         assert!(at(&rig, "launchctl bootstrap", "systemctl --user start").is_none());
+    }
+
+    // REGRESSION (FIX-CLI-RESTORE-STAGED: a restore over an unused identity was said to be done)
+    #[test]
+    fn a_restore_that_waits_for_a_restart_makes_it_when_asked_or_says_it_is_still_owed() {
+        let restore = || {
+            json!([
+                { "op": "backup:inspect", "answer": { "otherComputerAt": null, "snapshots": [{ "name": "one", "createdAt": "2026-12-17T00:00:00Z", "suspect": null }] } },
+                { "op": "backup:restore", "answer": { "ok": true, "settings": null } },
+            ])
+        };
+        let play_restore = |rig: &Rig| {
+            rig.script.borrow_mut().stdin.push_back("a passphrase".into());
+            let mut ctx = ctx_with(rig.script.clone(), open_identity(), false, false, rig.dir.clone());
+            let command = backup::Command::Restore { folder: "/mnt/backup".into(), snapshot: None, passphrase_stdin: true, old_computer_gone: true, restart: true, force: false };
+            backup::run(&mut ctx, command)
+        };
+        let mut exchange = restore();
+        exchange.as_array_mut().unwrap().extend([json!({ "op": "transfers:list", "answer": [] }), json!({ "op": "shutdown", "answer": {} })]);
+        let service = rig("restore-restart", true, true, exchange);
+        let output = play_restore(&service).unwrap();
+        assert!(!output.restart_required);
+        assert_eq!(output.result["restored"], true);
+        assert!(at(&service, "launchctl bootstrap", "systemctl --user start").is_some(), "the restart was made");
+
+        let app = rig("restore-app", true, false, restore());
+        let failure = play_restore(&app).unwrap_err();
+        assert!(failure.message().contains("ready"), "the staged restore is not lost sight of: {}", failure.message());
+        assert!(failure.message().contains("The app runs"));
     }
 }
