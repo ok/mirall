@@ -5,7 +5,7 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { createCommandLineInstall, macLink, linuxCopy, windowsAlias, elevatedAppleScript, linkScript } = require('../../src/main/command-line-install.js')
+const { createCommandLineInstall, macLink, linuxCopy, windowsAlias, elevatedAppleScript, linkScript, macShellPath } = require('../../src/main/command-line-install.js')
 
 // Installing the `mirall` command for this install: a link on macOS, a copy on Linux, the
 // package's alias on Windows. Run on real files in a scratch folder; asking for administrator
@@ -187,4 +187,17 @@ test('a build without the command offers nothing, and a failure is logged and an
   t.is((await failing.set(true)).code, 'failed')
   t.is(errors.length, 1)
   t.is(install.status().state, 'off')
+})
+
+test('REGRESSION (a command installed right read as not on the PATH): an app opened from the Dock counts the folders a macOS shell adds', posixOnly, (t) => {
+  const { dir } = scratch(t)
+  fs.writeFileSync(path.join(dir, 'paths'), '/usr/local/bin\n/usr/bin\n')
+  fs.mkdirSync(path.join(dir, 'paths.d'))
+  fs.writeFileSync(path.join(dir, 'paths.d', 'tools'), '/opt/tools/bin\n')
+  const fromDock = '/usr/bin:/bin:/usr/sbin:/sbin'
+  const onPath = (link, etc) => macLink({ bundled: '/x', link, pathEnv: macShellPath(fromDock, { etc }), elevate: async () => {} }).onPath()
+  t.ok(onPath('/usr/local/bin/mirall', dir), 'a folder of /etc/paths')
+  t.ok(onPath('/opt/tools/bin/mirall', dir), 'a folder of /etc/paths.d')
+  t.absent(onPath('/opt/other/mirall', dir))
+  t.absent(onPath('/usr/local/bin/mirall', path.join(dir, 'absent')), 'without the files only the environment counts')
 })

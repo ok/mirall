@@ -45,6 +45,19 @@ fn reachable(ctx: &mut Ctx) -> bool {
     there
 }
 
+// A service started beside a back end the app runs would end at once, and nothing would share after
+// the app quits. The app hands its own over; this command cannot.
+fn no_other_back_end(ctx: &mut Ctx) -> Result<(), Failure> {
+    let wait = ctx.wait.take();
+    let greeting = ctx.greeting();
+    ctx.wait = wait;
+    match greeting {
+        Err(Failure::NotRunning { .. }) => Ok(()),
+        Err(failure) => Err(failure),
+        Ok(_) => Err(Failure::failed("Mirall is already running here, so nothing was changed. Turn the service on in Mirall under Settings → General, or quit Mirall and run this again.")),
+    }
+}
+
 // Asks the back end to shut down and waits for it to be gone.
 fn shut_down(ctx: &mut Ctx) {
     if ctx.call_locked_too(&ops::SHUTDOWN, json!({})).is_err() {
@@ -105,6 +118,9 @@ pub fn run(ctx: &mut Ctx, command: Command) -> Result<Output, Failure> {
     match command {
         Command::On => {
             let definition = service::need(&ctx.data_dir)?;
+            if !service::running(&definition, ctx.runner.as_mut()) {
+                no_other_back_end(ctx)?;
+            }
             service::install(&definition, ctx.runner.as_mut())?;
             let up = comes_up(ctx);
             let note = if up { key_note(ctx) } else { " Its back end has not answered yet: see mirall status." };
@@ -240,10 +256,28 @@ mod tests {
     #[test]
     fn on_installs_the_definition_the_app_left_and_starts_it() {
         let rig = rig("on", false, false, json!([]));
+        rig.script.borrow_mut().absent = 1;
         let output = play(&rig, Command::On, false).unwrap();
         assert_eq!(fs::read_to_string(&rig.file).unwrap(), "the definition");
         assert!(at(&rig, "launchctl bootstrap gui/", "systemctl --user restart mirall-backend.service").is_some());
         assert_eq!(output.result, json!({ "state": "on", "answering": true }));
+    }
+
+    // A service started beside the app's back end ends at once, and nothing shares once the app quits.
+    #[test]
+    fn on_is_refused_while_a_back_end_the_service_does_not_run_is_there() {
+        let rig = rig("on-app", false, false, json!([]));
+        let failure = play(&rig, Command::On, false).unwrap_err();
+        assert!(failure.message().contains("Settings"), "{}", failure.message());
+        assert!(!rig.file.exists(), "nothing was installed");
+        assert!(at(&rig, "launchctl bootstrap", "systemctl --user restart").is_none());
+    }
+
+    #[test]
+    fn on_again_while_the_service_runs_installs_the_newest_definition() {
+        let rig = rig("on-again", true, true, json!([]));
+        play(&rig, Command::On, false).unwrap();
+        assert_eq!(fs::read_to_string(&rig.file).unwrap(), "the definition");
     }
 
     #[test]

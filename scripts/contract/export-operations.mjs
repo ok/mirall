@@ -10,7 +10,7 @@ import { REQUESTS } from '../../src/shared/contract/requests.js'
 import { deadlineFor } from '../../src/shared/contract/request-deadlines.js'
 import { CLIENT_KINDS, FRAME, IPC_PROTOCOL_MIN_SUPPORTED, IPC_PROTOCOL_VERSION, TRUST } from '../../src/shared/contract/ipc-frames.js'
 import { CODE_NAMES, IDENTITY_LOCK_CODES } from '../../src/shared/contract/errors.js'
-import { IPC_MAX_FRAME_BYTES } from '../../src/shared/contract/limits.js'
+import { FOLDER_PAGE_MAX, IPC_MAX_FRAME_BYTES } from '../../src/shared/contract/limits.js'
 import { RUN_RECORD_FILE, RUN_RECORD_VERSION } from '../../src/shared/contract/run-record.js'
 
 export const OPERATIONS_FILE = fileURLToPath(new URL('../../cli/contract/operations.json', import.meta.url))
@@ -29,6 +29,7 @@ function requestRow(spec) {
 export function buildOperations() {
   return {
     protocol: { version: IPC_PROTOCOL_VERSION, min: IPC_PROTOCOL_MIN_SUPPORTED, maxFrameBytes: IPC_MAX_FRAME_BYTES },
+    limits: { folderPage: FOLDER_PAGE_MAX },
     clientKinds: [...CLIENT_KINDS],
     trust: Object.values(TRUST),
     frames: Object.values(FRAME),

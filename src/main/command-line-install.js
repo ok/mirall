@@ -36,6 +36,27 @@ function listsFolder(pathEnv, dir) {
   return (pathEnv || '').split(path.delimiter).some((entry) => entry.replace(/\/+$/, '') === dir)
 }
 
+/** @param {string} file */
+function linesOf(file) {
+  try { return fs.readFileSync(file, 'utf8').split('\n').map((line) => line.trim()).filter(Boolean) } catch { return [] }
+}
+
+/** @param {string} dir */
+function namesIn(dir) {
+  try { return fs.readdirSync(dir).sort() } catch { return [] }
+}
+
+/**
+ * The PATH a macOS login shell has. An app opened from the Dock or Finder gets a short one, without
+ * the folders the system adds for a shell (path_helper), /usr/local/bin among them.
+ * @param {string | undefined} pathEnv @param {{ etc?: string }} [deps]
+ */
+function macShellPath(pathEnv, { etc = '/etc' } = {}) {
+  const more = path.join(etc, 'paths.d')
+  const added = [path.join(etc, 'paths'), ...namesIn(more).map((name) => path.join(more, name))].flatMap(linesOf)
+  return [...added, ...(pathEnv ? [pathEnv] : [])].join(path.delimiter)
+}
+
 const shellQuote = (text) => `'${text.replace(/'/g, `'\\''`)}'`
 const appleScriptQuote = (text) => `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
 
@@ -217,4 +238,4 @@ function createCommandLineInstall({ way, bundled, log = console }) {
   return { status, set, recheck }
 }
 
-module.exports = { createCommandLineInstall, macLink, linuxCopy, windowsAlias, elevatedAppleScript, linkScript, MAC_LINK }
+module.exports = { createCommandLineInstall, macLink, linuxCopy, windowsAlias, elevatedAppleScript, linkScript, macShellPath, MAC_LINK }

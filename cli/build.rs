@@ -35,6 +35,7 @@ fn main() {
     out.push_str(&format!("pub const PROTOCOL_VERSION: u64 = {};\n", operations["protocol"]["version"]));
     out.push_str(&format!("pub const PROTOCOL_MIN: u64 = {};\n", operations["protocol"]["min"]));
     out.push_str(&format!("pub const MAX_FRAME_BYTES: usize = {};\n", operations["protocol"]["maxFrameBytes"]));
+    out.push_str(&format!("pub const FOLDER_PAGE: u64 = {};\n", operations["limits"]["folderPage"]));
     out.push_str(&format!("pub const RUN_RECORD_FILE: &str = {:?};\n", operations["runRecord"]["file"].as_str().unwrap()));
     out.push_str(&format!("pub const RUN_RECORD_VERSION: u64 = {};\n", operations["runRecord"]["version"]));
     out.push_str(&format!("pub const ERROR_CODES: &[&str] = {};\n", strings(&operations["errorCodes"])));

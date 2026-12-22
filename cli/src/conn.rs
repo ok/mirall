@@ -6,6 +6,9 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 const MAX_QUEUED_EVENTS: usize = 4096;
+// A frame that never ends must not fill the memory. Far above the largest answer there is, an
+// exported activity log: the limit on what a client may send does not hold for what it is sent.
+const MAX_ANSWER_BYTES: usize = 256 * 1024 * 1024;
 
 #[derive(Debug, Clone, Default)]
 pub struct Ack {
@@ -43,6 +46,8 @@ enum Frame {
 pub struct Connection {
     transport: Box<dyn Transport>,
     pending: Vec<u8>,
+    // How much of `pending` is known to hold no line end.
+    searched: usize,
     next_id: u64,
     events: VecDeque<Value>,
     pub ack: Ack,
@@ -124,7 +129,7 @@ impl Connection {
             Ok(Dial::Foreign) => return Err(OpenError::Foreign),
             Err(err) => return Err(OpenError::Io(err.to_string())),
         };
-        let mut conn = Connection { transport, pending: Vec::new(), next_id: 0, events: VecDeque::new(), ack: Ack::default(), last_seq: cursor.map_or(0, |c| c.1) };
+        let mut conn = Connection { transport, pending: Vec::new(), searched: 0, next_id: 0, events: VecDeque::new(), ack: Ack::default(), last_seq: cursor.map_or(0, |c| c.1) };
         if conn.write(&hello_frame(version, cursor)).is_err() {
             return Err(OpenError::Dropped);
         }
@@ -163,7 +168,12 @@ impl Connection {
     }
 
     fn take_line(&mut self) -> Option<Vec<u8>> {
-        let end = self.pending.iter().position(|b| *b == b'\n')?;
+        let Some(found) = self.pending[self.searched..].iter().position(|b| *b == b'\n') else {
+            self.searched = self.pending.len();
+            return None;
+        };
+        let end = self.searched + found;
+        self.searched = 0;
         let mut line: Vec<u8> = self.pending.drain(..=end).collect();
         line.pop();
         Some(line)
@@ -182,7 +192,7 @@ impl Connection {
                 }
                 return Ok(Frame::Line(frame));
             }
-            if self.pending.len() > ops::MAX_FRAME_BYTES {
+            if self.pending.len() > MAX_ANSWER_BYTES {
                 return Err("the back end sent a frame over the size limit".into());
             }
             match self.transport.receive(&mut buf, deadline.saturating_duration_since(Instant::now())) {
@@ -202,6 +212,10 @@ impl Connection {
         self.next_id += 1;
         let id = self.next_id.to_string();
         let frame = request_frame(&id, op, args).map_err(RequestError::Io)?;
+        // The back end drops a longer frame unread, and no answer would ever come.
+        if frame.to_string().len() > ops::MAX_FRAME_BYTES {
+            return Err(RequestError::Io("this request is too long to send".into()));
+        }
         if self.write(&frame).is_err() {
             return Err(RequestError::Closed);
         }
@@ -270,5 +284,54 @@ mod tests {
             Err(RequestError::Backend { code, message }) => assert_eq!((code.as_str(), message.as_str()), ("INVALID_ARGUMENT", "missing required field: folder")),
             _ => panic!("the recorded failure read as something else"),
         }
+    }
+
+    // Hands out what the back end wrote, one read at a time.
+    struct Wire {
+        left: Vec<u8>,
+        at: usize,
+        sent: usize,
+    }
+
+    impl Transport for Wire {
+        fn send(&mut self, bytes: &[u8]) -> std::io::Result<()> {
+            self.sent += bytes.len();
+            Ok(())
+        }
+
+        fn receive(&mut self, buf: &mut [u8], _wait: Duration) -> std::io::Result<Received> {
+            let n = buf.len().min(self.left.len() - self.at);
+            if n == 0 {
+                return Ok(Received::Closed);
+            }
+            buf[..n].copy_from_slice(&self.left[self.at..self.at + n]);
+            self.at += n;
+            Ok(Received::Data(n))
+        }
+    }
+
+    fn connected(wire: String) -> Connection {
+        Connection { transport: Box::new(Wire { left: wire.into_bytes(), at: 0, sent: 0 }), pending: Vec::new(), searched: 0, next_id: 0, events: VecDeque::new(), ack: Ack::default(), last_seq: 0 }
+    }
+
+    // The limit on what a client sends says nothing about an answer: an exported activity log is
+    // tens of megabytes in one frame.
+    #[test]
+    fn an_answer_far_over_the_request_limit_is_read_whole() {
+        let row = "x".repeat(ops::MAX_FRAME_BYTES);
+        let answer = json!({ "id": "1", "type": "response", "data": vec![row.as_str(); 24] });
+        let mut conn = connected(format!("{answer}\n{}\n", json!({ "type": "event:state", "seq": 7 })));
+        let started = Instant::now();
+        let data = conn.request(&ops::SPACES_LIST, &json!({}), None).ok().expect("the answer");
+        assert_eq!(data.as_array().map(Vec::len), Some(24));
+        assert!(started.elapsed() < Duration::from_secs(20), "the bytes already searched are searched again: {:?}", started.elapsed());
+        assert_eq!(conn.next_event(Duration::ZERO).ok().flatten().map(|event| event["seq"].clone()), Some(json!(7)), "what follows is read as its own frame");
+    }
+
+    #[test]
+    fn a_request_over_the_limit_is_refused_here_and_not_sent() {
+        let mut conn = connected(String::new());
+        let folder = "x".repeat(ops::MAX_FRAME_BYTES);
+        assert!(matches!(conn.request(&ops::BACKUP_CHECK_FOLDER, &json!({ "folder": folder }), None), Err(RequestError::Io(_))));
     }
 }

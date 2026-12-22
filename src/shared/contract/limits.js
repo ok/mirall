@@ -56,6 +56,9 @@ export const BATCH_MAX_ITEMS = 5000
 // materialises every row cannot grow with the folder.
 export const LIST_FILES_CAP = 5000
 
+// The most file rows one page of one folder carries (share:list-folder).
+export const FOLDER_PAGE_MAX = 500
+
 // Boundary caps on request strings. NOT the domain limits: NAME_MAX truncates a display name to 80
 // deep in the data layer, and that stays there, because truncating and refusing are different
 // behaviours with different consequences for the user. These sit far above any domain rule and
