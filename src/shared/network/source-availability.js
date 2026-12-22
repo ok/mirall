@@ -34,7 +34,8 @@ let onSourceBack = () => {}
 /** @type {(spaceId: string) => Set<string>} */
 let looseUnavailablePaths = () => new Set()
 let lastSeq = 0
-// spaceId -> the snapshot this owner last broadcast, so an unchanged one is not re-sent
+// spaceId -> the snapshot every connected member holds, so an unchanged one is not re-sent. Forgotten
+// once a member may hold another: a change nobody was there to hear, or a handshake told a newer one.
 const lastSent = new Map()
 // ownerKey -> Map<spaceId, { seq, shares: Set<shareId>, loose: Set<relPath> }>
 const claims = new Map()
@@ -85,7 +86,10 @@ function frameOf(spaceId, snapshot) {
 // Never throws: a source going away or coming back is reported where it happened, whatever the
 // network makes of it.
 export function announceSourcesUnavailable(spaceId) {
-  if (socketMsgHandlers.size === 0) return
+  if (socketMsgHandlers.size === 0) {
+    lastSent.delete(spaceId)
+    return
+  }
   snapshotFor(spaceId).then((snapshot) => {
     const key = JSON.stringify(snapshot)
     if (lastSent.get(spaceId) === key) return
@@ -103,7 +107,9 @@ export function sendSourcesUnavailableTo(personKey, spaceId) {
     const peer = connectedPeers.get(personKey)
     if (!peer?.spaces.has(spaceId)) return
     const frame = frameOf(spaceId, snapshot)
-    if (frame) safeSend(peer, frame)
+    if (!frame) return
+    if (lastSent.get(spaceId) !== JSON.stringify(snapshot)) lastSent.delete(spaceId)
+    safeSend(peer, frame)
   }).catch((err) => log.debug('sources-unavailable send skipped:', err?.message || err))
 }
 
