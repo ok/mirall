@@ -24,6 +24,7 @@
   "mountContainsDownloads": "Esta carpeta contiene una carpeta de descargas de Mirall. Las descargas allí se publicarían a tus pares: elige otra carpeta.",
   "mountInsideSelf": "Esta carpeta está dentro de otra carpeta compartida. Elige otra carpeta.",
   "mountNotWritable": "Mirall no puede escribir en esta carpeta. Revisa sus permisos o elige otra.",
+  "fileAlreadyShared": "Este archivo ya se comparte aquí con otro nombre. Elige otro archivo.",
   "looseFileLimit": "Puedes compartir hasta 100 archivos sueltos en cada espacio. Para compartir más, ponlos en una carpeta y comparte la carpeta.",
   "shareFileLimit": "Las carpetas compartidas están limitadas a 50 000 archivos. Elige una carpeta más pequeña o divídela en varios recursos compartidos.",
   "downloadFolderOverlapsMount": "Esta carpeta se solapa con una carpeta que compartes o replicas. Las descargas allí se publicarían a tus pares: elige otra carpeta.",

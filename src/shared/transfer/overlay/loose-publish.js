@@ -423,13 +423,18 @@ export async function looseUnshareFile(spaceId, drivePath) {
 
 // Re-points a shared file at a file the owner picked, keeping its name in the space, and resolves
 // once that file is published, as an add does. Every space sharing the same old source moves with it:
-// one path on disk is one file.
+// one path on disk is one file. For the same reason a file one of them already shares under another
+// name is refused: a path carries one name in a space, and the entry that lost it would go stale.
 export async function looseRelocateFile(spaceId, drivePath, absPath) {
   const relPath = looseRelPath(drivePath)
   if (!(await getOwnEntry(spaceId, LOOSE_SHARE_ID, relPath))) throw new AppError(CODES.FILE_SOURCE_MISSING, 'No shared file to relocate')
   const oldSrc = await getOwnedSourcePath(spaceId, drivePath)
   const targets = new Map([[spaceId, relPath]])
   for (const [otherSpace, otherRel] of (oldSrc && looseSources.get(oldSrc)) || []) if (!targets.has(otherSpace)) targets.set(otherSpace, otherRel)
+  for (const [target, targetRel] of targets) {
+    const name = looseSourceFor(absPath, target)
+    if (name && name !== targetRel) throw new AppError(CODES.FILE_ALREADY_SHARED, `The picked file is already shared as ${name}`)
+  }
   const settles = []
   for (const [target, targetRel] of targets) {
     const ticket = await withSpaceLock(target, async () => {

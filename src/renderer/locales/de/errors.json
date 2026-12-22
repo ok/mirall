@@ -24,6 +24,7 @@
   "mountContainsDownloads": "Dieser Ordner enthält einen Download-Ordner von Mirall. Downloads darin würden an deine Peers veröffentlicht — wähle einen anderen Ordner.",
   "mountInsideSelf": "Dieser Ordner liegt in einem bereits geteilten Ordner. Wähle einen anderen Ordner aus.",
   "mountNotWritable": "Mirall kann in diesen Ordner nicht schreiben. Prüfe die Berechtigungen oder wähle einen anderen aus.",
+  "fileAlreadyShared": "Diese Datei wird hier bereits unter einem anderen Namen geteilt. Wähle eine andere Datei.",
   "looseFileLimit": "Du kannst in jedem Space bis zu 100 einzelne Dateien teilen. Für mehr lege sie in einen Ordner und teile den Ordner.",
   "shareFileLimit": "Freigegebene Ordner sind auf 50.000 Dateien begrenzt. Wähle einen kleineren Ordner oder teile ihn auf mehrere Freigaben auf.",
   "downloadFolderOverlapsMount": "Dieser Ordner überschneidet sich mit einem geteilten oder gespiegelten Ordner. Downloads darin würden an deine Peers veröffentlicht — wähle einen anderen Ordner.",

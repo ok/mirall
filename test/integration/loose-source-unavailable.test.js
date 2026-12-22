@@ -251,3 +251,19 @@ test('REGRESSION (unmounted volume that leaves its folder): neither an unlink no
 
   t.ok(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, file.name), 'entry still shared')
 })
+
+test('REGRESSION (Locate onto a file already shared): it is refused and both files keep their source', async (t) => {
+  const ctx = await setup(t)
+  const file = await sharedInFolder(ctx)
+  const taken = path.join(ctx.tmpDir('elsewhere'), 'b.mov')
+  fs.writeFileSync(taken, 'other frames')
+  await looseShareFile(ctx.spaceId, taken, 'b.mov')
+  file.unmount()
+  await sweepOwnedPresence()
+
+  await t.exception(looseRelocateFile(ctx.spaceId, '/' + file.name, taken), /already shared/)
+
+  t.is(looseSources.get(taken)?.get(ctx.spaceId), 'b.mov', 'an edit still reaches the file shared from there')
+  t.is(await getOwnedSourcePath(ctx.spaceId, '/' + file.name), file.abs, 'the missing file keeps its old link')
+  t.ok(looseUnavailablePaths(ctx.spaceId).has(file.name), 'and stays marked missing')
+})
