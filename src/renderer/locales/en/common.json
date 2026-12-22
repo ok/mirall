@@ -321,6 +321,7 @@
     "statusAdding": "Adding",
     "statusPaused": "Paused",
     "statusMissing": "Missing",
+    "statusFilesMissing": "Files missing",
     "statusFault": "Problem",
     "faultRetry": "Try again",
     "indexFaultBanner": "Some files couldn't be added — {{reason}}.",

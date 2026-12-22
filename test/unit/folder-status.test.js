@@ -40,6 +40,16 @@ test('an owner does not report a mirror sync, and a mirror does not report index
   t.is(deriveFolderStatus({ ...BASE, role: 'mirrored', indexing: true }).labelKey, 'folder.statusUpToDate', 'mirror ignores our index')
 })
 
+test('REGRESSION (a restored folder read as up to date): files not back yet are named, below a state that outranks them', (t) => {
+  const missing = { ...BASE, filesMissing: true }
+  t.is(deriveFolderStatus(missing).labelKey, 'folder.statusFilesMissing')
+  t.is(deriveFolderStatus({ ...missing, sourceMissing: true }).labelKey, 'folder.statusMissing')
+  t.is(deriveFolderStatus({ ...missing, fault: true }).labelKey, 'folder.statusFault')
+  t.is(deriveFolderStatus({ ...missing, paused: true }).labelKey, 'folder.statusPaused')
+  t.is(deriveFolderStatus({ ...missing, indexing: true }).labelKey, 'folder.statusAdding')
+  t.is(deriveFolderStatus({ ...missing, role: 'mirrored' }).labelKey, 'folder.statusUpToDate', 'only the owner has files to bring back')
+})
+
 test('browse is passive', (t) => {
   t.is(deriveFolderStatus({ ...BASE, role: 'browse' }).labelKey, 'folder.statusBrowseOnly')
 })
@@ -64,6 +74,7 @@ test('every badge names a real style in the shared table', (t) => {
     { ...BASE, sourceMissing: true },
     { ...BASE, paused: true },
     { ...BASE, indexing: true },
+    { ...BASE, filesMissing: true },
     { ...BASE, role: 'mirrored', mirrorSyncing: true },
     { ...BASE, role: 'browse' },
     BASE,

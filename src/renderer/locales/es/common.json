@@ -290,6 +290,7 @@
     "statusAdding": "Añadiendo",
     "statusPaused": "En pausa",
     "statusMissing": "No encontrada",
+    "statusFilesMissing": "Faltan archivos",
     "statusFault": "Problema",
     "faultRetry": "Reintentar",
     "indexFaultBanner": "Algunos archivos no se pudieron añadir: {{reason}}.",

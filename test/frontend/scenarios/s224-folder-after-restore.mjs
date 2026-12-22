@@ -38,6 +38,8 @@ export default async function s224({ runDir }) {
       await A.waitText('3 files are not back in this folder', 60000)
       for (const name of names) assert(await A.hasText(name), name + ' is still listed')
       assert(await A.hasText('Not in the folder yet'), 'a row says why it cannot be downloaded')
+      assert(await A.hasText('Files missing'), 'the folder card says files are missing')
+      assert(!(await A.hasText('Up to date')), 'and not that it is up to date')
       await A.shot('s224-missing', runDir)
     })
     await r.ok('a file copied back is no longer counted', async () => {
@@ -58,6 +60,7 @@ export default async function s224({ runDir }) {
       await A.click({ role: 'button', name: 'Stop sharing' })
       await waitFor(async () => !(await A.hasText('gone.txt')) && !(await A.hasText('are not back')), 60000, 'the missing files withdrawn')
       assert(await A.hasText('back.txt'), 'the file that is there stays shared')
+      await A.waitText('Up to date', 8000)
       await A.shot('s224-withdrawn', runDir)
     })
   } catch {}
