@@ -106,6 +106,9 @@ changes do not appear here.
 - **Downloading a folder no longer leaves files out unnoticed.** When its
   file list could not be read to the end, Mirall downloaded the part it had
   and counted it as everything. It now says so and lets you try again.
+- **Changing only upper and lower case in a name works in shared folders.**
+  On macOS and Windows a mirror deleted the file and downloaded it again, and
+  a folder renamed this way showed every file in it twice.
 - **Files ticked under one filter stay ticked under the next.** In a shared
   folder, selecting everything under a second filter, or clearing it, also
   dropped what was ticked before, so fewer files were downloaded.

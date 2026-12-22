@@ -23,6 +23,7 @@ import { dropUnsafeEntries, relKeyEscapes, shouldHonorDeletions } from './path-k
 import { emitMirrorEvent, emitStatus, settleMirrorSyncState } from './mirror-signals.js'
 import { pathFromMount } from './path-guard.js'
 import { loadShareForForeignMount } from './foreign-shares.js'
+import { followSpellingRenames } from './mirror-case-rename.js'
 
 const log = createLogger('mirror-pass')
 
@@ -232,6 +233,7 @@ async function initialMaterializeScanCatalog(mount, share, gen) {
   state.renamedFor(mount)
   const { entries: raw, complete } = await overlayBackend.listPeerWithMeta(mount.spaceId, share)
   const entries = dropUnsafeEntries(raw, (rel) => log.warn('refusing a peer file path that escapes the mount folder — skipping this entry (the owner drive may be malicious or corrupted):', rel, '(source: catalog-initial)'))
+  await followSpellingRenames(mount, entries.map((e) => e.relPath), { complete, synced, state, stopped: () => mirrorStopped(key, gen) })
   const walk = await materializeEntries(mount, share, entries, {
     key, gen, synced, label: 'catalog initial materialize failed:',
   })
@@ -347,6 +349,7 @@ async function materializeOnceCatalog(mount, share, { gen, writer }) {
   const { entries: raw, complete } = await overlayBackend.listPeerWithMeta(mount.spaceId, share)
   const entries = dropUnsafeEntries(raw, (rel) => log.warn('refusing a peer file path that escapes the mount folder — skipping this entry (the owner drive may be malicious or corrupted):', rel, '(source: catalog-tick)'))
   const onDrive = new Map(entries.map((e) => [e.relPath, e]))
+  await followSpellingRenames(mount, onDrive.keys(), { complete, synced, state, stopped: () => mirrorStopped(key, gen) })
   const walk = await materializeEntries(mount, share, onDrive.values(), {
     key, gen, synced, label: 'catalog materialize failed:',
   })

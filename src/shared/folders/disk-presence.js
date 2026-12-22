@@ -14,24 +14,38 @@ function saysGone(err) {
 // against a weaker test than the one that proposed it never runs: the folded name stays
 // advertised to every peer forever. Stat first, so a genuinely missing file costs no readdir.
 //
+// With `root`, the folders between it and the file are held to the same rule: a folder renamed by
+// letter case still opens every file in it under the old path.
+//
 // A path that may not be read counts as present: nothing says its file is gone, and a retire
 // withdraws it from everyone.
-export function fileExactlyPresent(absPath) {
+/** @param {string} absPath @param {string | null} [root] */
+export function fileExactlyPresent(absPath, root = null) {
   try {
     if (!fs.statSync(absPath).isFile()) return false
   } catch (err) {
     return !saysGone(err)
   }
-  const name = path.basename(absPath)
-  let entries
+  if (!exactlyIn(path.dirname(absPath), path.basename(absPath), (entry) => entry.isFile())) return false
+  if (root === null) return true
+  let dir = root
+  for (const name of foldersBetween(root, absPath)) {
+    if (!exactlyIn(dir, name, (entry) => entry.isDirectory())) return false
+    dir = path.join(dir, name)
+  }
+  return true
+}
+
+function exactlyIn(dir, name, isKind) {
   try {
-    entries = fs.readdirSync(path.dirname(absPath), { withFileTypes: true })
+    const entry = fs.readdirSync(dir, { withFileTypes: true }).find((e) => e.name === name)
+    return entry ? isKind(entry) : false
   } catch (err) {
     return !saysGone(err)
   }
-  for (const entry of entries) if (entry.name === name) return entry.isFile()
-  return false
 }
+
+const foldersBetween = (root, absPath) => path.relative(root, absPath).split(path.sep).slice(0, -1)
 
 // Exact-name presence for a pass over many files: each folder is listed once, without blocking,
 // and every file in it is answered from that listing, under the same rule as fileExactlyPresent.
@@ -39,20 +53,31 @@ export function fileExactlyPresent(absPath) {
 // the pass that made it, so one is made per pass and never kept. null: the folder could not be
 // listed, which says nothing about the files in it.
 export function createFolderListing({ readdir = fs.promises.readdir } = {}) {
-  const folders = new Map()
-  const filesIn = (dir) => {
-    let names = folders.get(dir)
+  const listings = new Map()
+  const namesOf = (entries) => ({
+    files: new Set(entries.filter((entry) => entry.isFile()).map((entry) => entry.name)),
+    folders: new Set(entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)),
+  })
+  const listingOf = (dir) => {
+    let names = listings.get(dir)
     if (!names) {
-      names = readdir(dir, { withFileTypes: true })
-        .then((entries) => new Set(entries.filter((entry) => entry.isFile()).map((entry) => entry.name)), (err) => (saysGone(err) ? new Set() : null))
-      folders.set(dir, names)
+      names = readdir(dir, { withFileTypes: true }).then(namesOf, (err) => (saysGone(err) ? namesOf([]) : null))
+      listings.set(dir, names)
     }
     return names
   }
   return {
-    async filePresent(absPath) {
-      const names = await filesIn(path.dirname(absPath))
-      return names ? names.has(path.basename(absPath)) : null
+    /** @param {string} absPath @param {string} root */
+    async filePresent(absPath, root) {
+      let dir = root
+      for (const name of foldersBetween(root, absPath)) {
+        const names = await listingOf(dir)
+        if (!names) return null
+        if (!names.folders.has(name)) return false
+        dir = path.join(dir, name)
+      }
+      const names = await listingOf(dir)
+      return names ? names.files.has(path.basename(absPath)) : null
     },
   }
 }

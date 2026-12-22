@@ -172,7 +172,7 @@ export function ownedRootAvailable({ mountPath, volumeRoot = null, witnesses = [
 // source link is gone) is reclaimed.
 async function retire(channel, item, ctx, catalog) {
   const present = channel.present ?? fileExactlyPresent
-  if (ctx.absPath && present(ctx.absPath)) return { outcome: 'skipped-still-present' }
+  if (ctx.absPath && present(ctx.absPath, ctx.root)) return { outcome: 'skipped-still-present' }
   // Read through the batch the retire writes into, so a tombstone already staged reads as gone.
   const live = await (catalog ?? ownCatalogWriter).get(item.spaceId, item.shareId, item.relPath)
   await channel.retire(item, ctx, { catalog })
@@ -184,7 +184,7 @@ async function retire(channel, item, ctx, catalog) {
 
 // channel: {
 //   direct?         — never writes through the space batch (so no batch is settled or opened)
-//   present?(abs)   — how "still on disk" is judged, before a retire and by the presence sweep;
+//   present?(abs, root) — how "still on disk" is judged, before a retire and by the presence sweep;
 //                     exact readdir name by default
 //   resolve(item)   → { absPath, ...channel-private } | { skip: outcome }
 //   publish(item, ctx, { catalog, signal, deep, beat }) → { changed, ... }
