@@ -1,5 +1,5 @@
-// What resolveInvite answers when a read it needed failed and nothing else held the record: the
-// link may still admit by itself, so this member does not decide on it.
+// What resolveInvite answers when a connected member did not answer and nothing else held the record:
+// the link may still admit by itself, so this member does not decide on it yet.
 export const UNREAD_INVITE = Object.freeze({ unread: true })
 
 // Decide what an incoming inviteId means from the resolving member's per-link record (or null).
