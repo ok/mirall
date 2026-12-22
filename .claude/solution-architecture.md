@@ -2633,7 +2633,9 @@ whether it still runs. A hypercore `'conflict'` on an own core (two signatures a
 the same stop as a split; hypercore does not persist it, so it is found again after a restart. The
 stop is kept in `identity-twin.json` beside the store (`src/shared/core/twin-stop.js`) and lifts only
 on `identity:twin-resume`, which the user asks for on the computer to keep and the worker refuses
-while the other is connected. Deciding which side resumes is left to the user: neither copy can tell
+while the other is connected. A start under the stop writes nothing to the profile, since a refusal
+there would end it; `resumeWrites` (`src/worker/boot.js`) catches up when the stop lifts. The stop
+belongs to its identity, so setting a locked one aside moves the file along. Deciding which side resumes is left to the user: neither copy can tell
 which is the real one. A store folder copied by hand does not open at all (corestore refuses a moved
 device file), so a backup restore is how two installations of one identity arise; the restore asks
 for confirmation that the old computer is gone, and says when another computer last backed up into

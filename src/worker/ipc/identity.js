@@ -42,19 +42,20 @@ export async function isUnclaimed() {
 
 /**
  * @param {WorkerIpc} ipc
- * @param {{ storagePath: string, identityKEK: () => string | null | undefined, log: Logger, lockedBy: () => IdentityLockCode | null, recover: Recover, openRecovery: (text: string, passphrase: string) => Promise<{ masterSecret: Uint8Array }>, restoreStatus?: () => RestoreStatus | null, rescanSpace?: (spaceId: string) => Promise<void> }} deps
+ * @param {{ storagePath: string, identityKEK: () => string | null | undefined, log: Logger, lockedBy: () => IdentityLockCode | null, recover: Recover, openRecovery: (text: string, passphrase: string) => Promise<{ masterSecret: Uint8Array }>, restoreStatus?: () => RestoreStatus | null, rescanSpace?: (spaceId: string) => Promise<void>, resumeWrites?: () => Promise<void> }} deps
  */
-export function registerIdentity(ipc, { storagePath, identityKEK, log, lockedBy, recover, openRecovery, restoreStatus = () => null, rescanSpace = async () => {} }) {
+export function registerIdentity(ipc, { storagePath, identityKEK, log, lockedBy, recover, openRecovery, restoreStatus = () => null, rescanSpace = async () => {}, resumeWrites = async () => {} }) {
 
   ipc.handle('identity:status', () => ({ locked: lockedBy() !== null, code: lockedBy(), restore: restoreStatus(), twin: twinStatus() }))
 
   // The user names this computer the one to keep, which only holds once the other installation is
-  // gone: while it is connected the stop stays. Own folders are scanned again, so what the stop
-  // refused to publish is published.
+  // gone: while it is connected the stop stays. What the start left out is written now, and own
+  // folders are scanned again, so what the stop refused to publish is published.
   ipc.handle('identity:twin-resume', async (_msg, ctx) => {
     requireHost(ctx.client, 'only the host may resume writing')
     if (await resumeFromTwin()) {
       log.info('identity: this computer was chosen to keep the identity; writing resumes')
+      await resumeWrites().catch((err) => log.warn('what the start left out was not written:', errorMessage(err)))
       for (const space of await listSpaces()) {
         await rescanSpace(space.spaceId).catch((err) => log.warn('owned folders of', space.spaceId, 'not rescanned:', errorMessage(err)))
       }

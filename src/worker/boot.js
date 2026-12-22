@@ -84,6 +84,7 @@ import { RestoreCatchUp } from './restore-catch-up.js'
 import { Backup } from './backup-service.js'
 import { ManagedConfig } from './managed/managed-config.js'
 import { loadRestoreHold, profileHeld, heldNames } from '../shared/core/restore-hold.js'
+import { profileWritesPaused } from '../shared/core/restore-guard.js'
 import { initTwinStop } from '../shared/core/twin-stop.js'
 import { rosterOf } from '../shared/spaces/membership/read.js'
 
@@ -258,12 +259,9 @@ export async function boot(bootstrap, {
     // writes it waits for the next worker, and so does the leftover sweep, whose wanted set is read
     // from the records this store has not caught up on yet.
     const restoring = profileHeld()
-    if (!restoring) {
-      await ensureMembershipManifestCap()
-      await ensureRolesCap()
-      await ensureSharesCap()
-      await ensureFolderMirrorsCap()
-    }
+    // While another computer runs this identity every write is refused, so these wait for
+    // resumeWrites: a refusal here would end the start, with it the only way to lift the stop.
+    if (!profileWritesPaused()) await announceCapabilities()
     // Ordered and positioned by the migration list, not by this call site: both of these must land
     // BEFORE the initial publish scans and before the overlay backend opens its index.
     const content = await runMigrations('content', { log })
@@ -421,10 +419,25 @@ export async function boot(bootstrap, {
       backup: () => backup,
       backupPaused: () => restoreCatchUp !== null && backup === null,
       applyRelayConfig: () => applyRelayConfig(log),
+      // What a start leaves out while another computer runs this identity, once this one was chosen.
+      // A profile still held for a restore waits on, for the start after its release.
+      resumeWrites: async () => {
+        if (profileWritesPaused()) return
+        await announceCapabilities()
+        await backfillMembership((await listSpaces()).filter((s) => !s.leaving), log)
+      },
       health: () => [...(durable?.health() || []), ...life.health()],
       supervision: () => supervisor?.stats() ?? null,
     }
   }
+}
+
+// What this version can do, for the other members' versions to read in the profile.
+async function announceCapabilities() {
+  await ensureMembershipManifestCap()
+  await ensureRolesCap()
+  await ensureSharesCap()
+  await ensureFolderMirrorsCap()
 }
 
 async function resumeInterruptedLeaves(knownSpaces, log) {

@@ -7,11 +7,12 @@ import { boot } from '../../src/worker/boot.js'
 import { setProfile, getProfile, getProfileBee } from '../../src/shared/spaces/profile.js'
 import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
 import { listSpaces } from '../../src/shared/spaces/space.js'
-import { meetTwin, TWIN_STOP_FILE } from '../../src/shared/core/twin-stop.js'
+import { meetTwin, stopForTwin, TWIN_STOP_FILE } from '../../src/shared/core/twin-stop.js'
 import { initDownloads } from '../../src/shared/transfer/files.js'
 import { looseShareFile, handleLooseFsEvent } from '../../src/shared/transfer/overlay/loose-publish.js'
 import { getOwnEntry } from '../../src/shared/shares/own-catalog.js'
 import { LOOSE_SHARE_ID } from '../../src/shared/transfer/transfer-id.js'
+import { writeRestoreHold, PROFILE_BEE } from '../../src/shared/core/restore-hold.js'
 import { registerProfile } from '../../src/worker/ipc/profile.js'
 import { registerSpaces } from '../../src/worker/ipc/spaces.js'
 import { registerIdentity } from '../../src/worker/ipc/identity.js'
@@ -44,7 +45,7 @@ async function start(t, d, masterSecret, extra = {}) {
   t.teardown(async () => { try { await root.close() } catch {} }, { order: 1 })
   registerProfile(fake.ipc, { log: quiet })
   registerSpaces(fake.ipc, { log: quiet, chooseFolder: createFolderChooser({ ipc: fake.ipc, publishRevealRoots: () => {} }) })
-  registerIdentity(fake.ipc, { storagePath: d.storage, identityKEK: () => null, log: quiet, lockedBy: () => null, openRecovery: createPassphraseThrottle(), rescanSpace: (spaceId) => root.mounts.rescanSpace(spaceId) })
+  registerIdentity(fake.ipc, { storagePath: d.storage, identityKEK: () => null, log: quiet, lockedBy: () => null, openRecovery: createPassphraseThrottle(), rescanSpace: (spaceId) => root.mounts.rescanSpace(spaceId), resumeWrites: () => root.resumeWrites() })
   return { root, fake }
 }
 
@@ -138,4 +139,41 @@ test('REGRESSION (single file edited during a twin stop): choosing this computer
     return entry?.contentHash && entry.contentHash !== before.contentHash
   }, 5000, { interval: 50, label: 'the edit is published after the resume' })
   t.is((await getOwnEntry(spaceId, LOOSE_SHARE_ID, 'plan.pdf')).size, 18)
+})
+
+test('REGRESSION (a stopped profile without an announcement this version makes never opened again): it opens, and announces once chosen', async (t) => {
+  const d = dirs(t)
+  const masterSecret = crypto.randomBytes(32)
+  const announced = ['caps/roles-v1', 'caps/folder-shares', 'caps/membership-manifest', 'caps/folder-mirrors']
+  const first = await start(t, d, masterSecret)
+  await setProfile({ displayName: 'Original' })
+  const { spaceId } = await createSpace('Kept')
+  // As an older version left it.
+  for (const key of announced) await getProfileBee().del(key)
+  await stopForTwin('seen')
+  await first.root.close()
+
+  const second = await start(t, d, masterSecret)
+  t.is((await listSpaces())[0]?.spaceId, spaceId, 'it opened, with its spaces')
+  for (const key of announced) t.absent(await getProfileBee().get(key), key + ' waits')
+
+  await second.fake.call('identity:twin-resume', {})
+  for (const key of announced) t.ok((await getProfileBee().get(key))?.value, key + ' is announced')
+})
+
+test('choosing this computer does not write a restored profile that is still being confirmed', async (t) => {
+  const d = dirs(t)
+  const masterSecret = crypto.randomBytes(32)
+  const first = await start(t, d, masterSecret)
+  await setProfile({ displayName: 'Original' })
+  await createSpace('Kept')
+  await getProfileBee().del('caps/roles-v1')
+  await stopForTwin('seen')
+  await first.root.close()
+  await writeRestoreHold(d.storage, [PROFILE_BEE], 'backup')
+
+  const { fake } = await start(t, d, masterSecret)
+  const { length } = getProfileBee().core
+  await fake.call('identity:twin-resume', {})
+  t.is(getProfileBee().core.length, length)
 })
