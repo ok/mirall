@@ -90,7 +90,7 @@ test('with no store answering, the key is kept in the file and read from it', as
   t.alike(await store.read(), { kek: null, state: KEY_STORE_STATE.NONE }, 'nothing yet, and the store may still come up')
   t.alike(await store.write(KEK), { stored: true, weak: true })
   t.is(file.held, KEK)
-  t.alike(await store.read(), { kek: KEK, state: null })
+  t.alike(await store.read(), { kek: KEK, state: null, weak: true })
 })
 
 test('a locked store never weakens to the file', async (t) => {
@@ -106,7 +106,7 @@ test('once the store takes the key, the file goes', async (t) => {
   const sys = fakeSystem()
   const file = fakeFile(KEK)
   const store = withKeyFile(systemKeyStore({ Entry: sys.Entry, account: 'x' }), file)
-  t.alike(await store.read(), { kek: KEK, state: null }, 'the file still opens a system whose store has no item yet')
+  t.alike(await store.read(), { kek: KEK, state: null, weak: true }, 'the file still opens a system whose store has no item yet')
   t.alike(await store.write(KEK), { stored: true })
   t.is(file.held, null)
   t.alike(await store.read(), { kek: KEK, state: null }, 'now from the store')
@@ -172,4 +172,29 @@ test('removing the key takes the file with it, wherever the key was kept', async
   const alone = fakeFile(KEK)
   t.alike(await keyFileStore(alone).remove(), { removed: true })
   t.is(alone.held, null)
+})
+
+// REGRESSION (FIX-KEYFILE-1: one failed keyring write put the key in a plain file, and the key read
+// back from that file counted as stored, so the keyring was never asked again)
+test('REGRESSION (FIX-KEYFILE-1): a store that answers and fails one write gets no key file', async (t) => {
+  const sys = fakeSystem()
+  sys.failSet = () => failure('PlatformFailure', 'Platform failure: DBus error: timed out')
+  const file = fakeFile()
+  const store = withKeyFile(systemKeyStore({ Entry: sys.Entry, account: 'x' }), file)
+  t.is((await rememberKey(store, KEK)).stored, false, 'the failure is reported')
+  t.is(file.held, null, 'and the key is in no file')
+  sys.failSet = null
+  t.alike(await rememberKey(store, KEK), { stored: true }, 'the next opening stores it')
+})
+
+test('REGRESSION (FIX-KEYFILE-1): a key left in the file moves to the store once it answers', async (t) => {
+  for (const alsoInStore of [false, true]) {
+    const sys = fakeSystem()
+    const file = fakeFile(KEK)
+    if (alsoInStore) sys.items.set(KEY_STORE_SERVICE + '\nx', KEK)
+    const store = withKeyFile(systemKeyStore({ Entry: sys.Entry, account: 'x' }), file)
+    t.alike(await rememberKey(store, KEK), { stored: true })
+    t.is(file.held, null, 'the file is gone')
+    t.alike(await store.read(), { kek: KEK, state: null })
+  }
 })

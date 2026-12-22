@@ -63,7 +63,7 @@ function stubProbe(answer) {
   return probe
 }
 
-function load({ worker = stubWorker(), spawn = () => worker, probeAnswer = 'owned', config = {}, flags = {}, isPackaged = false, storage = unusedStorage(), holderLooksMs = [5, 5], returnLooksMs = [1, 1], busyAnswerMs = 500, restartService = undefined, serviceInstalled = undefined, resumeService = undefined } = {}) {
+function load({ worker = stubWorker(), spawn = () => worker, probeAnswer = 'owned', config = {}, flags = {}, isPackaged = false, storage = unusedStorage(), holderLooksMs = [5, 5], returnLooksMs = [1, 1], busyAnswerMs = 500, restartService = undefined, serviceInstalled = undefined, resumeService = undefined, relaunchInto = undefined } = {}) {
   const { electron, modules } = loadWithFakeElectron(
     ['src/main/env-overrides.js', 'src/main/settings-ipc.js', 'src/main/worker-host.js'],
     { app: { isPackaged, getPath: () => '/tmp/mirall-test-downloads' } },
@@ -90,6 +90,7 @@ function load({ worker = stubWorker(), spawn = () => worker, probeAnswer = 'owne
     restartService,
     serviceInstalled,
     resumeService,
+    relaunchInto,
     serviceLooksMs: [5, 5, 5],
     keyAskStartMs: 30,
   })
@@ -593,6 +594,7 @@ function socketServer(t, { unlock: answer = () => ({ data: { ok: true } }), hold
   const unlocks = []
   const hellos = []
   const requests = []
+  const forgets = []
   // Main's own kept connection to a pipe and the questions it confirms with (pipe-owner.js) are
   // counted apart: `peers` and `requests` are the connections and questions the app has to make.
   const anchors = []
@@ -629,6 +631,7 @@ function socketServer(t, { unlock: answer = () => ({ data: { ok: true } }), hold
           continue
         }
         if (frame.type === 'identity:forget-key') {
+          forgets.push(frame.kek)
           sock.write(JSON.stringify({ id: frame.id, type: 'response', data: { removed: true } }) + '\n')
           continue
         }
@@ -651,7 +654,7 @@ function socketServer(t, { unlock: answer = () => ({ data: { ok: true } }), hold
   })
   const close = () => new Promise((resolve) => { for (const p of [...peers, ...anchors]) p.destroy(); server.close(resolve) })
   t.teardown(close)
-  return new Promise((resolve) => server.listen(socketPath, () => resolve({ socketPath, peers, unlocks, hellos, requests, anchors, confirms: () => confirms, releaseUnlock: () => release(), setUnlock: (fn) => { unlock = fn }, close })))
+  return new Promise((resolve) => server.listen(socketPath, () => resolve({ socketPath, peers, unlocks, hellos, requests, forgets, anchors, confirms: () => confirms, releaseUnlock: () => release(), setUnlock: (fn) => { unlock = fn }, close })))
 }
 
 const announce = (socketPath) => Buffer.from(JSON.stringify({ type: 'main-request', command: 'socket:listening', args: { path: socketPath } }) + '\n')
@@ -1289,6 +1292,7 @@ socketFileTest('turning the service off has its back end forget the key and stop
   let askedBeforeRemoval = null
   const remove = () => { askedBeforeRemoval = service.requests.slice(-2) }
   t.alike(await host.takeFromService(MAIN_WORKER_SPEC, { remove }), { ok: true })
+  t.alike(service.forgets, [KEK], 'the back end is shown the key the app opens the identity with')
   t.alike(askedBeforeRemoval, ['identity:forget-key', 'shutdown'], 'the key is removed while its back end still runs, and the stop is a clean one')
   t.alike(exits(sender), [0], 'the window heard its back end end')
   t.is(spawned.length, 1, 'the app serves the profile itself')
@@ -1315,4 +1319,39 @@ attachTest('a back end the app spawned beside an installed service is left runni
   t.alike(await host.takeFromService(MAIN_WORKER_SPEC, { remove: () => { removed++ } }), { ok: true })
   t.is(removed, 1)
   t.absent(frames(worker).some((f) => f.type === 'shutdown'), 'the app’s own back end was not stopped, and one still starting did not hold the switch up')
+})
+
+// === A back end that already runs the version an update put in place under this app ===
+
+const UPDATED = '9.9.9'
+function updatedInPlace(t) {
+  const quitPath = requireCjs.resolve('../../src/main/quit-state.js')
+  delete requireCjs.cache[quitPath]
+  t.teardown(() => { delete requireCjs.cache[quitPath] })
+  const asked = []
+  return { asked, relaunchInto: (version) => { asked.push(version); if (version !== UPDATED) return false; requireCjs(quitPath).markQuitting(); return true } }
+}
+
+attachTest('REGRESSION (FIX-UPDATED-UNDER-APP: a service restarted into the new version left the app at "already running"): the app restarts into that version', async (t) => {
+  const backend = await runningBackend(t, { status: OPEN, appVersion: UPDATED })
+  const { spawned, spawn } = spawnCounter()
+  const { asked, relaunchInto } = updatedInPlace(t)
+  const { host, electron } = load({ flags: { identityKEK: KEK }, storage: backend.storage, spawn, relaunchInto, serviceInstalled: () => true, restartService: async () => t.fail('the service already runs it') })
+  host.registerWorkerHost()
+  const sender = fakeSender(7)
+  await t.exception(startFor(electron, sender))
+  t.alike(asked, [UPDATED])
+  t.alike(exits(sender), [], 'no "already running" screen')
+  t.is(spawned.length, 0)
+})
+
+attachTest('a service turned on after an update was put in place stays on while the app restarts into it', async (t) => {
+  const service = await runningBackend(t, { status: OPEN, appVersion: UPDATED, withRecord: false })
+  const { spawned, spawn } = spawnCounter()
+  const { relaunchInto } = updatedInPlace(t)
+  const { host } = load({ flags: { identityKEK: KEK }, storage: service.storage, spawn, relaunchInto })
+  let undone = 0
+  await host.handToService(MAIN_WORKER_SPEC, { start: () => service.writeRecord(), undo: () => { undone++ } })
+  t.is(undone, 0)
+  t.is(spawned.length, 0)
 })

@@ -120,6 +120,9 @@ let restartService = async () => false
 let serviceInstalled = () => false
 // Lets the system start the login service again and starts it; false when there is none.
 let resumeService = async () => false
+// Restarts the app into the update it already put in place, when that is the version named; false when
+// it is not.
+let relaunchInto = (_version) => false
 // Unset: the discovery module's own bound for a holder that accepted and has not answered.
 let busyAnswerMs = 0
 
@@ -135,6 +138,7 @@ function initWorkerHost(d) {
   restartService = d.restartService ?? restartService
   serviceInstalled = d.serviceInstalled ?? serviceInstalled
   resumeService = d.resumeService ?? resumeService
+  relaunchInto = d.relaunchInto ?? relaunchInto
   busyAnswerMs = d.busyAnswerMs ?? 0
 }
 
@@ -484,6 +488,8 @@ function handToService(specifier, { start, undo }) {
       await started.get(holder)
       return { ok: true }
     } catch (err) {
+      // The service runs and is on; the app is on its way to the version it runs.
+      if (err.relaunching) return { ok: false, code: CODES.WORKER_UNAVAILABLE }
       console.error('[service] not turned on:', err.code || err.message)
       const attached = workers.get(specifier)
       if (attached?.attached) forgetAttached(attached)
@@ -506,7 +512,7 @@ async function forgetStoredKey(backend) {
   const late = new Promise((_resolve, reject) => { timer = setTimeout(() => reject(new Error('it has not started')), keyAskStartMs) })
   try {
     const socketPath = backend.attached ? backend.socketPath : await Promise.race([started.get(backend), late])
-    const { removed } = await askAttached(backend)(socketPath, 'identity:forget-key', {})
+    const { removed } = await askAttached(backend)(socketPath, 'identity:forget-key', { kek: identityKEK() })
     if (!removed) console.warn('[service] the back end did not remove the stored key')
   } catch (err) {
     console.warn('[service] the back end was not asked to remove the stored key:', err.code || err.message)
@@ -576,7 +582,8 @@ function ownVersion() {
 //
 // One at another version is what the login service still runs after the app was updated under it,
 // so with `replace` the service is restarted and its new back end looked for. One that is still
-// there afterwards is not the service's, and is left alone.
+// there afterwards is not the service's, and is left alone. One at the version an update already put
+// in place under this running app is ahead of it: the app restarts into that version.
 async function findRunning(specifier, found, { replace = true } = {}) {
   const verdict = await probeRunRecord(found, { version: ownVersion(), channel: deriveChannel({ dev: isDev, appVersion: version }), holdPipe, ...(busyAnswerMs ? { busyAnswerMs } : {}) })
   // A pipe verdict comes with main's own connection to the pipe (backend-discovery.js): it is kept
@@ -586,6 +593,7 @@ async function findRunning(specifier, found, { replace = true } = {}) {
     stopIfQuitting()
     if (verdict.verdict === 'other-version') console.warn('a back end of another version serves this profile:', verdict.version)
     if (verdict.verdict === 'busy') console.warn('the back end serving this profile does not answer')
+    if (verdict.verdict === 'other-version' && relaunchInto(verdict.version)) throw Object.assign(new Error('the app is restarting into its update'), { relaunching: true })
     if (verdict.verdict === 'other-version' && replace && await restartService()) {
       console.log('restarted the login service to run this version')
       return awaitHolder(specifier, serviceLooksMs, { replace: false })

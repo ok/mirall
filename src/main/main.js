@@ -20,7 +20,7 @@ const { preloadAsarCache, registerAppProtocol } = require('./app-protocol.js')
 const { hardenStorageDirs } = require('./storage-perms.js')
 const { registerNetOnline, startNetOnlineWatch } = require('./net-online.js')
 const { parseDeepLink } = require('./deeplink')
-const { initUpdater, registerUpdater, getPear, applyPendingUpdate, updateAtQuit, onUpdateStatus } = require('./updater.js')
+const { initUpdater, registerUpdater, getPear, applyPendingUpdate, updateAtQuit, relaunchInto, onUpdateStatus } = require('./updater.js')
 const { loadBootModules } = require('./boot-modules.js')
 const {
   initWorkerHost,
@@ -209,7 +209,7 @@ initUpdater({
   config,
 })
 initSettings({ config, installKind })
-initWorkerHost({ getPear, isDev, identityKEK: () => identityKEKHex, identityWeak: () => identityProtection === 'weak', restartService: () => loginService().restart(), serviceInstalled: () => loginService().installed(), resumeService: () => loginService().resume() })
+initWorkerHost({ getPear, isDev, identityKEK: () => identityKEKHex, identityWeak: () => identityProtection === 'weak', restartService: () => loginService().restart(), serviceInstalled: () => loginService().installed(), resumeService: () => loginService().resume(), relaunchInto })
 initMenus({ revealWindow, targetWindow, zoomByDirection, appName, isDev, sharingService: { on: () => serviceSwitch().status().on, stopAndQuit: stopSharingAndQuit } })
 initWindow({
   config,

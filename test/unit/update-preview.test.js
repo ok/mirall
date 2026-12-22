@@ -45,3 +45,13 @@ test('in automatic mode the previewed version downloads on the first pass', asyn
   await updater.applyUpdate()
   t.is(updater.applied, true, 'applying changes nothing but the flag')
 })
+
+test('a version counts as in place only once this run applied it', (t) => {
+  const updater = { applied: false, nextVersion: '1.1.0' }
+  const control = createUpdateModeControl({ running: '1.0.0', config: () => ({ get: () => 'automatic' }), status: { dispatch() {}, get: () => ({}) }, getUpdater: () => updater, prestages: true, runUserPass: async () => {} })
+  t.is(control.inPlace('1.1.0'), false, 'staged, and not put in place yet')
+  updater.applied = true
+  t.is(control.inPlace('1.1.0'), true)
+  t.is(control.inPlace('1.0.9'), false, 'another copy of Mirall')
+  t.is(control.inPlace(null), false)
+})

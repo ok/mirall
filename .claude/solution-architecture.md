@@ -171,7 +171,9 @@ put in place during the run (Windows, Linux) restarts it. At start, an app that 
 another version on its profile restarts the service once and uses the back end that comes up: this
 covers a build installed by hand, where no quit of the app applied anything. A back end of another
 version that is still there afterwards is not the service's (a second copy of Mirall), and the
-already-running screen stands. Every such stop first asks the back end to shut down over its socket
+already-running screen stands. On Linux an update replaces the AppImage while the app runs, so a
+service restarted meanwhile runs the new version and restarting it again changes nothing: the app
+restarts itself into that version (`relaunchInto`, `src/main/updater.js`). Every such stop first asks the back end to shut down over its socket
 (`stopServing`, `src/main/backend-discovery.js`), because ending a task on Windows ends the process
 with no shutdown; the system's own stop follows as the backstop. A source checkout never restarts an
 installed app's service. The service applying updates itself comes later.
@@ -187,7 +189,11 @@ its back end, which hands it the key that it then stores for a start with no app
 back end does not come up is removed again and the app's own back end returns
 (`SERVICE_NOT_STARTED`). Turning it off (`takeFromService`) asks the service's back end to remove
 the stored key (`identity:forget-key`) while it still runs, because only that back end reads and
-writes the item, then stops it cleanly, removes the service and starts the app's own. A window that
+writes the item. The request names the app's own key. When `kek.enc` could not be read the app
+minted another, and the stored key is the only one that opens the identity: the back end then seals
+the identity under the app's key before it removes the stored one. While no host has shown a key it
+keeps the stored one, which is why `mirall service off` can leave it. The app then stops the back
+end cleanly, removes the service and starts its own. A window that
 starts during a hand-over waits for it: a spawn in the gap would take the profile from the service.
 The renderer runs the switch as a deliberate restart (`switchService` in `src/renderer/ipc/ipc.ts`),
 so it spends no respawn budget. When the service is installed and the app runs a back end of its
@@ -2697,7 +2703,9 @@ needs Node's `process`. The rules, each of which a later change would be tempted
   Service answers, the key is kept in `kek.key`, mode 0600, a device file like `kek.enc` (inside
   the store, beside it after a set-aside, never in the set-aside folder): the weak protection the
   app already reports there, and the reason the file is never written while a store answers, locked
-  or not. Once a store takes the key the file is removed.
+  or not. Once a store takes the key the file is removed: a key found in the file is written to the
+  store again at every opening, and a store that can be read but failed one write counts as
+  answering.
 - **A development build uses no store unless told to.** The item is keyed by the data folder, which a
   checkout can share with the installed app, and an item rewritten by another program prompts on
   macOS. Tests name the file store (`--key-store file`) and never touch a system store.

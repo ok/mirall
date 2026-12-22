@@ -962,7 +962,13 @@
       "kind": "command",
       "deadlineMs": 0,
       "hostOnly": true,
-      "args": {}
+      "args": {
+        "kek": {
+          "type": "string",
+          "optional": true,
+          "max": 256
+        }
+      }
     },
     "identity:set-aside": {
       "kind": "command",

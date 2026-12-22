@@ -253,8 +253,10 @@ export const REQUESTS = Object.freeze({
     relaySeed: { type: ARG.string, optional: true, max: ARG_MAX.key },
   } },
   // The key a back end kept for a start with no host, removed from where it is kept. The back end
-  // goes on running with the key it holds.
-  'identity:forget-key': { kind: 'command', hostOnly: true, args: {} },
+  // goes on running with the key it holds. `kek` is the key the host opens the identity with: the
+  // stored one goes only once that one is known to open it. Absent, the host has no key to name (the
+  // command line), and the key that last opened the identity through identity:unlock stands for it.
+  'identity:forget-key': { kind: 'command', hostOnly: true, args: { kek: { type: ARG.string, optional: true, max: ARG_MAX.key } } },
   'members:online': { kind: 'query', args: { spaceId: { type: ARG.spaceId } } },
   'members:reach': { kind: 'query', args: { spaceId: { type: ARG.spaceId } } },
   'mounts:list-all': { kind: 'query', args: {} },
