@@ -124,6 +124,10 @@ changes do not appear here.
 - **Files ticked under one filter stay ticked under the next.** In a shared
   folder, selecting everything under a second filter, or clearing it, also
   dropped what was ticked before, so fewer files were downloaded.
+- **An open subfolder shows files that come back to it.** Once it had been
+  emptied, it stayed blank until you closed and reopened the shared folder.
+- **Shift-clicking no longer ticks files you did not mean.** When the file
+  you started from was gone or filtered out, the range began at a wrong row.
 - **On Windows and Linux, a second update in one session installs too.**
   When a newer version arrived before Mirall was restarted, it showed as
   ready but was never installed, and was downloaded again on the next start.

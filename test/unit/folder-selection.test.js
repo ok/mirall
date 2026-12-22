@@ -96,3 +96,11 @@ test('REGRESSION (clearing the top box under a filter cleared the whole selectio
   state = nextRuleSelection(state, TOP_BOX, 'toggle', ctxFor([], { needle: 'pdf' }))
   t.alike(covered(state), ['media/m1.mov', 'media/m2.mov'])
 })
+
+test('REGRESSION (FIX-FOLDER-RANGE: a range from a file no longer shown ticked rows from where it used to be): the target is ticked alone', (t) => {
+  const ctx = ctxFor(['Docs'])
+  const anchor = { id: 'Docs/removed.pdf', index: 1, name: 'removed.pdf' }
+  const next = nextRuleSelection({ mode: true, rule: EMPTY_RULE, anchor }, 'b.txt', 'range', ctx)
+  t.alike(covered(next), ['b.txt'])
+  t.is(next.anchor.id, 'b.txt', 'and the next range starts there')
+})
