@@ -14,7 +14,7 @@
         },
         "lastError": null,
         "lastSuccessAt": 1797465600000,
-        "state": "running",
+        "state": "idle",
         "verdict": "protected",
         "verdictReason": null
       },
@@ -28,9 +28,9 @@
     "lastError": null,
     "lastSuccessAt": 1797465600000,
     "reminders": true,
-    "state": "running",
+    "state": "idle",
     "verdict": "protected",
     "verdictReason": null
   },
-  "text": "Backup:      running\nFolder:      /mnt/backup\nLast backup: 2026-12-17 00:00:00 UTC\nProtection:  protected"
+  "text": "Backup:      idle\nFolder:      /mnt/backup\nLast backup: 2026-12-17 00:00:00 UTC\nProtection:  protected"
 }

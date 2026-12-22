@@ -145,7 +145,14 @@ pub fn run(ctx: &mut Ctx, command: Command) -> Result<Output, Failure> {
         }
         Command::Run => {
             ctx.term.working("Backing up. This can take a while.");
-            Ok(status_output(&ctx.call(&ops::BACKUP_RUN, json!({}))?, ""))
+            let status = ctx.call(&ops::BACKUP_RUN, json!({}))?;
+            if status["state"] == "off" {
+                return Err(Failure::failed("No backup is set up. Set one up with: mirall backup setup"));
+            }
+            match status["lastError"].as_str() {
+                Some(code) => Err(Failure::Backend { code: code.into(), message: String::new() }),
+                None => Ok(status_output(&status, "")),
+            }
         }
         Command::TurnOff { yes } => {
             ctx.confirm("Turn the backup off? What was backed up stays in its folder.", yes, "--yes")?;

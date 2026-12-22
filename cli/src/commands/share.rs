@@ -418,6 +418,10 @@ fn folder(ctx: &mut Ctx, command: FolderCommand) -> Result<Output, Failure> {
         }
         FolderCommand::Remove { space, folder, yes } => {
             let place = Place::find(ctx, &space, &folder)?;
+            let me = ctx.call(&ops::PROFILE_GET, json!({}))?;
+            if place.share["owner"] != me["personKey"] {
+                return Err(Failure::failed(format!("\"{}\" is shared by someone else, and only they can stop sharing it. To stop mirroring it: mirall share mirror remove", place.name())));
+            }
             ctx.confirm(&format!("Stop sharing \"{}\"? The folder on this computer stays as it is.", place.name()), yes, "--yes")?;
             ctx.call(&ops::OWNED_FOLDER_DELETE, place.ids())?;
             Ok(Output::new(json!({ "id": place.share["id"], "name": place.name(), "removed": true }), format!("Stopped sharing \"{}\".", place.name())))
@@ -495,7 +499,13 @@ fn file(ctx: &mut Ctx, command: FileCommand) -> Result<Output, Failure> {
         FileCommand::Remove { space, name } => {
             let space = find_space(ctx, &space)?;
             let files = ctx.call(&ops::FILES_LIST, json!({ "spaceId": space["spaceId"] }))?;
-            let path = single(&files, &name)?["path"].clone();
+            let me = ctx.call(&ops::PROFILE_GET, json!({}))?;
+            // Two people can share a file of the same name; the one this removes is the user's own.
+            let own: Vec<Value> = list(&files["entries"]).iter().filter(|file| file["owner"]["publicKey"] == me["personKey"]).cloned().collect();
+            let path = match (single(&json!({ "entries": own }), &name), single(&files, &name)?) {
+                (Ok(file), _) => file["path"].clone(),
+                (Err(_), theirs) => return Err(Failure::failed(format!("{} is shared by {}, and only they can stop sharing it.", text(&theirs["path"]), theirs["owner"]["displayName"].as_str().unwrap_or("someone else")))),
+            };
             ctx.call(&ops::FILES_REMOVE, json!({ "spaceId": space["spaceId"], "path": path }))?;
             Ok(Output::new(json!({ "path": path, "removed": true }), format!("Stopped sharing {}.", text(&path))))
         }

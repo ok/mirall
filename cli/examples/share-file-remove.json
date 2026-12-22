@@ -56,6 +56,14 @@
       "op": "files:list"
     },
     {
+      "answer": {
+        "avatar": null,
+        "displayName": "Ana",
+        "personKey": "k1"
+      },
+      "op": "profile:get"
+    },
+    {
       "answer": {},
       "args": {
         "path": "/notes.txt",

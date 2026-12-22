@@ -114,7 +114,12 @@ pub fn run(ctx: &mut Ctx, command: Command) -> Result<Output, Failure> {
             let space = find_space(ctx, &space)?;
             let request = waiting(ctx, &space["spaceId"], &who)?;
             let answer = ctx.call(&ops::SPACE_DENY_MEMBER, json!({ "spaceId": space["spaceId"], "publicKey": request["publicKey"] }))?;
-            Ok(Output::new(json!({ "key": request["publicKey"], "name": request["displayName"], "outcome": answer["outcome"] }), format!("Turned {} down.", text(&request["displayName"]))))
+            let name = text(&request["displayName"]);
+            match answer["outcome"].as_str() {
+                Some("denied") => Ok(Output::new(json!({ "key": request["publicKey"], "name": name, "outcome": "denied" }), format!("Turned {name} down."))),
+                Some("already-approved") => Err(Failure::failed(format!("{name} was approved already and is a member. To take that back: mirall members remove"))),
+                _ => Err(Failure::failed(format!("{name} is no longer waiting to join."))),
+            }
         }
         Command::Remove { space, who, yes } => {
             let space = find_space(ctx, &space)?;
