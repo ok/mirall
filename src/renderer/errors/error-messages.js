@@ -33,6 +33,7 @@ export const ERROR_I18N_KEY_BY_CODE = {
   FILE_SOURCE_MISSING: 'fileSourceMissing',
   PUBLISH_STALLED: 'publishStalled',
   FILE_NOT_ON_DEVICE: 'fileNotOnDevice',
+  FILE_ALREADY_SHARED: 'fileAlreadyShared',
   LOOSE_FILE_LIMIT: 'looseFileLimit',
   SHARE_FILE_LIMIT: 'shareFileLimit',
   SHARE_NAME_INVALID: 'shareNameInvalid',

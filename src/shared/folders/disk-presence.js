@@ -1,5 +1,6 @@
 import fs from 'bare-fs'
 import path from 'bare-path'
+import { volumeUnmounted } from './volume-root.js'
 
 // Is a file present under EXACTLY this name? A following stat says "yes" for a file that only
 // changed case (APFS and NTFS fold), changed Unicode normalization, or was replaced by a symlink
@@ -61,10 +62,11 @@ export function fileStatPresent(absPath) {
 
 // A loose file's folder plays the part a folder share's root plays. The file missing from a folder
 // that is there is a deletion; a folder that is not there (an unmounted share, an unplugged disk, a
-// rename above it) is ambiguous and never a delete.
-/** @param {string} absPath @returns {LooseSourceState} */
-export function looseSourceState(absPath) {
+// rename above it) is ambiguous and never a delete, and so is one whose volume is not mounted.
+/** @param {{ sourcePath: string, volumeRoot: string | null }} source @returns {LooseSourceState} */
+export function looseSourceState({ sourcePath: absPath, volumeRoot }) {
   if (fileStatPresent(absPath)) return 'present'
+  if (volumeUnmounted(volumeRoot)) return 'unavailable'
   try {
     return fs.statSync(path.dirname(absPath)).isDirectory() ? 'deleted' : 'unavailable'
   } catch {

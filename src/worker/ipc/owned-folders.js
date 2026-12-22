@@ -16,7 +16,8 @@ import { shareLabel } from '../../shared/shares/share-label.js'
 import { validateMountPath } from '../../shared/folders/mount-validate.js'
 import { getIndexStatus, stopOwnedFolder } from '../../shared/folders/owned-folders.js'
 import { runPublishPass } from '../../shared/folders/owned-pass.js'
-import { mountRootAvailable } from '../../shared/folders/publish-service.js'
+import { ownedRootAvailable } from '../../shared/folders/publish-service.js'
+import { volumeRootOf } from '../../shared/folders/volume-root.js'
 import {
   getOwnedMount,
   patchOwnedMount,
@@ -95,7 +96,7 @@ export function registerOwnedFolders(ipc, { log, mounts, intents, mountOwnedShar
     // By patch, not by writing back the whole `mount` this handler read at the top: validateMountPath
     // runs in between and a concurrent probe or scan settle can have persisted a status against the
     // record since, which a stale whole-object write would silently drop.
-    await patchOwnedMount(msg.spaceId, msg.shareId, { mountPath })
+    await patchOwnedMount(msg.spaceId, msg.shareId, { mountPath, volumeRoot: volumeRootOf(mountPath) })
     mount.mountPath = mountPath
     mounts.lastMountPointStatus.set('owned-folder:' + msg.shareId, true)
 
@@ -180,7 +181,7 @@ export function registerOwnedFolders(ipc, { log, mounts, intents, mountOwnedShar
 
   ipc.handle('owned-folder:list-all', async () => {
     const all = await listOwnedMounts()
-    return all.map((m) => wire({ ...m, mountPointMissing: !mountRootAvailable(m.mountPath) }))
+    return all.map((m) => wire({ ...m, mountPointMissing: !ownedRootAvailable(m) }))
   })
 
   ipc.handle('mounts:list-all', async () => {

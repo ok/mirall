@@ -2,7 +2,10 @@ import test from 'brittle'
 import fs from 'bare-fs'
 import path from 'bare-path'
 import { freshPeer } from '../helpers/store.js'
-import { createOwnedMount, getOwnedMount, setOwnedFault } from '../../src/shared/folders/mount-store.js'
+import { setupOwnedShare, listRelPaths } from '../helpers/owned.js'
+import { runPublishPass } from '../../src/shared/folders/owned-pass.js'
+import { sweepOwnedPresence } from '../../src/shared/transfer/overlay/overlay-maintenance.js'
+import { createOwnedMount, getOwnedMount, patchOwnedMount, setOwnedFault } from '../../src/shared/folders/mount-store.js'
 
 const statusEvents = (ctx, shareId) => ctx.fake.events
   .filter((e) => e.type === 'event:owned-folder-mount-status' && e.payload?.shareId === shareId).length
@@ -130,4 +133,45 @@ test('a probe tick over an unchanged, healthy mount stays silent', async (t) => 
   await ctx.root.mounts.probeMountPoints()
   await ctx.root.mounts.probeMountPoints()
   t.is(statusEvents(ctx, mount.shareId), before, 'two further ticks over an unchanged mount emit nothing')
+})
+
+// A volume root recorded on a plain folder is what an unmounted volume leaves behind: a folder on
+// its parent's device.
+async function sharedVolume(t) {
+  const ctx = await setupOwnedShare(t, { files: { 'a.mov': 'frames', 'b.mov': 'more' } })
+  await runPublishPass(ctx.spaceId, ctx.share.id, ctx.mountPath, [])
+  await patchOwnedMount(ctx.spaceId, ctx.share.id, { volumeRoot: ctx.mountPath })
+  const empty = () => { for (const name of fs.readdirSync(ctx.mountPath)) fs.unlinkSync(path.join(ctx.mountPath, name)) }
+  return { ...ctx, empty }
+}
+
+test('REGRESSION (unmounted volume that leaves its folder): an empty mount point retires nothing and reads as gone', async (t) => {
+  const { root, spaceId, share, mountPath, empty } = await sharedVolume(t)
+  empty()
+
+  const res = await runPublishPass(spaceId, share.id, mountPath, [])
+  await sweepOwnedPresence()
+  await sweepOwnedPresence()
+  t.is(res.skipped, 'mount-point-gone', 'the pass does not run')
+  t.alike(await listRelPaths(share, spaceId), ['a.mov', 'b.mov'], 'every file stays shared')
+
+  await root.mounts.probeMountPoints()
+  t.is((await getOwnedMount(spaceId, share.id)).status, 'mount-point-gone', 'and the folder reads as missing')
+})
+
+test('a folder that kept its files while its volume root moved is still shared, and records the new one', async (t) => {
+  const { spaceId, share, mountPath } = await sharedVolume(t)
+
+  const res = await runPublishPass(spaceId, share.id, mountPath, [])
+
+  t.absent(res.skipped, 'the pass runs')
+  t.not((await getOwnedMount(spaceId, share.id)).volumeRoot, mountPath, 'the stale root is replaced')
+})
+
+test('a folder emptied on a volume that is there retires its files', async (t) => {
+  const { spaceId, share, mountPath, empty } = await sharedVolume(t)
+  await patchOwnedMount(spaceId, share.id, { volumeRoot: null })
+  empty()
+  await runPublishPass(spaceId, share.id, mountPath, [])
+  t.alike(await listRelPaths(share, spaceId), [])
 })

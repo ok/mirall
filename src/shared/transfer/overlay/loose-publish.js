@@ -18,8 +18,9 @@ import { createKeyedLock } from '../../core/concurrency.js'
 import { getPublishScheduler, registerPublishChannel } from '../../folders/publish-service.js'
 import { OP, PRIORITY, CANCEL_REASON } from '../../folders/work-item.js'
 import { fileStatPresent, looseSourceState, statFacts } from '../../folders/disk-presence.js'
+import { volumeRootOf } from '../../folders/volume-root.js'
 import { createLogger } from '../../core/logger.js'
-import { markOwnedSource, getOwnedSourcePath, clearOwnedSource } from '../files.js'
+import { markOwnedSource, getOwnedSource, getOwnedSourcePath, clearOwnedSource } from '../files.js'
 import { LOOSE_SHARE_ID, looseDrivePath, looseRelPath } from '../transfer-id.js'
 import { publishContent, retireContent } from './overlay-publish.js'
 import { makeServable } from './serve-registration.js'
@@ -248,9 +249,10 @@ registerPublishChannel('loose', {
   // A source whose folder is not there is neither published nor retired: the folder rule (see
   // looseSourceState). Every unlink a vanished folder fires lands here.
   async resolve(item) {
-    const absPath = await getOwnedSourcePath(item.spaceId, looseDrivePath(item.relPath))
-    if (!absPath) return item.op === OP.PUBLISH ? { skip: 'unlinked' } : { absPath }
-    if (looseSourceState(absPath) === 'unavailable') {
+    const source = await getOwnedSource(item.spaceId, looseDrivePath(item.relPath))
+    const absPath = source?.sourcePath ?? null
+    if (!source) return item.op === OP.PUBLISH ? { skip: 'unlinked' } : { absPath }
+    if (looseSourceState(source) === 'unavailable') {
       noteUnavailable(item.spaceId, item.relPath)
       return { skip: 'skipped-root-gone' }
     }
@@ -310,9 +312,9 @@ registerPublishChannel('loose', {
   // No recorded source → an entry whose link was lost; the rehydrate reverts it if unhashed and
   // keeps it if finished: not the sweep's to reclaim. Nor is a source whose folder is away.
   async presentAt({ spaceId, relPath }) {
-    const src = await getOwnedSourcePath(spaceId, looseDrivePath(relPath))
-    if (!src) return null
-    const state = looseSourceState(src)
+    const source = await getOwnedSource(spaceId, looseDrivePath(relPath))
+    if (!source) return null
+    const state = looseSourceState(source)
     if (state === 'unavailable') {
       noteUnavailable(spaceId, relPath)
       return null
@@ -329,12 +331,13 @@ registerPublishChannel('loose', {
   // closed is retired now.
   async rehydrate({ spaceId, entry }) {
     const { relPath } = entry
-    const src = await getOwnedSourcePath(spaceId, looseDrivePath(relPath))
-    if (!src) {
+    const source = await getOwnedSource(spaceId, looseDrivePath(relPath))
+    if (!source) {
       if (!entry.contentHash) await revertUnhashedEntry(spaceId, relPath)
       return
     }
-    const state = looseSourceState(src)
+    const src = source.sourcePath
+    const state = looseSourceState(source)
     if (state === 'unavailable') {
       trackSource(src, spaceId, relPath)
       noteUnavailable(spaceId, relPath)
@@ -343,7 +346,7 @@ registerPublishChannel('loose', {
     if (state === 'deleted') return { settled: enqueueLooseRetire(spaceId, relPath, PRIORITY.BULK) }
     const { size, mtime } = statFacts(src)
     if (entry.contentHash && entry.size === size && entry.mtime === mtime) {
-      await adoptServable(spaceId, relPath, src, entry)
+      await adoptServable(spaceId, relPath, source, entry)
       return
     }
     const ticket = await withSpaceLock(spaceId, () => admitLoosePublish(spaceId, relPath, src, PRIORITY.BULK))
@@ -389,8 +392,10 @@ async function revertUnhashedEntry(spaceId, relPath) {
 }
 
 // Re-register a healthy, unchanged entry with the serve gate directly, so it is servable at once
-// rather than after a lane slot frees.
-async function adoptServable(spaceId, relPath, absPath, { contentHash, size }) {
+// rather than after a lane slot frees. A link that names another volume than the one the file is on
+// now is recorded anew, so the next unmount is told from a deletion.
+async function adoptServable(spaceId, relPath, { sourcePath: absPath, volumeRoot }, { contentHash, size }) {
+  if (volumeRootOf(path.dirname(absPath)) !== volumeRoot) await markOwnedSource(spaceId, looseDrivePath(relPath), absPath)
   await makeServable({ spaceId, shareId: LOOSE_SHARE_ID, relPath, absPath, contentHash, size })
   trackSource(absPath, spaceId, relPath)
   armWatch(spaceId, absPath)
@@ -418,13 +423,18 @@ export async function looseUnshareFile(spaceId, drivePath) {
 
 // Re-points a shared file at a file the owner picked, keeping its name in the space, and resolves
 // once that file is published, as an add does. Every space sharing the same old source moves with it:
-// one path on disk is one file.
+// one path on disk is one file. For the same reason a file one of them already shares under another
+// name is refused: a path carries one name in a space, and the entry that lost it would go stale.
 export async function looseRelocateFile(spaceId, drivePath, absPath) {
   const relPath = looseRelPath(drivePath)
   if (!(await getOwnEntry(spaceId, LOOSE_SHARE_ID, relPath))) throw new AppError(CODES.FILE_SOURCE_MISSING, 'No shared file to relocate')
   const oldSrc = await getOwnedSourcePath(spaceId, drivePath)
   const targets = new Map([[spaceId, relPath]])
   for (const [otherSpace, otherRel] of (oldSrc && looseSources.get(oldSrc)) || []) if (!targets.has(otherSpace)) targets.set(otherSpace, otherRel)
+  for (const [target, targetRel] of targets) {
+    const name = looseSourceFor(absPath, target)
+    if (name && name !== targetRel) throw new AppError(CODES.FILE_ALREADY_SHARED, `The picked file is already shared as ${name}`)
+  }
   const settles = []
   for (const [target, targetRel] of targets) {
     const ticket = await withSpaceLock(target, async () => {
@@ -482,18 +492,19 @@ export async function probeLooseSources() {
 }
 
 async function probeOne(spaceId, relPath) {
-  const src = await getOwnedSourcePath(spaceId, looseDrivePath(relPath))
-  const state = src ? looseSourceState(src) : 'deleted'
+  const source = await getOwnedSource(spaceId, looseDrivePath(relPath))
+  const state = source ? looseSourceState(source) : 'deleted'
   if (state === 'unavailable') return false
   clearUnavailable(spaceId, relPath)
   if (state === 'deleted') {
     await enqueueLooseRetire(spaceId, relPath, PRIORITY.BULK)
     return true
   }
+  const src = source.sourcePath
   const entry = await getOwnEntry(spaceId, LOOSE_SHARE_ID, relPath)
   const { size, mtime } = statFacts(src)
   if (entry?.contentHash && entry.size === size && entry.mtime === mtime) {
-    await adoptServable(spaceId, relPath, src, entry)
+    await adoptServable(spaceId, relPath, source, entry)
     return true
   }
   const ticket = await withSpaceLock(spaceId, () => admitLoosePublish(spaceId, relPath, src, PRIORITY.BULK))

@@ -24,6 +24,7 @@
   "mountContainsDownloads": "Ce dossier contient un dossier de téléchargement de Mirall. Les téléchargements y seraient publiés à vos pairs — choisissez un autre dossier.",
   "mountInsideSelf": "Ce dossier se trouve dans un autre dossier partagé. Choisissez un autre dossier.",
   "mountNotWritable": "Mirall ne peut pas écrire dans ce dossier. Vérifiez ses autorisations ou choisissez-en un autre.",
+  "fileAlreadyShared": "Ce fichier est déjà partagé ici sous un autre nom. Choisissez un autre fichier.",
   "looseFileLimit": "Vous pouvez partager jusqu'à 100 fichiers isolés dans chaque espace. Pour en partager plus, placez-les dans un dossier et partagez ce dossier.",
   "shareFileLimit": "Les dossiers partagés sont limités à 50 000 fichiers. Choisissez un dossier plus petit, ou répartissez-le sur plusieurs partages.",
   "downloadFolderOverlapsMount": "Ce dossier chevauche un dossier que vous partagez ou mettez en miroir. Les téléchargements y seraient publiés à vos pairs — choisissez un autre dossier.",

@@ -8,7 +8,7 @@
 // separator, so a scan of one must not see another:
 //   <spaceId>:<filePath>            the downloaded-copy claim
 //   verified:<spaceId>:<key>        a hash-verified record: { hash, at, local, mtime, ino }
-//   src:<spaceId>:<filePath>        the owned source path of a loose file: { sourcePath, addedAt }
+//   src:<spaceId>:<filePath>        the owned source of a loose file: { sourcePath, addedAt, volumeRoot }
 import { verifiedPrefix } from '../contract/entry-ref.js'
 import { createLogger } from '../core/logger.js'
 import { Subsystem } from '../core/subsystem.js'
@@ -20,6 +20,7 @@ import path from 'bare-path'
 
 import { getDownloadDir, getNewSpaceDownloadDir, isInsideDownloadDir } from '../core/paths.js'
 
+import { volumeRootOf } from '../folders/volume-root.js'
 import { claimVerdict } from './download-claim.js'
 import { fingerprintMatches, isMirrorRecord } from './verified-copy.js'
 import { prefixRange } from '../core/bee-keys.js'
@@ -465,13 +466,24 @@ export async function isDownloadedWithHash(spaceId, filePath, contentHash) {
 // local source lives so "Open in folder" reveals the real file instead of
 // guessing <Downloads>/<basename>. Kept under a separate `src:` key namespace so
 // it never trips the downloaded check (which would mis-flag a peer copy as "downloaded").
+// The volume root (folders/volume-root.js) is read only while the file is there: a link re-recorded
+// for a file that is away keeps what it knew.
 export async function markOwnedSource(spaceId, filePath, sourcePath) {
-  await downloadsBee.put('src:' + spaceId + ':' + filePath, { sourcePath, addedAt: Date.now() })
+  const known = await getOwnedSource(spaceId, filePath)
+  const volumeRoot = statOrNull(sourcePath)
+    ? volumeRootOf(path.dirname(sourcePath))
+    : known?.sourcePath === sourcePath ? known.volumeRoot : null
+  await downloadsBee.put('src:' + spaceId + ':' + filePath, { sourcePath, addedAt: Date.now(), volumeRoot })
+}
+
+/** @param {string} spaceId @param {string} filePath @returns {Promise<{ sourcePath: string, volumeRoot: string | null } | null>} */
+export async function getOwnedSource(spaceId, filePath) {
+  const { value } = (await downloadsBee.get('src:' + spaceId + ':' + filePath)) ?? {}
+  return value?.sourcePath ? { sourcePath: value.sourcePath, volumeRoot: value.volumeRoot ?? null } : null
 }
 
 export async function getOwnedSourcePath(spaceId, filePath) {
-  const entry = await downloadsBee.get('src:' + spaceId + ':' + filePath)
-  return entry?.value?.sourcePath || null
+  return (await getOwnedSource(spaceId, filePath))?.sourcePath ?? null
 }
 
 export async function clearOwnedSource(spaceId, filePath) {

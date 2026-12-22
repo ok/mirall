@@ -18,10 +18,11 @@ import { setOwnedActivity, setOwnedFault, setOwnedIndexPaused, patchOwnedMount, 
 import { reconcileOwnedShare, stopOwnedFolder, cancelIndex } from '../shared/folders/owned-folders.js'
 import { ownedKey } from '../shared/folders/owned-policy.js'
 import { runPublishPass } from '../shared/folders/owned-pass.js'
-import { mountRootAvailable } from '../shared/folders/publish-service.js'
+import { mountRootAvailable, ownedRootAvailable } from '../shared/folders/publish-service.js'
 import { resumeAutoPausedForeignMount, autoPauseForeignMountGone } from '../shared/folders/foreign-pause.js'
 import { scanForeignMount, startForeignLoop } from '../shared/folders/foreign-verbs.js'
 import { ensureMirror } from '../shared/folders/mirror-records.js'
+import { rehydrateLooseContent } from '../shared/transfer/overlay/overlay-maintenance.js'
 import { announceSourcesUnavailable } from '../shared/network/source-availability.js'
 
 const RECONCILE_INTERVAL_MS = 6 * 60 * 60 * 1000
@@ -71,7 +72,7 @@ export class MountsRuntime extends Subsystem {
       for (const mount of mounts) {
         // Don't point a watcher at a path that isn't there. The mount-point probe
         // loop restarts the watcher + reconcile once the path comes back.
-        if (!mountRootAvailable(mount.mountPath)) {
+        if (!ownedRootAvailable(mount)) {
           this.log.warn('owned mount path missing at startup:', mount.mountPath)
           this.lastMountPointStatus.set('owned-folder:' + mount.shareId, false)
           await this.recordFault(mount.spaceId, mount.shareId, MOUNT_STATUS.MOUNT_POINT_GONE)
@@ -239,7 +240,7 @@ export class MountsRuntime extends Subsystem {
     // through the gone path now also records the absence the probe reads the RETURN against.
     if (err?.code === 'ENOENT') {
       const mount = await getOwnedMount(spaceId, shareId)
-      if (mount && !mountRootAvailable(mount.mountPath)) {
+      if (mount && !ownedRootAvailable(mount)) {
         await this.handleOwnedMountGone(spaceId, shareId)
         return
       }
@@ -273,8 +274,9 @@ export class MountsRuntime extends Subsystem {
   }
 
   // Publishes what an own catalog refused while a restore held it or a twin stopped it: every owned
-  // folder of the space takes its catch-up pass.
+  // folder of the space takes its catch-up pass, and its single files are judged against the disk.
   async rescanSpace(spaceId) {
+    rehydrateLooseContent(spaceId).catch((err) => this.log.warn('single files of', spaceId, 'not rescanned:', err.message))
     for (const mount of await listOwnedMounts()) {
       if (mount.spaceId !== spaceId || mount.indexPaused) continue
       this.armCatchUpScan(spaceId, mount.shareId, mount)
@@ -319,7 +321,7 @@ export class MountsRuntime extends Subsystem {
     await this.recordPause(spaceId, shareId, true)
     const cancelled = cancelIndex(spaceId, shareId)
     this.cancelPeriodicReconcile(spaceId, shareId)
-    const gone = !mountRootAvailable(mount.mountPath)
+    const gone = !ownedRootAvailable(mount)
     // Through the single gone entry, not a bare recordFault: a durable fault with no matching
     // baseline beside it is a state nothing can leave — the probe reads the return as
     // present→present, and boot's paused branch re-derives the fault from the record forever.
@@ -334,7 +336,7 @@ export class MountsRuntime extends Subsystem {
   async resumeIndex(spaceId, shareId) {
     const mount = await getOwnedMount(spaceId, shareId)
     if (!mount) throw new AppError(CODES.MOUNT_NOT_ON_DEVICE, 'Folder is not mounted on this device')
-    if (!mountRootAvailable(mount.mountPath)) {
+    if (!ownedRootAvailable(mount)) {
       await this.handleOwnedMountGone(spaceId, shareId)
       throw new AppError(CODES.SOURCE_FOLDER_MISSING, 'Source folder is missing — locate it before resuming')
     }
@@ -356,7 +358,7 @@ export class MountsRuntime extends Subsystem {
       const key = mount.role + ':' + mount.shareId
       // The same question the resume passes ask — is a DIRECTORY there — so a path replaced by a
       // file cannot read present here and absent to them.
-      const exists = mountRootAvailable(mount.mountPath)
+      const exists = mount.role === 'owned-folder' ? ownedRootAvailable(mount) : mountRootAvailable(mount.mountPath)
       // The baseline is "what I last saw"; what the UI shows is what was last ANNOUNCED — the
       // durable record. A record that says gone over a path that is back is a transition, whoever
       // wrote it. The early return still bounds the cost: _announce emits on every call, changed

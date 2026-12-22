@@ -83,9 +83,10 @@ changes do not appear here.
 - **Members are not asked about someone a join link may let in.** When
   Mirall could not yet check the link, every member was asked to review
   the request. It now waits until a member who can check it is online.
-- **Files shared from a network drive no longer vanish when it is not
-  connected.** Started without the drive, Mirall unshared them for everyone;
-  they now stay and return when it does. A deleted file disappears at once.
+- **Files and folders shared from a drive no longer vanish when it is not
+  connected.** Mirall could take the empty place it leaves for a deletion
+  and unshare everything on it. They now stay and return when the drive
+  does. A deleted file disappears at once.
 - **Starting fresh on a locked computer keeps your private relay.** When
   Mirall could not open your data and you chose to start fresh, a computer
   set up with Mirall 1.15 forgot its private relay, and you had to set it up

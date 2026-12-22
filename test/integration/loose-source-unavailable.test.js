@@ -12,6 +12,7 @@ import { looseShareFile, handleLooseFsEvent, looseSources, looseUnavailablePaths
 import { rehydrateOwnedContent, sweepOwnedPresence } from '../../src/shared/transfer/overlay/overlay-maintenance.js'
 import { LOOSE_SHARE_ID } from '../../src/shared/transfer/transfer-id.js'
 import { listFiles } from '../../src/shared/transfer/file-listing.js'
+import { createLocalBee } from '../../src/shared/core/store.js'
 import { initLooseIpc } from '../helpers/overlay-ipc.js'
 
 // A loose file lives in a folder the app does not own. Its folder renamed away stands in for an
@@ -209,4 +210,60 @@ test('Locate on a file that is no longer shared is refused', async (t) => {
   const picked = path.join(ctx.tmpDir('elsewhere'), 'x.mov')
   fs.writeFileSync(picked, 'x')
   await t.exception(looseRelocateFile(ctx.spaceId, '/never-shared.mov', picked), /No shared file/)
+})
+
+// The mount point an unmounted volume leaves behind: the folder is there, empty, and on its
+// parent's device. The recorded volume root is what tells it from a folder whose file was deleted.
+async function unmountLeavingFolder(ctx, file) {
+  const folder = path.dirname(file.abs)
+  const links = createLocalBee('downloads-meta')
+  await links.put('src:' + ctx.spaceId + ':/' + file.name, { sourcePath: file.abs, addedAt: Date.now(), volumeRoot: folder })
+  file.unmount()
+  fs.mkdirSync(folder)
+}
+
+test('REGRESSION (unmounted volume that leaves its folder): a start before the mount keeps the file shared', async (t) => {
+  const ctx = await setup(t)
+  const file = await sharedInFolder(ctx)
+
+  await unmountLeavingFolder(ctx, file)
+  await restart()
+  await rehydrateOwnedContent()
+
+  t.ok(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, file.name), 'entry still shared')
+  t.is(await getOwnedSourcePath(ctx.spaceId, '/' + file.name), file.abs, 'source link kept')
+  t.ok(looseUnavailablePaths(ctx.spaceId).has(file.name), 'and marked unavailable')
+
+  fs.rmdirSync(path.dirname(file.abs))
+  file.remount()
+  await sweepOwnedPresence()
+  t.absent(looseUnavailablePaths(ctx.spaceId).has(file.name), 'available again once mounted')
+})
+
+test('REGRESSION (unmounted volume that leaves its folder): neither an unlink nor the sweep retires the file', async (t) => {
+  const ctx = await setup(t)
+  const file = await sharedInFolder(ctx)
+
+  await unmountLeavingFolder(ctx, file)
+  await handleLooseFsEvent({ spaceId: ctx.spaceId, absPath: file.abs, action: 'unlink' })
+  await sweepOwnedPresence()
+  await sweepOwnedPresence()
+
+  t.ok(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, file.name), 'entry still shared')
+})
+
+test('REGRESSION (Locate onto a file already shared): it is refused and both files keep their source', async (t) => {
+  const ctx = await setup(t)
+  const file = await sharedInFolder(ctx)
+  const taken = path.join(ctx.tmpDir('elsewhere'), 'b.mov')
+  fs.writeFileSync(taken, 'other frames')
+  await looseShareFile(ctx.spaceId, taken, 'b.mov')
+  file.unmount()
+  await sweepOwnedPresence()
+
+  await t.exception(looseRelocateFile(ctx.spaceId, '/' + file.name, taken), /already shared/)
+
+  t.is(looseSources.get(taken)?.get(ctx.spaceId), 'b.mov', 'an edit still reaches the file shared from there')
+  t.is(await getOwnedSourcePath(ctx.spaceId, '/' + file.name), file.abs, 'the missing file keeps its old link')
+  t.ok(looseUnavailablePaths(ctx.spaceId).has(file.name), 'and stays marked missing')
 })

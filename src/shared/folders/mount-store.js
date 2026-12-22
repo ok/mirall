@@ -7,7 +7,7 @@
 // mountPath, enabled and status, and every later writer patches it — which is why no single site
 // shows the shape. What the patches add: `lastError` and `indexPaused` (contract/statuses.js states
 // what the three status fields mean together), `syncedPaths` and `renamedPaths` from the mirror's
-// pass, and `lastScanCompletedAt` from the owner's.
+// pass, and `lastScanCompletedAt` and `volumeRoot` (volume-root.js) from the owner's.
 import { createLocalBee, storeEpoch } from '../core/store.js'
 import { createRecordWriter } from '../core/bee-writer.js'
 import { createLogger } from '../core/logger.js'
@@ -131,9 +131,15 @@ export function patchOwnedMount(spaceId, shareId, patch) {
 
 // Stamp lastScanCompletedAt from the record as it is NOW, never from a whole mount object captured
 // before a minutes-long scan — that stale write-back would clobber a status/mountPath a concurrent
-// probe or relocate persisted mid-scan. No-op if unmounted.
-export function touchOwnedMountScan(spaceId, shareId) {
-  return mutateOwned(spaceId, shareId, (m) => ({ ...m, lastScanCompletedAt: Date.now() }))
+// probe or relocate persisted mid-scan. No-op if unmounted. The volume root the scan read its files
+// from (volume-root.js) is kept with it, unless the folder was relocated meanwhile.
+/** @param {string} spaceId @param {string} shareId @param {{ mountPath: string, volumeRoot: string | null } | null} [scanned] */
+export function touchOwnedMountScan(spaceId, shareId, scanned = null) {
+  return mutateOwned(spaceId, shareId, (m) => ({
+    ...m,
+    lastScanCompletedAt: Date.now(),
+    ...(scanned && scanned.mountPath === m.mountPath ? { volumeRoot: scanned.volumeRoot } : {}),
+  }))
 }
 
 export async function listOwnedMounts() {

@@ -21,6 +21,7 @@ const TEXT: &[(&str, &str)] = &[
     ("EOWNERSHIP", "You haven't been approved for this space yet, so you can't share into it."),
     ("EPATH", "That path can't be used."),
     ("ETARGETCHANGED", "The file changed while Mirall was working on it. Try again."),
+    ("FILE_ALREADY_SHARED", "This file is already shared here under another name. Choose a different file."),
     ("FILE_NOT_ON_DEVICE", "This file isn't on this computer yet."),
     ("FILE_SOURCE_MISSING", "Mirall lost track of this file on disk, so it isn't shared any more."),
     ("IDENTITY_AWAITING_KEY", "Mirall is waiting for its key. Open Mirall to unlock it."),

@@ -14,6 +14,7 @@ import { countFolderFiles } from '../shared/folders/owned-folders.js'
 import { runPublishPass } from '../shared/folders/owned-pass.js'
 import { exceedsShareFileLimit, shareFileLimitMessage } from '../shared/folders/share-limits.js'
 import { mountRootAvailable } from '../shared/folders/publish-service.js'
+import { volumeRootOf } from '../shared/folders/volume-root.js'
 import { createOwnedMount } from '../shared/folders/mount-store.js'
 import { record } from '../shared/audit/audit-log.js'
 import { selfActor, targetRef } from '../shared/audit/audit-record.js'
@@ -60,6 +61,7 @@ export function createOwnedMounter({ ipc, mounts }) {
       spaceId,
       shareId,
       mountPath,
+      volumeRoot: volumeRootOf(mountPath),
       ignore,
       createdAt: Date.now(),
     }
