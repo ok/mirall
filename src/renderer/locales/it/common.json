@@ -184,6 +184,12 @@
     "countsIncomplete": "Non è ancora possibile leggere per intero l'elenco dei file di questa cartella: questi numeri potrebbero essere inferiori al reale.",
     "infoUnavailable": "Impossibile leggere il contenuto di questa cartella dal proprietario."
   },
+  "withdrawMissing": {
+    "title": "Non condividere più i file mancanti?",
+    "body": "Ogni file che ora non è nella cartella lascia lo spazio e le repliche rimuovono le loro copie. I file nella cartella restano condivisi.",
+    "action": "Non condividere più",
+    "busy": "Interruzione…"
+  },
   "deleteFolder": {
     "title": "Eliminare «{{name}}»?",
     "body": "I membri di {{space}} non vedranno più questa cartella. I tuoi file restano sul tuo disco.",
@@ -260,6 +266,9 @@
     "overLimitListing": "Questa cartella contiene {{total}} file, oltre il limite di {{limit}} file. Tutti i file continuano a essere sincronizzati, ma vengono elencati solo i primi {{shown}}.",
     "waitingOverLimit_one": "Questa cartella ha superato il limite di {{limit}} file. {{waiting}} nuovo file è in attesa e verrà condiviso quando la cartella tornerà sotto il limite.",
     "waitingOverLimit_other": "Questa cartella ha superato il limite di {{limit}} file. {{waiting}} nuovi file sono in attesa e verranno condivisi quando la cartella tornerà sotto il limite.",
+    "missingFiles_one": "{{missing}} file non è ancora tornato in questa cartella dopo il ripristino. Resta condiviso finché non lo ricopi; anche i file eliminati restano in elenco.",
+    "missingFiles_other": "{{missing}} file non sono ancora tornati in questa cartella dopo il ripristino. Restano condivisi finché non li ricopi; anche i file eliminati restano in elenco.",
+    "withdrawMissing": "Non condividere più i mancanti",
     "emptyHintMissing": "Mirall non trova la cartella di origine sul disco. Individuala per riprendere la sincronizzazione oppure elimina la condivisione.",
     "mirroredByNames": "Replicato da {{names}}",
     "mirrorStateSynced": "Sincronizzato",
@@ -398,6 +407,7 @@
     "rowStatusLabel": "{{name}}: {{status}}",
     "locate": "Individua file…",
     "sourceMissingHint": "Cartella di origine spostata o non disponibile: gli altri non possono scaricarlo finché non torna disponibile",
+    "notCopiedBackHint": "Non ancora nella cartella: gli altri non possono scaricarlo finché non lo ricopi",
     "downloadSourceMissing": "Copia del proprietario non raggiungibile — download non disponibile",
     "sourceMissingMemberHint": "La copia del proprietario non è raggiungibile al momento"
   },

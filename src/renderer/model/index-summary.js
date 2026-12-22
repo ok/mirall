@@ -20,9 +20,10 @@
  * @property {number} [bytesQueued]
  * @property {number} [waiting]
  * @property {number | null} [fileLimit]
+ * @property {number} [missing]
  */
 
-/** @typedef {{ active: boolean, scanning: boolean, paused: boolean, files: number, bytesQueued: number, waiting: number, fileLimit: number }} IndexSummary */
+/** @typedef {{ active: boolean, scanning: boolean, paused: boolean, files: number, bytesQueued: number, waiting: number, fileLimit: number, missing: number }} IndexSummary */
 
 /** @param {number | null | undefined} n */
 const count = (n) => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0)
@@ -53,5 +54,6 @@ export function deriveIndexSummary(status, mount) {
     // Files held back because the folder is at its file limit. Nothing waits without a limit.
     waiting: count(status?.fileLimit) > 0 ? count(status?.waiting) : 0,
     fileLimit: count(status?.fileLimit),
+    missing: count(status?.missing),
   }
 }

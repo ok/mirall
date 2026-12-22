@@ -9,7 +9,8 @@ import { createLogger } from '../core/logger.js'
 import { createCoalescingRunner } from '../core/concurrency.js'
 import { createPassLiveness } from '../core/pass-liveness.js'
 import { createLoopBudget } from '../core/loop-budget.js'
-import { getOwnedMount, touchOwnedMountScan } from './mount-store.js'
+import { endOwnedRestore, getOwnedMount, ownedMountAwaitsFiles, touchOwnedMountScan } from './mount-store.js'
+import { catalogWritesPaused } from '../core/restore-guard.js'
 import { isServableShare } from '../transfer/content-mode.js'
 import { listOwnShare } from '../shares/own-catalog.js'
 import { ensureServable } from '../transfer/overlay/serve-registration.js'
@@ -180,12 +181,13 @@ async function diffAndEnqueue(spaceId, shareId, { mountPath, ignore, deep, defer
     await budget.cede()
     passLiveness.progress(key, pass)
   }
-  const { specs, unchanged, deferred, room, waiting } = await diffSides({ spaceId, shareId, deep, deferFresh }, walk, known, { budget, breathe, signal })
+  const keepMissing = ownedMountAwaitsFiles(mount)
+  const { specs, unchanged, deferred, room, waiting, missing } = await diffSides({ spaceId, shareId, deep, deferFresh, keepMissing }, walk, known, { budget, breathe, signal })
   // The point of no return. A pause or a stop sets the signal before it empties the queue, so the
   // check and the first enqueue share one synchronous step: an abort that landed while the diff was
   // ceded ends the pass here, and one that lands later finds everything this pass admitted.
   if (signal.aborted) return await bailIfAborted(spaceId, shareId, signal)
-  setRoom(spaceId, shareId, key, { room, waiting })
+  setRoom(spaceId, shareId, key, { room, waiting, missing })
   scheduler().beginShare(spaceId, shareId, onDisk.size)
   if (!(await enqueueSpecs(spaceId, shareId, specs, { budget, breathe, signal }))) return await bailIfAborted(spaceId, shareId, signal)
   // A file the diff will not touch still gets the publish path's serve-map check: the catalog
@@ -208,6 +210,9 @@ async function diffAndEnqueue(spaceId, shareId, { mountPath, ignore, deep, defer
       log.debug('ensure servable failed:', relPath, '-', err.message)
     }
   }
+  // Not while the restored catalog is held: it may still take in files shared after the backup, and
+  // those are not in the folder either.
+  if (keepMissing && missing === 0 && !signal.aborted && !(await catalogWritesPaused(spaceId))) await endOwnedRestore(spaceId, shareId)
   await touchOwnedMountScan(spaceId, shareId, {
     mountPath,
     volumeRoot,
@@ -221,14 +226,15 @@ async function diffAndEnqueue(spaceId, shareId, { mountPath, ignore, deep, defer
 // beats at each cede — the only points where a probe can run and read the stamp. Nothing is
 // enqueued in here, which is what makes ceding safe: an abort that lands during a cede ends the
 // diff early and the caller's check before the enqueue discards it.
-async function diffSides({ spaceId, shareId, deep, deferFresh }, { onDisk, unreadable }, known, { budget, breathe, signal }) {
+async function diffSides({ spaceId, shareId, deep, deferFresh, keepMissing }, { onDisk, unreadable }, known, { budget, breathe, signal }) {
   const specs = []
   const unchanged = []
   let deferred = 0
   // Past the file limit the share keeps what it holds and takes nothing new: a file it already
   // shares is still updated, a file new to it waits, in the order the walk met them.
-  let room = roomFor(keptCount(onDisk, unreadable, known))
+  let room = roomFor(keepMissing ? known.size : keptCount(onDisk, unreadable, known))
   let waiting = 0
+  let missing = 0
   for (const [relPath, info] of onDisk) {
     if (budget.spent()) await breathe()
     if (signal.aborted) break
@@ -244,14 +250,15 @@ async function diffSides({ spaceId, shareId, deep, deferFresh }, { onDisk, unrea
   }
   // A catalog key with no file behind it is a retire candidate whatever its shape: an escaping
   // key is poison an older release wrote, and the executor reclaims it without ever resolving
-  // a disk path for it.
+  // a disk path for it. After a restore it is counted instead, and stays shared.
   for (const [relPath, entry] of known) {
     if (budget.spent()) await breathe()
     if (signal.aborted) break
     if (onDisk.has(relPath) || unreadable.has(relPath)) continue
+    if (keepMissing) { missing += 1; continue }
     specs.push({ spaceId, shareId, relPath, op: OP.RETIRE, size: entry.size || 0, priority: PRIORITY.BULK })
   }
-  return { specs, unchanged, deferred, room, waiting }
+  return { specs, unchanged, deferred, room, waiting, missing }
 }
 
 // The files the share holds that are still in the folder, an unreadable one included: it stays

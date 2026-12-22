@@ -104,3 +104,9 @@ test('files held back at the file limit are carried with the limit, and only whe
   t.is(deriveIndexSummary({ waiting: 7, fileLimit: null }).waiting, 0, 'no limit, nothing can be waiting')
   t.is(deriveIndexSummary({ adding: 2 }).waiting, 0, 'a status from before the field reads as none')
 })
+
+test('files missing since a restore are counted, whatever the file limit', (t) => {
+  t.is(deriveIndexSummary({ missing: 3, fileLimit: null }).missing, 3)
+  t.is(deriveIndexSummary({}).missing, 0)
+  t.is(deriveIndexSummary({ missing: -1 }).missing, 0)
+})

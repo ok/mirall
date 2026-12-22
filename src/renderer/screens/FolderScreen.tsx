@@ -5,7 +5,7 @@
 // What the folder IS lives in useFolderViewModel, what it acts on in useShareActions, and the file
 // half in FolderListPane. What is left here is the screen: which of those to show, and the two
 // dialogs whose open state is the screen's own.
-import { useState, type ComponentProps } from 'react'
+import { useCallback, useState, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShareFiles } from '../hooks/useShareFiles.js'
 import { useTransferControls } from '../hooks/useTransferControls.js'
@@ -24,6 +24,7 @@ import ActionMenu, { type ActionMenuItemConfig } from '../components/primitives/
 import FolderListPane from '../components/folder/FolderListPane.js'
 import FolderStripBand from '../components/folder/FolderStripBand.js'
 import DeleteFolderShareModal from '../components/modals/DeleteFolderShareModal.js'
+import WithdrawMissingModal from '../components/modals/WithdrawMissingModal.js'
 import EditFolderModal from '../components/modals/EditFolderModal.js'
 import FolderSidebar from '../components/folder/FolderSidebar.js'
 import { setForeignMountEnabled, unmountForeignMount, useForeignMount } from '../hooks/useForeignMount.js'
@@ -184,6 +185,8 @@ export default function FolderScreen({ spaceId, share, onBack, onMirror }: Folde
   const { mount: foreignMount, status: foreignStatus } = useForeignMount(spaceId, share.role === 'mirrored' ? share.id : '')
   const [showDelete, setShowDelete] = useState(false)
   const [showEdit, setShowEdit] = useState(false)
+  const [showWithdraw, setShowWithdraw] = useState(false)
+  const confirmWithdrawMissing = useCallback(() => setShowWithdraw(true), [])
   const downloadTo = useDownloadTo(space)
   const batch = useFolderBatch({ spaceId, share, offered: share.role === 'browse', listing, getDecoration, markSeeded, downloadTo })
 
@@ -194,8 +197,8 @@ export default function FolderScreen({ spaceId, share, onBack, onMirror }: Folde
     spaceId, share, isYou, owner, profile, numbers, loading, error, decorations, foreignMount, foreignStatus,
   })
   const {
-    revealFolder, deleteShare, setPaused, unmount, rename, relocateTo, onStripAction,
-  } = useShareActions({ spaceId, share, isYou, onBack, locate, relocate, setForeignMountEnabled, unmountForeignMount })
+    revealFolder, deleteShare, withdrawMissing, setPaused, unmount, rename, relocateTo, onStripAction,
+  } = useShareActions({ spaceId, share, isYou, onBack, locate, relocate, setForeignMountEnabled, unmountForeignMount, confirmWithdrawMissing })
 
   useFolderTipNotes(spaceId, share.id, filterableTotal, listing.filter)
 
@@ -321,6 +324,7 @@ export default function FolderScreen({ spaceId, share, onBack, onMirror }: Folde
         onRename={rename}
         onRelocate={relocateTo}
       />
+      <WithdrawMissingModal isOpen={showWithdraw} onClose={() => setShowWithdraw(false)} onWithdraw={withdrawMissing} />
     </div>
   )
 }

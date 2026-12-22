@@ -568,6 +568,8 @@ export interface IndexStatus {
   // (null when there is none).
   waiting: number
   fileLimit: number | null
+  // Files still shared that are not back in the folder since it was restored from a backup.
+  missing: number
   adding: number
   order: string
   concurrency: number
@@ -986,6 +988,7 @@ interface Responses {
   'owned-folder:relocate': OwnedMountResult
   'owned-folder:resume-index': ResumeIndexResult
   'owned-folder:validate': MountValidationResult
+  'owned-folder:withdraw-missing': Ack
   'ping': PingResult
   'profile:get': Profile | null
   // Not nullable, unlike profile:get: the handler re-reads what it has just written, so by the

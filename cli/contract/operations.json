@@ -1387,6 +1387,21 @@
         }
       }
     },
+    "owned-folder:withdraw-missing": {
+      "kind": "command",
+      "deadlineMs": 0,
+      "hostOnly": false,
+      "args": {
+        "shareId": {
+          "type": "shareId",
+          "optional": false
+        },
+        "spaceId": {
+          "type": "spaceId",
+          "optional": false
+        }
+      }
+    },
     "ping": {
       "kind": "query",
       "deadlineMs": 30000,

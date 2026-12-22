@@ -179,3 +179,16 @@ test('the waiting strip sits below the work strips and is the owner\'s alone', (
   t.alike(ids(deriveStrips({ ...MIRROR, indexing: { ...IDLE_INDEX, waiting: 3, fileLimit: 10 } })), [], 'a member is not shown the owner\'s number')
   t.alike(ids(deriveStrips({ ...OWNER, indexing: { ...IDLE_INDEX, waiting: 0, fileLimit: 10 } })), [], 'nothing waiting, no strip')
 })
+
+test('an owner whose restored folder lacks files is told how many, and can stop sharing them', (t) => {
+  const lacking = { ...OWNER, indexing: { ...IDLE_INDEX, missing: 12 } }
+  const [strip] = deriveStrips(lacking)
+  t.is(strip.id, 'missing-files')
+  t.is(strip.tone, 'warning')
+  t.is(strip.live, 'status')
+  t.is(strip.action, 'withdraw-missing')
+  t.alike(strip.data, { missing: 12 })
+  t.alike(ids(deriveStrips({ ...lacking, sourceMissing: true })), ['source-missing'], 'with the folder itself gone, that is what is said')
+  t.alike(ids(deriveStrips({ ...OWNER, indexing: { ...IDLE_INDEX, paused: true, missing: 12 } })), ['paused'], 'and while paused the verb could not run')
+  t.alike(ids(deriveStrips({ ...MIRROR, indexing: { ...IDLE_INDEX, missing: 12 } })), [], 'a member is not shown the owner\'s number')
+})

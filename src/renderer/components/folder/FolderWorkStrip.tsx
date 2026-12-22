@@ -13,7 +13,7 @@ import type { FolderStrip, StripAction, StripData, StripTone } from '../../model
 interface FolderWorkStripProps {
   strip: FolderStrip
   ownerName: string
-  onAction: (action: 'locate' | 'resume' | 'pause') => void
+  onAction: (action: NonNullable<StripAction>) => void
 }
 
 const TONE: Record<StripTone, string> = {
@@ -34,6 +34,7 @@ const ACTION_LABEL = {
   locate: 'share.locateFolder',
   resume: 'folder.indexResume',
   pause: 'folder.indexPause',
+  'withdraw-missing': 'folder.withdrawMissing',
 } as const
 
 // The one strip whose verb is not what the action is called elsewhere: on a fault the mirror was
@@ -44,6 +45,7 @@ const ACTION_ICON = {
   locate: 'folder_open',
   resume: 'play_arrow',
   pause: 'pause',
+  'withdraw-missing': 'delete',
 } as const
 
 const WORK_SENTENCE = {
@@ -71,6 +73,15 @@ function waitingSentence(t: Translate, data: StripData): string {
   return t('folder.waitingOverLimit', { count: waiting, waiting: formatNumber(waiting), limit: formatNumber(data.limit ?? 0) })
 }
 
+function missingSentence(t: Translate, data: StripData): string {
+  const missing = data.missing ?? 0
+  return t('folder.missingFiles', { count: missing, missing: formatNumber(missing) })
+}
+
+function overLimitSentence(t: Translate, data: StripData): string {
+  return t('folder.overLimitListing', { shown: data.shown ?? 0, total: data.total ?? 0, limit: data.limit ?? 0 })
+}
+
 function sentenceFor(t: Translate, tErr: Translate, strip: FolderStrip, ownerName: string): string {
   const data = strip.data
   switch (strip.id) {
@@ -80,8 +91,10 @@ function sentenceFor(t: Translate, tErr: Translate, strip: FolderStrip, ownerNam
       return t('folder.offlineBanner', { owner: ownerName })
     case 'waiting':
       return waitingSentence(t, data ?? {})
+    case 'missing-files':
+      return missingSentence(t, data ?? {})
     case 'over-limit':
-      return t('folder.overLimitListing', { shown: data?.shown ?? 0, total: data?.total ?? 0, limit: data?.limit ?? 0 })
+      return overLimitSentence(t, data ?? {})
     case 'paused':
       return data?.role === 'mirrored' ? t('folder.mirrorPausedBanner') : t('folder.indexPausedBanner')
     case 'fault':
@@ -103,7 +116,7 @@ function liveRole(strip: FolderStrip): 'alert' | 'status' | undefined {
   return undefined
 }
 
-function StripActionButton({ action, labelKey, onAction }: { action: StripAction; labelKey?: string; onAction: (action: 'locate' | 'resume' | 'pause') => void }) {
+function StripActionButton({ action, labelKey, onAction }: { action: StripAction; labelKey?: string; onAction: (action: NonNullable<StripAction>) => void }) {
   const { t } = useTranslation()
   if (!action) return null
   return (

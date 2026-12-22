@@ -184,6 +184,12 @@
     "countsIncomplete": "Aún no se puede leer completa la lista de archivos de esta carpeta; estas cifras pueden ser más bajas de lo real.",
     "infoUnavailable": "No se pudo leer el contenido de esta carpeta desde su propietario."
   },
+  "withdrawMissing": {
+    "title": "¿Dejar de compartir los archivos que faltan?",
+    "body": "Todos los archivos que ahora no están en la carpeta salen del espacio y las réplicas eliminan sus copias. Los archivos de la carpeta siguen compartidos.",
+    "action": "Dejar de compartir",
+    "busy": "Deteniendo…"
+  },
   "deleteFolder": {
     "title": "¿Eliminar «{{name}}»?",
     "body": "Los miembros de {{space}} ya no verán esta carpeta. Tus archivos permanecerán en tu disco.",
@@ -260,6 +266,9 @@
     "overLimitListing": "Esta carpeta tiene {{total}} archivos, por encima del límite de {{limit}}. Todos los archivos se siguen sincronizando, pero solo se listan los primeros {{shown}}.",
     "waitingOverLimit_one": "Esta carpeta ha superado el límite de {{limit}} archivos. {{waiting}} archivo nuevo está en espera y se compartirá cuando la carpeta vuelva a estar por debajo del límite.",
     "waitingOverLimit_other": "Esta carpeta ha superado el límite de {{limit}} archivos. {{waiting}} archivos nuevos están en espera y se compartirán cuando la carpeta vuelva a estar por debajo del límite.",
+    "missingFiles_one": "{{missing}} archivo aún no ha vuelto a esta carpeta desde la restauración. Sigue compartido hasta que lo copies de nuevo; los archivos eliminados también siguen en la lista.",
+    "missingFiles_other": "{{missing}} archivos aún no han vuelto a esta carpeta desde la restauración. Siguen compartidos hasta que los copies de nuevo; los archivos eliminados también siguen en la lista.",
+    "withdrawMissing": "Dejar de compartir los que faltan",
     "emptyHintMissing": "Mirall no encuentra la carpeta de origen en el disco. Localízala para reanudar la sincronización o elimina el recurso compartido.",
     "mirroredByNames": "Replicado por {{names}}",
     "mirrorStateSynced": "Sincronizado",
@@ -398,6 +407,7 @@
     "rowStatusLabel": "{{name}}: {{status}}",
     "locate": "Localizar archivo…",
     "sourceMissingHint": "Carpeta de origen movida o no disponible: los miembros no pueden descargarlo hasta que vuelva",
+    "notCopiedBackHint": "Aún no está en la carpeta: los miembros no pueden descargarlo hasta que lo copies de nuevo",
     "downloadSourceMissing": "No se puede acceder a la copia del propietario — descarga no disponible",
     "sourceMissingMemberHint": "No se puede acceder a la copia del propietario en este momento"
   },

@@ -20,10 +20,10 @@ interface IndexProgressEvent extends IndexStatus {
 }
 
 // The fields the folder screen reads, so both sources hold the same shape and a later reader cannot
-// come to depend on a field only one of them carries. A peer's frame has no waiting count: how
-// many files an owner holds back is the owner's to see.
+// come to depend on a field only one of them carries. A peer's frame has no waiting or
+// missing count: how many files an owner holds back or lacks is the owner's to see.
 function narrow(s: IndexStatus | null | undefined): IndexStatus {
-  return { adding: s?.adding, bytesQueued: s?.bytesQueued, waiting: s?.waiting, fileLimit: s?.fileLimit }
+  return { adding: s?.adding, bytesQueued: s?.bytesQueued, waiting: s?.waiting, fileLimit: s?.fileLimit, missing: s?.missing }
 }
 
 interface IndexProgressSource {

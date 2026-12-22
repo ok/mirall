@@ -189,7 +189,7 @@ function FileRowText({ props, id }: { props: FileRowProps, id: RowIdentity }) {
   const missing = file.status === 'source-missing'
   const error = file.status === 'error' ? tErr(errorCodeToI18nKey(file.errorCode)) : null
   const hint = (key: string) => <p className="text-xs text-on-surface-variant mt-0.5 truncate">{t(key)}</p>
-  if (missing && isOwn) return <><FileName name={id.name} displayName={id.shownName} className="font-bold text-accent" />{hint('file.sourceMissingHint')}</>
+  if (missing && isOwn) return <><FileName name={id.name} displayName={id.shownName} className="font-bold text-accent" />{hint(props.kind === 'share' ? 'file.notCopiedBackHint' : 'file.sourceMissingHint')}</>
   return (
     <>
       <FileName name={id.name} displayName={id.shownName} className="font-bold text-accent" />

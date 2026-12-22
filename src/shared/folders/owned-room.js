@@ -6,7 +6,7 @@
 // pass at start sets it again before anything is published.
 import { getMaxFilesPerShare } from '../core/runtime-config.js'
 
-const rooms = new Map() // ownedKey -> { room, waiting }
+const rooms = new Map() // ownedKey -> { room, waiting, missing }
 let onChange = () => {}
 
 export function setRoomListener(fn) {
@@ -19,11 +19,13 @@ export function roomFor(kept) {
   return Number.isFinite(limit) ? Math.max(0, limit - kept) : Infinity
 }
 
-// What a pass found: the room left after it admitted what fits, and how many files did not.
-export function setRoom(spaceId, shareId, key, { room, waiting }) {
-  const before = rooms.get(key)?.waiting ?? 0
-  rooms.set(key, { room, waiting })
-  if (before !== waiting) onChange(spaceId, shareId)
+// What a pass found: the room left after it admitted what fits, how many files did not, and how many
+// it kept shared that are not back since a restore.
+export function setRoom(spaceId, shareId, key, { room, waiting, missing = 0 }) {
+  const before = rooms.get(key)
+  rooms.set(key, { room, waiting, missing })
+  const missingChanged = (before?.missing ?? 0) !== missing
+  if (missingChanged || (before?.waiting ?? 0) !== waiting) onChange(spaceId, shareId, { missingChanged })
 }
 
 // One file new to the share, met between passes. False when the share is full: the file is left
@@ -40,11 +42,11 @@ export function forgetRoom(key) {
   rooms.delete(key)
 }
 
-// The part of a folder's index status that says files are waiting. `fileLimit` is null when the
+// The part of a folder's index status that says files are waiting or missing. `fileLimit` is null when the
 // limit is switched off, and JSON would turn an infinite one into null anyway.
 export function roomStatus(key) {
   const limit = getMaxFilesPerShare()
-  return { waiting: rooms.get(key)?.waiting ?? 0, fileLimit: Number.isFinite(limit) ? limit : null }
+  return { waiting: rooms.get(key)?.waiting ?? 0, missing: rooms.get(key)?.missing ?? 0, fileLimit: Number.isFinite(limit) ? limit : null }
 }
 
 /** @internal a subsystem that closes forgets every folder's room */

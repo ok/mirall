@@ -93,6 +93,14 @@ pub enum FolderCommand {
     Pause { space: String, folder: String },
     /// Go on reading the folder's files
     Resume { space: String, folder: String },
+    /// After restoring a backup: stop sharing the files that have not been copied back
+    RemoveMissing {
+        space: String,
+        folder: String,
+        /// Do not ask to confirm
+        #[arg(long)]
+        yes: bool,
+    },
 }
 
 #[derive(clap::Subcommand)]
@@ -448,8 +456,11 @@ fn folder(ctx: &mut Ctx, command: FolderCommand) -> Result<Output, Failure> {
             let place = Place::find(ctx, &space, &folder)?;
             let status = ctx.call(&ops::OWNED_FOLDER_INDEX_STATUS, place.ids())?;
             let n = |field: &str| status[field].as_u64().unwrap_or(0);
-            let result = json!({ "queued": n("queued"), "running": n("running"), "done": n("done"), "failed": n("failed"), "stalled": n("stalled"), "bytesQueued": n("bytesQueued"), "filesOnDisk": status["totalOnDisk"] });
-            let said = format!("{} done, {} being read, {} waiting ({}), {} failed.", n("done"), n("running"), n("queued"), bytes(n("bytesQueued")), n("failed"));
+            let result = json!({ "queued": n("queued"), "running": n("running"), "done": n("done"), "failed": n("failed"), "stalled": n("stalled"), "bytesQueued": n("bytesQueued"), "filesOnDisk": status["totalOnDisk"], "missing": n("missing") });
+            let mut said = format!("{} done, {} being read, {} waiting ({}), {} failed.", n("done"), n("running"), n("queued"), bytes(n("bytesQueued")), n("failed"));
+            if n("missing") > 0 {
+                said.push_str(&format!(" {} not back in the folder since the restore.", n("missing")));
+            }
             Ok(Output::new(result, said))
         }
         FolderCommand::Pause { space, folder } => {
@@ -461,6 +472,12 @@ fn folder(ctx: &mut Ctx, command: FolderCommand) -> Result<Output, Failure> {
             let place = Place::find(ctx, &space, &folder)?;
             ctx.call(&ops::OWNED_FOLDER_RESUME_INDEX, place.ids())?;
             Ok(Output::new(json!({ "id": place.share["id"], "name": place.name(), "paused": false }), format!("Reading \"{}\" again.", place.name())))
+        }
+        FolderCommand::RemoveMissing { space, folder, yes } => {
+            let place = Place::find(ctx, &space, &folder)?;
+            ctx.confirm(&format!("Stop sharing every file that is not in \"{}\" right now? Mirrors remove their copies.", place.name()), yes, "--yes")?;
+            ctx.call(&ops::OWNED_FOLDER_WITHDRAW_MISSING, place.ids())?;
+            Ok(Output::new(json!({ "id": place.share["id"], "name": place.name(), "missingRemoved": true }), format!("Only what is in \"{}\" is shared from now on.", place.name())))
         }
     }
 }

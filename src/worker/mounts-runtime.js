@@ -14,7 +14,7 @@ import { listOfferedDownloadFolders } from '../shared/core/paths.js'
 import { AppError } from '../shared/core/errors.js'
 import { CODES } from '../shared/contract/errors.js'
 import { faultFromError, statusForFaultCode } from '../shared/folders/mount-fault.js'
-import { setOwnedActivity, setOwnedFault, setOwnedIndexPaused, patchOwnedMount, listOwnedMounts, listAllMounts, listForeignMounts, getOwnedMount, getForeignMount } from '../shared/folders/mount-store.js'
+import { setOwnedActivity, setOwnedFault, setOwnedIndexPaused, patchOwnedMount, endOwnedRestore, listOwnedMounts, listAllMounts, listForeignMounts, getOwnedMount, getForeignMount } from '../shared/folders/mount-store.js'
 import { reconcileOwnedShare, stopOwnedFolder, cancelIndex } from '../shared/folders/owned-folders.js'
 import { ownedKey } from '../shared/folders/owned-policy.js'
 import { runPublishPass } from '../shared/folders/owned-pass.js'
@@ -350,6 +350,20 @@ export class MountsRuntime extends Subsystem {
     this.armCatchUpScan(spaceId, shareId, mount)
     this.schedulePeriodicReconcile(spaceId, shareId, mount.mountPath, mount.ignore)
     return { resumed: true, deep }
+  }
+
+  // Ends the wait for files a restore did not bring back: the pass withdraws what is not in the
+  // folder. Refused while the folder itself is out of reach, when nothing says which files are gone.
+  /** @param {string} spaceId @param {string} shareId */
+  async withdrawMissing(spaceId, shareId) {
+    const mount = await getOwnedMount(spaceId, shareId)
+    if (!mount) throw new AppError(CODES.MOUNT_NOT_ON_DEVICE, 'Folder is not mounted on this device')
+    if (!ownedRootAvailable(mount)) {
+      await this.handleOwnedMountGone(spaceId, shareId)
+      throw new AppError(CODES.SOURCE_FOLDER_MISSING, 'Source folder is missing — locate it first')
+    }
+    await endOwnedRestore(spaceId, shareId)
+    if (!mount.indexPaused) this.armCatchUpScan(spaceId, shareId, mount)
   }
 
   async probeMountPoints() {

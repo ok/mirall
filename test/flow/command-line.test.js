@@ -168,6 +168,8 @@ test('two people set up a space, share a folder and download it, by command alon
     t.is(sha256(file.localPath), sha256(path.join(source, file.path)), `${file.path} is byte for byte the shared file`)
   }
 
+  t.is((await result(ana.dir, 'share', 'folder', 'indexing', 'Studio', 'Footage')).missing, 0)
+  t.is((await result(ana.dir, 'share', 'folder', 'remove-missing', 'Studio', 'Footage', '--yes')).missingRemoved, true)
   t.is((await result(ana.dir, 'share', 'folder', 'remove', 'Studio', 'Footage', '--yes')).removed, true)
   await waitFor(async () => !(await result(ben.dir, 'share', 'list', 'Studio')).folders.some((f) => f.name === 'Footage'), scaled(60000))
   t.pass('Ben no longer lists a folder Ana took out')
