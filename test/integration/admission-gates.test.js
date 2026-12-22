@@ -313,3 +313,13 @@ test('a link every member answers for without a record is absent, not unread', a
   const { g, space } = await linkSpaceWith(t, P, true)
   t.is(await g.resolveInvite(space, 'inv-' + hex().slice(0, 8)), null)
 })
+
+test('REGRESSION (an offline member hid a join request): a link nobody reachable holds is absent while a member is offline', async (t) => {
+  await freshPeer(t)
+  withConfig(t, { peerReadTimeoutMs: 500 })
+  lookingForPeers(t)
+  const P = await makePeer(t)
+  const { g, space } = await linkSpaceWith(t, P, false)
+  t.is(await g.resolveInvite(space, 'inv-' + hex().slice(0, 8)), null,
+    'the request goes to review instead of waiting for that member to return')
+})

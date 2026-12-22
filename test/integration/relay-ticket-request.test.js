@@ -8,6 +8,7 @@ import { registerNetwork } from '../../src/worker/ipc/network.js'
 import { openRelaySeed } from '../../src/shared/core/relay-seed.js'
 import { SECRET_FILE, STORE_MARKER } from '../../src/shared/contract/secret-files.js'
 import { CODES } from '../../src/shared/contract/errors.js'
+import { setManagedOverlay, resetManagedOverlay } from '../../src/shared/core/managed-overlay.js'
 
 const RELAY_KEY = 'usdgj55ym13jkwz7nyrn4tf9yog5ocqhgbzpmiapfunqoj398xqo'
 const TICKET = 'ygqac38xcbqmffk19weyomkrzhny5qbt5oag7iqzbwscj4b88h7758musqus5hrut9afmj5qjorsaigcrtpumig5gg4af6i4uzxjjm1qhz55ppy'
@@ -80,4 +81,18 @@ test('a vault only the app can open is not overwritten', async (t) => {
   t.is(refusal.code, CODES.RELAY_SEED_NEEDS_APP)
 
   t.alike(fs.readFileSync(vault), appOnly)
+})
+
+test('REGRESSION (a refused relay change touched the seed): a locked mode leaves the stored seed as it was', async (t) => {
+  const { fake, vault } = await setup(t)
+  await fake.call('network:set-relay-ticket', { input: TICKET, label: 'Studio relay', mode: 'auto' })
+  const sealed = fs.readFileSync(vault)
+  setManagedOverlay({ settings: { 'network.relayMode': 'always' } })
+  t.teardown(resetManagedOverlay)
+
+  for (const args of [{ input: RELAY_KEY, label: 'Open relay', mode: 'auto' }, { input: TICKET, label: 'Again', mode: 'auto' }, { mode: 'auto' }]) {
+    const refusal = await fake.call('network:set-relay-ticket', args).catch((err) => err)
+    t.is(refusal.code, CODES.MANAGED_LOCKED)
+    t.ok(fs.existsSync(vault) && fs.readFileSync(vault).equals(sealed), 'the seed is untouched')
+  }
 })

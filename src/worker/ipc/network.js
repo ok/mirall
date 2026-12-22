@@ -27,6 +27,16 @@ import { storeRelaySeed, clearRelaySeed } from '../../shared/network/relay-seed-
 import { AppError } from '../../shared/core/errors.js'
 import { CODES } from '../../shared/contract/errors.js'
 
+/**
+ * @param {Pick<RequestArgs<'network:set-relay'>, 'mode' | 'relay'>} next
+ * @param {ReturnType<typeof getRelayConfig>} current
+ * @param {string} channel
+ */
+function assertRelayUnlocked({ mode, relay }, current, channel) {
+  assertUnlocked('network.relayMode', mode === undefined ? undefined : normalizeRelayMode(mode), current.mode, channel)
+  assertUnlocked('network.relayKey', relay, current.relay, channel)
+}
+
 // What a save stores as the person's own. A value the organization locks may be re-sent but never
 // changed, and is not stored as theirs; the organization's relay keeps its probe verdict in memory.
 /**
@@ -34,8 +44,7 @@ import { CODES } from '../../shared/contract/errors.js'
  * @param {ReturnType<typeof getRelayConfig>} before
  */
 function ownRelay(msg, before) {
-  assertUnlocked('network.relayMode', msg.mode === undefined ? undefined : normalizeRelayMode(msg.mode), before.mode, 'network:set-relay')
-  assertUnlocked('network.relayKey', msg.relay, before.relay, 'network:set-relay')
+  assertRelayUnlocked(msg, before, 'network:set-relay')
   const stored = getSettings().network
   const mode = msg.mode === undefined || isLocked('network.relayMode') ? stored.relayMode : normalizeRelayMode(msg.mode)
   const orgRelay = isLocked('network.relayKey')
@@ -104,19 +113,19 @@ export function registerNetwork(ipc, { applyRelayConfig, storagePath, identityKE
   })
 
   // The seed first, so a slot that names a seed can always find it, then the slot. An organization's
-  // lock is checked before either: a refused change leaves the stored seed as it was.
+  // locks, the mode's too, are checked before either: a refused change leaves the stored seed as it was.
   ipc.handle('network:set-relay-ticket', async (msg) => {
     const mode = msg.mode ?? undefined
     const deferApply = msg.deferApply ?? undefined
     if (msg.input == null) {
-      assertUnlocked('network.relayKey', null, getRelayConfig().relay, 'network:set-relay-ticket')
+      assertRelayUnlocked({ mode, relay: null }, getRelayConfig(), 'network:set-relay-ticket')
       clearRelaySeed(storagePath)
       return await changeRelay({ mode, relay: null, deferApply })
     }
     const parsed = parseRelayInput(msg.input)
     if (!parsed.ok) return { ok: /** @type {const} */ (false), code: parsed.code }
     const relay = { publicKey: parsed.publicKey, kind: parsed.kind, label: msg.label ?? '' }
-    assertUnlocked('network.relayKey', relay, getRelayConfig().relay, 'network:set-relay-ticket')
+    assertRelayUnlocked({ mode, relay }, getRelayConfig(), 'network:set-relay-ticket')
     if (parsed.kind === 'private') await storeRelaySeed(storagePath, b4a.toString(parsed.seed, 'hex'), identityKEK())
     else clearRelaySeed(storagePath)
     return await changeRelay({ mode, relay, deferApply })

@@ -82,7 +82,7 @@ changes do not appear here.
   approved it, the request could come back and ask you again.
 - **Members are not asked about someone a join link may let in.** When
   Mirall could not yet check the link, every member was asked to review
-  the request. It now waits until a member who can check it is online.
+  the request. It now first waits for the members who are connected.
 - **Files and folders shared from a drive no longer vanish when it is not
   connected.** Mirall could take the empty place it leaves for a deletion
   and unshare everything on it. They now stay and return when the drive

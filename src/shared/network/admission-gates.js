@@ -68,9 +68,10 @@ export function createAdmissionGates({
   // The snapshot is gated on the author having no live connection, not merely on the read failing:
   // a read that TIMES OUT against a connected peer says nothing about the record, and trusting a
   // stale prefix there would auto-admit a link that peer has since revoked. Offline + a captured
-  // prefix is the only case we answer from local state. Null means every member answered and none
-  // holds the record; UNREAD_INVITE that a read failed and no snapshot stood in for it. Prunes our
-  // own expired record.
+  // prefix is the only case we answer from local state. UNREAD_INVITE means a connected member did
+  // not answer, which the next knock asks again. Null means no member who can be reached holds the
+  // record: an offline one may, but waiting for it would hide the request from everyone for as long
+  // as it is away. Prunes our own expired record.
   async function resolveInvite(space, inviteId) {
     if (!inviteId) return null
     const me = getLocalPublicKeyHex()
@@ -91,7 +92,8 @@ export function createAdmissionGates({
       const snap = await readPeerInviteSnapshot(key, space.spaceId, inviteId)
       if (snap) return { ...snap, stale: true }
     }
-    return live.every((rec) => rec?.resolved) ? null : UNREAD_INVITE
+    const awaited = peers.some((key, i) => !live[i]?.resolved && connectedPeers.has(key))
+    return awaited ? UNREAD_INVITE : null
   }
 
   // Reconcile a connected member's authenticated creator-root assertion against our pin. Adopt
