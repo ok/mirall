@@ -15,7 +15,7 @@ import { MOUNT_STATUS } from '../contract/statuses.js'
 import { getProfileKey } from '../spaces/profile.js'
 import { listOwnedMounts } from '../folders/mount-store.js'
 import { LOOSE_SHARE_ID } from '../transfer/transfer-id.js'
-import { connectedPeers, authorizedOn, broadcastToSpace, safeSend, socketMsgHandlers } from './swarm-registries.js'
+import { connectedPeers, authorizedOn, broadcastToSpace, safeSend, socketMsgHandlers, spaceTopics } from './swarm-registries.js'
 import { createLogger } from '../core/logger.js'
 
 const log = createLogger('source-availability')
@@ -133,8 +133,11 @@ function keepClaim({ profileKey, spaceId, seq, shares, loose }) {
   return prev ?? { seq: 0, shares: new Set(), loose: new Set() }
 }
 
+// The space must be one of ours, which bounds what one peer can make this device keep. Whether the
+// sender is a member there is not asked: its snapshot can arrive while its handshake is still being
+// admitted, and it is not sent twice.
 export function handleSourcesUnavailableFrame(socket, msg) {
-  if (!validFrame(msg) || !authorizedOn(socket, msg.profileKey)) return
+  if (!validFrame(msg) || !spaceTopics.has(msg.spaceId) || !authorizedOn(socket, msg.profileKey)) return
   const was = keepClaim(msg)
   if (!was) return
   const { profileKey, spaceId } = msg
