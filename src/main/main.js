@@ -306,7 +306,7 @@ function commandLineInstall() {
       bundled,
       copy: path.join(os.homedir(), '.local', 'bin', commandFileName('linux')),
       pathEnv: process.env.PATH,
-      owner: process.env.APPIMAGE || path.dirname(process.execPath),
+      owner: installKind === 'appimage' ? process.env.APPIMAGE : path.dirname(process.execPath),
       getOwner: () => config().get('commandLine.owner') ?? null,
       setOwner: (owner) => config().set('commandLine.owner', owner),
     }),

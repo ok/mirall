@@ -84,6 +84,9 @@ changes do not appear here.
 - **A waiting transfer no longer replaces a file you saved meanwhile.** With
   many in line, a file you saved or edited under the name one of them was
   about to use was lost when its turn came.
+- **On Linux, Mirall from the .deb no longer replaces another program.** Opened
+  from a program that is an AppImage, such as a terminal, it could install its
+  own update over that program's file, and start that program at login.
 - **A request to join that you approved stays approved.** Right after you
   approved it, the request could come back and ask you again.
 - **Members are not asked about someone a join link may let in.** When
