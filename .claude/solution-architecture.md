@@ -1772,8 +1772,8 @@ and hands each item to the channel its share id selects: `folder`
 - **Every executor re-derives its precondition from current state.** It re-resolves the mount (a
   relocate makes enqueue-time paths stale). It refuses to act while the root is missing, because a
   vanished root makes the watcher emit one `unlink` per file. A retire confirms the file is gone
-  **under exactly that name** (`src/shared/folders/disk-presence.js`), because a following stat
-  would call a case-only rename "present" forever. Absence from an older snapshot only makes a file
+  **under exactly that name**, the folders above it included (`src/shared/folders/disk-presence.js`),
+  because a following stat would call a case-only rename "present" forever. Absence from an older snapshot only makes a file
   a candidate for deletion.
 
 **Change detection is size+mtime and stat-only.** The content hash is published so mirrors can
@@ -1825,6 +1825,10 @@ requests a walk for anything but the mirror's own landings. The walk keeps a for
 delivered, so a user's pre-existing file is never removed. On a name collision the user's file gets
 a sibling. A path is claimed before its bytes land. The record is written through a read-merge
 patch, so it cannot clobber a concurrent pause or resurrect an unmounted record.
+When the owner changes only the spelling of a path (letter case, accent encoding), a disk that folds
+the two holds one file under both, and deleting the old path would remove the new one. So before the
+walk, on a complete listing, the claim and its landing record move to the new path and the file is
+renamed in place (`src/shared/folders/mirror-case-rename.js`).
 
 **Deletion safety** (`shouldHonorDeletions`, `src/shared/folders/path-keys.js`). Owner-side
 deletions are honoured only when all three of these hold:
