@@ -20,10 +20,21 @@ export function assertProfileWritable() {
 }
 
 /** @param {string} spaceId */
+async function catalogHeld(spaceId) {
+  const space = await getSpace(spaceId)
+  return !!space && isHeld(catalogNameForSpace(spaceId, space))
+}
+
+// Whether a background writer of a space's catalog waits, on the same grounds.
+/** @param {string} spaceId */
+export async function catalogWritesPaused(spaceId) {
+  return twinStopped() || await catalogHeld(spaceId)
+}
+
+/** @param {string} spaceId */
 export async function assertCatalogWritable(spaceId) {
   assertNotTwinStopped()
-  const space = await getSpace(spaceId)
-  if (space && isHeld(catalogNameForSpace(spaceId, space))) {
+  if (await catalogHeld(spaceId)) {
     throw new AppError(CODES.RESTORE_HELD, 'restore: this space is being confirmed with its members')
   }
 }

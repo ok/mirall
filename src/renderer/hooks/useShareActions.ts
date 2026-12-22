@@ -5,6 +5,7 @@ import { revealOnClient } from '../platform/reveal-client.js'
 import { useToast } from '../components/toast/ToastProvider.js'
 import { useRunAction } from './useRunAction.js'
 import type { ShareWithRole } from './useShares.js'
+import type { StripAction } from '../model/folder-strips.js'
 
 type ShareActionDeps = {
   spaceId: string
@@ -15,6 +16,8 @@ type ShareActionDeps = {
   relocate: (share: ShareWithRole, mountPath: string) => Promise<unknown>
   setForeignMountEnabled: (spaceId: string, shareId: string, enabled: boolean) => Promise<unknown>
   unmountForeignMount: (spaceId: string, shareId: string) => Promise<unknown>
+  /** The strip's Stop sharing them: asks first. */
+  confirmWithdrawMissing: () => void
 }
 
 /**
@@ -26,7 +29,7 @@ type ShareActionDeps = {
  * and a toast here as well would tell the user twice.
  */
 export function useShareActions({
-  spaceId, share, isYou, onBack, locate, relocate, setForeignMountEnabled, unmountForeignMount,
+  spaceId, share, isYou, onBack, locate, relocate, setForeignMountEnabled, unmountForeignMount, confirmWithdrawMissing,
 }: ShareActionDeps) {
   const { t } = useTranslation()
   const toast = useToast()
@@ -42,6 +45,10 @@ export function useShareActions({
     await request('owned-folder:delete', { spaceId, shareId })
     onBack()
   }, [spaceId, shareId, onBack])
+
+  const withdrawMissing = useCallback(async () => {
+    await request('owned-folder:withdraw-missing', { spaceId, shareId })
+  }, [spaceId, shareId])
 
   // One act behind both surfaces (the strip and the menu), so no state can exist in one and not the
   // other. Which durable flag it writes is the only thing the role changes.
@@ -66,10 +73,11 @@ export function useShareActions({
     toast.success(t('share.mirrorLocationSuccess'))
   }, [isYou, relocate, share, spaceId, shareId, toast, t])
 
-  const onStripAction = useCallback((action: 'locate' | 'resume' | 'pause') => {
+  const onStripAction = useCallback((action: NonNullable<StripAction>) => {
     if (action === 'locate') void locate(share)
+    else if (action === 'withdraw-missing') confirmWithdrawMissing()
     else setPaused(action === 'pause')
-  }, [locate, share, setPaused])
+  }, [locate, share, setPaused, confirmWithdrawMissing])
 
-  return { revealFolder, deleteShare, setPaused, unmount, rename, relocateTo, onStripAction }
+  return { revealFolder, deleteShare, withdrawMissing, setPaused, unmount, rename, relocateTo, onStripAction }
 }

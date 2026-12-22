@@ -8,7 +8,7 @@ import { pathFromMount } from '../folders/path-guard.js'
 import { consumerRowStatusFor } from '../transfer/transfer-status.js'
 import { transferIdFor } from '../transfer/transfer-id.js'
 import { listingTruncated } from '../folders/share-limits.js'
-import { getOwnedMount, getForeignMount } from '../folders/mount-store.js'
+import { getOwnedMount, getForeignMount, ownedMountAwaitsFiles } from '../folders/mount-store.js'
 import { listPendingForSpace } from '../transfer/pending-transfers.js'
 import { isOwnerOnline } from '../network/presence-leases.js'
 import { ownerFolderMissing } from '../network/source-availability.js'
@@ -164,10 +164,14 @@ export async function prefetchRowState(spaceId, share, entries, { isOwn, foreign
   return { verified, claims: await deps.listDownloadClaimsForShare(spaceId, share.name, { keep, span }) }
 }
 
-function ownerRow(entry, ownedMount) {
+// `awaitsFiles`: the folder came back with a backup and not all of its files are in it yet, so the
+// disk says which are missing. Otherwise a missing one is withdrawn, and no row has to look.
+function ownerRow(entry, ownedMount, awaitsFiles) {
+  const localPath = ownedMount ? pathFromMount(ownedMount.mountPath, entry.relPath) : null
+  if (awaitsFiles && localPath && !statOrNull(localPath)) return { status: FILE_STATUS.SOURCE_MISSING, localPath: null }
   return {
     status: entry.contentHash ? FILE_STATUS.SYNCED : FILE_STATUS.PUBLISHING,
-    localPath: ownedMount ? pathFromMount(ownedMount.mountPath, entry.relPath) : null,
+    localPath,
   }
 }
 
@@ -211,6 +215,7 @@ export async function buildRows(spaceId, share, entries, { isOwn, ownerOnline, s
   // One probe for the whole pass: a detached download folder is one question, not one per row. A
   // memo this pass makes for itself, so it stays out of `deps` and every test double.
   const dirProbe = createDirProbe()
+  const awaitsFiles = !!ownedMount && ownedMountAwaitsFiles(ownedMount)
   const out = []
   let wantsWalk = false
   for (const entry of entries) {
@@ -220,7 +225,7 @@ export async function buildRows(spaceId, share, entries, { isOwn, ownerOnline, s
       // entry rather than aborting the whole listing (a malicious owner catalog
       // must not make the share un-browsable).
       row = isOwn
-        ? ownerRow(entry, ownedMount)
+        ? ownerRow(entry, ownedMount, awaitsFiles)
         : overlayConsumerRow(spaceId, share, entry, { ownerOnline, sourceMissing, foreignMount, pending, verified, claims, prune, dirProbe, deps })
     } catch (err) {
       log.warn('skipping overlay file row with an unsafe path:', entry.relPath, '-', err.message)

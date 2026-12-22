@@ -184,6 +184,12 @@
     "countsIncomplete": "Die Dateiliste dieses Ordners kann noch nicht vollständig gelesen werden – diese Zahlen können zu niedrig sein.",
     "infoUnavailable": "Der Inhalt dieses Ordners konnte nicht vom Besitzer gelesen werden."
   },
+  "withdrawMissing": {
+    "title": "Fehlende Dateien nicht mehr teilen?",
+    "body": "Jede Datei, die jetzt nicht im Ordner liegt, verlässt den Space, und gespiegelte Ordner entfernen ihre Kopien. Dateien im Ordner bleiben geteilt.",
+    "action": "Nicht mehr teilen",
+    "busy": "Wird beendet…"
+  },
   "deleteFolder": {
     "title": "„{{name}}“ löschen?",
     "body": "Mitglieder von {{space}} sehen diesen Ordner nicht mehr. Deine Dateien bleiben auf deiner Festplatte.",
@@ -260,6 +266,9 @@
     "overLimitListing": "Dieser Ordner enthält {{total}} Dateien und liegt damit über dem Limit von {{limit}} Dateien. Alle Dateien werden weiterhin synchronisiert, aufgelistet werden aber nur die ersten {{shown}}.",
     "waitingOverLimit_one": "Dieser Ordner ist über das Limit von {{limit}} Dateien gewachsen. {{waiting}} neue Datei wartet und wird geteilt, sobald der Ordner wieder unter dem Limit liegt.",
     "waitingOverLimit_other": "Dieser Ordner ist über das Limit von {{limit}} Dateien gewachsen. {{waiting}} neue Dateien warten und werden geteilt, sobald der Ordner wieder unter dem Limit liegt.",
+    "missingFiles_one": "{{missing}} Datei ist seit der Wiederherstellung noch nicht wieder in diesem Ordner. Sie bleibt geteilt, bis du sie zurückkopierst; auch gelöschte Dateien bleiben aufgelistet.",
+    "missingFiles_other": "{{missing}} Dateien sind seit der Wiederherstellung noch nicht wieder in diesem Ordner. Sie bleiben geteilt, bis du sie zurückkopierst; auch gelöschte Dateien bleiben aufgelistet.",
+    "withdrawMissing": "Fehlende Dateien nicht mehr teilen",
     "emptyHintMissing": "Mirall findet den Quellordner auf der Festplatte nicht. Suche ihn, um die Synchronisierung fortzusetzen, oder entferne die Freigabe.",
     "mirroredByNames": "Gespiegelt von {{names}}",
     "mirrorStateSynced": "Synchronisiert",
@@ -398,6 +407,7 @@
     "rowStatusLabel": "{{name}}: {{status}}",
     "locate": "Datei suchen…",
     "sourceMissingHint": "Quellordner verschoben oder nicht verfügbar – andere können sie erst wieder laden, wenn er zurück ist",
+    "notCopiedBackHint": "Noch nicht im Ordner – andere können sie erst laden, wenn du sie zurückkopierst",
     "downloadSourceMissing": "Kopie des Besitzers nicht erreichbar – Download nicht möglich",
     "sourceMissingMemberHint": "Die Kopie des Besitzers ist gerade nicht erreichbar"
   },

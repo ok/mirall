@@ -12,9 +12,9 @@
 /** @import { IndexSummary } from './index-summary.js' */
 /** @import { MirrorSyncSummary } from './mirror-sync.js' */
 
-/** @typedef {'source-missing' | 'fault' | 'paused' | 'working' | 'peer-indexing' | 'owner-offline' | 'waiting' | 'over-limit'} StripId */
+/** @typedef {'source-missing' | 'fault' | 'paused' | 'working' | 'peer-indexing' | 'owner-offline' | 'missing-files' | 'waiting' | 'over-limit'} StripId */
 /** @typedef {'error' | 'warning' | 'info' | 'neutral'} StripTone */
-/** @typedef {'locate' | 'resume' | 'pause' | null} StripAction */
+/** @typedef {'locate' | 'resume' | 'pause' | 'withdraw-missing' | null} StripAction */
 
 /**
  * @typedef {object} StripData
@@ -30,6 +30,7 @@
  * @property {number} [total]
  * @property {number} [limit]
  * @property {number} [waiting]
+ * @property {number} [missing]
  */
 
 /** @typedef {{ id: StripId, tone: StripTone, icon: IconName, live: 'status' | 'alert' | null, action: StripAction, data: StripData | null }} FolderStrip */
@@ -144,6 +145,16 @@ function ownerOfflineStrip(input) {
   return { id: 'owner-offline', tone: 'neutral', icon: 'cloud', live: 'status', action: null, data: null }
 }
 
+// The owner's folder came back with a backup and some of its files are not in it yet. They stay
+// shared until they are copied back or the owner withdraws them. A pause or a missing folder says
+// more about the folder than this does, and the verb could not run then.
+/** @type {StripBuilder} */
+function missingFilesStrip(input) {
+  const missing = input.isYou ? input.indexing?.missing ?? 0 : 0
+  if (missing <= 0 || input.sourceMissing || isPaused(input)) return null
+  return { id: 'missing-files', tone: 'warning', icon: 'warning', live: 'status', action: 'withdraw-missing', data: { missing } }
+}
+
 // The owner's folder grew past the file limit after it was shared: what it shares stays shared, the
 // new files wait. Amber, because it holds until the owner makes room, and without a verb, because
 // the remedy is in the folder and not in the app. It shows beside a pause or a scan: neither says
@@ -171,7 +182,7 @@ function overLimitStrip(input) {
 
 // Precedence, top to bottom. A folder can be in several of these at once — offline AND over the
 // cap is ordinary — so this is a filter over builders, not a switch.
-const BUILDERS = [sourceMissingStrip, faultStrip, pausedStrip, workingStrip, peerIndexingStrip, ownerOfflineStrip, waitingStrip, overLimitStrip]
+const BUILDERS = [sourceMissingStrip, faultStrip, pausedStrip, workingStrip, peerIndexingStrip, ownerOfflineStrip, missingFilesStrip, waitingStrip, overLimitStrip]
 
 // A failed listing does not clear a durable local fault, and those are the ones the user can act on
 // from this screen: a paused mirror still needs its Resume, a missing source still needs its

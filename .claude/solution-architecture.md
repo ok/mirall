@@ -850,8 +850,13 @@ Mechanics are in §4.5, §7.2 and §7.6; these are the data-model invariants.
 - **After a restore, a loose file is missing until it was seen here.** A backup brings the links, not
   the files, and their folder often exists before they are copied back. A restore marks the store
   (`src/shared/core/restore-mark.js`), a link made under another mark whose file is not there reads
-  as unavailable, and the link takes the store's mark once the file is found. An owned folder has no
-  such rule: files not copied back yet are withdrawn, and published again when they arrive.
+  as unavailable, and the link takes the store's mark once the file is found. An owned
+  folder follows the same mark, kept on its mount: until every listed file was in the folder once, one
+  that is not there is counted (`missing` in the index status) and stays shared, whichever path would
+  retire it. A deletion made meanwhile reads the same, so it waits too; remembering each file seen
+  since would tell them apart, at a record per file for a short phase. The wait ends when nothing is
+  missing and the catalog is no longer held, or when the owner withdraws what is
+  (`owned-folder:withdraw-missing`). Members are not told which files are missing.
   A polled network path that stops answering is reported once and never trips the watch host's
   storm cut-off, which would stop every other loose file's watch with it.
 - **sources-unavailable** `{ profileKey, spaceId, seq, shares, loose }` is an owner's snapshot of

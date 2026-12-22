@@ -184,6 +184,12 @@
     "countsIncomplete": "La liste des fichiers de ce dossier ne peut pas encore être lue en entier ; ces chiffres peuvent être sous-estimés.",
     "infoUnavailable": "Impossible de lire le contenu de ce dossier auprès de son propriétaire."
   },
+  "withdrawMissing": {
+    "title": "Ne plus partager les fichiers manquants ?",
+    "body": "Tout fichier absent du dossier en ce moment quitte l'espace, et les miroirs suppriment leurs copies. Les fichiers présents restent partagés.",
+    "action": "Ne plus partager",
+    "busy": "Arrêt…"
+  },
   "deleteFolder": {
     "title": "Supprimer « {{name}} » ?",
     "body": "Les membres de {{space}} ne verront plus ce dossier. Vos fichiers restent sur votre disque.",
@@ -260,6 +266,9 @@
     "overLimitListing": "Ce dossier contient {{total}} fichiers, au-delà de la limite de {{limit}} fichiers. Tous les fichiers continuent d’être synchronisés, mais seuls les {{shown}} premiers sont listés.",
     "waitingOverLimit_one": "Ce dossier a dépassé la limite de {{limit}} fichiers. {{waiting}} nouveau fichier est en attente et sera partagé dès que le dossier repassera sous la limite.",
     "waitingOverLimit_other": "Ce dossier a dépassé la limite de {{limit}} fichiers. {{waiting}} nouveaux fichiers sont en attente et seront partagés dès que le dossier repassera sous la limite.",
+    "missingFiles_one": "{{missing}} fichier n'est pas encore revenu dans ce dossier depuis la restauration. Il reste partagé jusqu'à ce que vous le recopiiez ; les fichiers supprimés restent aussi listés.",
+    "missingFiles_other": "{{missing}} fichiers ne sont pas encore revenus dans ce dossier depuis la restauration. Ils restent partagés jusqu'à ce que vous les recopiiez ; les fichiers supprimés restent aussi listés.",
+    "withdrawMissing": "Ne plus partager les manquants",
     "emptyHintMissing": "Mirall ne trouve pas le dossier source sur le disque. Localisez-le pour reprendre la synchronisation, ou supprimez le partage.",
     "mirroredByNames": "Mis en miroir par {{names}}",
     "mirrorStateSynced": "Synchronisé",
@@ -398,6 +407,7 @@
     "rowStatusLabel": "{{name}}: {{status}}",
     "locate": "Localiser le fichier…",
     "sourceMissingHint": "Dossier source déplacé ou indisponible — les membres ne peuvent pas le télécharger avant son retour",
+    "notCopiedBackHint": "Pas encore dans le dossier — les membres ne peuvent pas le télécharger tant que vous ne l'avez pas recopié",
     "downloadSourceMissing": "Copie du propriétaire inaccessible — téléchargement indisponible",
     "sourceMissingMemberHint": "La copie du propriétaire est inaccessible pour le moment"
   },

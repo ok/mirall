@@ -5,7 +5,7 @@
 // Every item re-derives its precondition from CURRENT state here, never from the facts it was
 // enqueued with: an item can sit in the lane for minutes, and in that time the mount may have been
 // paused, relocated or unplugged.
-import { getOwnedMount } from './mount-store.js'
+import { getOwnedMount, ownedMountAwaitsFiles } from './mount-store.js'
 import { isServableShare } from '../transfer/content-mode.js'
 import { overlayBackend } from '../transfer/overlay/index.js'
 import { pathFromMount } from './path-guard.js'
@@ -42,6 +42,7 @@ registerPublishChannel('folder', {
     // the watcher emits one unlink per file, and every one of them lands here.
     if (!ownedRootAvailable(mount)) return { skip: 'skipped-root-gone' }
     if (item.op === OP.RETIRE && insideVolume(innerVolumesAway(mount), item.relPath)) return { skip: 'skipped-root-gone' }
+    if (item.op === OP.RETIRE && ownedMountAwaitsFiles(mount)) return { skip: 'skipped-not-back-yet' }
     const share = await loadShare(state, item.spaceId, item.shareId)
     if (!share || !isServableShare(share)) return { skip: 'skipped' }
     // A relPath that escapes the mount is catalog poison, not a file: no path, so a retire reclaims it.

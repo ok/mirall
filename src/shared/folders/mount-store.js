@@ -7,8 +7,9 @@
 // mountPath, enabled and status, and every later writer patches it — which is why no single site
 // shows the shape. What the patches add: `lastError` and `indexPaused` (contract/statuses.js states
 // what the three status fields mean together), `syncedPaths` and `renamedPaths` from the mirror's
-// pass, and `lastScanCompletedAt` and `volumeRoot` (volume-root.js) from the owner's.
-import { createLocalBee, storeEpoch } from '../core/store.js'
+// pass, and `lastScanCompletedAt`, `volumeRoot` (volume-root.js) and `restoreMark` from the owner's.
+import { createLocalBee, getStoragePath, storeEpoch } from '../core/store.js'
+import { readRestoreMark } from '../core/restore-mark.js'
 import { createRecordWriter } from '../core/bee-writer.js'
 import { createLogger } from '../core/logger.js'
 import { Subsystem } from '../core/subsystem.js'
@@ -24,6 +25,8 @@ const FOREIGN_PREFIX = 'foreign-folder-mount/'
 
 let bee
 let beeStore = -1
+/** @type {string | null} */
+let restoreMark = null
 
 // The ONLY write path for a mount record — create, read-modify-write and delete alike, serialized
 // per key. The read-merge helpers below each narrowed their clobber window with a fresh read; this
@@ -58,6 +61,7 @@ export async function initMounts() {
   beeStore = storeEpoch()
   bee = createLocalBee('mounts-meta')
   await bee.ready()
+  restoreMark = readRestoreMark(getStoragePath())
   log.info('mounts metadata initialized')
 }
 
@@ -72,8 +76,23 @@ function foreignKey(spaceId, shareId) {
 // The first write of a record that does not exist yet. Deliberately not a merge: a create cannot go
 // through mutate(), which refuses a missing record.
 export async function createOwnedMount(mount) {
-  await records.put(ownedKey(mount.spaceId, mount.shareId), mount)
+  await records.put(ownedKey(mount.spaceId, mount.shareId), restoreMark ? { ...mount, restoreMark } : mount)
   onMountRootsChanged()
+}
+
+// Whether an owned folder came back with a backup and its files are not all here yet. The backup
+// brings the record and the list of files, not the files, so until they have all been in the folder
+// once, one that is not there is missing and not deleted. A record carries the restore mark
+// (core/restore-mark.js) of the store it was made in, or last found whole in.
+/** @param {{ restoreMark?: string | null }} mount */
+export function ownedMountAwaitsFiles(mount) {
+  return (mount.restoreMark ?? null) !== restoreMark
+}
+
+// From here on a file that is not in the folder is a deletion.
+/** @param {string} spaceId @param {string} shareId */
+export function endOwnedRestore(spaceId, shareId) {
+  return mutateOwned(spaceId, shareId, (m) => (ownedMountAwaitsFiles(m) ? { ...m, restoreMark } : null))
 }
 
 export async function getOwnedMount(spaceId, shareId) {

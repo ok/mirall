@@ -22,6 +22,7 @@ const WHOLE_LISTING = {
   'shared/folders/foreign-verbs.js': 2,
   'shared/folders/mirror-pass.js': 1,
   'shared/folders/mirror-watcher.js': 1,
+  'shared/folders/owned-folders.js': 1,
   'shared/network/source-availability.js': 2,
   'shared/transfer/overlay/loose-publish.js': 1,
   'worker/ipc/files.js': 3,

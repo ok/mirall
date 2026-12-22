@@ -74,6 +74,13 @@ export function registerOwnedFolders(ipc, { log, mounts, intents, mountOwnedShar
     return await mounts.resumeIndex(msg.spaceId, msg.shareId)
   })
 
+  // After a restore: the files that have not been copied back are gone for good.
+  ipc.handle('owned-folder:withdraw-missing', async (msg) => {
+    await assertCatalogWritable(msg.spaceId)
+    await mounts.withdrawMissing(msg.spaceId, msg.shareId)
+    return { ok: true }
+  })
+
   // Re-point an owned folder at a new on-disk location after the original source
   // was moved, renamed, or disconnected. The hash-based reconcile recognizes
   // unchanged content at the new path and uploads nothing, so mirror peers see

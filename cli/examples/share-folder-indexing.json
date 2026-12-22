@@ -47,6 +47,7 @@
         "bytesQueued": 3221225472,
         "done": 226,
         "failed": 0,
+        "missing": 0,
         "queued": 12,
         "running": 2,
         "stalled": 0,
@@ -64,6 +65,7 @@
     "done": 226,
     "failed": 0,
     "filesOnDisk": 240,
+    "missing": 0,
     "queued": 12,
     "running": 2,
     "stalled": 0

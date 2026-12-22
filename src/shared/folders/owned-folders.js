@@ -52,8 +52,12 @@ export function initOwnedFolders(ipc, { settleScan = null, broadcastIndex = null
     announceMs: indexAnnounceMs,
   })
 
-  // A pass that changes how many files are waiting says so at once, queue change or not.
-  setRoomListener((spaceId, shareId) => progress?.poke(spaceId, shareId))
+  // A pass that changes how many files are waiting or missing says so at once, queue change or not.
+  // Which rows read as missing changes with the count, and no catalog write tells the listing.
+  setRoomListener((spaceId, shareId, { missingChanged }) => {
+    progress?.poke(spaceId, shareId)
+    if (missingChanged) emit('event:share-files-updated', { spaceId, shareId })
+  })
   initOwnedPass({ state, scheduler: sched })
   initOwnedWatcher({
     timers: () => timers,

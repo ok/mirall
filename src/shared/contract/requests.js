@@ -335,6 +335,10 @@ export const REQUESTS = Object.freeze({
     mountPath: { type: ARG.path, max: ARG_MAX.path },
     shareId: { type: ARG.shareId, optional: true },
   } },
+  'owned-folder:withdraw-missing': { kind: 'command', args: {
+    shareId: { type: ARG.shareId },
+    spaceId: { type: ARG.spaceId },
+  } },
   'ping': { kind: 'query', args: {} },
   'profile:get': { kind: 'query', args: {} },
   'profile:set': { kind: 'command', args: {
