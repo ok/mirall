@@ -27,6 +27,7 @@ import { memberWaits } from '../../network/share-wait.js'
 import { SHARE_WAIT_SOURCE } from '../share-wait-set.js'
 import { getOverlay } from './overlay-instance.js'
 import { createOverlayChannel } from './overlay-channel.js'
+import { countRuns, createDownloadRuns } from './download-runs.js'
 import { cancelSpaceOn, reconcileActiveSlots } from './active-transfers.js'
 import { preflightFault } from './download-faults.js'
 import { LAYOUT, downloadJob, landingRoot, layoutFor, looseShareFor, pendingKeyFor, rowShareFor, slotOwnedBy } from './download-job.js'
@@ -45,6 +46,7 @@ export function initShareDownloads({ ipc }) { ipcRef = ipc }
 export function resetShareDownloads() {
   ipcRef = null
   handovers.clear()
+  runs.clear()
 }
 export function setDownloadEngine(next) { downloadEngine = next }
 export function setOverlayCatalogChangeHook(fn) { catalogChangeHook = fn }
@@ -63,6 +65,10 @@ const isLoose = (share) => share.id === LOOSE_SHARE_ID
 /** @type {Map<string, Set<{ files: number, bytes: number | null, starting: boolean, paused: boolean, signal: import('../../core/cancellation.js').CancellationSignal, abort: () => void }>>} */
 const handovers = new Map()
 const listingKey = (spaceId, shareId) => spaceId + '|' + shareId
+
+const runs = createDownloadRuns()
+/** What the batches of a listing asked for and what finished; null when none has a file open. */
+export const downloadRun = (spaceId, shareId) => runs.read(spaceId, shareId)
 
 function beginHandover(spaceId, shareId, files) {
   const { signal, abort } = createCancellation()
@@ -311,7 +317,7 @@ async function resolvePendingRow(spaceId, row) {
   return { removed: false, seq: state.seq, job }
 }
 
-export const downloadChannel = createOverlayChannel({ emit: (name, payload) => ipcRef?.emit(name, payload), resolvePendingRow })
+export const downloadChannel = countRuns(createOverlayChannel({ emit: (name, payload) => ipcRef?.emit(name, payload), resolvePendingRow }), runs)
 
 // A loose click the catalog cannot answer yet (owner offline, a read budget spent under reconnect
 // churn) is kept as a durable intent row, so the reconnect reconcile owns the retry; with no row
@@ -399,6 +405,17 @@ function tally(counts, res) {
   else counts.removed += 1
 }
 
+function openRun(spaceId, shareId, wanted, handover) {
+  if (!handover.signal.aborted) runs.ask(spaceId, shareId, wanted.map(({ relPath, entry }) => ({ relPath, size: entry?.size || 0 })))
+}
+
+// A batch file stays in the run while it is a download: moving, or waiting for its owner with a row
+// of its own. A file the owner has not hashed yet is only a wait.
+function dropUnopened(res, entry, spaceId, shareId, relPath) {
+  if ('transferId' in res || (res.queued && !res.refused && entry?.contentHash)) return
+  runs.drop(spaceId, shareId, relPath)
+}
+
 // One file of a batch. A throw here is that file's failure, never the batch's: the files ahead of
 // it have started and the ones behind it still can.
 async function downloadBatchFile(spaceId, share, cat, relPath, { entry, destDir, heldPaused }) {
@@ -468,6 +485,7 @@ export async function requestShareDownloads(spaceId, share, relPaths, { destDir,
     if (cat.readable) assertBatchFits(destDir || getDownloadDir(spaceId), needBytes)
     handover.files = wanted.length
     handover.bytes = wanted.reduce((sum, { entry }) => sum + (entry?.size || 0), 0)
+    openRun(spaceId, share.id, wanted, handover)
     const starting = startBatch({ spaceId, share, cat, wanted, destDir, handover, counts: { ...counts } })
     if (!accept) return await starting
     startsLater = true
@@ -491,6 +509,7 @@ async function startBatch({ spaceId, share, cat, wanted, destDir, handover, coun
     // A cancel that arrived while this file was starting has already swept the engine.
     if (handover.signal.aborted) await cancelStarted(spaceId, share.id, relPath)
     else tally(counts, res)
+    dropUnopened(res, entry, spaceId, share.id, relPath)
   }
   return handover.signal.aborted ? { ...counts, cancelled: true } : counts
 }
@@ -533,6 +552,7 @@ async function cancelStarted(spaceId, shareId, relPath) {
  * @param {string} shareId
  */
 export async function cancelListingDownloads(spaceId, shareId) {
+  runs.end(spaceId, shareId)
   for (const handover of handovers.get(listingKey(spaceId, shareId)) ?? []) handover.abort()
   if (shareId !== LOOSE_SHARE_ID && await getForeignMount(spaceId, shareId)) return
   /** @type {Map<string, string>} */
@@ -552,6 +572,9 @@ export const pauseShareDownload = (transferId) => engine().pause(transferId)
 export const cancelShareDownload = (transferId) => engine().cancel(transferId)
 /** @returns {'waiting' | 'active' | null} */
 export const shareDownloadPhase = (transferId) => engine().phase(transferId)
+// The file has arrived and only its records are still being written.
+export const shareDownloadLanded = (transferId) => engine().hasLanded(transferId)
 export async function cancelSpaceDownloads(spaceId) {
+  runs.endSpace(spaceId)
   await cancelSpaceOn(engine(), spaceId, log)
 }

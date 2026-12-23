@@ -57,7 +57,7 @@ test('a ticked folder downloads everything below it, by rule',
     await B.until('share:selection-summary', { ...listing, rule, filter: '' }, (s) => s?.onDevice === 1 && s.download === 0, { ms: 60000 })
     const after = await B.until('share:list-folder', top, (r) => r?.onDevice === 1, { ms: 60000 })
     t.alike(after.folders.map((f) => [f.path, f.onDevice]), [['Contracts', 1], ['Photos', 0]], 'the folder row counts what landed')
-    t.alike(await B.request('share:list-under-way', listing), { entries: [], notStarted: { files: 0, bytes: 0 } }, 'nothing is under way any more')
+    t.alike(await B.request('share:list-under-way', listing), { entries: [], notStarted: { files: 0, bytes: 0 }, run: null }, 'nothing is under way any more')
 
     // Everything, by the top box: what is here already starts nothing.
     const all = JSON.stringify(markFolder(EMPTY_RULE, '', true, ''))

@@ -109,6 +109,7 @@ function useShareStrip(target: { spaceId: string, ownerKey: string, shareId: str
   )
   const rows = underWay?.entries ?? NO_ROWS
   const notStarted = underWay?.notStarted ?? null
+  const run = underWay?.run ?? null
   const batch = useDownloadBatch(scopeKey)
   // Once the worker has counted the unstarted files of the batch's latest request, its rows and
   // that count are one reading and say which files finished; the start window is for a request
@@ -123,7 +124,8 @@ function useShareStrip(target: { spaceId: string, ownerKey: string, shareId: str
     batch,
     recent,
     notStarted,
-  }) : null), [offered, rows, getDecoration, batch, recent, notStarted])
+    run,
+  }) : null), [offered, rows, getDecoration, batch, recent, notStarted, run])
   useRetireBatch(scopeKey, batch, progress)
   const { cancelAll, cancelled } = useCancelAll(scopeKey, { spaceId, shareId }, progress !== null)
   return { progress, cancelAll, cancelled }

@@ -473,6 +473,7 @@ export function createOverlayDownloadEngine(channel, { fetchImpl = fetchContentT
     has: (transferId) => registry.has(transferId),
     // Null for no slot; a held slot is either parked behind the gate or fetching.
     phase: (transferId) => { const slot = registry.get(transferId); return !slot ? null : slot.waiting ? 'waiting' : 'active' },
+    hasLanded: (transferId) => settle.landed.has(transferId),
     // For a batch that must not resolve a name a sibling batch already took.
     activeDests,
     // The destination questions about a folder, for a batch judged before any job exists.
