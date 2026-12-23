@@ -1,4 +1,4 @@
-use super::{find_share, find_space, follow, list, text};
+use super::{find_share, find_space, follow, list, pick, text};
 use crate::ctx::Ctx;
 use crate::failure::Failure;
 use crate::ops;
@@ -82,6 +82,30 @@ fn counted(answer: &Value, what: &str) -> Output {
     Output::new(json!({ "count": count }), format!("{what} {count} downloads."))
 }
 
+// The downloads of a folder that is no longer shared, found by the name or id their own rows carry.
+// The cancel of a listing leaves a failed row to its Retry; a folder that is gone has none to offer,
+// so those are cancelled one by one.
+fn cancel_unlisted(ctx: &mut Ctx, space_id: &str, wanted: &str, not_shared: String) -> Result<String, Failure> {
+    let spaces = ctx.call(&ops::TRANSFERS_LIST, json!({}))?;
+    let rows: Vec<&Value> = list(&spaces).iter().filter(|space| space["spaceId"] == space_id).flat_map(|space| list(&space["downloads"])).filter(|row| row["kind"] == "share").collect();
+    let mut folders: Vec<Value> = Vec::new();
+    for row in &rows {
+        if !folders.iter().any(|folder| folder["id"] == row["shareId"]) {
+            folders.push(json!({ "id": row["shareId"], "name": row["folder"] }));
+        }
+    }
+    let id = match pick("shared folder", wanted, &folders, "id", &["name"]) {
+        Ok(folder) => text(&folder["id"]),
+        Err(Failure::Failed(_)) => return Err(Failure::failed(not_shared)),
+        Err(several) => return Err(several),
+    };
+    ctx.call(&ops::FILES_CANCEL_DOWNLOADS, json!({ "spaceId": space_id, "shareId": id }))?;
+    for row in rows.iter().filter(|row| row["shareId"] == id.as_str() && row["file"]["status"] == "error") {
+        ctx.call(&ops::FILES_CANCEL_DOWNLOAD, json!({ "transferId": row["file"]["transferId"] }))?;
+    }
+    Ok(id)
+}
+
 pub fn run(ctx: &mut Ctx, command: Command) -> Result<Output, Failure> {
     match command {
         Command::List { follow: true } => follow(ctx, snapshot),
@@ -98,9 +122,16 @@ pub fn run(ctx: &mut Ctx, command: Command) -> Result<Output, Failure> {
         }
         Command::CancelFolder { space, folder } => {
             let space = find_space(ctx, &space)?;
-            let share = find_share(ctx, &text(&space["spaceId"]), &folder)?;
-            ctx.call(&ops::FILES_CANCEL_DOWNLOADS, json!({ "spaceId": space["spaceId"], "shareId": share["id"] }))?;
-            Ok(Output::new(json!({ "folder": share["id"], "cancelled": true }), "Cancelled the folder's downloads."))
+            let space_id = text(&space["spaceId"]);
+            let id = match find_share(ctx, &space_id, &folder) {
+                Ok(share) => {
+                    ctx.call(&ops::FILES_CANCEL_DOWNLOADS, json!({ "spaceId": space_id, "shareId": share["id"] }))?;
+                    text(&share["id"])
+                }
+                Err(Failure::Failed(not_shared)) => cancel_unlisted(ctx, &space_id, &folder, not_shared)?,
+                Err(other) => return Err(other),
+            };
+            Ok(Output::new(json!({ "folder": id, "cancelled": true }), "Cancelled the folder's downloads."))
         }
         Command::CancelAdding { space, name } => {
             let space = find_space(ctx, &space)?;
