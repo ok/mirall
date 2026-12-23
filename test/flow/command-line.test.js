@@ -48,6 +48,8 @@ function mirall(dir, args, { stdin = '' } = {}) {
       try { answer = JSON.parse(text) } catch {}
       resolve({ code, answer, said: text || Buffer.concat(err).toString().trim() })
     })
+    // A command that needs no input can end before this write lands; its exit code says how it went.
+    child.stdin.on('error', (e) => { if (e.code !== 'EPIPE') reject(e) })
     child.stdin.end(stdin)
   })
 }
