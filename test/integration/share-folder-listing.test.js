@@ -379,6 +379,7 @@ function spyDeps(spans) {
     foreignFetchPath: () => null,
     activeShareDownloads: () => [],
     downloadsNotStarted: () => ({ files: 0, bytes: 0 }),
+    downloadRun: () => null,
     pruneDownloadClaims: async () => 0,
   }
 }
@@ -543,7 +544,7 @@ test('the rows under way are read by path, from the engine\'s slots and the down
   t.alike(res.notStarted, { files: 0, bytes: 0 }, 'with no batch still starting its files')
   const handing = await listShareUnderWay(spaceId, share, overlayBackend, {}, { ...deps, downloadsNotStarted: () => ({ files: 7, bytes: 70 }) })
   t.alike([handing.entries.length, handing.notStarted], [2, { files: 7, bytes: 70 }], 'the files a batch has not started yet are counted beside the rows')
-  const none = { entries: [], notStarted: { files: 0, bytes: 0 } }
+  const none = { entries: [], notStarted: { files: 0, bytes: 0 }, run: null }
   t.alike(await listShareUnderWay(spaceId, share, overlayBackend, {}, spyDeps([])), none, 'nothing under way reads nothing')
   t.alike(await listShareUnderWay(spaceId, { ...share, owner: getLocalPublicKeyHex() }, overlayBackend, {}, deps), none, 'an own folder downloads nothing')
 })

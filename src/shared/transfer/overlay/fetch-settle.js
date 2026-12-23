@@ -54,10 +54,17 @@ function dropLanded(job, landed) {
   try { fs.unlinkSync(job.finalPath) } catch {}
 }
 
+async function whileHeld(set, id, fn) {
+  set.add(id)
+  try { await fn() } finally { set.delete(id) }
+}
+
+// `landed`: the transfers whose file is in place and whose row is not yet cleared. With the slot free
+// such a row would read as a paused download.
 export function createFetchSettle({
   registry, terminalCodes, retries, channel, log,
   fetchImpl, hasOverlay, ownerOnline, destProbeFor, discardPartial, pauseReasonFor,
-  recordTerminal, failTerminal, restartAfterSupersede,
+  recordTerminal, failTerminal, restartAfterSupersede, landed = new Set(),
 }) {
   // The engine's vendor is its injectable fetch, which resolves every outcome as { ok, code }.
   const vendor = { fetchFile: fetchImpl }
@@ -166,7 +173,7 @@ export function createFetchSettle({
         await settleFailed(job, result, diag)
         return
       default:
-        await settleDone(job, diag)
+        await whileHeld(landed, transferId, () => settleDone(job, diag))
     }
   }
 
@@ -251,5 +258,5 @@ export function createFetchSettle({
     channel.emitComplete(job, job.finalPath)
   }
 
-  return { run, releasePark }
+  return { run, releasePark, landed }
 }

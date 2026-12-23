@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { batchAnnouncementKey, deriveDownloadProgress } from '../../src/renderer/model/batch-progress.js'
+import { batchAnnouncementKey, deriveDownloadProgress, deriveShareProgress } from '../../src/renderer/model/batch-progress.js'
 
 const rowsOf = (list) => list.map(([key, status, size, got = 0]) => ({ key, status, size, got, transferId: `t-${key}` }))
 const args = (list, opts = {}) => ({ rows: rowsOf(list), keyOf: (r) => r.key, bytesOf: (r) => r.got, ...opts })
@@ -76,4 +76,22 @@ test('a batch still handing over counts every picked file from the press', (t) =
     at([['a', 'downloaded', 100], ['b', 'downloading', 100, 50], ['c', 'waiting', 100], ['d', 'remote', 100]]),
   ]
   t.alike(steps.map((p) => [p.files, p.done, p.bytesLeft, p.pct]), [[4, 0, 400, 0], [4, 0, 350, 12], [4, 1, 250, 37]])
+})
+
+test('REGRESSION (FIX-STRIP-ANY-CLIENT: a batch this window did not ask for stayed at 0%): the worker\'s count of the run says what finished', (t) => {
+  const rows = Array.from({ length: 200 }, (_, i) => ({ relPath: 'f' + i, status: i < 32 ? 'downloading' : 'waiting', size: 100, transferId: 't' + i }))
+  const run = { files: 300, bytes: 30000, finished: 100, finishedBytes: 10000 }
+  const p = deriveShareProgress({ rows, bytesOf: () => 0, run })
+  t.alike([p.files, p.done, p.pct, p.bytesLeft, p.batchLive], [300, 100, 33, 20000, true])
+  const starting = deriveShareProgress({ rows: rows.slice(0, 40), bytesOf: () => 0, run, notStarted: { files: 160, bytes: 16000 } })
+  t.alike([starting.files, starting.done, starting.pct], [300, 100, 33], 'files not started yet are part of the run')
+  const last = deriveShareProgress({ rows: rows.slice(0, 1), bytesOf: () => 50, run: { files: 300, bytes: 30000, finished: 299, finishedBytes: 29900 } })
+  t.alike([last.files, last.done, last.pct], [300, 299, 99], 'the strip stays for the last file')
+  t.is(deriveShareProgress({ rows: [], bytesOf: () => 0, run }), null, 'and nothing under way shows none')
+})
+
+test('a window\'s own batch goes before the worker\'s count', (t) => {
+  const rows = [{ relPath: 'a', status: 'downloading', size: 100, transferId: 't-a' }]
+  const p = deriveShareProgress({ rows, bytesOf: () => 0, batch: { keys: ['a', 'b'], bytes: 200 }, run: { files: 9, bytes: 900, finished: 5, finishedBytes: 500 } })
+  t.alike([p.files, p.done], [2, 1])
 })

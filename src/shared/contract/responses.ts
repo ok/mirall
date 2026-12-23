@@ -520,11 +520,16 @@ export type BatchDownloadResult = FolderChange & (
 )
 
 // A member's share rows under way, and what its batches have not handed to the download engine
-// yet. `bytes` is null while a batch is still reading what it has to fetch.
+// yet. `bytes` is null while a batch is still reading what it has to fetch, and `run` when no batch
+// has a file open.
 export interface ShareUnderWay {
   entries: ShareFileRow[]
   notStarted: { files: number, bytes: number | null }
+  run: DownloadRun | null
 }
+
+// What the batches of a listing asked for, whichever client asked, and what of it has finished.
+export interface DownloadRun { files: number, bytes: number, finished: number, finishedBytes: number }
 
 // A batch the worker accepted, told to the client that asked for it before the first file starts:
 // starting them takes as long as the batch is large, and the strip covers the batch from the press.

@@ -7,6 +7,7 @@ import { isOnDeviceStatus } from '../../shared/contract/statuses.js'
 
 /** @typedef {{ files: number, done: number, bytesLeft: number, pct: number, moving: boolean, batchLive: boolean, transferIds: string[] }} BatchProgress */
 /** @typedef {{ status: string, size: number, transferId?: string }} ProgressRow */
+/** @typedef {import('../../shared/contract/responses.js').DownloadRun} DownloadRun */
 
 const MOVING = new Set(['downloading', 'verifying', 'waiting'])
 const HELD = new Set(['paused-interrupted', 'paused-offline'])
@@ -64,6 +65,30 @@ function unstartedOf({ absent, absentBytes, recent, notStarted }) {
   return { files: notStarted.files, bytes: Math.min(absentBytes, notStarted.bytes ?? absentBytes) }
 }
 
+// The strip of a batch this window did not ask for: another window, the command line, or this one
+// before it was reloaded. The worker's count of the run stands in for the batch's own files. A row
+// that was started beside the run counts on top of it.
+/**
+ * @template {ProgressRow} T
+ * @param {{ live: readonly T[], bytesOf: (row: T) => number, run: DownloadRun, unstarted: number }} args
+ * @returns {BatchProgress | null}
+ */
+function deriveRunProgress({ live, bytesOf, run, unstarted }) {
+  if (live.length === 0 && unstarted === 0) return null
+  const files = Math.max(run.files, run.finished + live.length + unstarted)
+  const total = Math.max(run.bytes, run.finishedBytes + live.reduce((n, row) => n + row.size, 0))
+  const got = run.finishedBytes + live.reduce((n, row) => n + bytesOf(row), 0)
+  return {
+    files,
+    done: run.finished,
+    bytesLeft: Math.max(0, total - got),
+    pct: total > 0 ? Math.floor((got / total) * 100) : 0,
+    moving: live.some((row) => !HELD.has(row.status)) || unstarted > 0,
+    batchLive: true,
+    transferIds: live.flatMap((row) => (row.transferId ? [row.transferId] : [])),
+  }
+}
+
 /**
  * The same strip for a listing that holds only the rows in view: `rows` are the share's rows under
  * way, read from the worker, so a batch file that is in none of them has finished or has not
@@ -71,13 +96,15 @@ function unstartedOf({ absent, absentBytes, recent, notStarted }) {
  * batch starts its files one after the other, and the strip covers all of them from the press.
  * Where that count is nothing, a batch inside its start window (`recent`) has started none yet.
  * `batch.bytes` is the size of what the batch asked for, which is what a file counts with while it
- * is in no row.
+ * is in no row. Without a batch of this window's own, `run` is the worker's count of what was asked
+ * for and what finished.
  * @template {ProgressRow & { relPath: string }} T
- * @param {{ rows: readonly T[], bytesOf: (row: T) => number, batch?: { keys: readonly string[], bytes: number } | null, recent?: boolean, notStarted?: { files: number, bytes: number | null } | null }} args
+ * @param {{ rows: readonly T[], bytesOf: (row: T) => number, batch?: { keys: readonly string[], bytes: number } | null, recent?: boolean, notStarted?: { files: number, bytes: number | null } | null, run?: DownloadRun | null }} args
  * @returns {BatchProgress | null}
  */
-export function deriveShareProgress({ rows, bytesOf, batch = null, recent = false, notStarted = null }) {
+export function deriveShareProgress({ rows, bytesOf, batch = null, recent = false, notStarted = null, run = null }) {
   const live = rows.filter((row) => MOVING.has(row.status) || HELD.has(row.status))
+  if (!batch && run) return deriveRunProgress({ live, bytesOf, run, unstarted: notStarted?.files ?? 0 })
   const batchKeys = new Set(batch?.keys ?? [])
   const liveInBatch = live.filter((row) => batchKeys.has(row.relPath))
   const absent = batchKeys.size - liveInBatch.length

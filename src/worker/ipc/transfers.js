@@ -27,7 +27,7 @@ import { LOOSE_SHARE_ID, transferIdFor } from '../../shared/transfer/transfer-id
 import { downloadRowFor, groupTransfers, mirrorRowFor } from '../../shared/transfer/transfer-overview.js'
 import { rateSamples } from '../../shared/transfer/transfer-meter.js'
 import { overlayBackend } from '../../shared/transfer/overlay/index.js'
-import { downloadChannel, looseShareOfOwner, pauseHandovers, pauseShareDownload, resumeHandovers, shareDownloadPhase } from '../../shared/transfer/overlay/share-downloads.js'
+import { downloadChannel, looseShareOfOwner, pauseHandovers, pauseShareDownload, resumeHandovers, shareDownloadLanded, shareDownloadPhase } from '../../shared/transfer/overlay/share-downloads.js'
 import { rosterEntryOf } from '../../shared/spaces/membership/read.js'
 
 /** @typedef {{ spaceId: string, shareId: string, relPath: string, ownerKey: string, download: TransferDownload }} ListedDownload */
@@ -57,10 +57,11 @@ async function listedDownloads() {
     const { spaceId, shareId, relPath, ownerKey } = row
     if (shareId !== LOOSE_SHARE_ID && await mirrored(spaceId + '|' + shareId)) continue
     const space = await spaceOf(spaceId)
-    if (!space) continue
+    const transferId = transferIdFor(spaceId, shareId, relPath)
+    if (!space || shareDownloadLanded(transferId)) continue
     const owner = rosterEntryOf(space, ownerKey)
     const download = downloadRowFor(spaceId, row, {
-      phase: shareDownloadPhase(transferIdFor(spaceId, shareId, relPath)),
+      phase: shareDownloadPhase(transferId),
       ownerOnline: isOwnerOnline(ownerKey),
       sourceMissing: ownerSourceMissing(ownerKey, spaceId, shareId, relPath),
       ownerName: owner?.displayName || '',

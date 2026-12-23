@@ -123,7 +123,7 @@
       // A harness that needs its own tree seeds `shareFiles`; the default is the album above.
       case 'share:list-files': return listing(shareFiles)
       case 'share:list-folder': return listFolder(shareFiles, payload)
-      case 'share:list-under-way': return { entries: shareFiles.filter((f) => UNDER_WAY.includes(f.status)), notStarted: { files: 0, bytes: 0 } }
+      case 'share:list-under-way': return { entries: shareFiles.filter((f) => UNDER_WAY.includes(f.status)), notStarted: { files: 0, bytes: 0 }, run: null }
       // A harness that selects seeds the answer it wants to see in the strip.
       case 'share:selection-summary': return (window.__HARNESS_CFG && window.__HARNESS_CFG.selectionSummary) || { count: 0, bytes: 0, hidden: 0, onDevice: 0, download: 0, downloadBytes: 0, complete: true }
       case 'share:folder-info': return folderInfo()
