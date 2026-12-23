@@ -17,6 +17,7 @@ import { isPeerCatalogWatched } from '../../src/shared/shares/peer-catalog.js'
 import { generateShareId, publishShare, tombstoneShare } from '../../src/shared/shares/shares.js'
 import { advertise, ownCatalogKeyHex, tombstone } from '../../src/shared/shares/own-catalog.js'
 import { CODES } from '../../src/shared/contract/errors.js'
+import { markDownloaded } from '../../src/shared/transfer/files.js'
 import { initPendingTransfers, recordPending, recordPendingError, getPendingFor, listPendingForSpace, _pendingBeeForTests } from '../../src/shared/transfer/pending-transfers.js'
 import { memberWaits } from '../../src/shared/network/share-wait.js'
 import { createOverlayDownloadEngine } from '../../src/shared/transfer/overlay/overlay-download.js'
@@ -646,4 +647,61 @@ test('a batch resumed while it still starts its files goes on as before', async 
   })
   t.alike(relPathsPaused(s), ['f2.bin', 'f3.bin', 'f4.bin'])
   t.is((await s.rows()).length, 8)
+})
+
+// Answered after five minutes with 21,307 of 50,000 files: the answer came once the last start had
+// run, and a cancel in that time cut the count short.
+test('REGRESSION (FIX-DL-ACCEPT: a folder download answered late, for part of its files): an accepted batch answers before its files start, for every file', async (t) => {
+  const ctx = await setup(t)
+  const share = (await ownAsPeer(ctx)).folder
+  setSpaceDownloadRoot(ctx.spaceId, ctx.tmpDir('dl-space'))
+  const engine = createOverlayDownloadEngine({ ...downloadChannel, isOwnerOnline: () => false })
+  setDownloadEngine(engine)
+  t.teardown(() => setDownloadEngine(null))
+  const hashed = ['a.bin', 'b.bin', 'c.bin', 'here.bin', 'gone.bin']
+  for (const relPath of hashed) await advertise(ctx.spaceId, share.id, relPath, { size: 4, mtime: 1, contentHash: HASH })
+  await tombstone(ctx.spaceId, share.id, 'gone.bin')
+  const held = path.join(ctx.tmpDir('held'), 'here.bin')
+  fs.writeFileSync(held, 'here')
+  await markDownloaded(ctx.spaceId, '/Vault/here.bin', held, { hash: HASH })
+
+  let release
+  const gate = new Promise((resolve) => { release = resolve })
+  const realStart = engine.start
+  const starts = []
+  engine.start = async (job) => { starts.push(job.relPath); await gate; return await realStart(job) }
+
+  const res = await requestShareDownloads(ctx.spaceId, share, [...hashed, 'unknown.bin'], { accept: true })
+  t.alike(res, { started: 3, alreadyHere: 1, waitingOnOwner: 1, removed: 1, failed: 0 }, 'each file asked for is in one count')
+  t.ok(starts.length <= 1, 'and no file had to start first')
+  t.ok(downloadsNotStarted(ctx.spaceId, share.id).files > 0, 'the rest is counted as not started')
+
+  release()
+  t.ok(await until(async () => (await listPendingForSpace(ctx.spaceId)).length === 3), 'every accepted file starts after the answer')
+  t.ok(await until(() => downloadsNotStarted(ctx.spaceId, share.id).files === 0), 'and the batch ends')
+})
+
+test('an accepted batch is stopped by a cancel of its listing', async (t) => {
+  const ctx = await setup(t)
+  const share = (await ownAsPeer(ctx)).folder
+  setSpaceDownloadRoot(ctx.spaceId, ctx.tmpDir('dl-space'))
+  const engine = createOverlayDownloadEngine({ ...downloadChannel, isOwnerOnline: () => false })
+  setDownloadEngine(engine)
+  t.teardown(() => setDownloadEngine(null))
+  const relPaths = Array.from({ length: 8 }, (_, i) => 'f' + i + '.bin')
+  for (const relPath of relPaths) await advertise(ctx.spaceId, share.id, relPath, { size: 4, mtime: 1, contentHash: HASH })
+  const realStart = engine.start
+  let starts = 0
+  let cancelling = null
+  engine.start = async (job) => {
+    const res = await realStart(job)
+    if (++starts === 3) cancelling = cancelListingDownloads(ctx.spaceId, share.id)
+    return res
+  }
+  t.is((await requestShareDownloads(ctx.spaceId, share, relPaths, { accept: true })).started, 8)
+  t.ok(await until(() => cancelling !== null))
+  await cancelling
+  t.ok(await until(() => downloadsNotStarted(ctx.spaceId, share.id).files === 0))
+  t.is(starts, 3)
+  t.is((await listPendingForSpace(ctx.spaceId)).length, 0)
 })

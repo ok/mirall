@@ -1787,6 +1787,10 @@
       "deadlineMs": 0,
       "hostOnly": false,
       "args": {
+        "accept": {
+          "type": "boolean",
+          "optional": true
+        },
         "destDir": {
           "type": "path",
           "optional": true,

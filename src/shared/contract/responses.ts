@@ -545,8 +545,10 @@ export interface ShareSelectionSummary {
   complete: boolean
 }
 
-// A batch asked for by rule also says which files it asked for, so the strip can follow them.
-export type SelectionDownloadResult = BatchDownloadResult & { relPaths?: string[], bytes?: number }
+// A batch asked for by rule also says which files it asked for, so the strip can follow them. One
+// answered on acceptance names none, and says how many files the rule reached that the owner is still
+// `preparing`: those are not part of the batch.
+export type SelectionDownloadResult = BatchDownloadResult & { relPaths?: string[], bytes?: number, preparing?: number }
 
 export interface OwnedMountResult { mount: OwnedFolderMount, advisories: MountValidationAdvisory[] }
 export interface ForeignMountResult { mount: ForeignFolderMount, advisories: MountValidationAdvisory[] }

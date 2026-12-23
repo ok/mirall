@@ -125,24 +125,26 @@ async function selectionOf(spaceId, ownerKey, shareId, text) {
 function registerShareSelection(ipc, chooseFolder) {
   ipc.handle('share:selection-summary', async (msg, ctx) => {
     const { share, rule } = await selectionOf(msg.spaceId, msg.ownerKey, msg.shareId, msg.rule)
-    const { relPaths: _relPaths, cut: _cut, ...summary } = await resolveSelection(msg.spaceId, share, backend, { rule, filter: msg.filter, signal: ctx?.signal ?? null })
+    const { relPaths: _relPaths, cut: _cut, preparing: _preparing, ...summary } = await resolveSelection(msg.spaceId, share, backend, { rule, filter: msg.filter, signal: ctx?.signal ?? null })
     return summary
   })
 
   ipc.handle('share:read-selection', async (msg, ctx) => {
     const { share, rule } = await selectionOf(msg.spaceId, msg.ownerKey, msg.shareId, msg.rule)
     const destDir = await chooseFolder.validate(msg.destDir)
-    const { relPaths, bytes, cut } = await resolveSelection(msg.spaceId, share, backend, { rule })
+    const { relPaths, bytes, cut, preparing } = await resolveSelection(msg.spaceId, share, backend, { rule })
+    const accept = msg.accept === true
     // Part of a selection would read as all of it.
     if (cut) throw new AppError(CODES.SHARE_LIST_UNREAD, 'selection: the file list could not be read to its end')
-    if (relPaths.length === 0) return { started: 0, alreadyHere: 0, waitingOnOwner: 0, removed: 0, failed: 0 }
+    if (relPaths.length === 0) return { started: 0, alreadyHere: 0, waitingOnOwner: 0, removed: 0, failed: 0, ...(accept ? { preparing } : {}) }
     // A rule names no file, so it is bound by what a folder may hold, not by what a request may list.
     if (relPaths.length > SHARE_FILE_CEILING) throw new AppError(CODES.INVALID_ARGUMENT, 'selection: more files than a folder may hold')
     // The files start one after the other, so the caller learns what the batch holds now.
     if (ctx?.client) ipc.emit('event:download-batch-progress', { spaceId: msg.spaceId, shareId: share.id, relPaths, bytes }, { to: ctx.client })
-    const res = await backend.requestDownloads(msg.spaceId, share, relPaths, { destDir })
+    const res = await backend.requestDownloads(msg.spaceId, share, relPaths, { destDir, accept })
     const done = await chooseFolder.commitDownload(msg.spaceId, destDir, res)
-    return 'mirrored' in done ? done : { ...done, relPaths, bytes }
+    if ('mirrored' in done) return done
+    return accept ? { ...done, preparing } : { ...done, relPaths, bytes }
   })
 
   ipc.handle('share:changes', async (msg, ctx) => {

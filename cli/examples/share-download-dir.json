@@ -52,6 +52,7 @@
         "waitingOnOwner": 0
       },
       "args": {
+        "accept": true,
         "ownerKey": "k2",
         "rule": "{\"dirs\":{\"raw\":{\"needles\":[],\"on\":true}},\"files\":{},\"runs\":[]}",
         "shareId": "f2",

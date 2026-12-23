@@ -528,6 +528,7 @@ test('a file its owner is still preparing is covered by no rule', async (t) => {
   const res = await resolveSelection(spaceId, share, overlayBackend, { rule: markFolder(EMPTY_RULE, '', true, '') }, spyDeps([]))
   t.is(res.count, PATHS.length - 1)
   t.absent(res.relPaths.includes('zeta'))
+  t.is(res.preparing, 1, 'and is counted apart, so an answer can say it was left out')
 })
 
 test('the rows under way are read by path, from the engine\'s slots and the downloads kept', async (t) => {

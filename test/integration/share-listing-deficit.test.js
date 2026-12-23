@@ -298,3 +298,31 @@ test('REGRESSION (a selection read in part downloaded as if whole): it is refuse
   }, scaled(10000)), 'a retry runs')
   t.alike(requested, [['a.bin', 'b.bin']], 'with every file')
 })
+
+// The command line asks for a whole folder and gets one answer: every file is in a count, the ones
+// the owner is still preparing too.
+test('an accepted selection answers without the names, and counts what is still being prepared', { timeout: scaled(30000) }, async (t) => {
+  const ctx = await setup(t)
+  const { share, ownerKey, releaseBlocks } = await seedHeadOnlyShare(t, ctx.spaceId, [
+    { relPath: 'a.bin', size: 4, contentHash: 'ha' },
+    { relPath: 'b.bin', size: 4, contentHash: null },
+  ])
+  releaseBlocks()
+  const inner = overlayBackend.requestDownloads
+  const asked = []
+  overlayBackend.requestDownloads = async (_spaceId, _share, relPaths, opts) => {
+    asked.push([relPaths, opts.accept])
+    return { started: relPaths.length, alreadyHere: 0, waitingOnOwner: 0, removed: 0, failed: 0 }
+  }
+  t.teardown(() => { overlayBackend.requestDownloads = inner }, { order: -1 })
+  const fake = createFakeIpc()
+  registerShares(fake.ipc, { log: { debug() {}, info() {}, warn() {}, error() {} }, intents: null, mountOwnedShare: async () => {}, chooseFolder: createFolderChooser({ ipc: fake.ipc, publishRevealRoots: () => {} }) })
+  const req = { spaceId: ctx.spaceId, ownerKey, shareId: share.id, rule: JSON.stringify(markFolder(EMPTY_RULE, '', true, '')), accept: true }
+  let res = null
+  t.ok(await waitFor(async () => {
+    res = await fake.call('share:read-selection', req).catch(() => null)
+    return res !== null
+  }, scaled(10000)))
+  t.alike(res, { started: 1, alreadyHere: 0, waitingOnOwner: 0, removed: 0, failed: 0, preparing: 1 })
+  t.alike(asked.at(-1), [['a.bin'], true])
+})
