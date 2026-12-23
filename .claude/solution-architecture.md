@@ -1932,7 +1932,8 @@ this.
 its owner, a descriptor built from the member record at call time
 (`src/shared/transfer/overlay/download-job.js`, `looseShareFor`) and never stored. Per kind: the
 loose audit observer and offline-intent row; the folder mirrored-share refusal, the mirror's append
-trigger and the catalog key on the pending row.
+trigger and the catalog key on the pending row. Cancel All (`listing-cancel.js`) answers once the
+listing's rows are deleted, in one write; the partials and the per-file events follow the answer.
 
 **Channel versioning.** The channel handshake announces `{version, capabilities}`. A peer that sends
 nothing is version 1 with no capabilities, so a capability-gated behaviour is simply off against it.

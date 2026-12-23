@@ -116,6 +116,9 @@ changes do not appear here.
 - **Mirall stays responsive with tens of thousands of files waiting.** The
   Transfers page listed every one and froze the window. It now lists the
   first 50 in each state and says how many more there are.
+- **Cancel All answers at once, however many files wait.** Cancelling a folder
+  with tens of thousands of files took minutes, and until it was done the
+  Transfers page listed the rest as paused.
 - **Pause Downloads pauses the whole download.** On a large selection it
   missed the files that had not begun yet, and they went on downloading.
 - **A download ends when its owner stops sharing the folder.** It stayed on

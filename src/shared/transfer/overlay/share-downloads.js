@@ -527,7 +527,8 @@ async function cancelStarted(spaceId, shareId, relPath) {
  * Cancel All for one listing: a folder share (`shareId`), or a space's loose files
  * (LOOSE_SHARE_ID). Stops the batches still being handed over, then every download of the listing
  * the engine holds or keeps a row for. A failed row stays, with its own Retry and Discard, and a
- * mirror's sync is not a download to cancel.
+ * mirror's sync is not a download to cancel. Resolves once the cancel is recorded; the partials go
+ * after it.
  * @param {string} spaceId
  * @param {string} shareId
  */
@@ -543,12 +544,8 @@ export async function cancelListingDownloads(spaceId, shareId) {
     if (row.shareId !== shareId || row.errorCode || !downloadChannel.ownsPendingRow(row)) continue
     pendingKeys.set(downloadChannel.transferIdForRow(spaceId, row), row.filePath)
   }
-  // One after the other: each clears a durable row, and a batch of them at once starves the reads
-  // the listing answers from.
-  for (const [transferId, pendingKey] of pendingKeys) {
-    await engine().cancelByKey(spaceId, pendingKey, transferId).catch((err) => log.warn('cancel all: could not cancel', transferId, '-', err.message))
-  }
   memberWaits.cancelShare(spaceId, shareId, SHARE_WAIT_SOURCE.CLICK)
+  if (pendingKeys.size > 0) await engine().cancelMany(spaceId, shareId, pendingKeys)
 }
 
 export const pauseShareDownload = (transferId) => engine().pause(transferId)
