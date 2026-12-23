@@ -32,6 +32,11 @@ pub enum Command {
     },
 }
 
+// `pendingBytes` is what has arrived. A failed download carries none, and counts as whole.
+fn remaining(file: &Value) -> u64 {
+    file["size"].as_u64().unwrap_or(0).saturating_sub(file["pendingBytes"].as_u64().unwrap_or(0))
+}
+
 fn snapshot(ctx: &mut Ctx) -> Result<Output, Failure> {
     let spaces = ctx.call(&ops::TRANSFERS_LIST, json!({}))?;
     let mut downloads = Vec::new();
@@ -42,13 +47,14 @@ fn snapshot(ctx: &mut Ctx) -> Result<Output, Failure> {
             let file = &download["file"];
             let path = if download["kind"] == "share" { &file["relPath"] } else { &file["path"] };
             let size = file["size"].as_u64().unwrap_or(0);
+            let remaining = remaining(file);
             downloads.push(json!({
                 "id": file["transferId"],
                 "space": space["spaceId"],
                 "folder": download["folder"],
                 "path": path,
                 "size": size,
-                "remaining": file["pendingBytes"],
+                "remaining": remaining,
                 "status": file["status"],
                 "error": file["errorCode"],
             }));
@@ -62,8 +68,8 @@ fn snapshot(ctx: &mut Ctx) -> Result<Output, Failure> {
     }
     let mut said = Vec::new();
     if !downloads.is_empty() {
-        let cells = downloads.iter().map(|d| vec![text(&d["path"]), bytes(d["size"].as_u64().unwrap_or(0)), text(&d["status"]), text(&d["id"])]).collect::<Vec<_>>();
-        said.push(table(&["DOWNLOADING", "SIZE", "STATUS", "ID"], &cells));
+        let cells = downloads.iter().map(|d| vec![text(&d["path"]), bytes(d["size"].as_u64().unwrap_or(0)), bytes(d["remaining"].as_u64().unwrap_or(0)), text(&d["status"]), text(&d["id"])]).collect::<Vec<_>>();
+        said.push(table(&["DOWNLOADING", "SIZE", "LEFT", "STATUS", "ID"], &cells));
     }
     if !sending.is_empty() {
         let cells = sending.iter().map(|s| vec![text(&s["path"]), format!("{} of {}", bytes(s["sent"].as_u64().unwrap_or(0)), bytes(s["total"].as_u64().unwrap_or(0))), match s["to"].as_u64() { Some(1) => "1 person".to_string(), _ => format!("{} people", s["to"]) }]).collect::<Vec<_>>();
@@ -117,5 +123,18 @@ pub fn run(ctx: &mut Ctx, command: Command) -> Result<Output, Failure> {
             let said = format!("Down {}/s (peak {}/s), up {}/s (peak {}/s).", bytes(now("down")), bytes(peak("down")), bytes(now("up")), bytes(peak("up")));
             Ok(Output::new(json!({ "window": window, "samples": rows }), said))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // REGRESSION (FIX-CLI-REMAINING: `remaining` was what had arrived, not what is left)
+    #[test]
+    fn remaining_is_what_is_left() {
+        assert_eq!(remaining(&json!({ "size": 1000, "pendingBytes": 250 })), 750);
+        assert_eq!(remaining(&json!({ "size": 1000 })), 1000, "nothing arrived yet");
+        assert_eq!(remaining(&json!({ "size": 1000, "pendingBytes": 1200 })), 0, "never below nothing");
     }
 }
