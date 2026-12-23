@@ -132,7 +132,9 @@
     "legacyWarning": "Cet espace a été créé avec une version bien plus ancienne de Mirall et ne peut plus être utilisé. Créez un nouvel espace et partagez-y vos dossiers.",
     "filterLabel": "Filtrer les fichiers de cet espace",
     "filterEmptyHint_one": "Essayez moins de caractères, ou effacez le filtre pour voir le {{count}} fichier de cet espace.",
-    "filterEmptyHint_other": "Essayez moins de caractères, ou effacez le filtre pour voir les {{count}} fichiers."
+    "filterEmptyHint_other": "Essayez moins de caractères, ou effacez le filtre pour voir les {{count}} fichiers.",
+    "removedDocsTitle": "Puis-je revenir ?",
+    "removedDocsBody": "Rejoignez l'espace à nouveau avec un lien d'invitation. Votre demande est transmise à ses propriétaires, et vous redevenez membre dès que l'un d'eux l'approuve."
   },
   "leftOut": {
     "links_one": "{{count}} lien",
@@ -295,7 +297,13 @@
     "faultRetry": "Réessayer",
     "indexFaultBanner": "Certains fichiers n'ont pas pu être ajoutés — {{reason}}.",
     "mirrorFaultBanner": "La synchronisation s'est arrêtée — {{reason}}. Les fichiers ne seront pas mis à jour tant que ce n'est pas résolu.",
-    "statusBrowseOnly": "Consultation"
+    "statusBrowseOnly": "Consultation",
+    "emptyMineDocsTitle": "Comment fonctionne un dossier partagé",
+    "emptyMineDocsBody": "Mirall partage les fichiers depuis leur emplacement sur votre disque. Les membres peuvent les télécharger tant que vous êtes en ligne et que Mirall est ouvert.",
+    "emptyOtherDocsTitle": "Comment obtenir les fichiers",
+    "emptyOtherDocsBody": "Téléchargez les fichiers dont vous avez besoin dès qu'ils sont là, ou mettez le dossier en miroir pour en garder une copie à jour sur votre ordinateur.",
+    "missingDocsTitle": "Où est-il passé ?",
+    "missingDocsBody": "Mirall partage votre dossier d'origine et n'en garde pas de seconde copie. Si vous l'avez déplacé ou renommé, indiquez à Mirall son nouvel emplacement. S'il est sur un disque externe, reconnectez-le."
   },
   "share": {
     "badgeMine": "Partagé par vous",
@@ -602,7 +610,14 @@
     "support": "Consulter l'explication de ce message",
     "updateMirall": "Mettre à jour Mirall",
     "cantOpenData": "Ouvrir vos données quand Mirall n'y arrive pas",
-    "backups": "Comment fonctionnent les sauvegardes"
+    "backups": "Comment fonctionnent les sauvegardes",
+    "allTransfers": "Voir tous les transferts au même endroit",
+    "manageTransfer": "Suspendre, reprendre, annuler ou relancer un transfert",
+    "editFolder": "Renommer ou déplacer un dossier",
+    "sharingInPlace": "Pourquoi Mirall ne garde pas de seconde copie",
+    "mirrorFolder": "Mettre un dossier en miroir sur le disque",
+    "mirroring": "Comment fonctionne la mise en miroir",
+    "removeMember": "Ce qui se passe quand quelqu'un est retiré"
   },
   "updateBanner": {
     "available": "Mise à jour disponible (v{{version}})",
@@ -1578,7 +1593,9 @@
     "mirrorRetryNamed": "Réessayer : {{name}}",
     "mirrorProgress": "Progression de la synchronisation de {{name}}",
     "limitCustom": "Personnalisé…",
-    "networkSettings": "Paramètres réseau"
+    "networkSettings": "Paramètres réseau",
+    "docsTitle": "Qu'est-ce qui apparaît ici ?",
+    "docsBody": "Un téléchargement reste affiché jusqu'à la fin, un dossier en miroir jusqu'à ce que tous ses fichiers soient sur votre appareil. Vous pouvez les suspendre et les reprendre ici."
   },
   "activityLogSettings": {
     "title": "Journal d'activité",

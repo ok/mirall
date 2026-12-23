@@ -6,8 +6,8 @@ const DOCS_BASE = 'https://mirall.app/docs'
 const SUPPORT_URL = 'https://mirall.app/support'
 
 const TUTORIAL_ANCHORS = Object.freeze(/** @type {const} */ (['send-your-first-files']))
-const GUIDE_ANCHORS = Object.freeze(/** @type {const} */ (['create-a-space', 'join-a-space', 'fix-a-stuck-join', 'share-files', 'share-a-folder', 'run-your-own-relay', 'if-mirall-cant-open-your-data', 'update-mirall']))
-const EXPLANATION_ANCHORS = Object.freeze(/** @type {const} */ (['membership-approval', 'spaces-members-availability', 'backups']))
+const GUIDE_ANCHORS = Object.freeze(/** @type {const} */ (['create-a-space', 'join-a-space', 'fix-a-stuck-join', 'share-files', 'share-a-folder', 'run-your-own-relay', 'if-mirall-cant-open-your-data', 'update-mirall', 'see-all-transfers', 'manage-a-transfer', 'edit-a-folder', 'mirror-a-folder-to-disk', 'remove-a-member']))
+const EXPLANATION_ANCHORS = Object.freeze(/** @type {const} */ (['membership-approval', 'spaces-members-availability', 'backups', 'sharing-in-place', 'mirroring-read-only']))
 
 /** @internal the declared-equals-shipped guard's list; DocsTarget derives from the tuples above */
 export const DOCS_ANCHORS = Object.freeze({ tutorials: TUTORIAL_ANCHORS, guides: GUIDE_ANCHORS, explanation: EXPLANATION_ANCHORS })

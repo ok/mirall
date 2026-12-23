@@ -132,7 +132,9 @@
     "legacyWarning": "Este espacio se creó con una versión mucho más antigua de Mirall y ya no se puede usar. Crea un espacio nuevo y comparte tus carpetas en ese.",
     "filterLabel": "Filtrar archivos de este espacio",
     "filterEmptyHint_one": "Prueba con menos caracteres o borra el filtro para ver el {{count}} archivo de este espacio.",
-    "filterEmptyHint_other": "Prueba con menos caracteres o borra el filtro para ver los {{count}} archivos."
+    "filterEmptyHint_other": "Prueba con menos caracteres o borra el filtro para ver los {{count}} archivos.",
+    "removedDocsTitle": "¿Puedo volver?",
+    "removedDocsBody": "Únete de nuevo con un enlace de invitación al espacio. Tu solicitud llega a sus propietarios y vuelves a ser miembro cuando uno de ellos la aprueba."
   },
   "leftOut": {
     "links_one": "{{count}} enlace",
@@ -295,7 +297,13 @@
     "faultRetry": "Reintentar",
     "indexFaultBanner": "Algunos archivos no se pudieron añadir: {{reason}}.",
     "mirrorFaultBanner": "La sincronización se ha detenido: {{reason}}. Los archivos no se actualizarán hasta que se solucione.",
-    "statusBrowseOnly": "Solo explorar"
+    "statusBrowseOnly": "Solo explorar",
+    "emptyMineDocsTitle": "Cómo funciona una carpeta compartida",
+    "emptyMineDocsBody": "Mirall comparte los archivos desde donde están en tu disco. Los miembros pueden descargarlos mientras estés en línea y con Mirall abierto.",
+    "emptyOtherDocsTitle": "Cómo obtener los archivos",
+    "emptyOtherDocsBody": "Descarga los archivos que necesites cuando estén aquí, o replica la carpeta para tener una copia al día en tu equipo.",
+    "missingDocsTitle": "¿Dónde está?",
+    "missingDocsBody": "Mirall comparte tu carpeta original y no guarda una segunda copia. Si la moviste o le cambiaste el nombre, indica a Mirall su nueva ubicación. Si está en una unidad, vuelve a conectarla."
   },
   "share": {
     "badgeMine": "Compartido por ti",
@@ -602,7 +610,14 @@
     "support": "Consultar este mensaje",
     "updateMirall": "Actualizar Mirall",
     "cantOpenData": "Abrir tus datos cuando Mirall no puede",
-    "backups": "Cómo funcionan las copias de seguridad"
+    "backups": "Cómo funcionan las copias de seguridad",
+    "allTransfers": "Ver todas las transferencias en un solo lugar",
+    "manageTransfer": "Pausar, reanudar, cancelar o reintentar una transferencia",
+    "editFolder": "Cambiar el nombre de una carpeta o moverla",
+    "sharingInPlace": "Por qué Mirall no guarda una segunda copia",
+    "mirrorFolder": "Replicar una carpeta en el disco",
+    "mirroring": "Cómo funciona la réplica",
+    "removeMember": "Qué ocurre cuando se quita a alguien"
   },
   "updateBanner": {
     "available": "Actualización disponible (v{{version}})",
@@ -1578,7 +1593,9 @@
     "mirrorRetryNamed": "Reintentar: {{name}}",
     "mirrorProgress": "Progreso de sincronización de {{name}}",
     "limitCustom": "Personalizado…",
-    "networkSettings": "Ajustes de red"
+    "networkSettings": "Ajustes de red",
+    "docsTitle": "¿Qué aparece aquí?",
+    "docsBody": "Una descarga aparece hasta que termina; una carpeta replicada, hasta que todos sus archivos están en tu dispositivo. Puedes pausarlas y reanudarlas aquí."
   },
   "activityLogSettings": {
     "title": "Registro de actividad",

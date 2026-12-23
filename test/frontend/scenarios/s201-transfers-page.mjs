@@ -18,6 +18,7 @@ export default async function s201({ runDir, bootstrap }) {
     await r.ok('Transfers opens the page with its empty state', async () => {
       await A.click({ role: 'button', name: 'Transfers' })
       await A.waitText('No transfers right now')
+      assert(await A.has({ role: 'link', contains: 'See every transfer in one place' }), 'the empty page links to its guide')
       await A.shot('s201-transfers-empty', runDir)
     })
     await r.ok('Back returns to the spaces list', async () => {

@@ -132,7 +132,9 @@
     "legacyWarning": "Dieser Raum wurde mit einer viel älteren Version von Mirall erstellt und kann nicht mehr verwendet werden. Erstelle einen neuen Raum und teile deine Ordner dort erneut.",
     "filterLabel": "Dateien in diesem Space filtern",
     "filterEmptyHint_one": "Versuche weniger Zeichen oder leere den Filter, um die {{count}} Datei in diesem Space zu sehen.",
-    "filterEmptyHint_other": "Versuche weniger Zeichen oder leere den Filter, um alle {{count}} Dateien zu sehen."
+    "filterEmptyHint_other": "Versuche weniger Zeichen oder leere den Filter, um alle {{count}} Dateien zu sehen.",
+    "removedDocsTitle": "Kann ich zurückkommen?",
+    "removedDocsBody": "Tritt mit einem Einladungslink zum Raum erneut bei. Deine Anfrage geht an die Besitzer, und sobald einer von ihnen sie annimmt, bist du wieder Mitglied."
   },
   "leftOut": {
     "links_one": "{{count}} Verknüpfung",
@@ -295,7 +297,13 @@
     "faultRetry": "Erneut versuchen",
     "indexFaultBanner": "Einige Dateien konnten nicht hinzugefügt werden – {{reason}}.",
     "mirrorFaultBanner": "Die Synchronisierung wurde gestoppt – {{reason}}. Dateien werden erst aktualisiert, wenn das behoben ist.",
-    "statusBrowseOnly": "Nur ansehen"
+    "statusBrowseOnly": "Nur ansehen",
+    "emptyMineDocsTitle": "So funktioniert ein geteilter Ordner",
+    "emptyMineDocsBody": "Mirall teilt die Dateien von dort, wo sie auf deiner Festplatte liegen. Mitglieder können sie herunterladen, solange du online bist und Mirall läuft.",
+    "emptyOtherDocsTitle": "So bekommst du die Dateien",
+    "emptyOtherDocsBody": "Lade die Dateien herunter, die du brauchst, sobald sie da sind, oder spiegle den Ordner, um eine aktuelle Kopie auf deinem Computer zu behalten.",
+    "missingDocsTitle": "Wo ist er geblieben?",
+    "missingDocsBody": "Mirall teilt deinen Originalordner und behält keine zweite Kopie. Hast du ihn verschoben oder umbenannt, zeige Mirall den neuen Ort. Liegt er auf einem Laufwerk, schließe es wieder an."
   },
   "share": {
     "badgeMine": "Von dir geteilt",
@@ -602,7 +610,14 @@
     "support": "Diese Meldung nachschlagen",
     "updateMirall": "Mirall aktualisieren",
     "cantOpenData": "Deine Daten öffnen, wenn Mirall es nicht kann",
-    "backups": "Wie Backups funktionieren"
+    "backups": "Wie Backups funktionieren",
+    "allTransfers": "Alle Übertragungen an einem Ort sehen",
+    "manageTransfer": "Eine Übertragung pausieren, fortsetzen, abbrechen oder wiederholen",
+    "editFolder": "Einen Ordner umbenennen oder verschieben",
+    "sharingInPlace": "Warum Mirall keine zweite Kopie behält",
+    "mirrorFolder": "Einen Ordner auf die Festplatte spiegeln",
+    "mirroring": "Wie das Spiegeln funktioniert",
+    "removeMember": "Was passiert, wenn jemand entfernt wird"
   },
   "updateBanner": {
     "available": "Update verfügbar (v{{version}})",
@@ -1578,7 +1593,9 @@
     "mirrorRetryNamed": "Erneut versuchen: {{name}}",
     "mirrorProgress": "Synchronisierungsfortschritt von {{name}}",
     "limitCustom": "Eigenes…",
-    "networkSettings": "Netzwerkeinstellungen"
+    "networkSettings": "Netzwerkeinstellungen",
+    "docsTitle": "Was erscheint hier?",
+    "docsBody": "Ein Download steht hier, bis er fertig ist, ein gespiegelter Ordner, bis alle seine Dateien auf deinem Gerät sind. Du kannst sie hier pausieren und fortsetzen."
   },
   "activityLogSettings": {
     "title": "Aktivitätsprotokoll",

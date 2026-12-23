@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import Icon from '../primitives/Icon.js'
+import FolderEmptyState from './FolderEmptyState.js'
 import FolderTree from './FolderTree.js'
 import ListControlsRow, { type SelectAllBox } from '../listing/ListControlsRow.js'
 import LoadingHeadline from '../primitives/LoadingHeadline.js'
@@ -70,24 +71,28 @@ export default function FolderListPane(props: FolderListPaneProps) {
     ...tree
   } = props
   const selecting = selection?.mode === true
+  const empty = !loading && !error && filterableTotal === 0 && length === 0
   // Only a browse folder offers selection, and only its rows download.
   const showDownloadsTo = downloadsToShown({ downloadable: selection !== null, selecting })
   useRowPointerSelect(filesRef, selection ? selection.select : null)
 
   return (
     <div className="flex flex-col min-w-0 min-h-0">
-      <ListControlsRow
-        value={filter}
-        onChange={setFilter}
-        matched={matched}
-        total={filterableTotal}
-        filterLabel={t('folder.filterLabel')}
-        selectAll={selectAll}
-        expandLabel={anyExpanded ? t('folder.collapseAll') : t('folder.expandAll')}
-        onToggleExpand={toggleAll}
-        showExpand={hasFolders}
-        trailing={showDownloadsTo ? <DownloadsToButton downloadTo={downloadTo} /> : null}
-      />
+      {/* As on the space screen: no controls over an empty folder, which has nothing to control. */}
+      {!empty && (
+        <ListControlsRow
+          value={filter}
+          onChange={setFilter}
+          matched={matched}
+          total={filterableTotal}
+          filterLabel={t('folder.filterLabel')}
+          selectAll={selectAll}
+          expandLabel={anyExpanded ? t('folder.collapseAll') : t('folder.expandAll')}
+          onToggleExpand={toggleAll}
+          showExpand={hasFolders}
+          trailing={showDownloadsTo ? <DownloadsToButton downloadTo={downloadTo} /> : null}
+        />
+      )}
       {bar}
       {/* Scroll-pane rules: see SpaceScreen's pane. `pt-1` is allowed here — no sticky header. The
           padding transition is the slide that opens the column; React keeps the node, so it plays
@@ -106,21 +111,8 @@ export default function FolderListPane(props: FolderListPaneProps) {
             </div>
             <p className="text-on-surface-variant max-w-md leading-relaxed">{errorText(error)}</p>
           </div>
-        ) : filterableTotal === 0 && length === 0 ? (
-          <div className="bg-surface-container-lowest rounded-xl p-12 flex flex-col items-center justify-center text-center">
-            <h2 className="text-2xl font-headline font-bold text-accent mb-3">
-              {sourceMissing ? t('share.mountPointGone') : t('folder.empty')}
-            </h2>
-            <p className="text-on-surface-variant max-w-md leading-relaxed">
-              {sourceMissing
-                ? t('folder.emptyHintMissing')
-                : tree.isOwn
-                  ? t('folder.emptyHintMine')
-                  : owner && owner.online === false
-                    ? t('folder.emptyHintOfflineOwner', { owner: owner.displayName })
-                    : t('folder.emptyHintOther', { owner: owner?.displayName ?? '?' })}
-            </p>
-          </div>
+        ) : empty ? (
+          <FolderEmptyState isOwn={tree.isOwn} sourceMissing={sourceMissing} owner={owner} />
         ) : length === 0 ? (
           <div className="bg-surface-container-lowest rounded-xl p-12 flex flex-col items-center justify-center text-center">
             <h2 className="text-2xl font-headline font-bold text-accent mb-3">
