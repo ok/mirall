@@ -82,6 +82,32 @@ export function clearPending(spaceId, filePath) {
   return exclusive(key, () => bee.del(key))
 }
 
+// Many rows of one space in a single write. Every row's lock is taken before the write, all in one
+// synchronous pass, so a write already queued for one of them lands first and cannot bring it back,
+// and two of these cannot wait on each other. Resolves with the rows it deleted, by file path.
+export async function clearPendingRows(spaceId, filePaths) {
+  const wanted = new Set(filePaths)
+  let release = () => {}
+  const held = new Promise((resolve) => { release = () => resolve(undefined) })
+  const entered = [...wanted].map((filePath) => new Promise((resolve) => {
+    exclusive(rowKey(spaceId, filePath), () => { resolve(undefined); return held })
+  }))
+  try {
+    await Promise.all(entered)
+    const rows = new Map()
+    const batch = bee.batch()
+    for (const { spaceId: _spaceId, filePath, ...row } of await listPendingForSpace(spaceId)) {
+      if (!wanted.has(filePath)) continue
+      rows.set(filePath, row)
+      await batch.del(rowKey(spaceId, filePath))
+    }
+    await batch.flush()
+    return rows
+  } finally {
+    release()
+  }
+}
+
 export async function getPendingFor(spaceId, filePath) {
   const entry = await bee.get(spaceId + ':' + filePath)
   return entry?.value || null

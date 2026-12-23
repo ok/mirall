@@ -29,6 +29,7 @@ import { isTerminalFault } from './fetch-policy.js'
 import { freeBytesFor } from '../free-space-probe.js'
 import { folderAcceptsWrite, folderWritable } from '../folder-write-probe.js'
 import { createStart } from './download-start.js'
+import { createListingCancel } from './listing-cancel.js'
 import { createFetchSettle } from './fetch-settle.js'
 import { createReconcile } from './reconcile-scan.js'
 import { memberWaits } from '../../network/share-wait.js'
@@ -462,8 +463,8 @@ export function createOverlayDownloadEngine(channel, { fetchImpl = fetchContentT
     pause,
     isPaused: (transferId) => pausedHashes.has(transferId),
     clearPauseMarker,
-    cancel,
-    cancelByKey,
+    cancel, cancelByKey,
+    cancelMany: createListingCancel({ registry, pausedHashes, retries, channel, log, abortFetch, discardPartial, forgetIntent }),
     resumeForOwner: reconcile.resumeForOwner,
     reconcileOnAppend: reconcile.reconcileOnAppend,
     dropRemoved: reconcile.dropRemoved,
