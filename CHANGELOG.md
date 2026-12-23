@@ -9,7 +9,14 @@ build-pipeline tweaks, and dependency bumps that don't change how the app
 behaves are intentionally omitted. Releases that contained only such
 changes do not appear here.
 
-## Unreleased
+## v1.16.0
+
+### Unreleased
+
+Mirall comes in new themes: Solarized, Catppuccin, Gruvbox and High
+contrast, each light and dark, and a Winter theme with falling snow. It can
+also keep sharing after you close it, and a new `mirall` command opens it to
+scripts and AI agents.
 
 ### Added
 
@@ -17,64 +24,59 @@ changes do not appear here.
   Solarized, Catppuccin, Gruvbox and High contrast — each in a light and a
   dark version. Every one meets the same contrast bar as Mirall.
 - **Winter, until 3 January.** A seasonal theme in which it snows in the
-  window and the snow settles on the controls. It lies still when your system
-  asks for less motion. After 3 January Rosé Pine takes its place.
+  window and the snow settles on the controls. It lies still when your
+  system asks for less motion. After 3 January Rosé Pine takes its place.
 - **Keep sharing when Mirall is closed.** A new switch in Settings → General
   starts Mirall's sharing when you log in and keeps it running after you
   quit, so your files stay reachable without the window. It is off by
   default.
-- **Mirall from the command line.** A new `mirall` command does what the
-  app does, from a terminal or a script: spaces, sharing, transfers, backup,
-  settings and more. Install it under Settings → Advanced; it talks to
-  the Mirall already running on your computer.
-- **Stop Sharing and Quit.** With that switch on, the tray and the Mirall
-  menu offer a command that also stops sharing, until you next open
-  Mirall.
-- **Quit to Update on Windows.** When an update is ready, About now offers
-  a button that quits Mirall so Windows can install it. Open Mirall again
-  and you are on the new version.
+- **A `mirall` command for terminals, scripts and AI agents.** Automate
+  spaces, sharing, transfers, backups and settings on your computer. With
+  `--json` every command returns structured output, and exit codes tell a
+  script or agent what happened. Install it in Settings → Advanced.
 - **Mirall stops changes when your identity runs on two computers at once.**
   Both would sign their own history and break your spaces for everyone you
   share with, so each says so and waits until you choose the computer to
   keep. A restore now asks you to confirm the old computer is gone.
+- **Locate file… for a shared file whose folder is gone.** Like a missing
+  folder, the file is marked missing on disk, and Locate file… points it at
+  where it is now. Members see it as not available until it's back.
+- **Stop Sharing and Quit.** When Mirall keeps sharing after you quit, the
+  tray and the Mirall menu offer a command that also stops sharing, until
+  you next open Mirall.
+- **Quit to Update on Windows.** When an update is ready, About now offers
+  a button that quits Mirall so Windows can install it. Open Mirall again
+  and you are on the new version.
 - **Many more tips, starting with how Mirall differs from cloud storage.**
   The tips on the Spaces screen now also say that your files are only
   reachable while Mirall runs, that unsharing deletes nothing and that edits
   in a mirror are kept, and point out invites, filters, alerts and more.
-- **Locate file… for a shared file whose folder is gone.** Like a missing
-  folder, the file is marked missing on disk, and Locate file… points it at
-  where it is now. Members see it as not available until it's back.
-- **Saved diagnostics include Mirall's sharing log.** The part of Mirall that
-  shares your files keeps its own log in the data folder, so a problem can be
-  traced even when it ran without the window.
+- **Saved diagnostics also cover sharing without the window.** A problem can
+  be traced even when it happened while Mirall's window was closed.
 
 ### Changed
 
-- **Mirror to Disk says that your edits are kept.** Its warning now explains
-  that a file you change in a mirror is kept beside the owner's version as a
-  conflicted copy, rather than only that it is reverted.
-
 - **Mirall now needs macOS 13 Ventura or later.** Apple has not updated
   macOS 12 Monterey since 2024. On a Mac that stays on Monterey, keep Mirall
-  1.15 and set Install updates to Notify me: this version does not open there.
-
+  1.15 and set Install updates to Notify me: this version does not open
+  there.
 - **Mirall keeps its keys inside its storage folder.** Your identity, your
   folder keys, your organization's settings, the key that unlocks your
   identity and your private relay's key move there on the first start, so
   one folder holds everything. A version before 1.16 can no longer open it.
-
 - **A "Mirall identity key" item in your system's key store, once Mirall
   starts at login.** Keychain, Credential Manager or your Linux keyring then
-  also holds the key that unlocks your identity, so sharing can start without
-  the window. Without the login service nothing is stored there.
-
+  also holds the key that unlocks your identity, so sharing can start
+  without the window. Without the login service nothing is stored there.
 - **The profile says what is wrong with the connection.** When the ring
   around your picture pulses, the Connection row now wears the same ring and
   names the problem, such as "Limited connection", instead of a small dot.
-
-- **Mirall's sharing process is named after Mirall.** On macOS it shows in
-  Activity Monitor as "Mirall Back End" and on Linux as `mirall-backend`,
-  where both used to say `bare`, so you can tell what is running.
+- **Mirror to Disk says that your edits are kept.** Its warning now explains
+  that a file you change in a mirror is kept beside the owner's version as a
+  conflicted copy, rather than only that it is reverted.
+- **Your system's process list shows Mirall by name.** What used to appear
+  as `bare` is now "Mirall Back End" in Activity Monitor on macOS and
+  `mirall-backend` on Linux.
 
 ### Fixed
 
@@ -84,92 +86,92 @@ changes do not appear here.
 - **A waiting transfer no longer replaces a file you saved meanwhile.** With
   many in line, a file you saved or edited under the name one of them was
   about to use was lost when its turn came.
-- **On Linux, Mirall from the .deb no longer replaces another program.** Opened
-  from a program that is an AppImage, such as a terminal, it could install its
-  own update over that program's file, and start that program at login.
+- **On Linux, Mirall from the .deb no longer replaces another program.**
+  Opened from a program that is an AppImage, such as a terminal, it could
+  install its own update over that program's file, and start that program at
+  login.
+- **Restoring a backup no longer withdraws files you have not copied back
+  yet.** They were unshared for everyone, and mirrors deleted their copies.
+  They now stay, marked missing on disk, until you copy them back or stop
+  sharing them.
+- **Files and folders shared from a drive no longer vanish when it is not
+  connected.** Mirall could take the empty place it leaves for a deletion
+  and unshare everything on it. They now stay and return when the drive
+  does. A deleted file disappears at once.
+- **Files in a folder Mirall may not open stay shared.** When your system
+  took away its permission to read a folder, Mirall took the files in it
+  for deleted and withdrew them from everyone.
+- **Being removed from a space no longer cuts a restore short.** Mirall then
+  took your restored profile for confirmed, though nobody had checked it,
+  and others could have refused it for good. It now waits.
+- **Starting fresh on a locked computer keeps your private relay.** When
+  Mirall could not open your data and you chose to start fresh, a computer
+  set up with Mirall 1.15 forgot its private relay, and you had to set it up
+  again.
+- **Mirall stays responsive with tens of thousands of files waiting.** The
+  Transfers page listed every one and froze the window. It now lists the
+  first 50 in each state and says how many more there are.
+- **Downloading a folder no longer leaves files out unnoticed.** When its
+  file list could not be read to the end, Mirall downloaded the part it had
+  and counted it as everything. It now says so and lets you try again.
+- **On Windows and Linux, a second update in one session installs too.**
+  When a newer version arrived before Mirall was restarted, it showed as
+  ready but was never installed, and was downloaded again on the next start.
+- **Someone removed while Mirall was closed is told when they return.** If
+  another person had joined since, or the owner who removed them was gone
+  too, the space stayed in their list with everyone offline.
+- **Files ticked under one filter stay ticked under the next.** In a shared
+  folder, selecting everything under a second filter, or clearing it, also
+  dropped what was ticked before, so fewer files were downloaded.
+- **Pause Downloads pauses the whole download.** On a large selection it
+  missed the files that had not begun yet, and they went on downloading.
+- **Mirall opens its window again after installing an update.** When it
+  had been started in the background at login, it came back hidden after
+  the restart.
 - **A request to join that you approved stays approved.** Right after you
   approved it, the request could come back and ask you again.
 - **Members are not asked about someone a join link may let in.** When
   Mirall could not yet check the link, every member was asked to review
   the request. It now first waits for the members who are connected.
-- **Files and folders shared from a drive no longer vanish when it is not
-  connected.** Mirall could take the empty place it leaves for a deletion
-  and unshare everything on it. They now stay and return when the drive
-  does. A deleted file disappears at once.
-- **Restoring a backup no longer withdraws files you have not copied back
-  yet.** They were unshared for everyone, and mirrors deleted their copies.
-  They now stay, marked missing on disk, until you copy them back. A shared
-  folder says how many are missing and lets you stop sharing them.
-- **Files in a folder Mirall may not open stay shared.** When your system
-  took away its permission to read a folder, Mirall took the files in it
-  for deleted and withdrew them from everyone.
-- **Starting fresh on a locked computer keeps your private relay.** When
-  Mirall could not open your data and you chose to start fresh, a computer
-  set up with Mirall 1.15 forgot its private relay, and you had to set it up
-  again.
-- **Being removed from a space no longer cuts a restore short.** Mirall then
-  took your restored profile for confirmed, though nobody had checked it, and
-  others could have refused it for good. It now waits.
-- **Downloading a folder no longer leaves files out unnoticed.** When its
-  file list could not be read to the end, Mirall downloaded the part it had
-  and counted it as everything. It now says so and lets you try again.
-- **Mirall stays responsive with tens of thousands of files waiting.** The
-  Transfers page listed every one and froze the window. It now lists the
-  first 50 in each state and says how many more there are.
-- **Cancel All answers at once, however many files wait.** Cancelling a folder
-  with tens of thousands of files took minutes, and until it was done the
-  Transfers page listed the rest as paused.
-- **Pause Downloads pauses the whole download.** On a large selection it
-  missed the files that had not begun yet, and they went on downloading.
+- **Cancel All answers at once, however many files wait.** Cancelling a
+  folder with tens of thousands of files took minutes, and until it was done
+  the Transfers page listed the rest as paused.
+- **Changing only upper and lower case in a name works in shared folders.**
+  On macOS and Windows a mirror deleted the file and downloaded it again,
+  and a folder renamed this way showed every file in it twice.
 - **A download ends when its owner stops sharing the folder.** It stayed on
   the Transfers page with nothing left to fetch. Files that had already
   arrived are kept; one that was only partly here is discarded.
-- **Changing only upper and lower case in a name works in shared folders.**
-  On macOS and Windows a mirror deleted the file and downloaded it again, and
-  a folder renamed this way showed every file in it twice.
-- **Files ticked under one filter stay ticked under the next.** In a shared
-  folder, selecting everything under a second filter, or clearing it, also
-  dropped what was ticked before, so fewer files were downloaded.
-- **An open subfolder shows files that come back to it.** Once it had been
-  emptied, it stayed blank until you closed and reopened the shared folder.
-- **A folder's download shows its real progress, whoever started it.** For one
-  started with the `mirall` command, or before the window was reopened, it
-  stayed at 0% and counted no finished file.
 - **Shift-clicking no longer ticks files you did not mean.** When the file
   you started from was gone or filtered out, the range began at a wrong row.
-- **On Windows and Linux, a second update in one session installs too.**
-  When a newer version arrived before Mirall was restarted, it showed as
-  ready but was never installed, and was downloaded again on the next start.
-- **Mirall opens its window again after installing an update.** When it
-  had been started in the background at login, it came back hidden after
-  the restart.
-- **Someone removed while Mirall was closed is told when they return.** If
-  another person had joined since, or the owner who removed them was gone
-  too, the space stayed in their list with everyone offline.
-
-- **A new member is no longer told about people removed before they joined.**
-  Joining a space brought a notice and an Activity Log entry for every
-  removal in its past, mostly of people the new member had never seen.
+- **An open subfolder shows files that come back to it.** Once it had been
+  emptied, it stayed blank until you closed and reopened the shared folder.
+- **A folder's download shows its real progress after the window was
+  reopened.** It stayed at 0% and counted no finished file until the
+  download ended.
+- **A new member is no longer told about people removed before they
+  joined.** Joining a space brought a notice and an Activity Log entry for
+  every removal in its past, mostly of people the new member had never seen.
 
 ### Security
 
-- **A removed member stays removed after the person who removed them leaves.**
-  In a space whose owner had left, they were back for everyone once that
-  person left too, and received its files again.
-- **An owner who leaves and comes back as a member no longer decides.** With
-  a modified app they could still remove people and name owners, and
-  everyone's Mirall accepted it.
-- **Removing someone ends every connection they have.** With two open at
-  once, the second stayed and could still receive the space's list of files.
-- **An organization's relay no longer learns the key of your private relay.**
-  With a private relay of your own, in an organization that sets an open
-  relay, Mirall now uses a fresh key with the organization's relay. When the
-  organization changes this while Mirall runs, Mirall reconnects by itself.
+- **A removed member stays removed after the person who removed them
+  leaves.** In a space whose owner had left, they were back for everyone
+  once that person left too, and received its files again.
 - **"Approve selected" no longer lets in someone you just denied.** A person
   whose request you had ticked before denying it was approved with the rest.
 - **A dialog closes when Mirall moves to another space.** Left open while a
   notification or an invite link opened a different space, it then acted
   there: a folder picked for one space was shared with the other.
+- **An owner who leaves and comes back as a member no longer decides.** With
+  a modified app they could still remove people and name owners, and
+  everyone's Mirall accepted it.
+- **Removing someone ends every connection they have.** With two open at
+  once, the second stayed and could still receive the space's list of files.
+- **An organization's relay no longer learns the key of your private
+  relay.** It did when you had a private relay of your own and the
+  organization set an open one. Mirall now uses a fresh key there, and
+  reconnects by itself when the organization changes the relay.
 
 ## v1.15.0
 
