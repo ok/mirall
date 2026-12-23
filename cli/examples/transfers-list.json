@@ -11,7 +11,7 @@
             {
               "file": {
                 "errorCode": null,
-                "pendingBytes": 4194304,
+                "pendingBytes": 2097152,
                 "relPath": "raw/a.jpg",
                 "size": 8388608,
                 "status": "downloading",
@@ -52,7 +52,7 @@
         "folder": "Stills",
         "id": "t1",
         "path": "raw/a.jpg",
-        "remaining": 4194304,
+        "remaining": 6291456,
         "size": 8388608,
         "space": "s1",
         "status": "downloading"
@@ -77,5 +77,5 @@
       }
     ]
   },
-  "text": "DOWNLOADING  SIZE    STATUS       ID\nraw/a.jpg    8.4 MB  downloading  t1\n\nSENDING     PROGRESS          TO\nday1/a.mov  1.1 GB of 2.1 GB  1 person\n\nMIRRORING  FROM  STATE\nStills     Ben   syncing"
+  "text": "DOWNLOADING  SIZE    LEFT    STATUS       ID\nraw/a.jpg    8.4 MB  6.3 MB  downloading  t1\n\nSENDING     PROGRESS          TO\nday1/a.mov  1.1 GB of 2.1 GB  1 person\n\nMIRRORING  FROM  STATE\nStills     Ben   syncing"
 }
