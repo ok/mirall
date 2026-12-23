@@ -15,6 +15,9 @@ import { initFolderPublish, resetFolderPublish } from './folder-publish.js'
 import { initLoosePublish, resetLoosePublish, looseUnavailablePaths } from './loose-publish.js'
 import { announceSourcesUnavailable, setLooseUnavailableReader } from '../../network/source-availability.js'
 import { downloadChannel, initShareDownloads, resetShareDownloads, setDownloadEngine } from './share-downloads.js'
+import { endRemovedShareDownloads } from './removed-shares.js'
+import { makeSingleFlightScan } from './single-flight-scan.js'
+import { setPeerSharesChangedHook } from '../../spaces/peer-profile-watch.js'
 import { listSpaces } from '../../spaces/space.js'
 import { listPendingOwnerKeys, listPendingOwnerSpaces } from '../pending-transfers.js'
 
@@ -25,6 +28,7 @@ export class OverlayBackend extends Subsystem {
     super(name, deps)
     this.require('ipc', 'broadcastSharePrepare', 'watchers')
     this.resumePending = new Map()
+    this.pokeRemovedShares = makeSingleFlightScan((ownerKey) => this.endRemovedShares(ownerKey), this.log)
     this.overlay = null
     this.engine = null
   }
@@ -36,6 +40,7 @@ export class OverlayBackend extends Subsystem {
     initLoosePublish({ ipc, watchers: this.deps.watchers, onSourcesChanged: announceSourcesUnavailable })
     setLooseUnavailableReader(looseUnavailablePaths)
     initShareDownloads({ ipc })
+    setPeerSharesChangedHook((ownerKey) => this.sharesChanged(ownerKey))
     // A boot that fails before this subsystem opens still runs the shutdown's abort, and never
     // reaches _close: the order would outlive it into the open that follows in the same process.
     resetOverlayPublish()
@@ -66,6 +71,7 @@ export class OverlayBackend extends Subsystem {
   }
 
   async _close() {
+    setPeerSharesChangedHook(null)
     for (const timer of this.resumePending.values()) this.timers.clear(timer)
     this.resumePending.clear()
     // Before the teardown: a download parked on the fetch gate would otherwise hold its task past
@@ -96,8 +102,19 @@ export class OverlayBackend extends Subsystem {
     bumpServeEpoch()
   }
 
+  // An owner's profile bee changed, or the owner is back: a folder they removed meanwhile ends its
+  // downloads here.
+  sharesChanged(ownerKey) {
+    if (!this.stopping) this.pokeRemovedShares(ownerKey, '')
+  }
+
+  async endRemovedShares(ownerKey) {
+    if (this.engine) await endRemovedShareDownloads(this.engine, ownerKey)
+  }
+
   // One pass re-drives that owner's rows of every share, loose and folder.
   resumeForOwner(ownerKey, spaceId) {
+    this.sharesChanged(ownerKey)
     this.engine?.resumeForOwner(ownerKey, spaceId).catch((err) => this.log.debug('download auto-resume failed:', err.message))
   }
 

@@ -677,7 +677,8 @@ unambiguous (no avatar) needs no flag.
 
 **Reading peers' profiles.** The process holds exactly one long-lived session per peer
 (`src/shared/spaces/peer-profile-watch.js`), whose `append` listener drives admission re-evaluation,
-the share-list refresh and the audit observer. A leave that purges the peer's cores releases it
+the share-list refresh, the end of downloads from a folder the peer removed (`removed-shares.js`) and
+the audit observer. A leave that purges the peer's cores releases it
 first (`forgetUnreferencedPeerCores`), and the next admitted handshake opens it again. Every other
 read is `withPeerBee`
 (`src/shared/spaces/peer-bee.js`): open, pull head, read, close, under one deadline and a

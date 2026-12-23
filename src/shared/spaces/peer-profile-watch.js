@@ -22,11 +22,15 @@ const profileBeeAppendListeners = new Map()
 // belongs to through the same routing table the connection lives in.
 let getIpc = () => null
 let connectedPeers = new Map()
+let onSharesChanged = () => {}
 
 export function initPeerProfileWatch(deps) {
   getIpc = deps.getIpc
   connectedPeers = deps.connectedPeers
 }
+
+// Told the owner's key on every change of a peer's profile; null when its subscriber closes.
+export function setPeerSharesChangedHook(fn) { onSharesChanged = fn ?? (() => {}) }
 
 // The avatar value lives in the peer's profile bee. At handshake time that block may
 // not have replicated yet, and a churning ("space-jump") connection can drop before it
@@ -62,6 +66,8 @@ function ensurePeerProfileWatch(personKey, profileKeyHex) {
       emitPeerSharesUpdated(personKey).catch(err => {
         log.warn('peer shares-updated emit failed:', err.message)
       })
+      // A removed record also ends the downloads this device has under way from that folder.
+      onSharesChanged(personKey)
       // The same append is the only signal that a peer created/deleted a folder share or started
       // mirroring one of ours. This hook is coarse — it fires for ANY bee change — so the
       // observer diffs the bee's own history rather than trusting the poke.
