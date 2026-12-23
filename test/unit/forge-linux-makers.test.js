@@ -8,7 +8,9 @@ import { loadConfig } from '../helpers/forge-config.js'
 
 const require = createRequire(import.meta.url)
 const pkg = require('../../package.json')
-const { generateTemplate } = require('electron-installer-common/src/template')
+// npm installs the deb installer on macOS and Linux only (its lock entry is os-limited).
+const debTemplate = process.platform === 'win32' ? null : require('electron-installer-common/src/template')
+const withDebInstaller = debTemplate ? test : test.skip
 
 test('the deb maker names the package, the executable and the scheme handler the rest of the tree uses', (t) => {
   const cfg = loadConfig()
@@ -32,14 +34,14 @@ test('the deb maker names the package, the executable and the scheme handler the
   }
 })
 
-test('REGRESSION (the `mirall` command took over the menu entry and invite links): the deb starts the app by its full path', async (t) => {
+withDebInstaller('REGRESSION (the `mirall` command took over the menu entry and invite links): the deb starts the app by its full path', async (t) => {
   const { options } = loadConfig().makers.find((m) => m.name === '@electron-forge/maker-deb').config
   t.ok(options.desktopTemplate, 'the stock template names a bare command, which ~/.local/bin answers first')
   if (!options.desktopTemplate) return
-  const entry = await generateTemplate(options.desktopTemplate, options)
+  const entry = await debTemplate.generateTemplate(options.desktopTemplate, options)
   t.ok(entry.split('\n').includes(`Exec=/usr/bin/${pkg.name} %U`))
   // Everything else is the installer's own entry, so a line it gains is not missed here.
-  const stock = await generateTemplate(new URL('../../node_modules/electron-installer-debian/resources/desktop.ejs', import.meta.url), options)
+  const stock = await debTemplate.generateTemplate(new URL('../../node_modules/electron-installer-debian/resources/desktop.ejs', import.meta.url), options)
   t.is(entry.replace(`Exec=/usr/bin/${pkg.name} `, `Exec=${pkg.name} `), stock)
 })
 
