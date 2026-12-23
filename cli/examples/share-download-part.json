@@ -1,0 +1,74 @@
+{
+  "args": [
+    "share",
+    "download",
+    "Studio",
+    "Stills"
+  ],
+  "exchange": [
+    {
+      "answer": [
+        {
+          "created": 1797465600000,
+          "downloadFolder": "/home/ana/Downloads/Studio",
+          "favorite": false,
+          "memberCount": 2,
+          "name": "Studio",
+          "pendingCount": 1,
+          "spaceId": "s1",
+          "status": "approved"
+        }
+      ],
+      "op": "spaces:list"
+    },
+    {
+      "answer": [
+        {
+          "displayName": "Footage",
+          "id": "f1",
+          "name": "Footage",
+          "owner": "k1"
+        },
+        {
+          "displayName": "Stills",
+          "id": "f2",
+          "name": "Stills",
+          "owner": "k2"
+        }
+      ],
+      "args": {
+        "spaceId": "s1"
+      },
+      "op": "share:list"
+    },
+    {
+      "answer": {
+        "alreadyHere": 3,
+        "cancelled": true,
+        "failed": 0,
+        "preparing": 7,
+        "removed": 0,
+        "started": 120,
+        "waitingOnOwner": 0
+      },
+      "args": {
+        "accept": true,
+        "ownerKey": "k2",
+        "rule": "{\"dirs\":{\"\":{\"needles\":[],\"on\":true}},\"files\":{},\"runs\":[]}",
+        "shareId": "f2",
+        "spaceId": "s1"
+      },
+      "op": "share:read-selection"
+    }
+  ],
+  "result": {
+    "alreadyHere": 3,
+    "cancelled": true,
+    "failed": 0,
+    "preparing": 7,
+    "removed": 0,
+    "started": 120,
+    "waitingOnOwner": 0
+  },
+  "text": "120 started, 3 already here, 0 waiting for the owner to connect, 0 no longer shared, 0 failed. Watch them with: mirall transfers list --follow\n7 files are still being read by their owner and are not part of this download. Ask again once they are ready.\nThe download was cancelled before all of its files were reached."
+}

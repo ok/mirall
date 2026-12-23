@@ -436,13 +436,15 @@ async function batchWanted(spaceId, share, cat, relPaths, counts, handover) {
  * A batch download: every file the user selected, in one request. Paths that escape are refused
  * as a whole (a peer's catalog never names one). Files already here are skipped; the rest start on
  * the bulk lane. Free space is checked for the whole batch before the first file starts.
+ * With `accept` the answer comes before the first file starts: it says what becomes of each file asked
+ * for (acceptedCounts), and the files start after it.
  * @param {string} spaceId
  * @param {import('./download-job.js').DownloadShare} share
  * @param {readonly string[]} relPaths
- * @param {{ destDir?: string }} [opts]
+ * @param {{ destDir?: string, accept?: boolean }} [opts]
  * @returns {Promise<import('../../contract/responses.js').BatchDownloadResult>}
  */
-export async function requestShareDownloads(spaceId, share, relPaths, { destDir } = {}) {
+export async function requestShareDownloads(spaceId, share, relPaths, { destDir, accept = false } = {}) {
   if (!isLoose(share) && await getForeignMount(spaceId, share.id)) return { mirrored: true }
   if (relPaths.some(relKeyEscapes)) throw new AppError(CODES.EPATH, 'batch download: unsafe path')
   if (!isLoose(share)) assertTreeName(share)
@@ -456,28 +458,63 @@ export async function requestShareDownloads(spaceId, share, relPaths, { destDir 
     return counts
   }
   const { handover, end } = beginHandover(spaceId, share.id, unique.length)
+  let startsLater = false
   try {
     const cat = await openCatalog(spaceId, share)
     const { wanted, needBytes } = await batchWanted(spaceId, share, cat, unique, counts, handover)
-    if (cat.readable && !handover.signal.aborted) assertBatchFits(destDir || getDownloadDir(spaceId), needBytes)
+    if (handover.signal.aborted) return { ...counts, cancelled: true }
+    if (cat.readable) assertBatchFits(destDir || getDownloadDir(spaceId), needBytes)
     handover.files = wanted.length
     handover.bytes = wanted.reduce((sum, { entry }) => sum + (entry?.size || 0), 0)
-    const heldPaused = () => handover.paused
-    for (const { relPath, entry } of wanted) {
-      if (handover.signal.aborted) break
-      handover.starting = true
-      const res = await downloadBatchFile(spaceId, share, cat, relPath, { entry, destDir, heldPaused })
-      handover.starting = false
-      handover.files -= 1
-      handover.bytes -= entry?.size || 0
-      // A cancel that arrived while this file was starting has already swept the engine.
-      if (handover.signal.aborted) await cancelStarted(spaceId, share.id, relPath)
-      else tally(counts, res)
-    }
-    return handover.signal.aborted ? { ...counts, cancelled: true } : counts
+    const starting = startBatch({ spaceId, share, cat, wanted, destDir, handover, counts: { ...counts } })
+    if (!accept) return await starting
+    startsLater = true
+    starting.catch((err) => log.warn('an accepted batch stopped early:', share.id, '-', err.message)).finally(end)
+    return acceptedCounts(share, wanted, counts)
   } finally {
-    end()
+    if (!startsLater) end()
   }
+}
+
+// Hands a batch's files to the engine one after the other, until the listing is cancelled.
+async function startBatch({ spaceId, share, cat, wanted, destDir, handover, counts }) {
+  const heldPaused = () => handover.paused
+  for (const { relPath, entry } of wanted) {
+    if (handover.signal.aborted) break
+    handover.starting = true
+    const res = await downloadBatchFile(spaceId, share, cat, relPath, { entry, destDir, heldPaused })
+    handover.starting = false
+    handover.files -= 1
+    handover.bytes -= entry?.size || 0
+    // A cancel that arrived while this file was starting has already swept the engine.
+    if (handover.signal.aborted) await cancelStarted(spaceId, share.id, relPath)
+    else tally(counts, res)
+  }
+  return handover.signal.aborted ? { ...counts, cancelled: true } : counts
+}
+
+// Whether this host can hold the file's path under the download folder, which is what a start would
+// refuse it for.
+function landable(share, relPath) {
+  try {
+    destRel(share, relPath, layoutFor(share))
+    return true
+  } catch {
+    return false
+  }
+}
+
+// What becomes of each file of an accepted batch, judged from its catalog entry alone. The counts add
+// up to the files asked for; a start that fails later says so on the file's own row.
+function acceptedCounts(share, wanted, counts) {
+  const out = { ...counts }
+  for (const { relPath, entry } of wanted) {
+    if (entry?.removed) out.removed += 1
+    else if (!entry?.contentHash) out.waitingOnOwner += 1
+    else if (landable(share, relPath)) out.started += 1
+    else out.failed += 1
+  }
+  return out
 }
 
 async function cancelStarted(spaceId, shareId, relPath) {

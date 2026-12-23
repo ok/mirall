@@ -432,7 +432,10 @@ export const REQUESTS = Object.freeze({
   } },
   // A batch download of what a selection rule covers (contract/selection-rule.js, sent as JSON): the
   // worker reads the names from the catalog, so a ticked folder needs none of its rows loaded.
+  // `accept` asks for the answer once the batch is accepted, before its files start; without it the
+  // answer comes when the last one has been handed over.
   'share:read-selection': { kind: 'command', deadlineMs: 0, args: {
+    accept: { type: ARG.boolean, optional: true },
     destDir: DEST_DIR,
     ownerKey: { type: ARG.string, max: ARG_MAX.key },
     rule: { type: ARG.string, max: ARG_MAX.rule },

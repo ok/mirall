@@ -240,8 +240,16 @@ fn batch(answer: &Value) -> Output {
         return Output::new(json!({ "mirrored": true }), "This folder is mirrored here: its files arrive on their own.");
     }
     let n = |field: &str| answer[field].as_u64().unwrap_or(0);
-    let result = json!({ "started": n("started"), "alreadyHere": n("alreadyHere"), "waitingOnOwner": n("waitingOnOwner"), "removed": n("removed"), "failed": n("failed") });
-    let said = format!("{} started, {} already here, {} waiting for the owner to connect, {} no longer shared, {} failed. Watch them with: mirall transfers list --follow", n("started"), n("alreadyHere"), n("waitingOnOwner"), n("removed"), n("failed"));
+    let mut result = json!({ "started": n("started"), "alreadyHere": n("alreadyHere"), "waitingOnOwner": n("waitingOnOwner"), "removed": n("removed"), "failed": n("failed") });
+    let mut said = format!("{} started, {} already here, {} waiting for the owner to connect, {} no longer shared, {} failed. Watch them with: mirall transfers list --follow", n("started"), n("alreadyHere"), n("waitingOnOwner"), n("removed"), n("failed"));
+    if n("preparing") > 0 {
+        result["preparing"] = json!(n("preparing"));
+        said.push_str(&format!("\n{} files are still being read by their owner and are not part of this download. Ask again once they are ready.", n("preparing")));
+    }
+    if answer["cancelled"] == true {
+        result["cancelled"] = json!(true);
+        said.push_str("\nThe download was cancelled before all of its files were reached.");
+    }
     Output::new(result, said)
 }
 
@@ -396,7 +404,7 @@ pub fn run(ctx: &mut Ctx, command: Command) -> Result<Output, Failure> {
                 let dirs = if dir.is_empty() { vec![String::new()] } else { dir.iter().map(|d| d.trim_matches('/').to_string()).collect() };
                 let marks: serde_json::Map<String, Value> = dirs.into_iter().map(|d| (d, json!({ "on": true, "needles": [] }))).collect();
                 let rule = json!({ "dirs": marks, "files": {}, "runs": [] }).to_string();
-                ctx.call(&ops::SHARE_READ_SELECTION, with(place.with_owner(), json!({ "rule": rule, "destDir": dest })))?
+                ctx.call(&ops::SHARE_READ_SELECTION, with(place.with_owner(), json!({ "rule": rule, "destDir": dest, "accept": true })))?
             } else {
                 ctx.call(&ops::SHARE_READ_FILES, with(place.with_owner(), json!({ "relPaths": paths, "destDir": dest })))?
             };
@@ -554,6 +562,9 @@ fn file(ctx: &mut Ctx, command: FileCommand) -> Result<Output, Failure> {
                 let answer = ctx.call(&ops::FILES_DOWNLOAD_MANY, json!({ "spaceId": space["spaceId"], "ownerKey": owner, "paths": paths, "destDir": dest }))?;
                 for field in ["started", "alreadyHere", "waitingOnOwner", "removed", "failed"] {
                     total[field] = json!(total[field].as_u64().unwrap_or(0) + answer[field].as_u64().unwrap_or(0));
+                }
+                if answer["cancelled"] == true {
+                    total["cancelled"] = json!(true);
                 }
             }
             Ok(batch(&total))
