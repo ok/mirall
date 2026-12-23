@@ -11,7 +11,7 @@ changes do not appear here.
 
 ## v1.16.0
 
-### Unreleased
+### 2026-12-23
 
 Mirall comes in new themes: Solarized, Catppuccin, Gruvbox and High
 contrast, each light and dark, and a Winter theme with falling snow. It can
