@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ChannelFault } from '../ipc/ipc.js'
 import { workerFaultCopy } from '../model/worker-fault-copy.js'
+import DocsCard from '../components/cards/DocsCard.js'
 
 // Whether the login service is on, asked of main once. Null until it answers, so the advice is not
 // announced in one wording and then in the other; an unanswered question reads as off.
@@ -21,7 +22,7 @@ function useServiceOn(): boolean | null {
 }
 
 // The worker is terminally unreachable. Nothing on this screen can fix that, so it offers no action
-// that pretends to — and it renders ABOVE the boot gate, because the alternative is onboarding
+// that pretends to, only where to read more — and it renders ABOVE the boot gate, because the alternative is onboarding
 // opening over an identity the app simply cannot read.
 export default function WorkerFaultScreen({ kind }: { kind: ChannelFault }) {
   const { t } = useTranslation()
@@ -34,7 +35,7 @@ export default function WorkerFaultScreen({ kind }: { kind: ChannelFault }) {
   }, [])
 
   return (
-    <main className="min-h-screen bg-surface flex items-center justify-center p-8">
+    <main className="min-h-screen bg-surface flex flex-col items-center justify-center p-8">
       <div role="alert" className="max-w-md text-center">
         <h1
           ref={headingRef}
@@ -47,6 +48,18 @@ export default function WorkerFaultScreen({ kind }: { kind: ChannelFault }) {
           {serviceOn === null ? null : t(copy.body)}
         </p>
       </div>
+      {/* Outside the alert, which would otherwise read the whole card out with the fault. */}
+      <DocsCard
+        icon="menu_book"
+        headingLevel="h2"
+        title={t('workerFault.docsTitle')}
+        body={t('workerFault.docsBody')}
+        className="w-full max-w-md mt-8"
+        links={[
+          { target: { page: 'support' }, label: t('docs.support') },
+          { target: { page: 'guides', anchor: 'update-mirall' }, label: t('docs.updateMirall') },
+        ]}
+      />
     </main>
   )
 }

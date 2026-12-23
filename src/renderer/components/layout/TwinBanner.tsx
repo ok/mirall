@@ -11,6 +11,7 @@ import { request } from '../../ipc/ipc.js'
 import { TWIN_REASON } from '../../../shared/contract/twin-reason.js'
 import type { TwinStatus } from '../../../shared/contract/responses.js'
 import Icon from '../primitives/Icon.js'
+import { docsUrl } from '../../shell/docs-links.js'
 
 const DETAIL_ID = 'twin-banner-detail'
 
@@ -50,6 +51,14 @@ export default function TwinBanner({ twin }: TwinBannerProps) {
         <span className="text-sm font-semibold text-on-secondary-container">
           {t(twin.reason === TWIN_REASON.SPLIT ? 'twin.splitLead' : 'twin.lead')}
           <span id={DETAIL_ID} className="ml-2 opacity-80">— {error ?? t(detailKey(twin))}</span>
+          <a
+            href={docsUrl({ page: 'explanation', anchor: 'backups' })}
+            className="relative ml-2 inline-flex items-center gap-1 rounded underline focus-ring"
+          >
+            {t('twin.docsLink')}
+            <Icon name="open_in_new" size={16} className="shrink-0" />
+            <span className="sr-only">{t('docs.opensInBrowser')}</span>
+          </a>
         </span>
       </div>
       <button

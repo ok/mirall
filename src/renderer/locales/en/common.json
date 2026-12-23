@@ -163,7 +163,9 @@
     "legacyWarning": "This space was created by a much older version of Mirall and can no longer be used. Create a new space and share your folders into that one.",
     "filterLabel": "Filter files in this space",
     "filterEmptyHint_one": "Try fewer characters, or clear the filter to see the {{count}} file in this space.",
-    "filterEmptyHint_other": "Try fewer characters, or clear the filter to see all {{count}} files."
+    "filterEmptyHint_other": "Try fewer characters, or clear the filter to see all {{count}} files.",
+    "removedDocsTitle": "Can I come back?",
+    "removedDocsBody": "Join again with an invite link to the space. Your request goes to its owners, and you are a member again once one of them approves it."
   },
   "leftOut": {
     "links_one": "{{count}} link",
@@ -326,7 +328,13 @@
     "faultRetry": "Try again",
     "indexFaultBanner": "Some files couldn't be added — {{reason}}.",
     "mirrorFaultBanner": "Syncing stopped — {{reason}}. Files won't update until it's fixed.",
-    "statusBrowseOnly": "Browse only"
+    "statusBrowseOnly": "Browse only",
+    "emptyMineDocsTitle": "How a shared folder works",
+    "emptyMineDocsBody": "Mirall shares the files from where they are on your disk. Members can download them while you're online and Mirall is running.",
+    "emptyOtherDocsTitle": "How you get the files",
+    "emptyOtherDocsBody": "Download the files you need once they are here, or mirror the folder to keep an up-to-date copy on your computer.",
+    "missingDocsTitle": "Where did it go?",
+    "missingDocsBody": "Mirall shares your original folder and keeps no second copy. If you moved or renamed it, point Mirall at its new place. If it is on a drive, reconnect the drive."
   },
   "share": {
     "badgeMine": "Shared by you",
@@ -629,7 +637,18 @@
     "stuckJoin": "Fix a join that gets stuck",
     "availability": "When members can download from you",
     "shareFiles": "Share individual files",
-    "shareFolder": "Share a whole folder"
+    "shareFolder": "Share a whole folder",
+    "support": "Look up this message",
+    "updateMirall": "Update Mirall",
+    "cantOpenData": "Open your data when Mirall can't",
+    "backups": "How backups work",
+    "allTransfers": "See every transfer in one place",
+    "manageTransfer": "Pause, resume, cancel or retry a transfer",
+    "editFolder": "Rename a folder, or move it on disk",
+    "sharingInPlace": "Why Mirall keeps no second copy",
+    "mirrorFolder": "Mirror a folder to disk",
+    "mirroring": "How mirroring works",
+    "removeMember": "What happens when someone is removed"
   },
   "updateBanner": {
     "available": "App update available (v{{version}})",
@@ -1574,7 +1593,9 @@
     "mirrorRetryNamed": "Try again: {{name}}",
     "mirrorProgress": "Sync progress of {{name}}",
     "limitCustom": "Custom…",
-    "networkSettings": "Network Settings"
+    "networkSettings": "Network Settings",
+    "docsTitle": "What shows up here?",
+    "docsBody": "A download is listed until it finishes, a mirrored folder until all its files are on your device. You can pause and resume them here."
   },
   "activityLogSettings": {
     "title": "Activity Log",
@@ -1730,7 +1751,9 @@
     "budgetBody": "It stopped several times in a row and was not restarted. Quit Mirall completely and open it again.",
     "budgetBodyService": "It stopped several times in a row and was not restarted. Choose \"Stop Sharing and Quit\" from Mirall's menu or its tray icon, then open Mirall again.",
     "alreadyRunningTitle": "Mirall is already running",
-    "alreadyRunningBody": "Another copy of Mirall is using the same data. Quit the other copy, then quit this one and open it again."
+    "alreadyRunningBody": "Another copy of Mirall is using the same data. Quit the other copy, then quit this one and open it again.",
+    "docsTitle": "Need more help?",
+    "docsBody": "The support page explains this message and what to do if it keeps coming back."
   },
   "identityLocked": {
     "title": "Mirall can't open your data",
@@ -1742,7 +1765,9 @@
     "startFreshTitle": "Start fresh?",
     "startFreshBody": "Mirall moves the locked data into a separate folder next to it and starts with a new identity. Your contacts will not recognize the new identity, and your spaces will not be on it.",
     "startFreshConfirm": "Set aside and start fresh",
-    "restoreAccount": "Restore from a backup"
+    "restoreAccount": "Restore from a backup",
+    "docsTitle": "Which option is right for me?",
+    "docsBody": "Your identity is a key that is locked on this device. The guide explains what each option does and what you keep."
   },
   "restore": {
     "statusWaiting": "Waiting for someone you share a space with to come online…",
@@ -1778,7 +1803,8 @@
     "detailGone": "Changes are paused here. If Mirall no longer runs on the other computer, keep using this one.",
     "detailSplit": "Both computers changed your records, and the people you share with can no longer follow them. Mirall can't repair this; keep using only one computer.",
     "keepHere": "Keep using this computer",
-    "heldReason": "Paused while your identity runs on another computer."
+    "heldReason": "Paused while your identity runs on another computer.",
+    "docsLink": "Why only one computer?"
   },
   "backup": {
     "title": "Backup",

@@ -74,6 +74,10 @@ scripts and AI agents.
 - **Mirror to Disk says that your edits are kept.** Its warning now explains
   that a file you change in a mirror is kept beside the owner's version as a
   conflicted copy, rather than only that it is reverted.
+- **More screens link to help.** Messages that keep Mirall from opening, such
+  as "Mirall is already running", the notice that your identity runs on
+  another computer, and empty pages such as Transfers or a shared folder now
+  link to the pages that explain them.
 - **Your system's process list shows Mirall by name.** What used to appear
   as `bare` is now "Mirall Back End" in Activity Monitor on macOS and
   `mirall-backend` on Linux.

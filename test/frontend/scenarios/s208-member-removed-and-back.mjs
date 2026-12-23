@@ -42,6 +42,7 @@ export default async function s208({ runDir, bootstrap }) {
       await B.waitText('Alice removed you', 20000)
       await B.waitText('The files you already downloaded stay on your computer', 8000)
       assert(!(await B.has({ name: 'More' })), 'the removed screen has no header actions')
+      assert(await B.has({ role: 'link', contains: 'What happens when someone is removed' }), 'the removed screen links to the docs')
       await B.shot('s208-B-removed-screen', runDir)
     })
 

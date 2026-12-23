@@ -10,6 +10,7 @@ import { refetchQuery } from '../store/query-store.js'
 import { useErrorText } from '../hooks/useErrorText.js'
 import type { IdentityLockCode } from '../../shared/contract/errors.js'
 import PreShellHero from '../components/layout/PreShellHero.js'
+import DocsCard from '../components/cards/DocsCard.js'
 import Button from '../components/primitives/Button.js'
 import TextButton from '../components/primitives/TextButton.js'
 import InlineError from '../components/primitives/InlineError.js'
@@ -77,6 +78,17 @@ export default function IdentityLockedScreen({ code }: IdentityLockedScreenProps
         </div>
 
         {error && !confirmFresh && <InlineError id="identity-locked-error" className="text-center">{error}</InlineError>}
+
+        <DocsCard
+          icon="menu_book"
+          headingLevel="h2"
+          title={t('identityLocked.docsTitle')}
+          body={t('identityLocked.docsBody')}
+          links={[
+            { target: { page: 'guides', anchor: 'if-mirall-cant-open-your-data' }, label: t('docs.cantOpenData') },
+            { target: { page: 'explanation', anchor: 'backups' }, label: t('docs.backups') },
+          ]}
+        />
       </PreShellHero>
 
       <RestoreBackupModal isOpen={restoreOpen} locked onClose={() => setRestoreOpen(false)} onRestored={adoptOpenedIdentity} />

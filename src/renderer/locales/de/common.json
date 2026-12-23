@@ -132,7 +132,9 @@
     "legacyWarning": "Dieser Raum wurde mit einer viel älteren Version von Mirall erstellt und kann nicht mehr verwendet werden. Erstelle einen neuen Raum und teile deine Ordner dort erneut.",
     "filterLabel": "Dateien in diesem Space filtern",
     "filterEmptyHint_one": "Versuche weniger Zeichen oder leere den Filter, um die {{count}} Datei in diesem Space zu sehen.",
-    "filterEmptyHint_other": "Versuche weniger Zeichen oder leere den Filter, um alle {{count}} Dateien zu sehen."
+    "filterEmptyHint_other": "Versuche weniger Zeichen oder leere den Filter, um alle {{count}} Dateien zu sehen.",
+    "removedDocsTitle": "Kann ich zurückkommen?",
+    "removedDocsBody": "Tritt mit einem Einladungslink zum Raum erneut bei. Deine Anfrage geht an die Besitzer, und sobald einer von ihnen sie annimmt, bist du wieder Mitglied."
   },
   "leftOut": {
     "links_one": "{{count}} Verknüpfung",
@@ -295,7 +297,13 @@
     "faultRetry": "Erneut versuchen",
     "indexFaultBanner": "Einige Dateien konnten nicht hinzugefügt werden – {{reason}}.",
     "mirrorFaultBanner": "Die Synchronisierung wurde gestoppt – {{reason}}. Dateien werden erst aktualisiert, wenn das behoben ist.",
-    "statusBrowseOnly": "Nur ansehen"
+    "statusBrowseOnly": "Nur ansehen",
+    "emptyMineDocsTitle": "So funktioniert ein geteilter Ordner",
+    "emptyMineDocsBody": "Mirall teilt die Dateien von dort, wo sie auf deiner Festplatte liegen. Mitglieder können sie herunterladen, solange du online bist und Mirall läuft.",
+    "emptyOtherDocsTitle": "So bekommst du die Dateien",
+    "emptyOtherDocsBody": "Lade die Dateien herunter, die du brauchst, sobald sie da sind, oder spiegle den Ordner, um eine aktuelle Kopie auf deinem Computer zu behalten.",
+    "missingDocsTitle": "Wo ist er geblieben?",
+    "missingDocsBody": "Mirall teilt deinen Originalordner und behält keine zweite Kopie. Hast du ihn verschoben oder umbenannt, zeige Mirall den neuen Ort. Liegt er auf einem Laufwerk, schließe es wieder an."
   },
   "share": {
     "badgeMine": "Von dir geteilt",
@@ -598,7 +606,18 @@
     "stuckJoin": "Wenn ein Beitritt hängen bleibt",
     "availability": "Wann Mitglieder von dir herunterladen können",
     "shareFiles": "Einzelne Dateien teilen",
-    "shareFolder": "Einen ganzen Ordner teilen"
+    "shareFolder": "Einen ganzen Ordner teilen",
+    "support": "Diese Meldung nachschlagen",
+    "updateMirall": "Mirall aktualisieren",
+    "cantOpenData": "Deine Daten öffnen, wenn Mirall es nicht kann",
+    "backups": "Wie Backups funktionieren",
+    "allTransfers": "Alle Übertragungen an einem Ort sehen",
+    "manageTransfer": "Eine Übertragung pausieren, fortsetzen, abbrechen oder wiederholen",
+    "editFolder": "Einen Ordner umbenennen oder verschieben",
+    "sharingInPlace": "Warum Mirall keine zweite Kopie behält",
+    "mirrorFolder": "Einen Ordner auf die Festplatte spiegeln",
+    "mirroring": "Wie das Spiegeln funktioniert",
+    "removeMember": "Was passiert, wenn jemand entfernt wird"
   },
   "updateBanner": {
     "available": "Update verfügbar (v{{version}})",
@@ -1574,7 +1593,9 @@
     "mirrorRetryNamed": "Erneut versuchen: {{name}}",
     "mirrorProgress": "Synchronisierungsfortschritt von {{name}}",
     "limitCustom": "Eigenes…",
-    "networkSettings": "Netzwerkeinstellungen"
+    "networkSettings": "Netzwerkeinstellungen",
+    "docsTitle": "Was erscheint hier?",
+    "docsBody": "Ein Download steht hier, bis er fertig ist, ein gespiegelter Ordner, bis alle seine Dateien auf deinem Gerät sind. Du kannst sie hier pausieren und fortsetzen."
   },
   "activityLogSettings": {
     "title": "Aktivitätsprotokoll",
@@ -1730,7 +1751,9 @@
     "budgetBody": "Er wurde mehrmals hintereinander beendet und nicht neu gestartet. Beende Mirall vollständig und öffne es erneut.",
     "budgetBodyService": "Er wurde mehrmals hintereinander beendet und nicht neu gestartet. Wähle im Menü von Mirall oder an seinem Symbol im Infobereich „Freigabe stoppen und beenden“ und öffne Mirall erneut.",
     "alreadyRunningTitle": "Mirall läuft bereits",
-    "alreadyRunningBody": "Eine andere Mirall-Instanz verwendet dieselben Daten. Beende die andere Instanz, danach beende diese und öffne sie erneut."
+    "alreadyRunningBody": "Eine andere Mirall-Instanz verwendet dieselben Daten. Beende die andere Instanz, danach beende diese und öffne sie erneut.",
+    "docsTitle": "Brauchst du mehr Hilfe?",
+    "docsBody": "Die Support-Seite erklärt diese Meldung und was du tun kannst, wenn sie immer wieder erscheint."
   },
   "identityLocked": {
     "title": "Mirall kann deine Daten nicht öffnen",
@@ -1742,7 +1765,9 @@
     "startFreshTitle": "Neu beginnen?",
     "startFreshBody": "Mirall verschiebt die gesperrten Daten in einen eigenen Ordner daneben und beginnt mit einer neuen Identität. Deine Kontakte erkennen die neue Identität nicht wieder, und deine Räume sind nicht darauf.",
     "startFreshConfirm": "Beiseitelegen und neu beginnen",
-    "restoreAccount": "Aus einem Backup wiederherstellen"
+    "restoreAccount": "Aus einem Backup wiederherstellen",
+    "docsTitle": "Welche Option ist die richtige?",
+    "docsBody": "Deine Identität ist ein Schlüssel, der auf diesem Gerät gesperrt ist. Die Anleitung erklärt, was jede Option bewirkt und was dir erhalten bleibt."
   },
   "restore": {
     "statusWaiting": "Warte, bis jemand aus einem deiner Räume online ist…",
@@ -1778,7 +1803,8 @@
     "detailGone": "Änderungen sind hier pausiert. Wenn Mirall auf dem anderen Computer nicht mehr läuft, nutze diesen weiter.",
     "detailSplit": "Beide Computer haben deine Daten geändert, und deine Kontakte können ihnen nicht mehr folgen. Mirall kann das nicht reparieren; nutze nur noch einen Computer.",
     "keepHere": "Diesen Computer weiter nutzen",
-    "heldReason": "Pausiert, solange deine Identität auf einem anderen Computer läuft."
+    "heldReason": "Pausiert, solange deine Identität auf einem anderen Computer läuft.",
+    "docsLink": "Warum nur ein Computer?"
   },
   "backup": {
     "title": "Backup",

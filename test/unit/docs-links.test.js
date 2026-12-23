@@ -10,8 +10,18 @@ const SHIPPING_LINKS = [
   [{ page: 'guides', anchor: 'share-files' }, 'https://mirall.app/docs/guides#share-files'],
   [{ page: 'guides', anchor: 'share-a-folder' }, 'https://mirall.app/docs/guides#share-a-folder'],
   [{ page: 'guides', anchor: 'run-your-own-relay' }, 'https://mirall.app/docs/guides#run-your-own-relay'],
+  [{ page: 'guides', anchor: 'if-mirall-cant-open-your-data' }, 'https://mirall.app/docs/guides#if-mirall-cant-open-your-data'],
+  [{ page: 'guides', anchor: 'update-mirall' }, 'https://mirall.app/docs/guides#update-mirall'],
+  [{ page: 'guides', anchor: 'see-all-transfers' }, 'https://mirall.app/docs/guides#see-all-transfers'],
+  [{ page: 'guides', anchor: 'manage-a-transfer' }, 'https://mirall.app/docs/guides#manage-a-transfer'],
+  [{ page: 'guides', anchor: 'edit-a-folder' }, 'https://mirall.app/docs/guides#edit-a-folder'],
+  [{ page: 'guides', anchor: 'mirror-a-folder-to-disk' }, 'https://mirall.app/docs/guides#mirror-a-folder-to-disk'],
+  [{ page: 'guides', anchor: 'remove-a-member' }, 'https://mirall.app/docs/guides#remove-a-member'],
   [{ page: 'explanation', anchor: 'membership-approval' }, 'https://mirall.app/docs/explanation#membership-approval'],
   [{ page: 'explanation', anchor: 'spaces-members-availability' }, 'https://mirall.app/docs/explanation#spaces-members-availability'],
+  [{ page: 'explanation', anchor: 'backups' }, 'https://mirall.app/docs/explanation#backups'],
+  [{ page: 'explanation', anchor: 'sharing-in-place' }, 'https://mirall.app/docs/explanation#sharing-in-place'],
+  [{ page: 'explanation', anchor: 'mirroring-read-only' }, 'https://mirall.app/docs/explanation#mirroring-read-only'],
 ]
 
 test('docs-links: every shipping link resolves to its exact URL', (t) => {
@@ -22,6 +32,10 @@ test('docs-links: every shipping link resolves to its exact URL', (t) => {
 
 test('docs-links: the hub target has no anchor and no trailing slash', (t) => {
   t.is(docsUrl({ page: 'hub' }), 'https://mirall.app/docs')
+})
+
+test('docs-links: the support target is the support page, outside /docs', (t) => {
+  t.is(docsUrl({ page: 'support' }), 'https://mirall.app/support')
 })
 
 test('docs-links: every URL is https, on mirall.app, under /docs, with one fragment', (t) => {

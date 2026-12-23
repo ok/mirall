@@ -9,6 +9,7 @@ import { useSpaces } from '../hooks/useSpaces.js'
 import { useTransfers } from '../hooks/useTransfers.js'
 import { TRANSFER_FILTER, TRANSFER_FILTERS, filterTransfers, orderTransferSpaces, transferBulkVerb, transferCounts } from '../model/transfers-view.js'
 import type { TransferFilter } from '../model/transfers-view.js'
+import DocsCard from '../components/cards/DocsCard.js'
 import PageHeader from '../components/layout/PageHeader.js'
 import Button from '../components/primitives/Button.js'
 import SegmentedControl, { Segment } from '../components/primitives/SegmentedControl.js'
@@ -72,6 +73,16 @@ export default function TransfersScreen({ selfKey, onBack, onOpenSpace, onOpenFo
               <div className="text-center pt-24">
                 <h2 className="text-xl font-headline font-bold text-accent">{t('transfers.emptyTitle')}</h2>
                 <p className="text-sm text-on-surface-variant mt-2">{t('transfers.emptyBody')}</p>
+                <DocsCard
+                  icon="swap_vert"
+                  title={t('transfers.docsTitle')}
+                  body={t('transfers.docsBody')}
+                  className="w-full max-w-md mx-auto mt-8"
+                  links={[
+                    { target: { page: 'guides', anchor: 'see-all-transfers' }, label: t('docs.allTransfers') },
+                    { target: { page: 'guides', anchor: 'manage-a-transfer' }, label: t('docs.manageTransfer') },
+                  ]}
+                />
               </div>
             ) : (
               <>
