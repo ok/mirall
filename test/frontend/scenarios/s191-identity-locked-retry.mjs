@@ -43,6 +43,11 @@ export default async function s191({ runDir, bootstrap }) {
       if (workerPid(A.store) !== lockedPid) throw new Error('the worker was replaced by a retry')
       await A.shot('s191-still-locked', runDir)
     })
+    await r.ok('the locked screen links to the pages that explain it', async () => {
+      for (const name of ["Open your data when Mirall can't", 'How backups work']) {
+        if (!(await A.has({ role: 'link', contains: name }))) throw new Error(`no link named "${name}"`)
+      }
+    })
     await r.ok('once the keychain can open the original key, Try again opens the data in place', async () => {
       const kek = findKek(A.store)
       // Newest first: this is the key the retry finds before the garbage one the launch set aside.

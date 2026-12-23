@@ -598,7 +598,11 @@
     "stuckJoin": "Risolvere un ingresso bloccato",
     "availability": "Quando i membri possono scaricare",
     "shareFiles": "Condividere singoli file",
-    "shareFolder": "Condividere un'intera cartella"
+    "shareFolder": "Condividere un'intera cartella",
+    "support": "Cercare questo messaggio",
+    "updateMirall": "Aggiornare Mirall",
+    "cantOpenData": "Aprire i dati quando Mirall non ci riesce",
+    "backups": "Come funzionano i backup"
   },
   "updateBanner": {
     "available": "Aggiornamento disponibile (v{{version}})",
@@ -1730,7 +1734,9 @@
     "budgetBody": "Si è arrestato più volte di seguito e non è stato riavviato. Chiudi completamente Mirall e riaprilo.",
     "budgetBodyService": "Si è arrestato più volte di seguito e non è stato riavviato. Scegli «Interrompi la condivisione ed esci» dal menu di Mirall o dalla sua icona nell'area di notifica, poi riapri Mirall.",
     "alreadyRunningTitle": "Mirall è già in esecuzione",
-    "alreadyRunningBody": "Un'altra copia di Mirall sta usando gli stessi dati. Chiudi l'altra copia, poi chiudi questa e riaprila."
+    "alreadyRunningBody": "Un'altra copia di Mirall sta usando gli stessi dati. Chiudi l'altra copia, poi chiudi questa e riaprila.",
+    "docsTitle": "Serve altro aiuto?",
+    "docsBody": "La pagina di supporto spiega questo messaggio e cosa fare se continua a comparire."
   },
   "identityLocked": {
     "title": "Mirall non riesce ad aprire i tuoi dati",
@@ -1742,7 +1748,9 @@
     "startFreshTitle": "Ricominciare da capo?",
     "startFreshBody": "Mirall sposta i dati bloccati in una cartella separata lì accanto e ricomincia con una nuova identità. I tuoi contatti non riconosceranno la nuova identità e i tuoi spazi non ci saranno.",
     "startFreshConfirm": "Metti da parte e ricomincia",
-    "restoreAccount": "Ripristina da un backup"
+    "restoreAccount": "Ripristina da un backup",
+    "docsTitle": "Quale opzione scegliere?",
+    "docsBody": "La tua identità è una chiave bloccata su questo dispositivo. La guida spiega cosa fa ogni opzione e cosa conservi."
   },
   "restore": {
     "statusWaiting": "In attesa che qualcuno con cui condividi uno spazio si colleghi…",
@@ -1778,7 +1786,8 @@
     "detailGone": "Le modifiche sono in pausa qui. Se Mirall non è più in esecuzione sull’altro computer, continua a usare questo.",
     "detailSplit": "Entrambi i computer hanno modificato i tuoi dati e i tuoi contatti non riescono più a seguirli. Mirall non può ripararlo; usa un solo computer.",
     "keepHere": "Continua a usare questo computer",
-    "heldReason": "In pausa finché la tua identità è in uso su un altro computer."
+    "heldReason": "In pausa finché la tua identità è in uso su un altro computer.",
+    "docsLink": "Perché un solo computer?"
   },
   "backup": {
     "title": "Backup",

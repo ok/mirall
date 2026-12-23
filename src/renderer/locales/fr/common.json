@@ -598,7 +598,11 @@
     "stuckJoin": "Débloquer une adhésion qui reste en attente",
     "availability": "Quand les membres peuvent télécharger",
     "shareFiles": "Partager des fichiers individuels",
-    "shareFolder": "Partager un dossier entier"
+    "shareFolder": "Partager un dossier entier",
+    "support": "Consulter l'explication de ce message",
+    "updateMirall": "Mettre à jour Mirall",
+    "cantOpenData": "Ouvrir vos données quand Mirall n'y arrive pas",
+    "backups": "Comment fonctionnent les sauvegardes"
   },
   "updateBanner": {
     "available": "Mise à jour disponible (v{{version}})",
@@ -1730,7 +1734,9 @@
     "budgetBody": "Il s'est arrêté plusieurs fois de suite et n'a pas redémarré. Quittez complètement Mirall puis rouvrez-le.",
     "budgetBodyService": "Il s'est arrêté plusieurs fois de suite et n'a pas redémarré. Choisissez « Arrêter le partage et quitter » dans le menu de Mirall ou sur son icône de la barre d'état, puis rouvrez Mirall.",
     "alreadyRunningTitle": "Mirall est déjà ouvert",
-    "alreadyRunningBody": "Une autre copie de Mirall utilise les mêmes données. Quittez l'autre copie, puis quittez celle-ci et rouvrez-la."
+    "alreadyRunningBody": "Une autre copie de Mirall utilise les mêmes données. Quittez l'autre copie, puis quittez celle-ci et rouvrez-la.",
+    "docsTitle": "Besoin d'aide ?",
+    "docsBody": "La page d'assistance explique ce message et ce qu'il faut faire s'il revient."
   },
   "identityLocked": {
     "title": "Mirall ne peut pas ouvrir vos données",
@@ -1742,7 +1748,9 @@
     "startFreshTitle": "Repartir de zéro ?",
     "startFreshBody": "Mirall déplace les données verrouillées dans un dossier à part, juste à côté, et repart avec une nouvelle identité. Vos contacts ne reconnaîtront pas la nouvelle identité, et vos espaces n’y seront pas.",
     "startFreshConfirm": "Mettre de côté et repartir",
-    "restoreAccount": "Restaurer depuis une sauvegarde"
+    "restoreAccount": "Restaurer depuis une sauvegarde",
+    "docsTitle": "Quelle option choisir ?",
+    "docsBody": "Votre identité est une clé verrouillée sur cet appareil. Le guide explique ce que fait chaque option et ce que vous conservez."
   },
   "restore": {
     "statusWaiting": "En attente qu'une personne d'un de vos espaces se connecte…",
@@ -1778,7 +1786,8 @@
     "detailGone": "Les modifications sont suspendues ici. Si Mirall ne fonctionne plus sur l’autre ordinateur, continuez sur celui-ci.",
     "detailSplit": "Les deux ordinateurs ont modifié vos données, et vos contacts ne peuvent plus les suivre. Mirall ne peut pas réparer cela ; n’utilisez plus qu’un seul ordinateur.",
     "keepHere": "Continuer sur cet ordinateur",
-    "heldReason": "Suspendu tant que votre identité fonctionne sur un autre ordinateur."
+    "heldReason": "Suspendu tant que votre identité fonctionne sur un autre ordinateur.",
+    "docsLink": "Pourquoi un seul ordinateur ?"
   },
   "backup": {
     "title": "Sauvegarde",

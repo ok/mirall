@@ -28,6 +28,13 @@ export default async function s171({ runDir, bootstrap }) {
       await A.shot('s171-already-running', runDir)
     })
 
+    await r.ok('and links to the pages that explain it', async () => {
+      const tree = await A.snap()
+      for (const name of ['Look up this message', 'Update Mirall']) {
+        assert(findNode(tree, { role: 'link', contains: name }), `a link named "${name}"`)
+      }
+    })
+
     await r.ok('and it does not retry behind the screen', async () => {
       await new Promise((resolve) => setTimeout(resolve, 5000))
       assert(await A.hasText('Mirall is already running'), 'the screen stays')

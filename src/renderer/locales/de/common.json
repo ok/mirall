@@ -598,7 +598,11 @@
     "stuckJoin": "Wenn ein Beitritt hängen bleibt",
     "availability": "Wann Mitglieder von dir herunterladen können",
     "shareFiles": "Einzelne Dateien teilen",
-    "shareFolder": "Einen ganzen Ordner teilen"
+    "shareFolder": "Einen ganzen Ordner teilen",
+    "support": "Diese Meldung nachschlagen",
+    "updateMirall": "Mirall aktualisieren",
+    "cantOpenData": "Deine Daten öffnen, wenn Mirall es nicht kann",
+    "backups": "Wie Backups funktionieren"
   },
   "updateBanner": {
     "available": "Update verfügbar (v{{version}})",
@@ -1730,7 +1734,9 @@
     "budgetBody": "Er wurde mehrmals hintereinander beendet und nicht neu gestartet. Beende Mirall vollständig und öffne es erneut.",
     "budgetBodyService": "Er wurde mehrmals hintereinander beendet und nicht neu gestartet. Wähle im Menü von Mirall oder an seinem Symbol im Infobereich „Freigabe stoppen und beenden“ und öffne Mirall erneut.",
     "alreadyRunningTitle": "Mirall läuft bereits",
-    "alreadyRunningBody": "Eine andere Mirall-Instanz verwendet dieselben Daten. Beende die andere Instanz, danach beende diese und öffne sie erneut."
+    "alreadyRunningBody": "Eine andere Mirall-Instanz verwendet dieselben Daten. Beende die andere Instanz, danach beende diese und öffne sie erneut.",
+    "docsTitle": "Brauchst du mehr Hilfe?",
+    "docsBody": "Die Support-Seite erklärt diese Meldung und was du tun kannst, wenn sie immer wieder erscheint."
   },
   "identityLocked": {
     "title": "Mirall kann deine Daten nicht öffnen",
@@ -1742,7 +1748,9 @@
     "startFreshTitle": "Neu beginnen?",
     "startFreshBody": "Mirall verschiebt die gesperrten Daten in einen eigenen Ordner daneben und beginnt mit einer neuen Identität. Deine Kontakte erkennen die neue Identität nicht wieder, und deine Räume sind nicht darauf.",
     "startFreshConfirm": "Beiseitelegen und neu beginnen",
-    "restoreAccount": "Aus einem Backup wiederherstellen"
+    "restoreAccount": "Aus einem Backup wiederherstellen",
+    "docsTitle": "Welche Option ist die richtige?",
+    "docsBody": "Deine Identität ist ein Schlüssel, der auf diesem Gerät gesperrt ist. Die Anleitung erklärt, was jede Option bewirkt und was dir erhalten bleibt."
   },
   "restore": {
     "statusWaiting": "Warte, bis jemand aus einem deiner Räume online ist…",
@@ -1778,7 +1786,8 @@
     "detailGone": "Änderungen sind hier pausiert. Wenn Mirall auf dem anderen Computer nicht mehr läuft, nutze diesen weiter.",
     "detailSplit": "Beide Computer haben deine Daten geändert, und deine Kontakte können ihnen nicht mehr folgen. Mirall kann das nicht reparieren; nutze nur noch einen Computer.",
     "keepHere": "Diesen Computer weiter nutzen",
-    "heldReason": "Pausiert, solange deine Identität auf einem anderen Computer läuft."
+    "heldReason": "Pausiert, solange deine Identität auf einem anderen Computer läuft.",
+    "docsLink": "Warum nur ein Computer?"
   },
   "backup": {
     "title": "Backup",

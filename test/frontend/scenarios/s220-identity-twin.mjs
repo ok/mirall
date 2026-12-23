@@ -49,6 +49,7 @@ export default async function s220({ runDir, bootstrap }) {
         await peer.waitText('Quit Mirall on the other computer', 15000)
         await waitFor(async () => peer.isDisabled(create), 8000, 'Create Space held')
         if (!(await peer.isDisabled(keep))) throw new Error('keeping this computer is offered while the other is connected')
+        if (!(await peer.has({ role: 'link', contains: 'Why only one computer?' }))) throw new Error('no link to the page that explains it')
       }
       await B.shot('s220-twin', runDir)
     })

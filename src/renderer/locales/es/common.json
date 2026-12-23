@@ -598,7 +598,11 @@
     "stuckJoin": "Arreglar una unión que se queda bloqueada",
     "availability": "Cuándo pueden descargar los miembros",
     "shareFiles": "Compartir archivos individuales",
-    "shareFolder": "Compartir una carpeta entera"
+    "shareFolder": "Compartir una carpeta entera",
+    "support": "Consultar este mensaje",
+    "updateMirall": "Actualizar Mirall",
+    "cantOpenData": "Abrir tus datos cuando Mirall no puede",
+    "backups": "Cómo funcionan las copias de seguridad"
   },
   "updateBanner": {
     "available": "Actualización disponible (v{{version}})",
@@ -1730,7 +1734,9 @@
     "budgetBody": "Se detuvo varias veces seguidas y no se reinició. Cierra Mirall por completo y vuelve a abrirlo.",
     "budgetBodyService": "Se detuvo varias veces seguidas y no se reinició. Elige «Dejar de compartir y salir» en el menú de Mirall o en su icono de la bandeja del sistema y vuelve a abrirlo.",
     "alreadyRunningTitle": "Mirall ya se está ejecutando",
-    "alreadyRunningBody": "Otra copia de Mirall está usando los mismos datos. Cierra la otra copia; después cierra esta y vuelve a abrirla."
+    "alreadyRunningBody": "Otra copia de Mirall está usando los mismos datos. Cierra la otra copia; después cierra esta y vuelve a abrirla.",
+    "docsTitle": "¿Necesitas más ayuda?",
+    "docsBody": "La página de soporte explica este mensaje y qué hacer si sigue apareciendo."
   },
   "identityLocked": {
     "title": "Mirall no puede abrir tus datos",
@@ -1742,7 +1748,9 @@
     "startFreshTitle": "¿Empezar de cero?",
     "startFreshBody": "Mirall mueve los datos bloqueados a una carpeta aparte, junto a ellos, y empieza con una identidad nueva. Tus contactos no reconocerán la identidad nueva y tus espacios no estarán en ella.",
     "startFreshConfirm": "Apartar y empezar de cero",
-    "restoreAccount": "Restaurar desde una copia"
+    "restoreAccount": "Restaurar desde una copia",
+    "docsTitle": "¿Qué opción me conviene?",
+    "docsBody": "Tu identidad es una clave que está bloqueada en este dispositivo. La guía explica qué hace cada opción y qué conservas."
   },
   "restore": {
     "statusWaiting": "Esperando a que alguien con quien compartes un espacio se conecte…",
@@ -1778,7 +1786,8 @@
     "detailGone": "Los cambios están en pausa aquí. Si Mirall ya no se ejecuta en el otro ordenador, sigue usando este.",
     "detailSplit": "Ambos ordenadores cambiaron tus datos y tus contactos ya no pueden seguirlos. Mirall no puede repararlo; usa solo un ordenador.",
     "keepHere": "Seguir usando este ordenador",
-    "heldReason": "En pausa mientras tu identidad se usa en otro ordenador."
+    "heldReason": "En pausa mientras tu identidad se usa en otro ordenador.",
+    "docsLink": "¿Por qué solo un equipo?"
   },
   "backup": {
     "title": "Copia de seguridad",

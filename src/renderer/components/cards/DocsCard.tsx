@@ -1,4 +1,4 @@
-// "Learn more" card for the empty states. The documentation is English-only while the app
+// "Learn more" card for the empty states and the screens that stop the app from opening. The documentation is English-only while the app
 // ships five languages, so a non-English UI gets one note at the foot of the card rather
 // than a language suffix on every link.
 import { useId, type ReactNode } from 'react'
@@ -20,9 +20,11 @@ interface DocsCardProps {
   links?: DocsCardEntry[]
   children?: ReactNode
   className?: string
+  /** One below the heading the card sits under. */
+  headingLevel?: 'h2' | 'h3'
 }
 
-export default function DocsCard({ icon, title, body, links = [], children, className }: DocsCardProps) {
+export default function DocsCard({ icon, title, body, links = [], children, className, headingLevel: Heading = 'h3' }: DocsCardProps) {
   const { t, i18n } = useTranslation()
   const headingId = useId()
   const showEnglishNote = links.length > 0 && !(i18n.language ?? 'en').startsWith('en')
@@ -37,7 +39,7 @@ export default function DocsCard({ icon, title, body, links = [], children, clas
           <Icon name={icon} size={20} />
         </div>
         <div className="min-w-0">
-          <h3 id={headingId} className="font-headline font-bold text-accent mb-1">{title}</h3>
+          <Heading id={headingId} className="font-headline font-bold text-accent mb-1">{title}</Heading>
           <p className="text-sm text-on-surface-variant leading-relaxed mb-4">{body}</p>
           {links.length > 0 && (
             <ul className="space-y-1">

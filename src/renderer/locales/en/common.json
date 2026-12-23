@@ -629,7 +629,11 @@
     "stuckJoin": "Fix a join that gets stuck",
     "availability": "When members can download from you",
     "shareFiles": "Share individual files",
-    "shareFolder": "Share a whole folder"
+    "shareFolder": "Share a whole folder",
+    "support": "Look up this message",
+    "updateMirall": "Update Mirall",
+    "cantOpenData": "Open your data when Mirall can't",
+    "backups": "How backups work"
   },
   "updateBanner": {
     "available": "App update available (v{{version}})",
@@ -1730,7 +1734,9 @@
     "budgetBody": "It stopped several times in a row and was not restarted. Quit Mirall completely and open it again.",
     "budgetBodyService": "It stopped several times in a row and was not restarted. Choose \"Stop Sharing and Quit\" from Mirall's menu or its tray icon, then open Mirall again.",
     "alreadyRunningTitle": "Mirall is already running",
-    "alreadyRunningBody": "Another copy of Mirall is using the same data. Quit the other copy, then quit this one and open it again."
+    "alreadyRunningBody": "Another copy of Mirall is using the same data. Quit the other copy, then quit this one and open it again.",
+    "docsTitle": "Need more help?",
+    "docsBody": "The support page explains this message and what to do if it keeps coming back."
   },
   "identityLocked": {
     "title": "Mirall can't open your data",
@@ -1742,7 +1748,9 @@
     "startFreshTitle": "Start fresh?",
     "startFreshBody": "Mirall moves the locked data into a separate folder next to it and starts with a new identity. Your contacts will not recognize the new identity, and your spaces will not be on it.",
     "startFreshConfirm": "Set aside and start fresh",
-    "restoreAccount": "Restore from a backup"
+    "restoreAccount": "Restore from a backup",
+    "docsTitle": "Which option is right for me?",
+    "docsBody": "Your identity is a key that is locked on this device. The guide explains what each option does and what you keep."
   },
   "restore": {
     "statusWaiting": "Waiting for someone you share a space with to come online…",
@@ -1778,7 +1786,8 @@
     "detailGone": "Changes are paused here. If Mirall no longer runs on the other computer, keep using this one.",
     "detailSplit": "Both computers changed your records, and the people you share with can no longer follow them. Mirall can't repair this; keep using only one computer.",
     "keepHere": "Keep using this computer",
-    "heldReason": "Paused while your identity runs on another computer."
+    "heldReason": "Paused while your identity runs on another computer.",
+    "docsLink": "Why only one computer?"
   },
   "backup": {
     "title": "Backup",
