@@ -556,13 +556,14 @@ test('a folder row an earlier build wrote resolves through the owner\'s current 
   t.ok(isPeerCatalogWatched(share.catalogKeyEnc, 'download:' + share.id), 'a live record arms change detection')
 })
 
-test('a tombstoned share record resolves the row but arms no watch', async (t) => {
+test('a row of a tombstoned share resolves to no download and arms no watch', async (t) => {
   const ctx = await setup(t)
   const share = await publishedFolder(ctx)
   await tombstoneShare(ctx.spaceId, share.id)
   const row = oldFolderRow(ctx, { shareId: share.id, ownerKey: share.owner, catalogKeyEnc: share.catalogKeyEnc, catalogEpoch: 0 })
 
-  await downloadChannel.resolvePendingRow(ctx.spaceId, row)
+  const { removed, job } = await downloadChannel.resolvePendingRow(ctx.spaceId, row)
+  t.alike([removed, job], [false, null], 'no reconcile starts it again')
   t.absent(isPeerCatalogWatched(share.catalogKeyEnc, 'download:' + share.id), 'a deleted share is not watched for changes')
 })
 

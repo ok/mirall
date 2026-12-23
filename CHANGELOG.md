@@ -118,6 +118,9 @@ changes do not appear here.
   first 50 in each state and says how many more there are.
 - **Pause Downloads pauses the whole download.** On a large selection it
   missed the files that had not begun yet, and they went on downloading.
+- **A download ends when its owner stops sharing the folder.** It stayed on
+  the Transfers page with nothing left to fetch. Files that had already
+  arrived are kept; one that was only partly here is discarded.
 - **Changing only upper and lower case in a name works in shared folders.**
   On macOS and Windows a mirror deleted the file and downloaded it again, and
   a folder renamed this way showed every file in it twice.

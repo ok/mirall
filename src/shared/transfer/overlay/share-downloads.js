@@ -280,17 +280,19 @@ export async function looseShareOfOwner(spaceId, ownerKey) {
 
 // The descriptor a persisted row resolves through. A loose row: its owner's roster entry (gone →
 // unresolvable). A folder row: the owner's CURRENT record, so a catalog migrated to SCK encryption
-// is read under its new key, else the key the row carries. `live` — arm the append watch — holds
-// only for a current, untombstoned record. Each row reads afresh: the engine's reconcile hands the
-// channel one row at a time with no pass to scope a cache to.
+// is read under its new key, else the key the row carries. A tombstoned record is unresolvable, so no
+// reconcile restarts a download of a folder its owner removed (removed-shares.js ends it). `live` —
+// arm the append watch — holds only for a current record. Each row reads afresh: the engine's
+// reconcile hands the channel one row at a time with no pass to scope a cache to.
 async function shareForRow(spaceId, row) {
   if (row.shareId === LOOSE_SHARE_ID) {
     const { share, space, member } = await looseShareOfOwner(spaceId, row.ownerKey)
     return member ? { share, space, live: true } : null
   }
   const record = await readPeerShareEntry(row.ownerKey, spaceId, row.shareId)
+  if (record?.deletedAt) return null
   // The row's owner is authoritative; a record from a build that predates its `owner` field has none.
-  if (record) return { share: { ...record, owner: row.ownerKey }, space: undefined, live: !record.deletedAt }
+  if (record) return { share: { ...record, owner: row.ownerKey }, space: undefined, live: true }
   return { share: rowShareFor(row), space: undefined, live: false }
 }
 

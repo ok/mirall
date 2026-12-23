@@ -85,6 +85,7 @@ The file watchers run in the worker, and `launchPeer` turns them off (`testFileW
 | File | Scenario |
 |------|----------|
 | `folder-cancel-discard.test.js` | The folder twin of `loose-cancel-discard`: `files:cancel-download` on a folder file's transfer id mid-download discards the partial and returns the row to `remote`; a re-download afterwards completes byte-exact. Proves a folder id reaches the one download engine end to end. |
+| `folder-unshare-mid-download.test.js` | The owner stops sharing a folder a member is downloading from: the member's downloads end, no row and no partial is left |
 
 **FIX index:** FIX-1 (leave-teardown), FIX-6 (foreign-sync + share-delete + offline-delete-guard), FIX-9 (remount-mirror), connectivity-gate (foreign-mirror + foreign-sync).
 
