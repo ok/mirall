@@ -13,7 +13,7 @@ import { listPendingForSpace } from '../transfer/pending-transfers.js'
 import { isOwnerOnline } from '../network/presence-leases.js'
 import { ownerFolderMissing } from '../network/source-availability.js'
 import { getLocalPublicKeyHex } from '../spaces/profile.js'
-import { foreignFetchActive, foreignFetchPath } from '../folders/mirror-fetch.js'
+import { foreignFetchActive, foreignFetchPaths } from '../folders/mirror-fetch.js'
 import { requestMirrorWalk } from '../folders/foreign-verbs.js'
 import { localRelOf } from '../folders/mirror-state.js'
 import { shareDownloadPhase, activeShareDownloads, downloadRun, downloadsNotStarted } from '../transfer/overlay/share-downloads.js'
@@ -66,7 +66,7 @@ export const listingDeps = {
   listHoldMarks,
   diffHoldMarks,
   holdMarksAt,
-  foreignFetchPath,
+  foreignFetchPaths,
   activeShareDownloads,
   downloadsNotStarted,
   downloadRun,
@@ -415,10 +415,10 @@ async function folderNamesFor({ spaceId, share, isOwn, backend, summary, version
 export function fetchingBelow(spaceId, share, summary, dir, { isOwn, ownerOnline, mirrored, deps }) {
   const counts = new Map()
   if (isOwn) return counts
-  const fetching = mirrored ? (ownerOnline ? [deps.foreignFetchPath(spaceId, share.id)] : []) : deps.activeShareDownloads(share)
+  const fetching = mirrored ? (ownerOnline ? deps.foreignFetchPaths(spaceId, share.id) : []) : deps.activeShareDownloads(share)
   const base = dir ? dir + '/' : ''
   for (const relPath of fetching) {
-    if (relPath === null || !relPath.startsWith(base)) continue
+    if (!relPath.startsWith(base)) continue
     const below = relPath.slice(base.length)
     const cut = below.indexOf('/')
     const inside = relPath.slice(0, relPath.lastIndexOf('/'))

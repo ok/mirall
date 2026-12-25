@@ -40,6 +40,16 @@ function persistProgress(job, bytes) {
   return updatePendingProgress(job.spaceId, job.pendingKey, bytes, job.timing)
 }
 
+function noteProgress(job, { bytes, total, speed, eta }, channel) {
+  channel.emitProgress(job, { bytes, total, speed, eta })
+  job.lastBytes = bytes
+  const now = Date.now()
+  job.clock.note(now, bytes)
+  if (!progressPersistDue(job.progressPersistedAt ?? 0, now)) return
+  job.progressPersistedAt = now
+  persistProgress(job, bytes).catch(() => {})
+}
+
 // Progress reaches the row throttled; a paused row's size and the stall retry's dry counter read
 // the row, so the latest bytes land before either does.
 async function flushProgress(job) {
@@ -69,25 +79,33 @@ export function createFetchSettle({
   // The engine's vendor is its injectable fetch, which resolves every outcome as { ok, code }.
   const vendor = { fetchFile: fetchImpl }
 
+  function setWaiting(slot, waiting) {
+    if (!!slot.waiting === waiting) return
+    slot.waiting = waiting
+    channel.emitUpdated(slot.job.spaceId, slot.job.shareId)
+  }
+
   function run(slot, job) {
     return runGatedFetch({
+      size: job.size,
+      holder: job.ownerKey,
       express: !!job.express,
       // A parked job reads Waiting; admission flips it back. Both edges re-derive the listing, so
       // the row never waits for a heartbeat to change.
-      onQueued: () => { slot.waiting = true; channel.emitUpdated(job.spaceId, job.shareId) },
+      onQueued: () => setWaiting(slot, true),
       // Every reason the pre-fetch guard checked, plus the overlay itself, which a drained gate
       // also answers (drainFetchSlots in fetch-gate.js).
       recheck: () => abandonReason(slot, { ownerOnline, hasOverlay, live: () => registry.get(job.transferId) === slot }),
       abandon: (reason) => abandon(slot, job, reason),
-      holding: () => fetchAndSettle(slot, job),
+      holding: (ask) => fetchAndSettle(slot, job, ask),
     })
   }
 
-  async function fetchAndSettle(slot, job) {
+  async function fetchAndSettle(slot, job, ask) {
     // Set past the gate so it keeps meaning "a fetch is in flight in the engine", which is what
     // gates every abortFetch.
     slot.fetching = true
-    if (slot.waiting) { slot.waiting = false; channel.emitUpdated(job.spaceId, job.shareId) }
+    setWaiting(slot, false)
     // A resumed fetch first reports the bytes already on disk, which this run did not move.
     job.clock = createTransferClock(job.timing)
     job.clock.begin(Date.now(), job.prevBytes > 0 ? null : 0)
@@ -103,16 +121,9 @@ export function createFetchSettle({
       // A tree job's folder was created under the root at start; a drive pulled mid-batch then
       // fails the file instead of recreating the mount point on the boot disk.
       parentMustExist: job.layout === LAYOUT.TREE,
-      onProgress: ({ bytes, total, speed, eta }) => {
-        channel.emitProgress(job, { bytes, total, speed, eta })
-        job.lastBytes = bytes
-        const now = Date.now()
-        job.clock.note(now, bytes)
-        if (!progressPersistDue(job.progressPersistedAt ?? 0, now)) return
-        job.progressPersistedAt = now
-        persistProgress(job, bytes).catch(() => {})
-      },
+      onProgress: (progress) => noteProgress(job, progress, channel),
       onVerify: (fraction) => channel.emitVerifying?.(job, fraction),
+      ask,
     })
     // A fetch that rejects instead of resolving its outcome is a bug in it, and reaches the caller.
     if (err) throw err

@@ -81,3 +81,16 @@ test('only the unscoped drain marks the gate drained, and the next lifetime star
   resetFetchSlots()
   t.absent(fetchSlotsDrained(), 'the gate the next open builds is not drained')
 })
+
+test('small files have a lane of their own, and a click keeps to the main one', async (t) => {
+  withCap(t, 1)
+  const large = await acquireFetchSlot({ size: 5e6 })
+  const small = []
+  for (let i = 0; i < 4; i++) small.push(await acquireFetchSlot({ size: 4096 }))
+  acquireFetchSlot({ size: 4096 })
+  t.is(fetchSlotStats().queued, 1, 'four beside a held main lane, and no fifth')
+  await acquireFetchSlot({ size: 4096, express: true })
+  t.is(fetchSlotStats().queued, 1, 'a click is not behind them')
+  large()
+  for (const free of small) free()
+})

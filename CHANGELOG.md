@@ -13,6 +13,12 @@ changes do not appear here.
 
 ### Unreleased
 
+### Changed
+
+- **Mirroring a folder of many small files is much faster.** A mirror now
+  fetches several small files at once instead of one after the other, which
+  matters most when the owner is far away. Large files work as before.
+
 ### Fixed
 
 - **Connecting to an organization says it can receive your activity.** The
