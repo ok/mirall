@@ -153,9 +153,10 @@ async function runConvergenceTick(pass) {
   // scheduler; retired keys (complete or past the sweep cap) never come back.
   for (const key of await captureDeficits()) scheduleCapture(key)
   beat()
-  try { await redriveUnblockedTransfers({ beat }) } catch (err) { log.debug('unblocked-transfer re-drive failed:', err.message) }
+  let owners
+  try { owners = await redriveUnblockedTransfers({ beat }) } catch (err) { log.debug('unblocked-transfer re-drive failed:', err.message) }
   beat()
-  try { await rescueStalledTransfers({ beat }) } catch (err) { log.debug('stalled-transfer rescue failed:', err.message) }
+  try { await rescueStalledTransfers({ beat, owners }) } catch (err) { log.debug('stalled-transfer rescue failed:', err.message) }
 }
 
 // The tick's cleanup only visits current spaceTopics, so a space we just left would dangle here
@@ -169,11 +170,12 @@ export function forgetSpaceConvergence(spaceId) {
 // A fault only the user could clear — a download folder that refused writes — is re-driven by the
 // reconcile, and the reconcile runs on an owner reconnect or a catalog append. An owner that stayed
 // connected produces neither, so this arm is the cadence that re-drives those rows; which rows, and
-// whether their owner is present, is the backend's judgement.
+// whether their owner is present, is the backend's judgement. Resolves with the owners the same scan
+// found the remaining rows waiting on, so the rescue behind it does not read every row again.
 export async function redriveUnblockedTransfers({ beat = () => {} } = {}) {
   const redrive = getRedriveUnblocked()
-  if (!getSwarm() || !redrive) return
-  await redrive({ beat })
+  if (!getSwarm() || !redrive) return undefined
+  return await redrive({ beat })
 }
 
 // Hyperswarm stops re-dialing a peer whose connections keep dying young (a close inside the
@@ -184,27 +186,37 @@ export async function redriveUnblockedTransfers({ beat = () => {} } = {}) {
 // and a discovery refresh on BOTH planes is the lever (rediscovery resets attempts; the control
 // plane carries the presence lease the resume gate reads). Eager at first, then backed off per
 // fruitless attempt up to a quiet ceiling — an offline owner must not be re-announced forever —
-// and reset by any attempt that finds every owner reachable.
+// and reset by any attempt that finds every owner reachable. `owners` are the awaited ones when the
+// caller already knows them; without it the rows are scanned.
 const STALL_RESCUE_MIN_MS = 10_000
 const STALL_RESCUE_MAX_MS = 300_000
 let lastStallRescueAt = 0
 let stallRescueBackoffMs = STALL_RESCUE_MIN_MS
 let stallRescueInFlight = false
 
-export async function rescueStalledTransfers({ beat = () => {} } = {}) {
+// The planes on which at least one of these owners holds no connection to us.
+function planesWithout(owners) {
+  const contentActive = getContentPlaneStatus().active
+  let controlDown = false
+  let contentDown = false
+  for (const ownerKey of owners) {
+    if (!connectedPeers.has(ownerKey)) controlDown = true
+    if (contentActive && !contentPlaneHasPeer(ownerKey)) contentDown = true
+  }
+  return { controlDown, contentDown }
+}
+
+export async function rescueStalledTransfers({ beat = () => {}, owners = undefined } = {}) {
   const stalledOwners = getStalledOwners()
   if (!getSwarm() || !stalledOwners || stallRescueInFlight) return false
 
   stallRescueInFlight = true
   try {
-    const contentActive = getContentPlaneStatus().active
-    let controlDown = false
-    let contentDown = false
     beat()
-    for (const ownerKey of await stalledOwners()) {
-      if (!connectedPeers.has(ownerKey)) controlDown = true
-      if (contentActive && !contentPlaneHasPeer(ownerKey)) contentDown = true
-    }
+    const awaited = owners ?? await stalledOwners()
+    // The scan cedes, so the swarm can have closed under it.
+    if (!getSwarm()) return false
+    const { controlDown, contentDown } = planesWithout(awaited)
     beat()
     if (!controlDown && !contentDown) {
       stallRescueBackoffMs = STALL_RESCUE_MIN_MS // everyone we are waiting on is reachable
