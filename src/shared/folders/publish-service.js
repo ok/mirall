@@ -15,7 +15,7 @@ import { createPublishScheduler } from './publish-scheduler.js'
 import fs from 'bare-fs'
 import { anyWitness, volumeUnmounted } from './volume-root.js'
 import { OP, PRIORITY } from './work-item.js'
-import { fileExactlyPresent } from './disk-presence.js'
+import { createRetireConfirm } from './disk-presence.js'
 import { noteSpaceActivity } from '../audit/space-activity.js'
 import { ownCatalogWriter } from '../shares/own-catalog.js'
 
@@ -65,8 +65,9 @@ let current = null
 
 export class PublishService extends Subsystem {
   async _open() {
+    const confirm = createRetireConfirm()
     this.scheduler = createPublishScheduler({
-      execute: createPublishRunner({ channelFor: publishChannelFor, catalogFor, settleCatalog }),
+      execute: createPublishRunner({ channelFor: publishChannelFor, catalogFor, settleCatalog, confirm }),
       concurrency: getPublishConcurrency,
       order: getPublishOrder,
       log: this.log,
@@ -76,6 +77,7 @@ export class PublishService extends Subsystem {
       onShareDrained: (spaceId, shareId, tally) => publishChannelFor(shareId)?.onDrained?.(spaceId, shareId, tally),
       onSpaceIdle: (spaceId) => {
         closeBatch(spaceId)
+        confirm.forget()
         for (const ch of Object.values(channels)) ch.onSpaceIdle?.(spaceId)
       },
     })
@@ -170,8 +172,8 @@ export function ownedRootAvailable({ mountPath, volumeRoot = null, witnesses = [
 // Absence from a stale observation is a candidate; only a file that is really gone is a delete. A
 // tombstone replicates to every peer. A key with no path behind it (poison, or a loose entry whose
 // source link is gone) is reclaimed.
-async function retire(channel, item, ctx, catalog) {
-  const present = channel.present ?? fileExactlyPresent
+async function retire(channel, item, ctx, { catalog, confirm }) {
+  const present = channel.present ?? confirm.filePresent
   if (ctx.absPath && present(ctx.absPath, ctx.root)) return { outcome: 'skipped-still-present' }
   // Read through the batch the retire writes into, so a tombstone already staged reads as gone.
   const live = await (catalog ?? ownCatalogWriter).get(item.spaceId, item.shareId, item.relPath)
@@ -199,7 +201,7 @@ async function retire(channel, item, ctx, catalog) {
 //   rehydrate({ root, spaceId, shareId, entry }) → void | { settled } (a lane settlement to await)
 //   retireGone({ spaceId, shareId, relPath }) → settles once the lane retire has, throws on failure
 // }
-export function createPublishRunner({ channelFor, catalogFor, settleCatalog }) {
+export function createPublishRunner({ channelFor, catalogFor, settleCatalog, confirm }) {
   // `beat` is the item's heartbeat: the scheduler reports an item that is running and not
   // advancing as wedged, and every phase here is legitimately slow on a large share. Resolving the
   // mount hits the disk and the catalog settle waits on a flush window — a phase that reports
@@ -221,7 +223,7 @@ export function createPublishRunner({ channelFor, catalogFor, settleCatalog }) {
     beat()
     const catalog = interactive || channel.direct ? undefined : catalogFor(item.spaceId)
 
-    if (item.op === OP.RETIRE) return retire(channel, item, ctx, catalog)
+    if (item.op === OP.RETIRE) return retire(channel, item, ctx, { catalog, confirm })
     if (!ctx.absPath) return { outcome: 'failed' }
 
     let result
