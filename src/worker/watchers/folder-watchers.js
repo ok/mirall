@@ -35,8 +35,8 @@ export function createFolderWatchers(env) {
       if (stats && stats.isDirectory()) return shouldPruneDir(relKey, patterns)
       return shouldIgnore(relKey, patterns)
     }
-    // atomic:false — the retire executor re-confirms presence (publish-runner's
-    // fileExactlyPresent) and the periodic reconcile re-derives the truth, so coalescing an
+    // atomic:false — the retire executor re-confirms presence (disk-presence's
+    // createRetireConfirm) and the periodic reconcile re-derives the truth, so coalescing an
     // unlink+add into a `change` would hide a genuine delete-then-create of a different file. A
     // mirror reacts to every action the same way, so it takes the same value. The loose side sets
     // true for the opposite reason; see loose-file-watchers.js.

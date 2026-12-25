@@ -1781,7 +1781,9 @@ and hands each item to the channel its share id selects: `folder`
   vanished root makes the watcher emit one `unlink` per file. A retire confirms the file is gone
   **under exactly that name**, the folders above it included (`src/shared/folders/disk-presence.js`),
   because a following stat would call a case-only rename "present" forever. Absence from an older snapshot only makes a file
-  a candidate for deletion.
+  a candidate for deletion. After a rename by letter case, a retire may share a folder listing at most half a second old, but
+  only while the volume itself, asked for that file at that moment, spells the path in another case. Neither is enough alone:
+  a listing misses a file that came back, and FAT echoes the spelling last looked up.
 
 **Change detection is size+mtime and stat-only.** The content hash is published so mirrors can
 verify against it; it does not drive owner-side detection. `DEFAULT_IGNORE`

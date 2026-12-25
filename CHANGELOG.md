@@ -18,6 +18,9 @@ changes do not appear here.
 - **Connecting to an organization says it can receive your activity.** The
   dialog listed what the organization sees, but not that it can also have
   this computer's activity sent to it, now or later.
+- **Mirall no longer freezes after a letter-case rename in a big shared
+  folder.** Renaming `photos` to `Photos`, or many `.JPG` files to `.jpg`,
+  could leave Mirall unresponsive for many seconds on macOS and Windows.
 - **`mirall service off` removes the stored key in more cases.** With Mirall
   open and running its own sharing, the key stayed in your system's key
   store. The command also no longer mentions a key when the service was
