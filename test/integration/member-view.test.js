@@ -8,7 +8,7 @@ import { getStore } from '../../src/shared/core/store.js'
 import {
   getLocalPublicKeyHex, markOwnMembership, markApproval, clearOwnMembership, readMembershipRecord,
 } from '../../src/shared/spaces/profile.js'
-import { createMemberView } from '../../src/shared/spaces/member-view.js'
+import { ROSTER_READS_AT_ONCE, createMemberView, foldHoldsMember } from '../../src/shared/spaces/member-view.js'
 import { tmpDir } from '../helpers/bare-tmp.js'
 import { until } from '../helpers/bare-poll.js'
 
@@ -122,4 +122,42 @@ test('createMemberView drops a co-member when their record flips to inactive', a
   await B.bee.del('member/' + S)              // B leaves; the tombstone replicates
   t.ok(await waitFor(() => latest && !latest.has(B.key)), 'B dropped after leaving')
   t.ok(latest.has(creator), 'creator still a member')
+})
+
+// Only a bounded peer read opens a profile with a timeout, so its open sessions are the reads running.
+function countReads(t) {
+  const store = getStore()
+  const get = store.get
+  const seen = { running: 0, most: 0 }
+  store.get = function (opts) {
+    const core = get.call(this, opts)
+    if (!opts?.timeout) return core
+    seen.most = Math.max(seen.most, ++seen.running)
+    core.once('close', () => { seen.running-- })
+    return core
+  }
+  t.teardown(() => { store.get = get })
+  return seen
+}
+
+test('REGRESSION (FIX-ROSTER-READS: serial walk): a view reads its roster together, a grant check one by one', async (t) => {
+  await freshPeer(t)
+  const creator = getLocalPublicKeyHex()
+  const S = 'space-together'
+  await markOwnMembership(S)
+  const roster = Array.from({ length: ROSTER_READS_AT_ONCE + 4 }, (_, i) => (i + 16).toString(16).repeat(32))
+  for (const key of roster) await markApproval(S, key)
+
+  const reads = countReads(t)
+  t.absent(await foldHoldsMember({ spaceId: S, creatorKey: creator, key: roster[0] }))
+  t.is(reads.most, 1, 'a walk over records a peer nobody admitted may serve holds one read at a time')
+
+  reads.most = 0
+  let unread = null
+  const mv = createMemberView({ spaceId: S, creatorKey: creator, selfKey: creator, onMembers: (view) => { unread = view.unread } })
+  t.teardown(() => mv.close())
+  t.ok(await waitFor(() => unread !== null))
+  t.is(reads.most, ROSTER_READS_AT_ONCE)
+  t.is(unread.size, roster.length, 'and every one of them was read')
+  t.is(reads.running, 0, 'with no read left open')
 })
