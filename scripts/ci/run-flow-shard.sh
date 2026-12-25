@@ -6,6 +6,8 @@
 # output of every failed file is kept under flake-report/logs: a flake that only reproduces in CI
 # cannot be diagnosed from an annotation.
 #
+# FLOW_JOBS files run at a time (default 1); a retry always runs alone.
+#
 # The transport is not an argument: test/helpers/peer.js reads MIRALL_TEST_IPC_TRANSPORT.
 #
 # Usage: scripts/ci/run-flow-shard.sh <shard label> <1-based slice> <slice total> [name]
@@ -29,12 +31,31 @@ files="${files//\\//}"
 echo "Shard $shard ($name):"; echo "$files" | tr ' ' '\n'
 mkdir -p flake-report/logs
 
-failed=""
-for f in $files; do
-  log="flake-report/logs/$(echo "$f" | tr '/' '_').log"
+# Every log exists before the first file runs and goes only when its file passes, so what is left
+# afterwards is the list of failures, a file that was never started included. Every file prints its
+# time: test/flow-shard.mjs balances the slices from those.
+log_of() { echo "flake-report/logs/$(echo "$1" | tr '/' '_').log"; }
+run_one() {
+  local f="$1" log start
+  log="$(log_of "$f")"
+  start=$(date +%s)
   # A passing file's output is dropped, except what it skipped: a skip is a test that did not run
   # on this system, and its reason is only ever printed here.
-  if node test/flow-runner.mjs "$f" >"$log" 2>&1; then grep -h '# SKIP' "$log" || true; rm -f "$log"; else cat "$log"; failed="$failed $f"; fi
+  if node test/flow-runner.mjs "$f" >"$log" 2>&1; then
+    grep -h '# SKIP' "$log" || true
+    rm -f "$log"
+    echo "ok   $f ($(($(date +%s) - start))s)"
+  else
+    printf 'FAIL %s (%ss)\n%s\n' "$f" "$(($(date +%s) - start))" "$(cat "$log")"
+  fi
+}
+export -f run_one log_of
+for f in $files; do : > "$(log_of "$f")"; done
+echo "$files" | tr ' ' '\n' | xargs -P "${FLOW_JOBS:-1}" -I{} bash -c 'run_one "$1"' _ {} || true
+
+failed=""
+for f in $files; do
+  if [ -e "$(log_of "$f")" ]; then failed="$failed $f"; fi
 done
 
 entries=""
