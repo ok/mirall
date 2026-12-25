@@ -106,7 +106,7 @@ function clientPipe() {
   return ee
 }
 
-function waitingWorker(t, config, { log = quiet, keyStore = null } = {}) {
+function waitingWorker(t, config, { log = quiet, keyStore = null, removalStore } = {}) {
   const ipc = createIPC(null)
   const opened = []
   const keyWait = createKeyWait({
@@ -121,7 +121,7 @@ function waitingWorker(t, config, { log = quiet, keyStore = null } = {}) {
   const deps = { storagePath: config.storage, identityKEK: () => keyWait.key?.kek, log, lockedBy: () => keyWait.code, recover: keyWait.recover, openRecovery: createPassphraseThrottle() }
   registerIdentity(ipc, deps)
   registerBackupRestore(ipc, deps)
-  registerIdentityUnlock(ipc, { unlock: keyWait.unlock, keyInUse: () => keyWait.openKey, rekey: (kek) => keyWait.rekey(kek, (from, to) => resealUnder({ storagePath: config.storage, from, to })), keyStore, log })
+  registerIdentityUnlock(ipc, { unlock: keyWait.unlock, keyInUse: () => keyWait.openKey, rekey: (kek) => keyWait.rekey(kek, (from, to) => resealUnder({ storagePath: config.storage, from, to })), keyStore, removalStore, log })
   ipc.start()
   const host = clientPipe()
   ipc.attach(host, { trust: TRUST.HOST })
@@ -344,6 +344,19 @@ test('REGRESSION (FIX-FORGET-KEY-1): the stored key stays while nothing shows th
   t.is(keyStore.held, service)
   t.is((await host.request('identity:forget-key', { kek: 'short' })).code, 'INVALID_ARGUMENT')
   t.is(keyStore.held, service)
+})
+
+// What `mirall service off` asks of the app's own back end: the command has no key to show.
+test('a back end that keeps no key removes the service\'s for a client that shows none, once the app opened it', async (t) => {
+  const { config } = peerConfig(t)
+  const kek = kekHex()
+  const left = storedKey(kek)
+  const { host } = waitingWorker(t, config, { removalStore: async () => left })
+  t.alike((await host.request('identity:forget-key')).data, { removed: false }, 'not open yet')
+  t.is(left.held, kek)
+  t.alike((await host.request('identity:unlock', { kek })).data, { ok: true })
+  t.alike((await host.request('identity:forget-key')).data, { removed: true })
+  t.is(left.held, null)
 })
 
 test('a stored key goes without a key shown once a client opened the identity with it', async (t) => {

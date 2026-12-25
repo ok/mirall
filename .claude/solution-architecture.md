@@ -2281,7 +2281,10 @@ requests, and starts no back end: with none running it says so and exits.
   leaves the definition this build would install in `service-definition.json` beside the data
   (`leaveServiceDefinition` in `src/main/backend-service.js`), and the command installs that text.
   Without the file it says to open Mirall once. `mirall service on` refuses while a back end the
-  service does not run is there: only the app can hand its own over. `mirall service stop` holds the service off as
+  service does not run is there: only the app can hand its own over. `mirall service off` asks
+  whichever back end serves the profile to remove the stored key, and shuts down only the
+  service's. It has no key to show, so the key stays, and the command says so, unless the app handed
+  that back end its key: the stored one may be the only one that opens the identity. `mirall service stop` holds the service off as
   "Stop Sharing and Quit" does.
 - **Where it ships.** The packager builds it for the target and stages it before signing
   (`placeCommandLine` in `forge.config.js`): `Contents/Helpers/mirall` on macOS,
