@@ -128,16 +128,24 @@ pub fn run(ctx: &mut Ctx, command: Command) -> Result<Output, Failure> {
         }
         Command::Off => {
             let definition = service::need(&ctx.data_dir)?;
-            let serving = service::state_of(Some(&definition)) == State::On && service::running(&definition, ctx.runner.as_mut()) && reachable(ctx);
+            let was_on = service::state_of(Some(&definition)) == State::On;
             let mut key_removed = false;
-            if serving {
+            // The app's own back end removes the key too, and keeps running: only the service's stops.
+            if was_on && reachable(ctx) {
+                let serving = service::running(&definition, ctx.runner.as_mut());
                 key_removed = ctx.call_locked_too(&ops::IDENTITY_FORGET_KEY, json!({})).is_ok_and(|answer| answer["removed"] == true);
-                shut_down(ctx);
+                if serving {
+                    shut_down(ctx);
+                }
                 ctx.disconnect();
             }
             service::remove(&definition, ctx.runner.as_mut())?;
-            let note = if key_removed { "" } else { " The key the service used stays stored on this computer; to remove it, turn the service on and off again in Mirall's settings." };
-            Ok(Output::new(json!({ "state": "off", "keyRemoved": key_removed }), format!("The service is off.{note}")))
+            let said = match (was_on, key_removed) {
+                (false, _) => "The service is already off.",
+                (true, true) => "The service is off.",
+                (true, false) => "The service is off. The key the service used stays stored on this computer; to remove it, turn the service on and off again in Mirall's settings.",
+            };
+            Ok(Output::new(json!({ "state": "off", "keyRemoved": key_removed }), said))
         }
         Command::Start => {
             let definition = installed(ctx)?;
@@ -346,12 +354,38 @@ mod tests {
         assert_eq!(output.result, json!({ "state": "off", "keyRemoved": true }));
     }
 
+    // REGRESSION (FIX-SERVICE-OFF-KEY: the app's own back end was never asked to remove the key)
     #[test]
-    fn off_leaves_the_key_alone_when_the_app_runs_the_back_end() {
-        let rig = rig("off-app", true, false, json!([]));
+    fn off_has_the_apps_own_back_end_remove_the_key_and_leaves_it_running() {
+        let rig = rig("off-app", true, false, json!([{ "op": "identity:forget-key", "answer": { "removed": true } }]));
         let output = play(&rig, Command::Off, false).unwrap();
+        assert_eq!(unsent(&rig), 0);
         assert!(!rig.file.exists());
+        assert_eq!(output.result, json!({ "state": "off", "keyRemoved": true }));
+        assert_eq!(output.text, "The service is off.");
+    }
+
+    #[test]
+    fn off_says_so_when_the_key_stays() {
+        let kept = rig("off-kept", true, true, json!([{ "op": "identity:forget-key", "answer": { "removed": false } }, { "op": "shutdown", "answer": {} }]));
+        let unreachable = rig("off-alone", true, false, json!([]));
+        unreachable.script.borrow_mut().absent = usize::MAX;
+        for rig in [kept, unreachable] {
+            let output = play(&rig, Command::Off, false).unwrap();
+            assert_eq!(unsent(&rig), 0);
+            assert!(!rig.file.exists());
+            assert_eq!(output.result, json!({ "state": "off", "keyRemoved": false }));
+            assert!(output.text.contains("stays stored"), "{}", output.text);
+        }
+    }
+
+    // REGRESSION (FIX-SERVICE-OFF-KEY: a service that was never on was said to have left a key)
+    #[test]
+    fn off_while_the_service_is_off_asks_nothing_and_speaks_of_no_key() {
+        let rig = rig("off-again", false, false, json!([]));
+        let output = play(&rig, Command::Off, false).unwrap();
         assert_eq!(output.result, json!({ "state": "off", "keyRemoved": false }));
+        assert_eq!(output.text, "The service is already off.");
     }
 
     #[test]
