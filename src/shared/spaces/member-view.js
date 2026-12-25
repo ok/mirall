@@ -2,6 +2,7 @@ import b4a from 'b4a'
 import crypto from 'hypercore-crypto'
 import { openProfileBee, readMembershipRecord, readPeerRequests, readPeerDenials, getLocalPublicKeyHex, CAP_MEMBERSHIP_MANIFEST, CAP_ROLES } from './profile.js'
 import { foldMembership, standingApprovals } from './membership/fold.js'
+import { mapLimit } from '../core/concurrency.js'
 import { createDerivedView } from '../core/derived-view.js'
 import { getDeriveDebounceMs } from '../core/runtime-config.js'
 import { peerReadTimeoutMs } from '../core/with-timeout.js'
@@ -28,6 +29,11 @@ const log = createLogger('membership')
 // the round bound is a backstop.
 const MAX_CUT_ROUNDS = 8
 
+// Each read costs several round trips to a peer, so a live view reads this many of a round's records
+// at once.
+/** @internal */
+export const ROSTER_READS_AT_ONCE = 16
+
 const cutLength = (cut) => (cut ? cut.length : Infinity)
 
 function tighterCuts(applied, cuts) {
@@ -37,18 +43,27 @@ function tighterCuts(applied, cuts) {
   return moved ? next : null
 }
 
+// `readsAtOnce` bounds the records of one round that are read together. The result, its order
+// included, does not depend on it or on which read answers first.
 /** @internal */
-export async function deriveMemberSet({ creatorKey, selfKey, readRecord }) {
+export async function deriveMemberSet({ creatorKey, selfKey, readRecord, readsAtOnce = 1 }) {
   const records = new Map()
   const fetched = new Set()
   const readAt = new Map()
 
-  const fetch = async (k) => {
-    if (!k || fetched.has(k)) return false
-    fetched.add(k)
-    const rec = await readRecord(k, null)
-    if (rec) records.set(k, rec)
-    return true
+  // A failed read fails the walk, but only once the reads beside it have settled: the caller releases
+  // what they use as soon as the walk ends.
+  const fetchAll = async (candidates) => {
+    const keys = [...new Set(candidates)].filter((k) => k && !fetched.has(k))
+    for (const k of keys) fetched.add(k)
+    const failures = []
+    const found = await mapLimit(keys, readsAtOnce, async (k) => {
+      if (failures.length) return null
+      try { return await readRecord(k, null) } catch (err) { failures.push(err); return null }
+    })
+    if (failures.length) throw failures[0]
+    keys.forEach((k, i) => { if (found[i]) records.set(k, found[i]) })
+    return keys.length > 0
   }
 
   // An unreadable record at a cut leaves the one read at the head in place: the fold already counts
@@ -66,19 +81,16 @@ export async function deriveMemberSet({ creatorKey, selfKey, readRecord }) {
     return moved
   }
 
-  await fetch(creatorKey)
-  await fetch(selfKey)
+  await fetchAll([creatorKey])
+  await fetchAll([selfKey])
 
   for (let cutRounds = 0; ;) {
     const { members, authorized, approved, vouchedJoinings, outJoinings, authors, owners, standIns, removed, removals, lifted, roleBy, steppedDown, outOfRole, cuts, lapsedGrants } = foldMembership(records, creatorKey)
-    let grew = false
     // Authorization is reachability from the root, so `authorized` already names every peer the
     // tree reaches — including the approvees of a departed member, whose bees must still be
     // opened or they could never heal. `authors` adds every owner, whose statements decide who is
     // removed whether or not anyone vouched for them.
-    for (const k of [...authorized, ...authors]) {
-      if (await fetch(k)) grew = true
-    }
+    let grew = await fetchAll([...authorized, ...authors])
     if (!grew && cutRounds < MAX_CUT_ROUNDS && await rereadAtCuts(cuts)) {
       cutRounds++
       grew = true
@@ -146,7 +158,8 @@ function summarize(records, fetched, members) {
 // Whether the member set rooted at `creatorKey` holds `key`, from one bounded pass over the
 // replicated records: for a peer with no live view yet (a pending joiner vetting its granter). An
 // unreadable root holds nobody, so the answer fails closed. `readRecord` replaces the plain read
-// for a caller that has to route each record's core first.
+// for a caller that has to route each record's core first. Read one at a time: the records may come
+// from a peer nobody has admitted, who could name keys without end and set the pace of the walk.
 /**
  * @param {{ spaceId: string, creatorKey: string, key: string, readRecord?: (key: string, cuts: object | null) => Promise<object | null> }} args
  * @returns {Promise<boolean>}
@@ -240,9 +253,9 @@ export function createMemberView({ spaceId, creatorKey, selfKey, onMembers, onEr
     if (!bee) bees.set(key, bee = openProfileBee(b4a.from(key, 'hex')))
     return bee
   }
-  // Every read is individually bounded, but the fold walks the roster SERIALLY, so a space whose
-  // members are all unreachable spends one read budget per member before it settles. The heartbeat
-  // is what separates that legitimately slow fold from one that has stopped advancing.
+  // Every read is individually bounded, but only so many run at once, so a large space whose members
+  // are all unreachable spends many read budgets before it settles. The heartbeat is what separates
+  // that legitimately slow fold from one that has stopped advancing.
   const readRecord = async (key, cuts) => {
     try { return await readMembershipRecord(key, spaceId, { cuts }) } finally { view.noteProgress() }
   }
@@ -254,7 +267,7 @@ export function createMemberView({ spaceId, creatorKey, selfKey, onMembers, onEr
   // via any connected member). Without it, watch() never fires because nothing downloads the blocks.
   const follows = new Map()
   // The fold's read set as watch ranges — one per read deriveMemberSet issues. Watching the WHOLE
-  // bee instead would wake a full serial roster re-fold (one network-bounded read per member) on
+  // bee instead would wake a full roster re-fold (one network-bounded read per member) on
   // every profile write a peer makes. This range set IS the membership convergence guarantee: a key
   // family the fold reads but this set omits yields a view that is correct at fold time and then
   // silently never re-folds. The prefix bounds come from the same prefixRange() profile.js's read
@@ -318,7 +331,7 @@ export function createMemberView({ spaceId, creatorKey, selfKey, onMembers, onEr
   const view = createDerivedView({
     fold: async () => {
       const foldStartedAt = Date.now()
-      const result = await deriveMemberSet({ creatorKey, selfKey: self, readRecord })
+      const result = await deriveMemberSet({ creatorKey, selfKey: self, readRecord, readsAtOnce: ROSTER_READS_AT_ONCE })
       // Watch + actively follow every bee we touched so a later change to it (an approval, a leave, a
       // request receipt) re-folds — pulled to us even with no direct connection to its author.
       for (const key of result.considered) {

@@ -1240,6 +1240,16 @@ A peer that reconnects on a new socket is re-pointed before the old socket's `cl
 it emits `member-left` and `files-updated`, clears the lease and drops the entry. Pending rows stay,
 and in-flight fetches derive `paused-offline`.
 
+**After a sleep** (`src/shared/network/wake-recovery.js`). Peers stop re-dialling about a minute
+after we go quiet, Hyperswarm never re-dials a peer it had accepted, and a lookup skips a peer whose
+dead socket still counts as connected; without help the next chance is the 10-12 minute topic lookup.
+dht-rpc's `wakeup` starts the recovery: every open socket on both planes is probed with a keep-alive,
+the silent ones are dropped, and the people on them are looked up. `wakeup` is only a gap of more
+than 15 s in a 5 s tick, so a stalled worker or a clock change raises it too. That is why sockets are
+probed first instead of all dropped, at a cost of about 1.5 s. It works in a worker without a window,
+which Electron's `powerMonitor` would not reach. Known limitation: where timers stop during sleep
+(Linux) the tick, and so the recovery, comes up to 5 s after the wake.
+
 ### 4.5 Pause / resume transfers
 
 Recovery is **level-triggered**: reconnects (a handshake or `content-hello`), catalog appends and
