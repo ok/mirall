@@ -115,19 +115,17 @@ export default function EditFolderModal({
         />
 
         <div className="px-10 pb-10 space-y-8 overflow-y-auto">
-          <div className="space-y-3">
-            <TextField
-              id="edit-folder-name"
-              label={t('editFolder.nameLabel')}
-              autoFocus={isOwner}
-              disabled={!isOwner}
-              error={nameError}
-              help={isOwner ? undefined : t('editFolder.nameOwnedBy', { owner: ownerName })}
-              placeholder={t('editFolder.namePlaceholder')}
-              value={isOwner ? draftName : name}
-              onChange={setDraftName}
-            />
-          </div>
+          <TextField
+            id="edit-folder-name"
+            label={t('editFolder.nameLabel')}
+            autoFocus={isOwner}
+            disabled={!isOwner}
+            error={nameError}
+            help={isOwner ? undefined : t('editFolder.nameOwnedBy', { owner: ownerName })}
+            placeholder={t('editFolder.namePlaceholder')}
+            value={isOwner ? draftName : name}
+            onChange={setDraftName}
+          />
 
           <div className="space-y-3">
             <FieldLabel htmlFor="edit-folder-path">

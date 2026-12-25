@@ -83,18 +83,16 @@ export default function CreateSpaceModal({
         <div className="px-10 pb-10 space-y-8">
           {!createdSpace && (
             <>
-              <div className="space-y-3">
-                <TextField
-                  id="create-space-name"
-                  label={t("createSpace.nameLabel")}
-                  autoFocus
-                  placeholder={t("createSpace.namePlaceholder")}
-                  invalid={!!error}
-                  describedBy={error ? "create-space-error" : undefined}
-                  value={name}
-                  onChange={(v) => { setName(v); setError(null); }}
-                />
-              </div>
+              <TextField
+                id="create-space-name"
+                label={t("createSpace.nameLabel")}
+                autoFocus
+                placeholder={t("createSpace.namePlaceholder")}
+                invalid={!!error}
+                describedBy={error ? "create-space-error" : undefined}
+                value={name}
+                onChange={(v) => { setName(v); setError(null); }}
+              />
 
               <div className="space-y-3">
                 <FieldLabel>{t("createSpace.iconLabel")}</FieldLabel>

@@ -84,17 +84,15 @@ export default function EditSpaceModal({ space, onSave, onClose }: EditSpaceModa
         />
 
         <div className="px-10 pb-10 space-y-8 overflow-y-auto">
-          <div className="space-y-3">
-            <TextField
-              id="edit-space-name"
-              label={t('createSpace.nameLabel')}
-              autoFocus
-              error={nameError}
-              placeholder={t('createSpace.namePlaceholder')}
-              value={name}
-              onChange={setName}
-            />
-          </div>
+          <TextField
+            id="edit-space-name"
+            label={t('createSpace.nameLabel')}
+            autoFocus
+            error={nameError}
+            placeholder={t('createSpace.namePlaceholder')}
+            value={name}
+            onChange={setName}
+          />
 
           <div className="space-y-3">
             <FieldLabel>{t('createSpace.iconLabel')}</FieldLabel>
