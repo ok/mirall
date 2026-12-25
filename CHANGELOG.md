@@ -13,6 +13,12 @@ changes do not appear here.
 
 ### Unreleased
 
+### Changed
+
+- **Large folders scroll and download smoothly.** With tens of thousands of
+  files in a folder, scrolling stuttered and running downloads kept the
+  processor busy for as long as the folder was open.
+
 ### Fixed
 
 - **Connecting to an organization says it can receive your activity.** The
