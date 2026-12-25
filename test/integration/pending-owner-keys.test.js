@@ -2,7 +2,9 @@ import test from 'brittle'
 import fs from 'bare-fs'
 import path from 'bare-path'
 import { freshPeer } from '../helpers/store.js'
-import { recordPending, recordPendingError, listPendingOwnerKeys, listPendingOwnerSpaces } from '../../src/shared/transfer/pending-transfers.js'
+import { noWatchers } from '../helpers/fake-watcher.js'
+import { recordPending, recordPendingError } from '../../src/shared/transfer/pending-transfers.js'
+import { OverlayBackend } from '../../src/shared/transfer/overlay/overlay-runtime.js'
 import { createOverlayDownloadEngine } from '../../src/shared/transfer/overlay/overlay-download.js'
 import { downloadChannel } from '../../src/shared/transfer/overlay/share-downloads.js'
 import { LOOSE_SHARE_ID, transferIdFor } from '../../src/shared/transfer/transfer-id.js'
@@ -29,9 +31,20 @@ const refusingWrites = (readOnly) => ({
   dirAcceptsWrite: (dir) => dir !== readOnly && folderAcceptsWrite(dir),
 })
 
-const awaited = async (engine) => [...await listPendingOwnerKeys({ keep: (row) => engine.awaitsOwner(row) })].sort()
-const unblocked = async (engine) => (await listPendingOwnerSpaces({ keep: (row) => engine.takeUnblocked(row) }))
-  .map((p) => p.ownerKey + '@' + p.spaceId).sort()
+// The backend's own scans, with this engine judging the rows and the reconcile it would drive noted.
+function backendOf(engine) {
+  const backend = new OverlayBackend('overlay-test', { ipc: { emit() {} }, broadcastSharePrepare() {}, watchers: noWatchers })
+  const driven = []
+  backend.engine = engine
+  backend.resumeForOwner = (ownerKey, spaceId) => { driven.push(ownerKey + '@' + spaceId) }
+  return { backend, driven }
+}
+const awaited = async (engine) => [...await backendOf(engine).backend.awaitedOwnerKeys()].sort()
+async function unblocked(engine) {
+  const { backend, driven } = backendOf(engine)
+  await backend.redriveUnblocked()
+  return driven.sort()
+}
 
 // REGRESSION (FIX-447: stalled-owner rescue counts terminal rows). A row only the user can unblock
 // kept its offline owner in the rescue set, so the convergence tick refreshed that owner forever.
@@ -63,6 +76,7 @@ test('the stalled-owner rescue skips rows only the user can unblock', async (t) 
 
   t.alike(await awaited(engine), ['checksum', 'disk-freed', 'download-failed', 'loose-perm-writable', 'no-code', 'perm-writable'],
     'the volume with room clears the row the preflight refused, and not the one the write refused')
+  t.alike([...await backendOf(engine).backend.redriveUnblocked()].sort(), await awaited(engine), 'the tick\'s one scan names the same owners')
 })
 
 // The tick re-drives only the rows whose user-blocked fault has cleared, once per (owner, space):

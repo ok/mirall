@@ -2,9 +2,6 @@
 // only, spawns a real Electron GUI process. Mounts real <FileRow>s of both kinds and the real
 // <ToastContainer> and asserts (a) a failed row keeps the at-rest row height while
 // still showing the error, and (b) toasts cap at 720px so long file names fit.
-//
-//   node test/frontend-layout/run-filecard.mjs            (builds, then runs)
-//   node test/frontend-layout/run-filecard.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-filecard.html', height: 700 })

@@ -229,3 +229,78 @@ test('the download roots are read at once, not one after another', async (t) => 
   for (const answer of answers) answer()
   t.is((await sweep).rootsScanned, 3)
 })
+
+const names = (paths) => paths.map((p) => path.basename(p)).sort()
+
+test('the mirror sweep asks the disk only about entries its listings leave open', async (t) => {
+  const { tmpDir } = await freshPeer(t)
+  await initPendingTransfers()
+  const mount = tmpDir('mirror')
+  for (const sub of ['a', 'b']) {
+    fs.mkdirSync(path.join(mount, sub))
+    for (let i = 0; i < 50; i++) fs.writeFileSync(path.join(mount, sub, `f${i}.bin`), 'x')
+  }
+  const orphan = path.join(mount, 'b', 'o.bin.mirall.part')
+  fs.writeFileSync(orphan, 'half')
+  // What a file system that reports no types looks like, for one file, one folder and one partial.
+  const open = new Set(['b', 'f7.bin', 'o.bin.mirall.part'])
+  const untyped = (entry) => ({ name: entry.name, isFile: () => false, isDirectory: () => false })
+  const readdir = async (dir, opts) => (await fs.promises.readdir(dir, opts)).map((e) => (open.has(e.name) ? untyped(e) : e))
+  const asked = []
+  const stat = (file) => { asked.push(file); return fs.promises.stat(file) }
+
+  const res = await cleanupOrphanedPartials([], [mount], { readdir, stat })
+
+  t.alike(names(asked), ['b', 'f7.bin', 'f7.bin', 'o.bin.mirall.part'], 'no call for an entry whose type the listing gave')
+  t.is(res.swept, 1)
+  t.absent(fs.existsSync(orphan), 'a partial of unknown type in a folder of unknown type is still swept')
+})
+
+test('the mirror sweep follows links and descends into a folder named like a partial', { skip: Bare.platform === 'win32' }, async (t) => {
+  const { tmpDir } = await freshPeer(t)
+  await initPendingTransfers()
+  const mount = tmpDir('mirror')
+  const outside = tmpDir('outside')
+  const behindLink = path.join(outside, 'l.bin.mirall.part')
+  const partialFolder = path.join(mount, 'folder.mirall.part')
+  fs.mkdirSync(partialFolder)
+  const inPartialFolder = path.join(partialFolder, 'n.bin.mirall.part')
+  const real = path.join(mount, 'real.bin')
+  const linkedFile = path.join(mount, 'link.bin.mirall.part')
+  const dangling = path.join(mount, 'dangling.bin.mirall.part')
+  for (const f of [behindLink, inPartialFolder, real]) fs.writeFileSync(f, 'half')
+  fs.symlinkSync(outside, path.join(mount, 'linked'))
+  fs.symlinkSync(real, linkedFile)
+  fs.symlinkSync(path.join(mount, 'nowhere'), dangling)
+
+  const res = await cleanupOrphanedPartials([], [mount])
+
+  t.is(res.swept, 3)
+  t.absent(fs.existsSync(behindLink), 'a partial behind a linked folder is swept')
+  t.absent(fs.existsSync(inPartialFolder), 'and one inside a folder named like a partial')
+  t.ok(fs.existsSync(partialFolder), 'the folder itself stays')
+  t.absent(names(fs.readdirSync(mount)).includes('link.bin.mirall.part'), 'a link named like a partial goes')
+  t.ok(fs.existsSync(real), 'what it pointed at stays')
+  t.ok(names(fs.readdirSync(mount)).includes('dangling.bin.mirall.part'), 'a link to nothing is left alone')
+})
+
+test('an unreadable mirror folder yields nothing and the other mirrors are still swept', async (t) => {
+  const { tmpDir } = await freshPeer(t)
+  await initPendingTransfers()
+  const broken = tmpDir('mirror-broken')
+  const mount = tmpDir('mirror')
+  const locked = path.join(broken, 'locked')
+  fs.mkdirSync(locked)
+  const [hidden, beside, other] = [path.join(locked, 'h.bin.mirall.part'), path.join(broken, 'k.bin.mirall.part'), path.join(mount, 'o.bin.mirall.part')]
+  for (const f of [hidden, beside, other]) fs.writeFileSync(f, 'half')
+  const readdir = async (dir, opts) => {
+    if (dir === locked) throw Object.assign(new Error('EACCES'), { code: 'EACCES' })
+    return fs.promises.readdir(dir, opts)
+  }
+
+  const res = await cleanupOrphanedPartials([], [path.join(broken, 'gone'), broken, mount], { readdir })
+
+  t.is(res.swept, 2)
+  t.ok(fs.existsSync(hidden), 'nothing in the unreadable folder is touched')
+  t.absent(fs.existsSync(beside) || fs.existsSync(other), 'its siblings and the next mirror are swept')
+})

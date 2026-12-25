@@ -25,9 +25,6 @@ const log = createLogger('ipc')
 // Re-exported from its new home so the guards that read the poke table keep one import path.
 export { scopeForEvent }
 
-// Ordinary control flow rather than faults: the user cancelled, or a bounded read gave up as
-// designed. Logging these at warn would teach the reader to ignore the level. Both are genuinely
-// thrown — ECANCELLED by the overlay backend on an aborted read, PREVIEW_CANCELLED by walk-disk.js.
 const EXPECTED = new Set(CONTRACT_EXPECTED_CODES)
 
 // The code half is a closed set, but the type half is whatever the renderer sent — an unknown

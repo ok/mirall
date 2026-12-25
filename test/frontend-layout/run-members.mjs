@@ -3,9 +3,6 @@
 // <SpaceScreen> in real Chromium and asserts the expanded Members card hugs its
 // content for a small roster (collapsing the empty space below it) while still
 // capping at the available height and scrolling internally for a large one.
-//
-//   node test/frontend-layout/run-members.mjs            (builds, then runs)
-//   node test/frontend-layout/run-members.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 // A tall window so a small roster genuinely leaves empty space below the members

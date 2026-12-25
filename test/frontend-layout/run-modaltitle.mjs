@@ -4,9 +4,6 @@
 // (2) keeps the close button square, (3) middle-truncates keeping both ends +
 // the extension, (4) stays within two lines, while a short name renders in full
 // and the untruncated name stays in the accessible title.
-//
-//   node test/frontend-layout/run-modaltitle.mjs            (builds, then runs)
-//   node test/frontend-layout/run-modaltitle.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-modaltitle.html', height: 700 })

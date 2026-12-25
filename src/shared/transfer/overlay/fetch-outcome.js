@@ -3,11 +3,6 @@
 // It lives in its own module, and imports nothing, for two reasons: `fetch-policy.js` produces
 // outcomes and must stay free of `bare-*` so test/unit can load it under Node, and `makeFetchDiag`
 // (fetch-run.js) consumes them, so a shared home is the only one that is not a cycle.
-//
-// Before this existed the producers spelled their outcomes as literals and the diag kept a
-// hand-written set of the ones it recognised. The two drifted: 'awaiting-republish' — a normal,
-// documented park while the owner re-hashes a source — was never added to the set, so every park
-// logged a WARN "INCOMPLETE … gave up" into the user's log and every diagnostics bundle.
 export const FETCH_OUTCOME = Object.freeze({
   DONE: 'done',
   FAILED: 'failed',

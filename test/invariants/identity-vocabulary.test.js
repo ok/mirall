@@ -7,8 +7,6 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.join(here, '..', '..')
 const src = (rel) => readFileSync(path.join(root, 'src', rel), 'utf8')
 
-// The overlay engine spells a hypercore feed key `peerKey`; it is exempt until its gates are
-// turned on.
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const p = path.join(dir, name)

@@ -772,8 +772,9 @@ refuses); a batch refuses such a file. A resume keeps the layout the row began w
 preflight probes the download folder rather than the folder it creates below it, and a deleted
 row's partial, flat or tree, goes with the row unless a remaining row or a live slot holds that path
 (`partial-sweep.js` `discardRowPartials`). The boot sweep reads each root shallowly, all roots at
-once, each read bounded at 5 s. A republish restart discards the old path's partial only when no
-live slot holds it. Every write to one row
+once, each read bounded at 5 s, and each mirror in full, from the types in its folder listings: it
+runs before the first answer, so it makes no call per file. A republish restart discards the old
+path's partial only when no live slot holds it. Every write to one row
 goes through a per-key lock (`createKeyedLock`), including the leave purge, so a progress tick can
 neither strip an error verdict nor resurrect a row for a left space. Rows clear on completion,
 cancel/discard and leave.
@@ -1259,9 +1260,15 @@ with 3 s doubling backoff, and parks after `STALL_RETRY_DRY_LIMIT = 3` attempts 
 bytes. While a retry is pending, the paused event still fires with `retrying`; the decoration frame
 terminates and the OS notification is withheld.
 
+The tick reads the rows in one scan that serves both its re-drive and its stalled-owner rescue, and
+the scan cedes the event loop on a loop budget, because a batch writes a row per file. A row can
+therefore change under the scan: the tick starts nothing from what it scanned, it only names the
+(owner, space) whose reconcile reads the rows again. An unchanged bee is no reason to skip the scan,
+because the answer also depends on the owner's presence, the pause markers and the folder's state.
+
 | Case | Rule |
 |---|---|
-| Parked behind the fetch gate | The engine holds the slot but no fetch runs; the listing reads `waiting` (`transferPhase`), and the gate's admission re-derives it as `downloading`. A click takes the express lane; a batch (`share:read-files`, `files:download-many`) takes the bulk lane, so `downloadConcurrency` bounds it and the rest wait |
+| Parked behind the fetch gate | The engine holds the slot but no fetch runs; the listing reads `waiting` (`transferPhase`), and the gate's admission re-derives it as `downloading`. A click takes the express lane; a batch (`share:read-files`, `files:download-many`) and Resume All (`transfers:resume-all`) take the bulk lane, so `downloadConcurrency` bounds it and the rest wait |
 | Owner offline mid-fetch | Not terminal. The partial and row are kept; status derives `paused-offline` / `paused-interrupted` |
 | Owner reconnects | `OverlayBackend.resumeForOwner` re-drives that owner's rows of every share, loose and folder, in one pass. Active, user-paused and still-terminal rows are skipped. The destination is the space's *current* folder |
 | Republish | The superseded in-flight hash is cancelled and re-fetched |
@@ -1795,7 +1802,9 @@ and hands each item to the channel its share id selects: `folder`
   vanished root makes the watcher emit one `unlink` per file. A retire confirms the file is gone
   **under exactly that name**, the folders above it included (`src/shared/folders/disk-presence.js`),
   because a following stat would call a case-only rename "present" forever. Absence from an older snapshot only makes a file
-  a candidate for deletion.
+  a candidate for deletion. After a rename by letter case, a retire may share a folder listing at most half a second old, but
+  only while the volume itself, asked for that file at that moment, spells the path in another case. Neither is enough alone:
+  a listing misses a file that came back, and FAT echoes the spelling last looked up.
 
 **Change detection is size+mtime and stat-only.** The content hash is published so mirrors can
 verify against it; it does not drive owner-side detection. `DEFAULT_IGNORE`

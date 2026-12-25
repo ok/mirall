@@ -33,7 +33,6 @@ const dirty = new Set()
 let bee = null
 let onChange = null
 
-// The live bee, for tests that need to rewind it. Not for production callers.
 /** @internal */
 export function _spaceActivityBeeForTests() {
   return bee

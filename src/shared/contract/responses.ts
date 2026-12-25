@@ -140,9 +140,6 @@ export interface FileEntry extends ContentRow {
   sharedByCount?: number
 }
 
-// Sender-side download indicator. Summary is the always-on aggregate (who + how
-// far, drives the collapsed avatar stack); PeerDownloadPeer is one expanded row.
-
 export interface MirrorParticipant {
   mirrorer: PersonKey
   shareId: string
@@ -791,8 +788,6 @@ export interface RevealTarget { path: string, exists: boolean, host: PathHost }
 export interface VerboseState { verbose: boolean }
 export interface PingResult { pong: true, timestamp: number }
 export interface ResumeResult { epoch: string, head: number, gap: boolean, replayed: number }
-
-// ---- the map --------------------------------------------------------------
 
 export type RestoreVerdict = (typeof RESTORE_VERDICTS)[number]
 

@@ -222,8 +222,6 @@ initWindow({
   startHiddenFlag,
 })
 
-// === Download folder + bandwidth settings ===
-
 // === Renderer IPC handlers + quit hooks ===
 
 ipcMain.on('pkg', (evt) => { evt.returnValue = pkg })
@@ -261,9 +259,6 @@ ipcMain.handle('diagnostics:logs', async (_evt, opts) => {
   const backend = readBackendLogTail(path.dirname(getPear().storage), redactLine ? { redactLine } : {})
   return [...lines, ...backend].sort((a, b) => a.at - b.at)
 })
-
-// null on the installs where no apply has ever failed — which is nearly all of them — so the
-// bundle can leave the key out entirely rather than carry a permanent empty slot.
 
 // Live verbose-logging toggle for main. Flips `debug` (so main's if(debug) logs
 // fire even on a production build) and the `verbose` worker-spawn seed (so a
@@ -369,8 +364,6 @@ app.on('before-quit', createQuitSequence({
   quit: () => app.quit(),
   onStepError: (step, err) => console.error('quit teardown step failed:', step, err),
 }))
-
-// === Theme, app menu, window creation ===
 
 // === app:// asset serving, deep links, app lifecycle ===
 

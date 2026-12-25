@@ -270,11 +270,6 @@ test('Item 1: a downloaded+verified peer loose file surfaces verified:true (fals
   t.is(row.localPath, landed, 'an edited download still sits where it landed')
 })
 
-// Item 2B: a peer loose entry still being hashed (contentHash:null) is now listed as
-// 'preparing' (parity with folder shares) instead of being hidden until the hash lands.
-// A: a still-hashing OWN loose file must be listed (as 'publishing'), not hidden, so
-// it survives a navigate-away/remount (the peer loop already does this; the own loop
-// previously skipped no-contentHash entries).
 // B: cancelling a loose publish mid-hash undoes the half-advertised (contentHash:null)
 // entry and leaves no source marker — the Stop button on an indexing file works.
 test('B: cancelling a loose publish mid-hash removes the half-advertised entry', async (t) => {

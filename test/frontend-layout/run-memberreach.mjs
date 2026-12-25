@@ -1,9 +1,6 @@
 // Member-reach label ARIA harness (LOCAL/dev-machine only — spawns a real Electron GUI process).
 // Mounts the real <SpaceScreen> in real Chromium and asserts the roster's presence line carries the
 // whole state as one text node, in three distinguishable strings, with no live region.
-//
-//   node test/frontend-layout/run-memberreach.mjs            (builds, then runs)
-//   node test/frontend-layout/run-memberreach.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-memberreach.html', height: 1200 })

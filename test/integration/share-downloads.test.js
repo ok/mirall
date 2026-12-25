@@ -428,6 +428,31 @@ test('a hashed entry starts on the one engine for both kinds', async (t) => {
   ])
 })
 
+// Resume All sends every paused row through here. A folder whose name no path can hold landed its
+// clicked file flat, and that row has to resume where it began.
+test('a resume of many rows takes the bulk lane and keeps the layout of a click', async (t) => {
+  const ctx = await setup(t)
+  const { folder } = await ownAsPeer(ctx)
+  await advertise(ctx.spaceId, 'sh1', 'cuts/b.bin', { size: 4, mtime: 1, contentHash: HASH })
+  const started = []
+  setDownloadEngine({
+    start: async (job) => { started.push(job); return { transferId: job.transferId, finalPath: job.finalPath } },
+    clearPauseMarker: () => {},
+    reconcileOnAppend: async () => {},
+    activeDests: () => [],
+  })
+  t.teardown(() => setDownloadEngine(null))
+
+  for (const express of [true, false]) {
+    await requestShareDownload(ctx.spaceId, folder, 'cuts/b.bin', { express })
+    await requestShareDownload(ctx.spaceId, { ...folder, name: 'a/b' }, 'cuts/b.bin', { express })
+  }
+  t.alike(started.map((j) => j.express), [true, true, false, false], 'the lane is the caller\'s')
+  const landings = started.map((j) => path.relative(getDownloadDir(ctx.spaceId), j.finalPath))
+  t.alike(landings.slice(0, 2), [path.join('Vault', 'cuts', 'b.bin'), 'b.bin'])
+  t.alike(landings.slice(2), landings.slice(0, 2), 'and it does not move the file')
+})
+
 test('one descriptor reads each share from the owner\'s one catalog', async (t) => {
   const ctx = await setup(t)
   const { loose, folder } = await ownAsPeer(ctx)

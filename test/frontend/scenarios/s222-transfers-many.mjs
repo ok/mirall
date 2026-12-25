@@ -7,7 +7,8 @@ import { workDir } from '../paths.mjs'
 
 // A folder of 70 files downloaded at 1 MB/s through one slot: the transfers page lists a bounded
 // number of the waiting ones, says how many more there are, and counts them all. Pause Downloads
-// then holds every one of them: nothing more lands.
+// then holds every one of them: nothing more lands. Resume Downloads puts them back in line behind the
+// one slot, so the rows read Waiting again.
 const FILES = 70
 
 export default async function s222({ runDir, bootstrap }) {
@@ -55,6 +56,15 @@ export default async function s222({ runDir, bootstrap }) {
       assert(await B.has({ role: 'button', name: 'Resume Downloads' }), 'and the page still offers Resume Downloads')
       await B.waitText('more downloads', 8000)
       await B.shot('s222-paused', runDir)
+    })
+
+    await r.ok('Resume Downloads starts one file and the rest read Waiting', async () => {
+      await B.click({ role: 'button', name: 'Resume Downloads' })
+      await waitFor(() => B.has({ role: 'button', name: 'Pause Downloads' }), 30000, 'the downloads are under way again')
+      await B.waitText('Waiting', 20000)
+      const before = landed()
+      await waitFor(() => landed() > before, 30000, 'files land one after another')
+      await B.shot('s222-resumed', runDir)
     })
   } catch {}
   return { pass: r.summary(), instances: [A, B] }

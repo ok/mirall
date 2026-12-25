@@ -3,9 +3,6 @@
 // trigger gave way to Pause and focus fell to the page). Mounts a real folder <FileRow>, picks from
 // its menu by keyboard, changes the row's status as a refetch does, and asserts focus lands on the
 // lane's new control, stays in the lane when it has none, and is never taken back from elsewhere.
-//
-//   node test/frontend-layout/run-lanefocus.mjs            (builds, then runs)
-//   node test/frontend-layout/run-lanefocus.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-lanefocus.html', width: 900, height: 500, focus: true })

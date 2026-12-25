@@ -21,11 +21,17 @@ function saysGone(err) {
 // withdraws it from everyone.
 /** @param {string} absPath @param {string | null} [root] */
 export function fileExactlyPresent(absPath, root = null) {
+  return exactlyPresent(absPath, root, () => false)
+}
+
+// `renamedAway` may answer a file that still opens as absent before any folder is listed for it.
+function exactlyPresent(absPath, root, renamedAway) {
   try {
     if (!fs.statSync(absPath).isFile()) return false
   } catch (err) {
     return !saysGone(err)
   }
+  if (root !== null && renamedAway(absPath, root)) return false
   if (!exactlyIn(path.dirname(absPath), path.basename(absPath), (entry) => entry.isFile())) return false
   if (root === null) return true
   let dir = root
@@ -47,6 +53,70 @@ function exactlyIn(dir, name, isKind) {
 
 const foldersBetween = (root, absPath) => path.relative(root, absPath).split(path.sep).slice(0, -1)
 
+// How long a retire may use a folder listing another retire made: long enough that a rename of a
+// whole folder lists it a few times rather than once per file, and well inside the time a bulk
+// tombstone waits in the catalog batch before anyone sees it.
+const RETIRE_LISTING_MS = 500
+
+// fileExactlyPresent for the retires of a scan, where a rename by letter case alone asks it about
+// every file in the folder. Only an absence is ever answered early, and only when two witnesses
+// agree: the volume, asked now, spells the path in another case, and a listing at most
+// RETIRE_LISTING_MS old lacks the exact name. Neither is enough alone. A listing misses a file that
+// came back since, and FAT answers with the spelling last looked up, not the one on the disk.
+// Everything else is answered by fileExactlyPresent.
+export function createRetireConfirm({ now = Date.now } = {}) {
+  const listings = new Map()
+
+  function recentListing(dir) {
+    const at = now()
+    for (const [key, listing] of listings) {
+      if (at < listing.at || at - listing.at > RETIRE_LISTING_MS) listings.delete(key)
+    }
+    let listing = listings.get(dir)
+    if (!listing) {
+      listing = { at, ...namesOf(fs.readdirSync(dir, { withFileTypes: true })) }
+      listings.set(dir, listing)
+    }
+    return listing
+  }
+
+  function listedAbsent(absPath, root) {
+    let dir = root
+    for (const name of foldersBetween(root, absPath)) {
+      if (!recentListing(dir).folders.has(name)) return true
+      dir = path.join(dir, name)
+    }
+    return !recentListing(dir).files.has(path.basename(absPath))
+  }
+
+  function renamedAway(absPath, root) {
+    try {
+      return spelledInAnotherCase(absPath, root) && listedAbsent(absPath, root)
+    } catch {
+      return false
+    }
+  }
+
+  return {
+    /** @param {string} absPath @param {string | null} [root] */
+    filePresent: (absPath, root = null) => exactlyPresent(absPath, root, renamedAway),
+    forget: () => listings.clear(),
+  }
+}
+
+// Whether the volume's own spelling of a path differs from this one by letter case alone. A
+// link on the way or another Unicode form is not that, and is left to fileExactlyPresent.
+function spelledInAnotherCase(absPath, root) {
+  const asked = path.join(fs.realpathSync(root), path.relative(root, absPath))
+  const onDisk = fs.realpathSync(absPath)
+  return onDisk !== asked && onDisk.toLowerCase() === asked.toLowerCase()
+}
+
+const namesOf = (entries) => ({
+  files: new Set(entries.filter((entry) => entry.isFile()).map((entry) => entry.name)),
+  folders: new Set(entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)),
+})
+
 // Exact-name presence for a pass over many files: each folder is listed once, without blocking,
 // and every file in it is answered from that listing, under the same rule as fileExactlyPresent.
 // Asking per file instead lists a folder once for each file in it. A listing is only as fresh as
@@ -54,10 +124,6 @@ const foldersBetween = (root, absPath) => path.relative(root, absPath).split(pat
 // listed, which says nothing about the files in it.
 export function createFolderListing({ readdir = fs.promises.readdir } = {}) {
   const listings = new Map()
-  const namesOf = (entries) => ({
-    files: new Set(entries.filter((entry) => entry.isFile()).map((entry) => entry.name)),
-    folders: new Set(entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)),
-  })
   const listingOf = (dir) => {
     let names = listings.get(dir)
     if (!names) {

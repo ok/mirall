@@ -153,7 +153,8 @@ export function registerTransfers(ipc, { log }) {
     return { count: count + await setMirrorsEnabled(mirrorMoves, false, log) }
   })
 
-  // Each row resumes into the folder it was going to, as its own Resume does.
+  // Each row resumes into the folder it was going to, as its own Resume does, but on the bulk lane:
+  // the concurrency limit holds for all of them, and a file clicked meanwhile starts ahead of them.
   ipc.handle('transfers:resume-all', async () => {
     resumeHandovers()
     let count = 0
@@ -162,7 +163,7 @@ export function registerTransfers(ipc, { log }) {
       try {
         const share = await shareOf(d)
         if (!share) continue
-        await overlayBackend.requestDownload(d.spaceId, share, d.relPath)
+        await overlayBackend.requestDownload(d.spaceId, share, d.relPath, { express: false })
         count++
       } catch (err) {
         log.warn('resume all: a download did not resume:', errorMessage(err))

@@ -104,9 +104,6 @@ interface ActivityFeedProps {
   onCheckFile: () => void
 }
 
-/**
- * The event list itself: its count, its empty state, its day groups, and the page after this one.
- */
 export default function ActivityFeed(props: ActivityFeedProps) {
   const { t } = useTranslation()
   const { groups, entries, loading, loadingMore, error, hasMore, loadMore, active, empty, onClearFilters, onCheckFile } = props

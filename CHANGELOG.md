@@ -18,6 +18,9 @@ changes do not appear here.
 - **The member list fills much sooner after you join a space.** On a slow
   connection, a space with 50 members who were offline could take half a
   minute to show them.
+- **Mirall starts faster when you mirror large folders.** Every start looked
+  at each mirrored file before showing your spaces. With tens of thousands of
+  files, or a slow or external drive, that was a noticeable wait.
 - **An open space costs less while its files change.** The storage card read
   every folder in the space again after each change. In a large space that
   kept a processor core busy while you added a folder or a mirror synced.
@@ -27,9 +30,16 @@ changes do not appear here.
 - **People you share with see you online soon after your computer wakes.**
   After more than about a minute of sleep you could stay offline to them for
   up to about 11 minutes, and new files waited just as long.
+- **Resume Downloads works through paused files a few at a time.** It started
+  every one at once, so on a slow connection nothing finished for a long
+  while and some downloads stopped again. The rest now wait their turn, and
+  a file you click still starts right away.
 - **Connecting to an organization says it can receive your activity.** The
   dialog listed what the organization sees, but not that it can also have
   this computer's activity sent to it, now or later.
+- **Mirall no longer freezes after a letter-case rename in a big shared
+  folder.** Renaming `photos` to `Photos`, or many `.JPG` files to `.jpg`,
+  could leave Mirall unresponsive for many seconds on macOS and Windows.
 - **`mirall service off` removes the stored key in more cases.** With Mirall
   open and running its own sharing, the key stayed in your system's key
   store. The command also no longer mentions a key when the service was
@@ -37,6 +47,9 @@ changes do not appear here.
 - **Exporting a long activity log no longer locks up the window.** With tens of
   thousands of entries, Mirall stopped responding for seconds, or longer on a
   slow computer, before the file was saved.
+- **Mirall no longer stutters while a huge download is waiting.** With tens of
+  thousands of files still to fetch, for example while their owner was offline,
+  it froze for a moment every 15 seconds, longest on slower computers.
 
 ## v1.16.0
 

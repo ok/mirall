@@ -161,10 +161,6 @@ test('resume does not re-publish what was already published', async (t) => {
   t.is((await listRelPaths(ctx.share, ctx.spaceId)).length, 20, 'and keeps everything it had')
 })
 
-// REGRESSION (FIX-PAUSE-5): Pause and Stop are on screen together, so Stop can land in the window
-// before Pause's status event re-renders. The cancel-index handler wrote 'active' and armed the
-// cadence unconditionally, leaving a healthy badge over a still-gated index and an interval that
-// could never do work — the state the boot resume goes out of its way to avoid.
 // REGRESSION (FIX-PAUSE-6): setOwnedStatus is the only emitter of event:owned-folder-mount-status,
 // and useOwnedMount re-derives ONLY on that event. Skipping the emit when the root was missing left
 // the renderer believing the folder was unpaused: the queue drained, the notice vanished, and a

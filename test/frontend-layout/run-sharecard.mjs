@@ -2,9 +2,6 @@
 // process, like the agent-desktop frontend suite). Mounts the real <ShareCard> in
 // real Chromium and asserts the nav button is full-bleed and the padding strips
 // navigate, while the action buttons stay clickable.
-//
-//   node test/frontend-layout/run-sharecard.mjs            (builds, then runs)
-//   node test/frontend-layout/run-sharecard.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-sharecard.html', height: 600 })
