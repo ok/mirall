@@ -2,9 +2,6 @@
 // in all nine shapes plus the real hosts that draw an avatar differently — member row, top bar,
 // Activity Log actor disc, first-run picker — and sweeps the tree for a round, avatar-sized disc
 // that is NOT recessed, which is how a screen nobody thought of shows up.
-//
-//   node test/frontend-layout/run-avatars.mjs            (builds, then runs)
-//   node test/frontend-layout/run-avatars.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-avatars.html', height: 1100 })

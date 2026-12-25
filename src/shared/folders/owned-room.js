@@ -49,7 +49,6 @@ export function roomStatus(key) {
   return { waiting: rooms.get(key)?.waiting ?? 0, missing: rooms.get(key)?.missing ?? 0, fileLimit: Number.isFinite(limit) ? limit : null }
 }
 
-/** @internal a subsystem that closes forgets every folder's room */
 export function resetRooms() {
   rooms.clear()
 }

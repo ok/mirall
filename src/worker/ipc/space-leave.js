@@ -292,13 +292,6 @@ export function registerSpaceLeave(ipc, { log, mounts, overlayBackend, discardPe
     }
 
     log.info('leave starting:', msg.spaceId)
-    // markSpaceLeaving already set above (before the getSpace await) so files:list reads short-circuit.
-
-    // The teardown runs as a background task that tracks its phase. The load-bearing signals (leave
-    // frame, clearOwnMembership) and the durable catalog-record delete land before the slow steps
-    // (swarm leave, peer core close/compaction, purge), so a stall there answers the renderer and
-    // finishes in the background instead of holding the UI for the full IPC timeout. `phase` names
-    // where it is so a stall is diagnosable from the logs.
     const tracker = { phase: 'start' }
     const teardown = tearDownSpace(msg.spaceId, pending, { announce: true, tracker }, deps)
 

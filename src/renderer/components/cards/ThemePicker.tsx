@@ -45,7 +45,6 @@ export default function ThemePicker({ families, selected, onSelect, focus, onFoc
     return () => cancelAnimationFrame(frame)
   }, [focus, onFocused])
 
-  // A seasonal family says until when it is offered.
   const untilBadge = (family: ThemeFamily) => {
     const day = lastDayOf(family)
     if (!day) return undefined

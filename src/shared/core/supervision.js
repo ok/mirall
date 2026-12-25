@@ -6,11 +6,6 @@
 //   maxRecoveries  — a unit that cannot be recovered is stated once, not recovered forever
 //   pruning        — a unit that disappeared drops its counters, or the next unit to reuse the key
 //                    inherits a spent budget
-//
-// A row may also declare `recoverable: false`, which means "report this stall, never act on it":
-// the unit is stated once the consecutive-bad threshold is crossed and restated on a backoff, but
-// no recovery is proposed and no budget is spent. A unit whose safe recovery has not been built
-// yet is reported that way rather than not reported at all.
 export const DEFAULT_POLICY = { consecutiveBad: 2, maxRecoveries: 3, restateEvery: 10 }
 
 export function createSupervisionPolicy(overrides = {}) {

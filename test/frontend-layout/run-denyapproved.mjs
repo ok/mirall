@@ -2,9 +2,6 @@
 // Mounts the real <SpaceScreen> with one pending request whose deny resolves already-approved,
 // and asserts the control disables in flight and the outcome is a sticky polite status toast; a
 // second deny that finds nothing open is reported politely too.
-//
-//   node test/frontend-layout/run-denyapproved.mjs            (builds, then runs)
-//   node test/frontend-layout/run-denyapproved.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-denyapproved.html', height: 900 })

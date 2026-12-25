@@ -2,9 +2,6 @@
 // GUI process. Says one sentence three times through the real <ToastProvider> and asserts one
 // banner remains, that the repeat remounts it (fresh countdown, re-announced alert), and that a
 // different sentence still stacks.
-//
-//   node test/frontend-layout/run-toastdedupe.mjs            (builds, then runs)
-//   node test/frontend-layout/run-toastdedupe.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-toastdedupe.html', height: 600 })

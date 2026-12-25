@@ -1,9 +1,6 @@
 // REGRESSION (issues #375 and #446: user actions with no failure path) — LOCAL/dev only, spawns a real
 // Electron GUI process. Fails the worker and the clipboard under the real screens and asserts each
 // control ends usable, honest and announced, with nothing escaping.
-//
-//   node test/frontend-layout/run-failpaths.mjs            (builds, then runs)
-//   node test/frontend-layout/run-failpaths.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-failpaths.html', width: 900, height: 900, deadlineMs: 60000 })

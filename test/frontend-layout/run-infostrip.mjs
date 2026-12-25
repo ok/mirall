@@ -1,9 +1,6 @@
 // Info strip contrast — LOCAL/dev only, spawns a real Electron GUI process. Mounts the real batch
 // strip and folder work strip on the page and asserts, in light and dark, that the strip stands off
 // the page and its sentence, lane and button read on it.
-//
-//   node test/frontend-layout/run-infostrip.mjs            (builds, then runs)
-//   node test/frontend-layout/run-infostrip.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-infostrip.html' })
