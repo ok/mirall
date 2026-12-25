@@ -103,11 +103,13 @@ export function withKeyFile(system, file) {
       file.write(kekHex)
       return { stored: true, weak: true }
     },
-    // The file goes whatever the store answers; with no store it was the only copy.
+    // The file goes whatever the store answers. With no store a file was the only copy; without one,
+    // a store that does not answer now may still hold the key.
     async remove() {
+      const kept = file.read() !== null
       file.remove()
       const gone = await system.remove()
-      return gone.removed || gone.state !== KEY_STORE_STATE.NONE ? gone : { removed: true }
+      return kept && !gone.removed && gone.state === KEY_STORE_STATE.NONE ? { removed: true } : gone
     },
   }
 }

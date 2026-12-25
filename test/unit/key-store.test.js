@@ -198,3 +198,12 @@ test('REGRESSION (FIX-KEYFILE-1): a key left in the file moves to the store once
     t.alike(await store.read(), { kek: KEK, state: null })
   }
 })
+
+test('REGRESSION (FIX-SERVICE-OFF-KEY: a keyring that did not answer had its key reported as removed)', async (t) => {
+  const sys = fakeSystem()
+  sys.items.set(KEY_STORE_SERVICE + '\nx', KEK)
+  sys.failDelete = noStore
+  const gone = await withKeyFile(systemKeyStore({ Entry: sys.Entry, account: 'x' }), fakeFile()).remove()
+  t.is(gone.removed, false, 'with no file, the keyring may hold the key')
+  t.is(gone.state, KEY_STORE_STATE.NONE)
+})
