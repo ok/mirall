@@ -45,6 +45,7 @@ interface IpcEnvelope {
 }
 
 import { exitDisposition, makeRespawnPolicy, describeExit } from './worker-respawn.js'
+import { createLineReader } from './line-reader.js'
 
 // Recreated on worker exit: a worker that died mid-multibyte UTF-8 chunk must not leave
 // continuation state that corrupts the next worker's first frame (main needs no reset — its reader
@@ -60,7 +61,7 @@ const listeners = new Map<string, Set<(msg: Record<string, unknown>) => void>>()
 
 const DEFAULT_TIMEOUT = 30000
 let nextId = 1
-let buffer = ''
+const lineReader = createLineReader()
 let workerStarted = false
 let workerReady = false
 let handlersBound = false
@@ -253,10 +254,8 @@ function bindHandlers(): void {
   handlersBound = true
 
   window.bridge.onWorkerIPC(WORKER_SPEC, (data) => {
-    buffer += decoder.decode(data, { stream: true })
-    const parts = buffer.split('\n')
-    buffer = parts.pop() ?? ''
-    for (const line of parts) handleLine(line)
+    const lines = lineReader.push(decoder.decode(data, { stream: true }))
+    for (const line of lines) handleLine(line)
   })
 
   window.bridge.onWorkerStdout(WORKER_SPEC, (data) => {
@@ -282,7 +281,7 @@ function onWorkerExit(code: number): void {
   workerGeneration += 1
   workerReady = false
   workerStarted = false
-  buffer = '' // drop any half-frame left by the dead worker
+  lineReader.reset() // drop any half-frame left by the dead worker
   decoder = new TextDecoder('utf-8')
   stdoutDecoder = new TextDecoder('utf-8')
   stderrDecoder = new TextDecoder('utf-8')

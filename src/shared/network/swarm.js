@@ -180,7 +180,7 @@ export class Swarm extends Subsystem {
     // reaches _close.
     startPresenceHeartbeat(this.timers)
     startConvergenceTick(this.timers)
-    attachSwarmWatchers()
+    attachSwarmWatchers(this.timers)
 
     swarm.on('connection', acceptConnection)
   }
