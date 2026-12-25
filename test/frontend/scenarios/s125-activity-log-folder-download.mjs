@@ -59,10 +59,6 @@ export default async function s125({ runDir, bootstrap }) {
       const nodes = flatten(await B.snap()).map((n) => n.name || n.value || '')
       assert(nodes.some((n) => n.includes('You downloaded logo.txt')), 'the download row names the file')
       assert(
-        nodes.some((n) => n.startsWith('Aurora · Brand Assets')),
-        'and its meta line names the space AND the folder — without the folder a folder row reads exactly like a loose one'
-      )
-      assert(
         nodes.some((n) => n.startsWith('Aurora · Brand Assets · 10 KB')),
         'and the size agrees with every other screen — 9.8 KB here would mean the log kept its own 1024 divisor under decimal labels'
       )

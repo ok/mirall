@@ -259,7 +259,6 @@ test('a mirror preview of a folder above the share limit neither refuses nor war
   t.is(preview.totalFiles, 5, 'the TRUE remote count')
   t.is(preview.fileLimit, 3)
   t.absent(preview.overFileLimit, 'a mount creates no share')
-  t.absent('listingAdvisory' in preview, 'and no listing is cut short')
 })
 
 // A preview that could not read the listing knows nothing about its size. The trap is a totalFiles

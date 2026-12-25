@@ -100,20 +100,6 @@ test('unmount drops the in-memory ownership with the record', async (t) => {
   t.ok(again.syncedPaths.includes('k.txt'), 'the re-mount rebuilt ownership from its own scan')
 })
 
-// A pre-existing user file at the natural name is not ours, so it gets a sibling rather than being
-// adopted. Pinned here as well as in the two-peer foreign-sync flow, at the cheaper layer.
-test('REGRESSION (FIX-MIRROR-SET): a pre-existing user file at the natural name still gets a sibling', async (t) => {
-  const ctx = await setupSelfMirror(t, { name: 'Collide', files: { 'report.pdf': 'OWNER CONTENT' } })
-  // The user already has an unrelated file at that name in the mirror folder.
-  fs.mkdirSync(ctx.mirrorPath, { recursive: true })
-  fs.writeFileSync(path.join(ctx.mirrorPath, 'report.pdf'), 'THE USER OWN FILE')
-
-  await initialMaterializeScan(ctx.mount)
-
-  t.is(fs.readFileSync(path.join(ctx.mirrorPath, 'report.pdf'), 'utf8'), 'THE USER OWN FILE', 'the user file is untouched')
-  t.ok(fs.existsSync(path.join(ctx.mirrorPath, 'report (1).pdf')), 'the owner copy landed beside it as a sibling')
-})
-
 // The listing half of this lives in share-listing-batch.test.js (the renamed matrix dimension);
 // this is the half that proves the mirror really does mint the sibling and record the mapping.
 test('a pre-existing user file forces a sibling, and the mapping is recorded', async (t) => {

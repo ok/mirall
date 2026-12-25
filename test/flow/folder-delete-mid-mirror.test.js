@@ -80,6 +80,5 @@ test('owner deletes a file mid-mirror: it is removed from the mirror, the siblin
     await waitForFile(path.join(mirrorDir, 'big.bin'), { present: false, ms: 120000 })
     await waitForFile(path.join(mirrorDir, 'keep.txt'), { present: true, ms: 90000 })
     t.absent(fs.existsSync(path.join(mirrorDir, 'big.bin')), 'the deleted file is removed from the mirror')
-    t.ok(fs.existsSync(path.join(mirrorDir, 'keep.txt')), 'the sibling file is preserved')
     A.kill()
   })

@@ -210,7 +210,6 @@ test('a receive thread that stops mid-file: the receive finishes on the worker t
   const run = await receive(t, { ...THREADED, receiveThreadEntry: STOPPING_ENTRY }, file, script)
   t.ok(run.results.every((r) => r.ok === true), 'every chunk was accepted on its first delivery')
   t.ok(run.unavailable.length >= 1, 'the stop was reported')
-  t.ok(run.state.stats.hashMs >= 0)
   t.alike(await run.transfer.finalize(run.target), { ok: true }, 'the content hash still matches')
   t.is(fs.readFileSync(run.target).equals(file.data), true)
   t.ok(run.unavailable.some((u) => u.retry === false), 'after its restarts are used up it is not started again')

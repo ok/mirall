@@ -13,7 +13,6 @@ const out = await runHarness({ html: 'harness-lanefocus.html', width: 900, heigh
 console.log('\n──────── Row action-swap focus harness ────────')
 console.log(`picked       : ${out.picked ?? 'NOTHING (the menu pick never reached the row)'}`)
 for (const s of out.steps ?? []) console.log(`${s.pass ? 'ok  ' : 'FAIL'} ${s.name} (focus: ${s.focus})`)
-if (out.error) console.log(`error        : ${out.error}`)
 
 const pass = out.pass === true
 console.log(`\n${pass ? 'ok  ' : 'FAIL'} focus stays with the row's lane when its control is swapped`)

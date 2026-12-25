@@ -12,7 +12,6 @@ const out = await runHarness({ html: 'harness-rowfocus.html', width: 1200, heigh
 console.log('\n──────── Grouped-row focus harness ────────')
 console.log(`rows       : ${out.checked} focused · ${out.edgeRows} group edges checked`)
 for (const o of out.offenders ?? []) console.log(`  OFFENDER : ${o.row} — ${o.problem}`)
-if (out.error) console.log(`error      : ${out.error}`)
 
 const pass = out.pass === true && out.checked > 0 && out.edgeRows > 0
 console.log(`\n${pass ? 'ok  ' : 'FAIL'} every grouped row's focus ring fits its card`)

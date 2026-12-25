@@ -16,7 +16,6 @@ console.log(`avatar stack : ${out.avatarCount} (5) · overflow: "${out.overflowT
 console.log(`rings        : synced=${out.hasSyncedRing} syncing-pulse=${out.hasSyncingPulse} paused=${out.hasPausedRing} (all true) · opacity used=${out.hasOpacity} (false)`)
 console.log(`body copy    : ${out.hasBodyCopy} (false — the tile states, it does not explain)`)
 console.log(`toggle       : ${out.toggleRightGap?.toFixed(2)}px from the right content edge (0) · ${out.toggleIndent?.toFixed(2)}px right of the eyebrow column (>20)`)
-if (out.error) console.log(`error        : ${out.error}`)
 
 const pass = out.pass === true
 console.log(`\n${pass ? 'ok  ' : 'FAIL'} tile renders sync-state rings (no opacity), capped stack + overflow, heading + accessible name, no body copy, right-aligned toggle, foldable header`)

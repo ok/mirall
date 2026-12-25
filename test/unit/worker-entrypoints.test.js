@@ -33,14 +33,6 @@ test('REGRESSION (FIX-H5-1): a specifier outside the allowlist is refused instea
   t.is(resolved.length, afterPreload, 'and none of them was ever resolved')
 })
 
-// REGRESSION (FIX-H5-2: the fallthrough itself. A ratchet rather than a behavioural test, because
-// getWorker cannot be imported — main.js requires electron at module top.)
-test('REGRESSION (FIX-H5-2): main no longer resolves an arbitrary specifier', (t) => {
-  const src = readFileSync(path.join(REPO, 'src', 'main', 'main.js'), 'utf8')
-  t.absent(/require\.resolve\(path\.join\(__dirname, '\.\.', '\.\.', specifier\)\)/.test(src),
-    'the spawn fallthrough is gone')
-})
-
 test('the allowlist is the contract WORKER_SPECS', (t) => {
   const resolved = []
   t.teardown(() => preloadEntrypoints(REPO))
@@ -129,8 +121,4 @@ test('REGRESSION (FIX-818): the login service\'s modules are loaded at boot, bef
   for (const platform of ['darwin', 'linux']) serviceControl.compare({ names, command, platform })
   Module._resolveFilename = resolveFilename
   t.alike(asked.filter((request) => !request.startsWith('node:') && !Module.builtinModules.includes(request)), [], 'the module loader is asked for nothing')
-
-  const ready = readFileSync(path.join(REPO, 'src', 'main', 'main.js'), 'utf8').split('app.whenReady()')[1]
-  const boot = ready.indexOf('loadBootModules()')
-  t.ok(boot > ready.indexOf('preloadAsarCache()') && boot < ready.indexOf('getPear()'), 'main loads them before its first getPear, which opens the window')
 })

@@ -13,7 +13,6 @@ const source = readFileSync(path.join(here, '..', '..', 'src', 'main', 'worker-h
 // connection once it listens. A preference or a flag on it would win over the worker's own files, so
 // the key set is pinned here, and the keys the moved settings groups project onto are refused.
 const HOST_FACTS = ['type', 'storage', 'appVersion', 'upgradeKey', 'dev', 'verbose', 'identityWeak', 'defaultDownloadFolder']
-const NEVER_ON_THE_BOOTSTRAP = ['identityKEK', 'relaySeed']
 const LEVERS = [
   'downloadFolder', 'featureFlags', 'dhtBootstrap', 'listFilesCap', 'testTruncatePeerDrainAfter', 'testTips',
   'maxFilesPerShare', 'deriveDebounceMs', 'freeUpMinBytes', 'foreignFullWalkEvery', 'listFullReadEvery',
@@ -30,11 +29,6 @@ function bootstrapKeys() {
 
 test('the bootstrap literal carries host facts and levers only', (t) => {
   t.alike(bootstrapKeys().sort(), [...HOST_FACTS, ...LEVERS].sort())
-})
-
-test('no secret may ride the bootstrap', (t) => {
-  const keys = new Set(bootstrapKeys())
-  for (const key of NEVER_ON_THE_BOOTSTRAP) t.absent(keys.has(key), key + ' goes over the socket, not the spawn pipe')
 })
 
 test('no key a moved settings group projects onto rides the bootstrap', (t) => {

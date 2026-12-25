@@ -26,7 +26,6 @@ console.log(`list pane scrolls      : ${out.paneScrolls}`)
 console.log('measurements:')
 console.log(fmtPhase('at rest ', out.rest))
 console.log(fmtPhase('scrolled', out.scrolled))
-if (out.error) console.log(`error                  : ${out.error}`)
 
 if (!out.pass) {
   const m = out.worstMetrics || {}

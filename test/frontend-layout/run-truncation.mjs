@@ -17,7 +17,6 @@ for (const key of ['file', 'short', 'folder', 'nested', 'share']) {
 }
 console.log(`lane  : title on the progress bar "${out.laneTitle}" (not the file name) · name's natural width ${out.laneIntrinsicShare}× the full name (>= 0.98)`)
 console.log(`share : title on Browse files "${out.shareActionTitle}"`)
-if (out.error) console.log(`error: ${out.error}`)
 
 const pass = out.pass === true
 console.log(`\n${pass ? 'ok  ' : 'FAIL'} long paths keep their ending; names keep both ends; the whole card shows the full name on hover`)

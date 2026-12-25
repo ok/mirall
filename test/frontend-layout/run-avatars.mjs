@@ -19,7 +19,6 @@ for (const p of out.probes ?? []) {
   console.log(`  ${p.where.padEnd(19)}: ${!p.found ? 'NOT FOUND — the probe needs re-pointing' : (p.recessed ? 'recessed' : 'BARE')}`)
 }
 for (const m of out.misses ?? []) console.log(`      NOT recessed: [${m.where}] ${m.size} — ${m.classes}`)
-if (out.error) console.log(`error              : ${out.error}`)
 
 const pass = out.pass === true
 console.log(`\n${pass ? 'ok  ' : 'FAIL'} every avatar-shaped disc in the app is recessed, and the presence dot still sits on its corner`)

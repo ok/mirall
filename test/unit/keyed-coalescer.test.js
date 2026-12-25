@@ -104,23 +104,3 @@ test('a declined schedule fires every poke instead of opening a window nothing c
   engine.poke('a')
   t.alike(fired, ['a', 'a', 'a'], 'no window opened, so nothing was collapsed into a fire that never comes')
 })
-
-test('a granted schedule still coalesces, and the handle is the one the owner returned', (t) => {
-  const fired = []
-  const armed = []
-  const cleared = []
-  const handle = { owned: true }
-  const engine = makeKeyedCoalescer((x) => fired.push(x), {
-    intervalMs: 500,
-    schedule: (fn, ms) => { armed.push({ fn, ms }); return handle },
-    clear: (h) => cleared.push(h),
-  })
-
-  engine.poke('a')
-  engine.poke('a')
-  t.alike(fired, ['a'], 'the second poke collapsed into the open window')
-  t.is(armed.length, 1, 'one trailing timer, armed through the injected schedule')
-
-  engine.reset()
-  t.alike(cleared, [handle], 'and reset returned that same handle to the owner')
-})

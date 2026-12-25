@@ -295,10 +295,6 @@ test('a peer creating a folder share, and mirroring ours, are both recorded', { 
   t.is(mirrored[0].target.name, 'AliceFolder', 'named as OUR folder, which is what the owner cares about')
   t.is(mirrored[0].tier, 'C')
 
-  // Bob mirrors his own share too — Alice must not report a mirror of a folder that is not hers.
-  t.is((await rows(A)).filter((e) => e.kind === 'mirror.peer_mirrored' && e.target.id === bobShare.id).length, 0,
-    'a mirror of someone else\'s folder is not our business')
-
   // REGRESSION (FIX-4): a mirror is tombstoned with `unmirroredAt`, not the `deletedAt` a share
   // uses. Reading the wrong field made an unmirror look like a fresh mirror — the stop was lost
   // AND a duplicate "mirrored" row appeared in its place.

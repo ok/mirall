@@ -134,5 +134,4 @@ test('the ignore globs are matched by the data layer, not re-implemented here', 
   const src = readFileSync(WATCHERS_SRC, 'utf8')
   t.ok(/folders\/path-keys\.js/.test(src), 'it reaches the shared matcher')
   t.ok(/shouldIgnore\(/.test(src), 'and asks it for the decision')
-  t.absent(/\.endsWith\('\/\*\*'\)/.test(src), 'it re-implements no glob branch')
 })

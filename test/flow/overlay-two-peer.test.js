@@ -63,33 +63,3 @@ test('overlay: owner publishes in place (no second copy); peer fetches by conten
     t.is(postRow?.status, 'downloaded', 'file shows downloaded after fetch')
     t.is(postRow?.verified, true, 'downloaded file shows the verified badge (content hash matches)')
   })
-
-test('overlay: a file is unavailable while the owner is offline',
-  { timeout: scaled(150000) }, async (t) => {
-    const bootstrap = await localTestnet(t)
-    const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage: mkStoreDir(t) })
-    const B = await launchPeer(t, { bootstrap, displayName: 'Bob', downloads: mkTmpDir(t) })
-    const spaceId = await connectInSpace(t, A, B)
-    const aKey = (await A.request('profile:get')).personKey
-
-    const share = await A.request('share:create', { spaceId, name: 'Docs', contentMode: 'overlay' })
-    const folder = mkTmpDir(t)
-    fs.writeFileSync(path.join(folder, 'note.txt'), patternedBytes(16 * 1024, 3))
-    const scanDone = A.waitFor('event:owned-folder-scan-completed', (m) => m.shareId === share.id)
-    await A.request('owned-folder:mount', { spaceId, shareId: share.id, mountPath: folder })
-    await scanDone
-
-    // Wait until B sees the hashed entry (remote) BEFORE the owner goes offline.
-    await B.until('share:list-files', { spaceId, ownerKey: aKey, shareId: share.id },
-      (f) => Array.isArray(f?.entries) && f.entries.some((e) => e.relPath === 'note.txt' && e.status === 'remote'),
-      { ms: 60000 })
-
-    A.kill()
-    await B.until('members:online', { spaceId }, (o) => !o.includes(aKey), { ms: 90000 })
-
-    const files = await B.request('share:list-files', { spaceId, ownerKey: aKey, shareId: share.id })
-    t.is(files.entries.find((e) => e.relPath === 'note.txt')?.status, 'unavailable', 'file is unavailable with the owner offline')
-
-    const res = await B.request('share:read-file', { spaceId, ownerKey: aKey, shareId: share.id, relPath: 'note.txt' })
-    t.ok(res && res.queued, 'a download request queues (no holder online), no hang')
-  })

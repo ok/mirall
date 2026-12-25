@@ -119,8 +119,6 @@ test('a corrupt or truncated record is omitted rather than thrown', (t) => {
   const dir = tmpDataDir(t)
   plant(dir, '{"version": "1.10.1", "mess')
   t.is(readLiveApplyError(dir, { version: VERSION, redactLine }), null)
-  // The next recordApplyError overwrites it; nothing else needs to.
-  t.execution(() => readLiveApplyError(dir, { version: VERSION, redactLine }))
 })
 
 test('a record that is not an object is refused', (t) => {

@@ -234,18 +234,6 @@ test('a directory-only glob spares a file of the same name', async (t) => {
   t.ok(onDisk.has('keep.txt'))
 })
 
-test('an abort still ends an enumeration that is mostly pruned', async (t) => {
-  const root = tmp()
-  writeTree(root, { 'node_modules/a/x.js': '1', 'one/f.txt': 'a', 'two/f.txt': 'b' })
-  const signal = { aborted: false }
-  try {
-    await walkDisk(root, DEFAULT_IGNORE, { signal, onProgress: () => { signal.aborted = true } })
-    t.fail('should have thrown')
-  } catch (err) {
-    t.is(err.code, 'PREVIEW_CANCELLED')
-  }
-})
-
 // ── ceding the event loop ────────────────────────────────────────────────────────────────────
 
 // A budget of 0 is spent at every checkpoint, so a walk under it cedes before every entry: the

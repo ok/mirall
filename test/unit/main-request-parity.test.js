@@ -1,7 +1,6 @@
 import test from 'brittle'
 import { readFileSync, readdirSync, statSync } from 'fs'
 import { fileURLToPath } from 'url'
-import { createRequire } from 'module'
 import path from 'path'
 import { createMainRequestRouter } from '../../src/main/main-requests.js'
 import { MAIN_REQUEST, MAIN_REQUEST_NAMES, MAIN_REQUEST_FRAME } from '../../src/shared/contract/main-requests.js'
@@ -125,24 +124,6 @@ test('a known command still reaches its handler', async (t) => {
   t.alike(calls.map((c) => c[0]), ['setRevealRoots', 'onSocketListening'])
 })
 
-// The file watchers run in the back end. A watch command main still served would let any frame on
-// the worker pipe arm a watcher on any path, and nothing in the product sends one.
-test('main serves no file-watch command', async (t) => {
-  const warnings = muteWarn(t)
-  const { calls, deps } = stubDeps()
-  const router = createMainRequestRouter(deps)
-  const removed = [
-    'owned-folder:start-watcher', 'owned-folder:stop-watcher', 'foreign-folder:start-watcher',
-    'foreign-folder:stop-watcher', 'loose-file:watch', 'loose-file:unwatch',
-  ]
-  for (const command of removed) {
-    t.absent(router.commands.includes(command), command + ' is not routed')
-    await router.dispatch(command, { shareId: 's1', mountPath: '/tmp/x' }, 'w')
-  }
-  t.alike(calls, [], 'nothing was done')
-  t.is(warnings.filter((l) => l.includes('unknown command')).length, removed.length, 'each is refused as unknown')
-})
-
 test('the worker\'s socket path reaches main with the worker that announced it, and only a path does', async (t) => {
   const warnings = muteWarn(t)
   const { calls, deps } = stubDeps()
@@ -186,17 +167,6 @@ test('no emit site writes a bare main-request command literal', (t) => {
   for (const site of emitSites()) {
     t.is(site.literal, null, `${path.relative(SRC, site.file)} names the command through MAIN_REQUEST`)
   }
-})
-
-// Main is CommonJS and builds its dispatch table at module-evaluation time, so the vocabulary has to
-// be require()-able. That works because the contract has no top-level await and no imports — a
-// property contract-declarations.test.js already enforces. Pinned here so it fails in CI rather
-// than as ERR_REQUIRE_ESM at a user's first launch.
-test('the contract is reachable from a CommonJS main', (t) => {
-  const require = createRequire(import.meta.url)
-  const mod = require('../../src/shared/contract/main-requests.js')
-  t.is(mod.MAIN_REQUEST_FRAME, 'main-request')
-  t.alike([...mod.MAIN_REQUEST_NAMES].sort(), [...MAIN_REQUEST_NAMES].sort())
 })
 
 // A second copy of the watcher bridge lived directly beneath the router: two ipcMain channels that

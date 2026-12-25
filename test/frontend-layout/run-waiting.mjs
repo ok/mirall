@@ -10,7 +10,6 @@ import { runHarness } from './run-harness.mjs'
 const out = await runHarness({ html: 'harness-waiting.html', height: 700, width: 1000 })
 
 console.log('\n──────── Owner row with members waiting ────────')
-if (out.error) console.log(`error: ${out.error}`)
 for (const [id, m] of Object.entries(out.rows ?? {})) {
   console.log(`${id.padEnd(7)}: overflow ${m.overflow}, bar ${Math.round(m.barWidth)}px, toggle visible ${m.toggleVisible} inside ${m.toggleInside}, stack ${m.stackVisible}`)
 }

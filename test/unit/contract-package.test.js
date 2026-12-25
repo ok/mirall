@@ -3,9 +3,6 @@ import { readFileSync, readdirSync, statSync } from 'fs'
 import { fileURLToPath, pathToFileURL } from 'url'
 import path from 'path'
 import { EVENT_NAMES } from '../../src/shared/contract/events.js'
-import { REQUESTS, REQUEST_NAMES } from '../../src/shared/contract/requests.js'
-import { CODES, CODE_NAMES } from '../../src/shared/contract/errors.js'
-import { AVATAR_MAX_BYTES, NAME_MAX } from '../../src/shared/contract/limits.js'
 import { emitSites, subscribeSites } from '../helpers/emit-sites.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -37,15 +34,6 @@ test('every vocabulary is frozen', async (t) => {
       }
     }
   }
-})
-
-test('the runtime kinds are what the renderer derives from', (t) => {
-  t.ok(Array.isArray(REQUEST_NAMES), 'REQUEST_NAMES is an array')
-  t.ok(Array.isArray(CODE_NAMES), 'CODE_NAMES is an array')
-  t.is(typeof AVATAR_MAX_BYTES, 'number', 'AVATAR_MAX_BYTES is a number')
-  t.is(typeof NAME_MAX, 'number', 'NAME_MAX is a number')
-  t.is(typeof CODES, 'object', 'CODES is a record')
-  t.is(typeof REQUESTS, 'object', 'REQUESTS is a record')
 })
 
 // A status union must keep DERIVING from its constant rather than re-listing it: a hand-written

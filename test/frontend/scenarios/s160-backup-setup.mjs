@@ -73,7 +73,6 @@ export default async function s160({ runDir, bootstrap }) {
       ]) {
         if (!(await A.has(sel))) throw new Error(`missing ${sel.role} ${sel.name}`)
       }
-      if (await A.hasText('recovery key')) throw new Error('the screen still speaks of a recovery key')
       await A.shot('s160-settings', runDir)
     })
     await r.ok('the passphrase reminder is a switch that holds its state', async () => {

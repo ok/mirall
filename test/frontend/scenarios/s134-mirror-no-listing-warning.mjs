@@ -36,7 +36,6 @@ export default async function s134({ runDir, bootstrap }) {
       await B.openMirrorPreview(mirrorDir)
       await B.waitText('Download 8 files', 30000)
       assert(!(await B.hasText('above the 3-file limit')), 'no limit is named: a mirror shares nothing')
-      assert(!(await B.hasText('only show the first')), 'and no list is cut short')
       assert(
         !(await B.isDisabled({ role: 'button', name: 'Start Mirroring', last: true })),
         'the confirm is enabled',

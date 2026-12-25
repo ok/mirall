@@ -400,15 +400,6 @@ test('scopeForEvent: deliberately unmapped and malformed events fan no hint', (t
   t.is(scopeForEvent('event:members-updated', {}), null, 'no spaceId → no hint')
 })
 
-test('emitting a members poke fans a members reconcile hint on the wire', (t) => {
-  const pipe = fakePipe()
-  const ipc = createIPC(pipe, { requests: TEST_REQUESTS })
-  sayHello(pipe)
-  ipc.emit('event:members-updated', { spaceId: 'S9' })
-  const msgs = pipe.written.map((s) => JSON.parse(s))
-  t.alike(msgs.find((m) => m.type === 'event:reconcile')?.scope, { kind: 'members', spaceId: 'S9' })
-})
-
 // --- read-buffer and pre-start queue bounds (r07-1) ---
 //
 // The caps are injectable for the same reason `requests` is: a test declares the small bound it

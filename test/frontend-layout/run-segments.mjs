@@ -16,7 +16,6 @@ for (const g of out.groups ?? []) {
   if (!g.stable) console.log(`  JITTER   : per-segment widths ${[...new Set(g.segmentWidths)].join('  |  ')}`)
   if (!g.weightMoves) console.log('  NO-OP    : the selected segment no longer reads bolder — this harness proves nothing')
 }
-if (out.error) console.log(`error      : ${out.error}`)
 
 const pass = out.pass === true && (out.groups?.length ?? 0) === 3
 console.log(`\n${pass ? 'ok  ' : 'FAIL'} selecting a segment never resizes the control`)

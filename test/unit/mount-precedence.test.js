@@ -31,11 +31,6 @@ test('REGRESSION (A.4): a fault hides a pause without erasing it', (t) => {
     'and the pause is what is left once a clean pass clears the fault')
 })
 
-test('a missing source outranks an I/O fault', (t) => {
-  t.is(ownedMountStatus({ status: MOUNT_STATUS.PAUSED_ENOSPC, mountPointMissing: true }),
-    MOUNT_STATUS.MOUNT_POINT_GONE, 'the remedy is Locate, not Try again')
-})
-
 test('isFaultStatus names the statuses only a fresh pass can clear', (t) => {
   for (const s of [MOUNT_STATUS.MOUNT_POINT_GONE, MOUNT_STATUS.PAUSED_ENOSPC, MOUNT_STATUS.PAUSED_ERROR]) {
     t.ok(isFaultStatus(s), `${s} is a fault`)

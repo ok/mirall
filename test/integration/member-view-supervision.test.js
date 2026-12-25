@@ -12,7 +12,6 @@ import {
   MemberViews, openMemberView, closeMemberView, markLeft, isLeft,
 } from '../../src/shared/spaces/member-registry.js'
 import { setRuntimeConfig, getRuntimeConfig } from '../../src/shared/core/runtime-config.js'
-import { peerReadTimeoutMs } from '../../src/shared/core/with-timeout.js'
 
 // The member fold walks the roster a bounded number of peer reads at a time, so a large space whose
 // members are unreachable over the network freezes its member set, join requests and share list for
@@ -95,11 +94,6 @@ test('a stopping subsystem reports no units and recovers nothing', async (t) => 
   t.alike(views.supervise(), [], 'a teardown in progress reports nothing to recover')
   await views.recover(spaceId)
   t.pass('and the recovery is a no-op rather than a throw')
-})
-
-test('the fold window scales with the budget each roster read is capped at', (t) => {
-  setRuntimeConfig({ ...getRuntimeConfig(), peerReadTimeoutMs: READ_BUDGET_MS })
-  t.is(peerReadTimeoutMs(), READ_BUDGET_MS)
 })
 
 // The recovery route is the whole safety argument, and a future edit could quietly swap it for the

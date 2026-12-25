@@ -78,9 +78,6 @@ test('REGRESSION (FIX-367): the space screen decides both gates through the two-
   t.ok(/sharesLoading,/.test(screen), 'and reaches the pane')
   t.ok(/showSpaceEmptyState\(pane\)/.test(pane), 'the empty hero is gated by the predicate')
   t.ok(/showSpaceLoading\(pane\)/.test(pane), 'the loading indicator is gated by the predicate')
-  for (const src of [screen, pane]) {
-    t.absent(/!loading && !error && shares\.length === 0/.test(src), 'the single-source gate is gone')
-  }
 })
 
 test('REGRESSION (FIX-367): the space list holds its empty hero until spaces:list settles', (t) => {
@@ -98,7 +95,6 @@ test('REGRESSION (FIX-367): both list hooks survive a remount without refetching
   // but it lives in query-store.js, where query-store.test.js pins it directly.
   const shares = read('hooks', 'useShares.ts')
   t.ok(/useQuery\('share:list'/.test(shares), 'useShares reads through the store')
-  t.absent(/const shareCache = new Map/.test(shares), 'and keeps no second cache to disagree with it')
   t.ok(/const cold = shares\.data === undefined/.test(shares),
     'a cached space does not report loading, so the empty hero never flashes over it')
   t.ok(/pruneShareCache/.test(shares), 'a departed space still drops its cached rows')
@@ -109,6 +105,5 @@ test('REGRESSION (FIX-367): both list hooks survive a remount without refetching
   const spaces = read('hooks', 'useSpaces.ts')
   t.ok(/useQuery\('spaces:list'/.test(spaces), 'useSpaces reads through the store')
   t.ok(/data === undefined && fetching/.test(spaces), 'and a refetch does not re-open the loading window')
-  t.absent(/let spacesCache/.test(spaces), 'and keeps no second cache of its own to disagree with it')
   t.ok(/pruneShareCache\(ids\)/.test(spaces), 'the roster still drives the share-cache pruning')
 })

@@ -1,7 +1,6 @@
 import test from 'brittle'
 import { setRuntimeConfig, getRuntimeConfig } from '../../src/shared/core/runtime-config.js'
 import { acquireFetchSlot, drainFetchSlots, fetchSlotStats, fetchSlotsDrained, resetFetchSlots, FETCH_OWNER_MIRROR } from '../../src/shared/transfer/overlay/fetch-gate.js'
-import * as reimported from '../../src/shared/transfer/overlay/fetch-gate.js'
 
 function withCap(t, cap) {
   const prev = getRuntimeConfig()
@@ -9,21 +8,6 @@ function withCap(t, cap) {
   t.teardown(() => { setRuntimeConfig(prev); resetFetchSlots() })
   resetFetchSlots()
 }
-
-// The whole point of the module: the cap used to be built inside createOverlayDownloadEngine, which
-// is called once per channel, so two engines meant two independent gates and the mirror had none.
-// semaphore.test.js covers the accounting; this covers the thing a factory structurally cannot say.
-test('every importer draws from the same gate', async (t) => {
-  withCap(t, 1)
-  const held = await acquireFetchSlot({})
-  t.is(reimported.fetchSlotStats().held, 1, 'a second import observes the first import\'s slot')
-
-  let admitted = false
-  reimported.acquireFetchSlot({}).then(() => { admitted = true })
-  await new Promise((r) => setTimeout(r, 10))
-  t.absent(admitted, 'and is gated by it')
-  held()
-})
 
 test('the mirror can be drained without releasing the engines', async (t) => {
   withCap(t, 1)

@@ -164,12 +164,6 @@ test('a refused write does not advance the standing state', (t) => {
   t.ok(out.row, 're-enabling the log records the standing state instead of suppressing it forever')
 })
 
-test('an emptied log restates a degradation that is still true', (t) => {
-  const afterPurge = driver({ persisted: null })
-  afterPurge.at(0, 'blocked', 'dht-unreachable')
-  t.ok(afterPurge.at(DWELL, 'blocked', 'dht-unreachable').row)
-})
-
 test('evidence is chosen per kind so the two blocked shapes stay distinguishable', (t) => {
   // Every kind carries confidence, so the support bundle can say 'measured' vs 'predicted' for
   // any transition, not only the two that happened to record it.

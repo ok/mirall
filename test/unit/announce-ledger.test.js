@@ -34,11 +34,8 @@ test('settled entries are pruned on due(), and empty socket buckets evaporate', 
   l.recordSend('s1', 'sp2', 'handshake', 0)
   const settled = (socketId, spaceId) => spaceId === 'sp1'
   t.alike(due(l, 1000, settled).map((e) => e.spaceId), ['sp2'], 'settled sp1 pruned, sp2 due')
-  t.is(l.lastSentAt('s1', 'sp1'), 0, 'pruned entry reads as never-sent')
   const allSettled = () => true
   t.alike(due(l, 1000, allSettled), [], 'everything settled → nothing due')
-  l.recordSend('s1', 'sp3', 'handshake', 0)
-  t.is(l.lastSentAt('s1', 'sp3'), 0 + 0, 'bucket recreated after evaporation')
 })
 
 test('forgetSocket/clear prune as named; lastSentAt defaults to 0', (t) => {

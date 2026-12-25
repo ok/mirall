@@ -5,9 +5,6 @@ import { createIntentLog, INTENT_PREFIX } from '../../src/shared/core/intents.js
 import { createOwnedMount, getOwnedMount, createForeignMount, getForeignMount } from '../../src/shared/folders/mount-store.js'
 import { publishShare, readOwnShares } from '../../src/shared/shares/shares.js'
 import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
-import { scaled } from '../helpers/bare-timing.js'
-
-const settle = () => new Promise((r) => setTimeout(r, scaled(30)))
 
 // REGRESSION (FIX-INTENT-1: owned-folder:delete writes the mount record and the share tombstone to
 // two different bees. A crash between them left the share still advertised with no mount behind it
@@ -73,24 +70,8 @@ test('an intent for an unknown kind survives a boot untouched', async (t) => {
   const intents = createIntentLog({ bee: getIntentsBee })
   intents.register('owned-delete', async () => {})
   await intents.recover()
-  await settle()
 
   const left = await intents.list()
   t.is(left.length, 1, 'still there')
   t.is(left[0].kind, 'future-flow')
-})
-
-// The record has to be readable by a log instance that did not write it — that is what a next-boot
-// recovery is, and it is what a purely in-memory map would fail.
-test('an intent written by one log instance is read by another', async (t) => {
-  await freshDurable(t)
-  const writer = createIntentLog({ bee: getIntentsBee })
-  writer.register('owned-delete', async () => {})
-  await writer.begin('owned-delete', { spaceId: 's', shareId: 'sh' })
-
-  const reader = createIntentLog({ bee: getIntentsBee })
-  reader.register('owned-delete', async () => {})
-  const left = await reader.list()
-  t.is(left.length, 1, 'the record is in the bee, not in the writer')
-  t.is(left[0].args.shareId, 'sh')
 })

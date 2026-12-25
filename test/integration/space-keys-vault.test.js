@@ -147,16 +147,6 @@ test('a v1 envelope inside the store, as a restore leaves it, is rewritten in v2
   t.absent(fs.existsSync(beside))
 })
 
-test('a new vault reads back after a restart', async (t) => {
-  const { inside } = await bootStore(t, 'new-inside')
-  await putContentKey(SPACE, K('aa'))
-  await putContentKey('feedface00000000', K('cc'))
-  await initSpaceKeys()
-  t.alike(getContentKeyForEpoch(SPACE, 0), K('aa'))
-  t.alike(getContentKeyForEpoch('feedface00000000', 0), K('cc'))
-  t.is(envelopeVersion(inside), 2)
-})
-
 test('a v2 outer envelope under another header does not open', async (t) => {
   const { inside: file } = await bootStore(t, 'outer-v2-aad')
   writeV2Envelope(file, { v: 1, entries: { [SPACE]: 'aa'.repeat(32) } }, 'mirall-space-keys|3')

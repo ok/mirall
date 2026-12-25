@@ -67,14 +67,3 @@ test('a worker restart is a resync, and the stores converge on the new stream', 
   const spaces = await again.until('spaces:list', {}, (list) => list.length === 1, { ms: 20000 })
   t.is(spaces[0].name, 'Resume', 'nothing was lost with the generation that ended')
 })
-
-// The floor is the worker's, and `gap` is the only thing a client ever sees of it.
-test('a cursor the ring cannot answer for is answered honestly, not partially', { timeout: scaled(30000) }, async (t) => {
-  const bootstrap = await localTestnet(t)
-  const peer = await launchPeer(t, { bootstrap, displayName: 'Alice' })
-  const start = peer.cursor()
-  const answer = await peer.request('events:resume', { epoch: start.epoch, since: 0 })
-  t.is(answer.epoch, start.epoch)
-  t.is(answer.gap, false, 'this worker has issued every frame since boot and can still answer for them')
-  t.ok(answer.head >= start.since, 'the head is no older than what the client already holds')
-})

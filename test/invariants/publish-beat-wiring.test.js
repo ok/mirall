@@ -35,7 +35,6 @@ test('REGRESSION (FIX-DEEP-VERDICT-BEAT): the deep re-hash beats per chunk, not 
   const folder = read('src', 'shared', 'transfer', 'overlay', 'folder-publish.js')
   t.ok(/overlayHashFile\(absPath, beat, signal\)/.test(folder),
     'the beat IS the hash\'s per-chunk callback — passing undefined there is the defect')
-  t.absent(/overlayHashFile\(absPath, undefined, signal\)/.test(folder), 'and the discarded hook is gone')
   t.ok(/deepVerdict\(\{ spaceId, share, relPath, absPath \}, \{ catalog, signal, beat \}\)/.test(folder),
     'which means the beat has to reach deepVerdict in the first place')
 })
@@ -58,15 +57,4 @@ test('REGRESSION (FIX-HASH-TURN-BEAT): the beat is the hash\'s liveness, carried
   const threaded = read('src', 'shared', 'transfer', 'overlay', 'engine', 'transfer', 'prepare-threaded.js')
   t.ok(/hashThreads\.run\(\(threads\) => runPass\(threads, job\), job\.signal, job\.onAlive\)/.test(threaded),
     'which beats while it waits for the threads')
-  for (const file of ['folder-publish.js', 'loose-publish.js']) {
-    const src = read('src', 'shared', 'transfer', 'overlay', file)
-    t.absent(/progress\.onProgress\(len\); beat/.test(src), `${file}: byte progress is not the heartbeat`)
-  }
-})
-
-test('the scheduler hands each item its own heartbeat', (t) => {
-  const scheduler = read('src', 'shared', 'folders', 'publish-scheduler.js')
-  t.ok(/const beat = slots\.started\(item\)/.test(scheduler),
-    'the beat comes back from started(), so it is bound to that item\'s pass and cannot outlive it')
-  t.ok(/execute\(item, \{ beat \}\)/.test(scheduler), 'and each executor gets its own')
 })

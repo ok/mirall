@@ -15,7 +15,6 @@ for (const t of out.themes ?? []) {
     console.log(`${t.theme.padEnd(5)} ${m.strip.padEnd(9)}: off page ${n(m.offPage)} · text ${n(m.sentence)} · meta ${n(m.meta)} · fill/track ${n(m.fillVsTrack)} · sweep/track ${n(m.sweepVsTrack)} · track/strip ${n(m.trackVsStrip)} · button ${n(m.buttonLabel)}`)
   }
 }
-if (out.error) console.log(`  error: ${out.error}`)
 for (const f of out.failures ?? []) console.log(`  ${f}`)
 
 const pass = out.pass === true

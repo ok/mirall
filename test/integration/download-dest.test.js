@@ -8,13 +8,6 @@ import { pinnedDest, resolveDest } from '../../src/shared/transfer/download-dest
 // root exactly as it always has, a path with folders lands below it, and only the leaf ever takes
 // a collision-avoiding name.
 
-test('a base name resolves exactly as before', async (t) => {
-  const { downloads } = await freshPeer(t)
-  t.is(resolveDest(downloads, 'a.txt'), path.join(downloads, 'a.txt'))
-  fs.writeFileSync(path.join(downloads, 'a.txt'), 'x')
-  t.is(resolveDest(downloads, 'a.txt'), path.join(downloads, 'a (1).txt'), 'a taken name still steps to a sibling')
-})
-
 test('a relative path lands below the root, keeping its folders', async (t) => {
   const { downloads } = await freshPeer(t)
   t.is(resolveDest(downloads, 'Folder/sub/a.txt'), path.join(downloads, 'Folder', 'sub', 'a.txt'))

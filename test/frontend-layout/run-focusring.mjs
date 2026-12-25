@@ -16,7 +16,6 @@ console.log(`controls     : ${out.checked} checked · ${out.skipped} skipped (sc
 for (const o of out.offenders ?? []) {
   console.log(`  CLIPPED    : ${o.tag}.${o.cls} — ${o.side} room ${o.room}px, clipped by ${o.clipper}`)
 }
-if (out.error) console.log(`error        : ${out.error}`)
 
 const pass = out.pass === true && out.checked > 0
 console.log(`\n${pass ? 'ok  ' : 'FAIL'} every visible control has ${out.ring}px of clearance for its focus ring`)

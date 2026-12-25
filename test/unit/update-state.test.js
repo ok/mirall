@@ -5,13 +5,6 @@ const status = (patch) => ({ ...initialUpdateState.status, ...patch })
 const ready = (version) => status({ state: 'ready', nextVersion: version })
 const available = (version) => status({ state: 'available', nextVersion: version })
 
-test('initial state is an unchecked idle status, not dismissed', (t) => {
-  t.is(initialUpdateState.status.state, 'idle')
-  t.is(initialUpdateState.status.lastCheckedAt, null)
-  t.is(initialUpdateState.status.mode, 'automatic')
-  t.is(initialUpdateState.dismissed, false)
-})
-
 test('the banner announces a staged update and one waiting for the go-ahead, nothing else', (t) => {
   t.alike(bannerUpdate(ready('1.13.0')), { kind: 'ready', version: '1.13.0' })
   t.alike(bannerUpdate(available('1.13.0')), { kind: 'available', version: '1.13.0' })

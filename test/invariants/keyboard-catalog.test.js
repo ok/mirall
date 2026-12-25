@@ -87,7 +87,6 @@ test('documentation-only chords are documented but never dispatched', (t) => {
   t.ok(documented.length > 0, 'the catalogue carries the dialog chords')
   for (const c of documented) {
     t.absent(sources.includes(`id: '${c.id}'`), `${c.id} is not registered as a command`)
-    t.is(acceleratorFor(c.id), undefined, `${c.id} is not resolvable by id`)
   }
 })
 

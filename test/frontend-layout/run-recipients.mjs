@@ -11,7 +11,6 @@ import { runHarness } from './run-harness.mjs'
 const out = await runHarness({ html: 'harness-recipients.html', height: 1100, width: 1000 })
 
 console.log('\n──────── Owner row with recipients ────────')
-if (out.error) console.log(`error: ${out.error}`)
 for (const [id, m] of Object.entries(out.rows ?? {})) {
   console.log(`${id.padEnd(14)}: overflow ${m.overflow}, toggle ${Math.round(m.toggleHeight)}px inside ${m.toggleInside}, faces ${m.facesVisible}, full ${m.fullVisible}, short ${m.shortVisible}, name ${Math.round(m.nameWidth)}px`)
 }

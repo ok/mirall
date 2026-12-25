@@ -18,7 +18,6 @@ console.log(`invite copy  : ${j(out.invite)}`)
 console.log(`copy overlap : ${j(out.overlap)}`)
 for (const [name, probe] of Object.entries({ ...out.dropped, ...out.guard })) console.log(`${name.padEnd(13)}: ${j(probe)}`)
 console.log(`unhandled    : ${out.unhandled} escaped promise rejection(s)`)
-if (out.error) console.log(`error: ${out.error}`)
 
 const pass = out.pass === true
 const failed = out.failed?.length ? ` — failed: ${out.failed.join(', ')}` : ''

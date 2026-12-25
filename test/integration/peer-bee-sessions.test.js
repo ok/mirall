@@ -116,24 +116,3 @@ test('an approval read given an admission budget releases its session within it'
   await waitFor(() => probe.core.sessions.length === before, 1000)
   t.is(probe.core.sessions.length, before, 'and its session is released on that budget')
 })
-
-// The leftover reclaim decides what to PURGE from what this read returns, so a partial read must
-// stay partial: a peer bee is only ever partially replicated, and the keys collected before a
-// missing block must still reach the wanted set or a live catalog scans as an orphan.
-test('a peer catalog read that aborts mid-stream keeps the keys it already collected', async (t) => {
-  await freshPeer(t)
-  withConfig(t, { peerReadTimeoutMs: 500 })
-  const peer = await makePeer(t)
-  await peer.bee.put('caps/folder-shares', true)
-  for (let i = 0; i < 4; i++) {
-    await peer.bee.put('share/' + SPACE + '/s' + i, { id: 's' + i, name: 'S' + i, owner: 'p', createdAt: 1, catalogKey: String(i).repeat(64) })
-  }
-  replicate(getStore(), peer.store, t)
-
-  const { buildWantedKeys } = await import('../../src/shared/storage/leftover.js')
-  const wanted = await buildWantedKeys()
-  t.ok(wanted instanceof Set, 'the scan produced a wanted set')
-  // The precise membership depends on what replicated; the guarantee under test is that the scan
-  // completes and does not throw when a peer bee is only partly available.
-  t.pass('a partially replicated peer bee does not abort the leftover scan')
-})

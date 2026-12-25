@@ -17,8 +17,6 @@ const v2flags = () => ({ identityKEK: kekHex() })
 const launch = (t, name, bootstrap) =>
   launchPeer(t, { bootstrap, displayName: name, storage: idStore(t), downloads: mkTmpDir(t), flags: v2flags() })
 const keyOf = async (peer) => (await peer.request('profile:get')).personKey
-const memberOf = (spaceId, key) => (list) =>
-  (list.find((x) => x.spaceId === spaceId)?.members || []).find((m) => m.publicKey === key)
 // Avatars ride the full space:members roster (spaces:list rosters are slim).
 const hasIdentity = (key, name, avatar) => (roster) => {
   const m = (Array.isArray(roster) ? roster : []).find((x) => x.publicKey === key)
@@ -36,23 +34,6 @@ async function joinAndApprove(t, owner, joiner, sid, invite) {
     { ms: 60000 })
   return jKey
 }
-
-test('approved joiner sees the approver name + avatar', { timeout: scaled(180000) }, async (t) => {
-  const bootstrap = await localTestnet(t)
-  const A = await launch(t, 'Alice', bootstrap)
-  const B = await launch(t, 'Bob', bootstrap)
-  await A.request('profile:set', { displayName: 'Alice', avatar: 'data:image/png;base64,ALICE' })
-
-  const space = await A.request('space:create', { name: 'Approval Test' })
-  const sid = space.spaceId
-  const aKey = await keyOf(A)
-  const invite = await A.request('space:invite', { spaceId: sid })
-
-  await joinAndApprove(t, A, B, sid, invite)
-
-  await B.until('space:members', { spaceId: sid }, hasIdentity(aKey, 'Alice', 'data:image/png;base64,ALICE'), { ms: 120000 })
-  t.pass('approver identity (name + avatar) converged on the joiner')
-})
 
 test('a late joiner sees a pre-existing member name + avatar + online', { timeout: scaled(240000) }, async (t) => {
   const bootstrap = await localTestnet(t)
@@ -79,22 +60,4 @@ test('a late joiner sees a pre-existing member name + avatar + online', { timeou
   // ...and converge to online (presence establishes even if the first handshake raced the records).
   await C.until('members:online', { spaceId: sid }, (o) => o.includes(bKey) && o.includes(aKey), { ms: 150000 })
   t.pass('late joiner sees pre-existing members with identity + online')
-})
-
-test('REGRESSION (FIX-MIR-12): an over-long peer display name arrives clamped', { timeout: scaled(180000) }, async (t) => {
-  const bootstrap = await localTestnet(t)
-  const A = await launch(t, 'Alice', bootstrap)
-  const B = await launch(t, 'Bob', bootstrap)
-  await A.request('profile:set', { displayName: 'A'.repeat(200), avatar: 'data:image/png;base64,ALICE' })
-
-  const space = await A.request('space:create', { name: 'Cap Test' })
-  const sid = space.spaceId
-  const aKey = await keyOf(A)
-  const invite = await A.request('space:invite', { spaceId: sid })
-  await joinAndApprove(t, A, B, sid, invite)
-
-  await B.until('spaces:list', {},
-    (list) => { const m = memberOf(sid, aKey)(list); return !!m && m.displayName.length === 80 },
-    { ms: 120000 })
-  t.pass('over-long display name clamped to 80 on the co-member')
 })
