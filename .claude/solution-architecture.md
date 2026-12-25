@@ -772,8 +772,9 @@ refuses); a batch refuses such a file. A resume keeps the layout the row began w
 preflight probes the download folder rather than the folder it creates below it, and a deleted
 row's partial, flat or tree, goes with the row unless a remaining row or a live slot holds that path
 (`partial-sweep.js` `discardRowPartials`). The boot sweep reads each root shallowly, all roots at
-once, each read bounded at 5 s. A republish restart discards the old path's partial only when no
-live slot holds it. Every write to one row
+once, each read bounded at 5 s, and each mirror in full, from the types in its folder listings: it
+runs before the first answer, so it makes no call per file. A republish restart discards the old
+path's partial only when no live slot holds it. Every write to one row
 goes through a per-key lock (`createKeyedLock`), including the leave purge, so a progress tick can
 neither strip an error verdict nor resurrect a row for a left space. Rows clear on completion,
 cancel/discard and leave.

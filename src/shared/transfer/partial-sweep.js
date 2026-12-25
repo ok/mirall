@@ -3,6 +3,7 @@ import path from 'bare-path'
 import { listPending } from './pending-transfers.js'
 import { PARTIAL_SUFFIX } from './partial-suffix.js'
 import { hasResumeJournal } from './overlay/overlay-journals.js'
+import { mapLimit } from '../core/concurrency.js'
 import { createLogger } from '../core/logger.js'
 
 const log = createLogger('partial-sweep')
@@ -12,7 +13,12 @@ const log = createLogger('partial-sweep')
 // root skipped here costs only a reclaim deferred to the next boot.
 const ROOT_READ_TIMEOUT_MS = 5000
 
-const readdirOf = (dir) => fs.promises.readdir(dir)
+// How many folders of the mirrors are read at once, so boot does not wait out a slow disk's latency
+// one folder at a time.
+const MIRROR_READS = 4
+
+const readdirOf = (dir, opts) => fs.promises.readdir(dir, opts)
+const statOf = (file) => fs.promises.stat(file)
 
 // One root's listing, or a rejection once `timeoutMs` passed without one. The timer is the call's
 // own and is cleared however the read ends.
@@ -38,8 +44,8 @@ async function readRoot(dir, readdir, timeoutMs) {
 //
 // Returns { rootsScanned, swept, failed } — the counts are what makes "every root was
 // walked exactly once" and "one bad root did not abort the rest" observable to the caller
-// and to tests; nothing branches on them. `readdir` and `readTimeoutMs` are test seams.
-export async function cleanupOrphanedPartials(downloadsDirs, mountDirs = [], { readdir = readdirOf, readTimeoutMs = ROOT_READ_TIMEOUT_MS } = {}) {
+// and to tests; nothing branches on them. `readdir`, `stat` and `readTimeoutMs` are test seams.
+export async function cleanupOrphanedPartials(downloadsDirs, mountDirs = [], { readdir = readdirOf, stat = statOf, readTimeoutMs = ROOT_READ_TIMEOUT_MS } = {}) {
   let swept = 0
   let failed = 0
   const referenced = new Set()
@@ -80,9 +86,7 @@ export async function cleanupOrphanedPartials(downloadsDirs, mountDirs = [], { r
   }
 
   // Foreign mount dirs: a mirror writes each file's partial at its nested location.
-  for (const dir of mountDirs) {
-    for (const full of await collectPartials(dir)) await sweepOne(full)
-  }
+  for (const full of await collectPartials(mountDirs, { readdir, stat })) await sweepOne(full)
 
   return { rootsScanned: roots.length, swept, failed }
 }
@@ -116,25 +120,44 @@ export async function discardRowPartials(rows, { live = [] } = {}) {
   return discarded
 }
 
-// Best-effort recursive collect of partial files under `dir`. Metadata-only
-// (readdir + stat), never throws — a mount that's gone/unreadable just yields nothing.
-async function collectPartials(dir, out = []) {
-  let names
+// Best-effort recursive collect of partial files under `roots`, one level of folders at a time.
+// Never throws — a mount that's gone/unreadable just yields nothing.
+async function collectPartials(roots, io) {
+  const found = []
+  let level = roots
+  while (level.length) {
+    const read = await mapLimit(level, MIRROR_READS, (dir) => readMirrorFolder(dir, io))
+    found.push(read.flatMap((folder) => folder.partials))
+    level = read.flatMap((folder) => folder.dirs)
+  }
+  return found.flat()
+}
+
+// One mirror folder's subfolders and partials. The listing says what an entry is, so a file costs no
+// call of its own: a mirror can hold tens of thousands, and boot waits for this. Only an entry the
+// listing does not settle is asked about: a link, which is followed, or a type the file system does
+// not report.
+async function readMirrorFolder(dir, { readdir, stat }) {
+  const dirs = []
+  const partials = []
+  let entries
   try {
-    names = await fs.promises.readdir(dir)
+    entries = await readdir(dir, { withFileTypes: true })
   } catch {
-    return out
+    return { dirs, partials }
   }
-  for (const name of names) {
-    const full = path.join(dir, name)
-    let st
-    try {
-      st = await fs.promises.stat(full)
-    } catch {
-      continue
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name)
+    let kind = entry
+    if (!entry.isFile() && !entry.isDirectory()) {
+      try {
+        kind = await stat(full)
+      } catch {
+        continue
+      }
     }
-    if (st.isDirectory()) await collectPartials(full, out)
-    else if (name.endsWith(PARTIAL_SUFFIX)) out.push(full)
+    if (kind.isDirectory()) dirs.push(full)
+    else if (entry.name.endsWith(PARTIAL_SUFFIX)) partials.push(full)
   }
-  return out
+  return { dirs, partials }
 }
