@@ -2,6 +2,7 @@ import test from 'brittle'
 import b4a from 'b4a'
 import { freshPeer } from '../helpers/store.js'
 import { makePeer, replicate } from '../helpers/peer-bee.js'
+import { waitFor } from '../helpers/bare-poll.js'
 import { getStore } from '../../src/shared/core/store.js'
 import { setRuntimeConfig, getRuntimeConfig } from '../../src/shared/core/runtime-config.js'
 import { capturePeerBee, captureJoinerMembership, peerBeeLength, readPeerInvite, readPeerInviteSnapshot, openProfileBee } from '../../src/shared/spaces/profile.js'
@@ -28,10 +29,13 @@ async function grow(peer, n, label) {
   for (let i = 0; i < n; i++) await peer.bee.put('filler/' + label + '/' + i, i)
 }
 
-async function syncKnownLength(key) {
-  const core = openProfileBee(b4a.from(key, 'hex')).core
+// Waits until the local copy knows every append the peer has made. Polled against the peer's own
+// length: update() answers at once from the last head a connected peer announced, so it cannot tell
+// an announcement still on its way from no append at all.
+async function syncKnownLength(peer) {
+  const core = openProfileBee(b4a.from(peer.key, 'hex')).core
   await core.ready()
-  await core.update({ wait: true })
+  await waitFor(() => core.length >= peer.bee.core.length, 5000, { interval: 20, label: 'the peer\'s head to replicate' })
 }
 
 function spaceWith(personKey) {
@@ -54,7 +58,7 @@ test('REGRESSION (FIX-3): captured record resolves after the minter goes offline
   t.ok(r.complete, `capture completed (${r.contiguous}/${r.length})`)
 
   await grow(peer, 5, 'post')
-  await syncKnownLength(peer.key)
+  await syncKnownLength(peer)
   streams.destroy()
 
   t.is(await readPeerInvite(peer.key, SPACE, 'aaaa'), null, 'live read fails offline (new root, missing blocks)')
@@ -167,11 +171,9 @@ test('growth re-capture picks up records minted after the first capture', async 
 
   t.ok((await capturePeerBee(peer.key)).complete)
   await peer.bee.put('invite/' + SPACE + '/eeee', AUTO)
-  // Wait for the new head to actually replicate. capturePeerBee's internal refresh is
-  // hard-capped at 1s; if the append hasn't landed by then it captures the stale length,
-  // reports complete vacuously, and never sweeps `eeee` — so the snapshot read below
-  // fails. Every other test in this file syncs first; this one raced that 1s budget.
-  await syncKnownLength(peer.key)
+  // A capture that runs before the append is announced covers the old length and is complete by
+  // its own measure, so the head has to be here first.
+  await syncKnownLength(peer)
   t.ok((await capturePeerBee(peer.key)).complete, 're-capture covers the growth')
   streams.destroy()
 
@@ -188,6 +190,7 @@ test('a revocation replicated before going offline is honored by the snapshot', 
 
   t.ok((await capturePeerBee(peer.key)).complete)
   await peer.bee.del('invite/' + SPACE + '/ffff')
+  await syncKnownLength(peer)
   t.ok((await capturePeerBee(peer.key)).complete, 'del captured into the prefix')
   streams.destroy()
 
@@ -212,6 +215,7 @@ test('live-absent is authoritative: a revoked link is not resurrected from a sta
   t.ok(live?.resolved && live.value?.autoApprove, 'live read resolves the record while connected')
 
   await peer.bee.del('invite/' + SPACE + '/gggg')
+  await syncKnownLength(peer)
   const gone = await readPeerInvite(peer.key, SPACE, 'gggg')
   t.ok(gone?.resolved, 'live read still answers')
   t.is(gone.value, null, 'record authoritatively absent')
@@ -228,7 +232,7 @@ test('an expired record stays expired when read from the snapshot', async (t) =>
 
   t.ok((await capturePeerBee(peer.key)).complete)
   await grow(peer, 3, 'exp')
-  await syncKnownLength(peer.key)
+  await syncKnownLength(peer)
   streams.destroy()
 
   const rec = await resolveInvite(spaceWith(peer.key), 'hhhh')

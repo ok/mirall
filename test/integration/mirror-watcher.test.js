@@ -40,6 +40,10 @@ function userEdits(abs, body) {
   fs.utimesSync(abs, future, future)
 }
 
+function contentOf(abs) {
+  try { return fs.readFileSync(abs, 'utf8') } catch { return null }
+}
+
 const fsEvent = (ctx, action, relPath) => handleMirrorFsEvent({ spaceId: ctx.spaceId, shareId: ctx.share.id, action, relPath })
 
 // REGRESSION (FIX-462: a local-only edit of a mirrored file was reverted only by the full-walk
@@ -53,7 +57,9 @@ test('REGRESSION (FIX-462): a local edit is walked on the watcher event, with no
   await fsEvent(ctx, 'change', 'a.txt')
 
   const conflicted = path.join(ctx.mirrorPath, 'a (conflicted copy).txt')
-  await waitFor(() => fs.existsSync(conflicted) && fs.existsSync(abs), 5000, { label: 'the requested walk' })
+  // On the owner's bytes, not on both names existing: the walk moves the edit aside with an
+  // asynchronous rename, and while that runs the old name can still be seen beside the new one.
+  await waitFor(() => fs.existsSync(conflicted) && contentOf(abs) === 'aaaa', 5000, { label: 'the requested walk' })
   t.is(fs.readFileSync(conflicted, 'utf8'), 'cccc', 'the edit is kept aside')
   t.is(fs.readFileSync(abs, 'utf8'), 'aaaa', 'and the owner’s version is back')
 })

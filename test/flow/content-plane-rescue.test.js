@@ -18,9 +18,10 @@ import { scaled } from '../helpers/timing.js'
 //
 // Sizing matters. The flap interval sits BELOW hyperswarm's prove-yourself window, so the dialer
 // burns through its retries within a few cycles; the payload is large enough that the transfer is
-// still unfinished by then, so finishing REQUIRES surviving the cliff. The test asserts the drops
-// actually landed mid-transfer — a payload that slipped through between flaps would otherwise pass
-// while testing nothing. The shrunk convergence tick keeps the rescue inside the budget; production
+// still unfinished by then, so finishing REQUIRES surviving the cliff. The download is capped so the
+// payload cannot fit inside one connection's longest life, whatever the machine, and the test
+// asserts a drop actually landed mid-transfer — a payload that slipped through between flaps would
+// otherwise pass while testing nothing. The shrunk convergence tick keeps the rescue inside the budget; production
 // uses the 15s default.
 
 const kekHex = () => crypto.randomBytes(32).toString('hex')
@@ -28,6 +29,7 @@ const idStore = (t) => path.join(mkTmpDir(t), 'app-storage')
 
 const FLAP_MS = 6000
 const HOSTILE_LINK = { latencyMs: 200, jitterMs: 150, flapEveryMs: FLAP_MS, flapJitterMs: 1000 }
+const DOWNLOAD_KBPS = 3072
 const flags = () => ({
   identityKEK: kekHex(),
   netImpair: HOSTILE_LINK,
@@ -52,8 +54,18 @@ test('a download survives a link that flaps until hyperswarm gives up re-dialing
   await B.untilFiles(spaceId,
     (f) => f.some((e) => e.path === '/churn.bin' && e.status === 'remote'), { ms: 180000 })
 
+  await B.request('settings:set-bandwidth', { downloadKBps: DOWNLOAD_KBPS, uploadKBps: 0 })
+  // Every attempt that ends closes its progress entry. 'event:transfer-paused' is withheld while an
+  // automatic retry is armed, so it misses a drop the link recovers from quickly.
   let interruptions = 0
-  B.on('event:transfer-paused', (m) => { if (m.path === '/churn.bin') interruptions++ })
+  let moving = false
+  let completed = false
+  B.on('event:transfer-complete', (m) => { if (m.path === '/churn.bin') completed = true })
+  B.on('event:decoration', (m) => {
+    if (m.channel !== 'transfer' || m.key !== '/churn.bin') return
+    if (m.done && moving && !completed) interruptions++
+    moving = !m.done && (moving || m.bytes > 0)
+  })
 
   const started = Date.now()
   const done = B.waitFor('event:transfer-complete', (m) => m.path === '/churn.bin', 300000)
