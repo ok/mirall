@@ -1,9 +1,6 @@
 // About update-card download test (LOCAL/dev-machine only — spawns a real Electron GUI process).
 // Mounts the real <UpdateVerdictBanner> in each download state and asserts the bar's place and
 // ARIA state.
-//
-//   node test/frontend-layout/run-updateprogress.mjs            (builds, then runs)
-//   node test/frontend-layout/run-updateprogress.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-updateprogress.html', height: 900 })

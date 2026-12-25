@@ -2,9 +2,6 @@
 // a real Electron GUI process. Mounts the real <SpaceCard> and asserts, in both themes and in both
 // states, that each avatar's ring carries the fill of the card behind it and that the +N chip still
 // reads against that card.
-//
-//   node test/frontend-layout/run-facepile.mjs            (builds, then runs)
-//   node test/frontend-layout/run-facepile.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-facepile.html', height: 240 })

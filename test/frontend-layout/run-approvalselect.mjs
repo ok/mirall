@@ -1,6 +1,4 @@
 // Join-request selection test (LOCAL/dev-machine only — spawns a real Electron GUI process).
-//
-//   node test/frontend-layout/run-approvalselect.mjs [--no-build]
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-approvalselect.html', height: 900 })

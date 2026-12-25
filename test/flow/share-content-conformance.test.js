@@ -54,7 +54,6 @@ function runContract(label, { contentMode }) {
       t.is(statusOf(remote, 'm1.bin'), 'remote', 'remote: owner online, not local')
 
       // downloaded — browse-only download lands in the global Downloads folder.
-      // All three backends are non-blocking and fire transfer-complete on finish.
       const done = B.waitFor('event:transfer-complete', (msg) => msg.path === '/Mirror/m1.bin', 120000)
       const dlRes = await B.request('share:read-file', { spaceId, ownerKey: aKey, shareId: shareM.id, relPath: 'm1.bin' })
       t.ok(dlRes?.transferId, 'download returned a transferId')

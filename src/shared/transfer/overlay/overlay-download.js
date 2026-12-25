@@ -297,7 +297,6 @@ export function createOverlayDownloadEngine(channel, { fetchImpl = fetchContentT
   }
 
   // The single terminal-failure exit, so the audit row cannot depend on which channel is driving.
-  // recordTerminal stays at its call sites: the supersede-restart deliberately does not await it.
   function failTerminal(job, code) {
     recordTransferOutcome(job, 'error', code)
     channel.emitError(job, code)

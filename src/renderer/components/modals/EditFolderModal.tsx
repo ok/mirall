@@ -60,8 +60,6 @@ export default function EditFolderModal({
   // divergent copy here would either block a name the worker accepts or promise one it rejects.
   const nameValid = !isOwner || trimmed.length > 0
   const canSave = nameValid && (nameChanged || pathChanged) && !saving
-  // The non-owner note and the rename failure are both descriptions of the same field, so the
-  // error joins the note rather than replacing it.
 
   async function handleBrowse() {
     setPathError(null)

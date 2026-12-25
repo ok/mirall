@@ -1,9 +1,6 @@
 // LOCAL/dev only, spawns a real Electron GUI process. Drives the real notification dispatcher with
 // the OS notification captured: a finished download's body by how long it took, and the alerts the
 // join-requests switch turns off.
-//
-//   node test/frontend-layout/run-notifications.mjs            (builds, then runs)
-//   node test/frontend-layout/run-notifications.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-notifications.html', height: 400 })

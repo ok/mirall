@@ -288,8 +288,6 @@ export function registerShares(ipc, { log, intents, mountOwnedShare, chooseFolde
     // renderer already explains why (space.legacyWarning) rather than surfacing a failed read.
     if (!isServableShare(share)) return emptyListing()
     if (isLegacySpace(await getSpace(msg.spaceId))) return emptyListing()
-    // The first handler to honour a cancellation, and the one the renderer's query store actually
-    // cancels: a folder listing whose view has been superseded or navigated away from.
     return await listOverlayShareFiles(msg.spaceId, share, backend, undefined, { signal: ctx?.signal ?? null })
   })
 
@@ -336,7 +334,6 @@ export function registerShares(ipc, { log, intents, mountOwnedShare, chooseFolde
   ipc.handle('share:folder-info', async (msg, ctx) => {
     const share = await loadShareDescriptor(msg.spaceId, msg.ownerKey, msg.shareId)
     if (!isServableShare(share)) return { fileCount: 0, totalBytes: 0, blobsLength: null, complete: true }
-    // overlay: counts come from the catalog (no drive blobs)
     const isOwn = share.owner === getLocalPublicKeyHex()
     // limit=0 → count + sum the catalog in one pass WITHOUT retaining any rows, so a 150k-file
     // folder (e.g. opened in MirrorFolderModal) can't rebuild the full array here and OOM.
@@ -357,7 +354,6 @@ export function registerShares(ipc, { log, intents, mountOwnedShare, chooseFolde
     const share = await loadShareDescriptor(msg.spaceId, msg.ownerKey, msg.shareId)
     const isOwn = share.owner === getLocalPublicKeyHex()
     if (!isServableShare(share)) throw new AppError(CODES.SHARE_MODE_UNSUPPORTED, 'Share uses an unsupported content mode')
-    // overlay: request the file via the backend (catalog/overlay), not a drive
     if (isOwn) return { ok: true, alreadyOwned: true }
     const destDir = await chooseFolder.validate(msg.destDir)
     const res = await backend.requestDownload(msg.spaceId, share, msg.relPath, { destDir })

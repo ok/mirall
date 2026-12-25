@@ -6,9 +6,6 @@
 // (REGRESSION (FIX-DLTO-R18: the button left the row with focus in it)); that mounting the screen
 // reads no folder reachability (REGRESSION (FIX-DLTO-R30)); and that acting on an offline folder
 // re-probes it (REGRESSION (FIX-DLTO-R23)).
-//
-//   node test/frontend-layout/run-folderselecting.mjs            (builds, then runs)
-//   node test/frontend-layout/run-folderselecting.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 let pass = true
