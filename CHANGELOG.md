@@ -13,6 +13,12 @@ changes do not appear here.
 
 ### Unreleased
 
+### Changed
+
+- **An open space costs less while its files change.** The storage card read
+  every folder in the space again after each change. In a large space that
+  kept a processor core busy while you added a folder or a mirror synced.
+
 ### Fixed
 
 - **Connecting to an organization says it can receive your activity.** The

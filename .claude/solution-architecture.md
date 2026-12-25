@@ -821,7 +821,11 @@ preview and `space:storage-summary`, read it through `readShareCatalog`
 (`src/shared/shares/share-listing.js`), so a stalled or failed peer read marks the space the same
 way, and each answers `complete`. Folder info and the preview are incomplete on any stalled read:
 the reader is about to mirror, and a floor matters even while the owner is away. The storage
-summary follows the loose rule: only an owner who is online makes it incomplete.
+summary follows the loose rule: only an owner who is online makes it incomplete. Once it has read a
+share whole it keeps the share's bytes and moves them by what changed
+(`src/shared/shares/share-totals.js`), or reads it whole again when so much changed that this is
+cheaper. It does so without asking the owner for a newer head: it is incomplete when a change this
+device was told of cannot be read, not when an online owner stops answering.
 
 #### Publish, share-wait, download
 
