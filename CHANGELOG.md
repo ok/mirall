@@ -13,6 +13,12 @@ changes do not appear here.
 
 ### Unreleased
 
+### Changed
+
+- **The member list fills much sooner after you join a space.** On a slow
+  connection, a space with 50 members who were offline could take half a
+  minute to show them.
+
 ### Fixed
 
 - **Connecting to an organization says it can receive your activity.** The
