@@ -136,11 +136,7 @@ async function runConvergenceTick(pass) {
       log.info('convergence refresh — roster deficit persisted', ticks, 'ticks for', spaceId)
       const discovery = spaceDiscoveries.get(spaceId)
       if (discovery) {
-        try {
-          discovery.refresh({ client: true, server: true }).catch((err) => log.debug('convergence refresh failed:', spaceId, err.message))
-        } catch (err) {
-          log.debug('convergence refresh failed:', spaceId, err.message)
-        }
+        discovery.refresh({ client: true, server: true }).catch((err) => log.debug('convergence refresh failed:', spaceId, err.message))
       }
     }
   }

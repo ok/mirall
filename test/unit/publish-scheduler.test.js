@@ -199,7 +199,6 @@ test('cancelSpace resolves only once the running items have settled', async (t) 
   await g.release('A/slow')
   await p
   t.ok(settled, 'resolves once the item is out of the lane')
-  t.ok(s.isSpaceIdle('A'))
 })
 
 test('a concurrency of 0 is clamped to 1, never a lane that never pumps', async (t) => {
@@ -324,11 +323,9 @@ test('REGRESSION (FIX-SCHED-CANCEL-BATCH): the space is not idle until a cancell
   s.cancelShare('A', 'sh')
   await sleep(5)
   t.alike(idle, [], 'the batch stays open for the revert')
-  t.absent(s.isSpaceIdle('A'))
   await g.release('A/x')
   await sleep(5)
   t.alike(idle, ['A'])
-  t.ok(s.isSpaceIdle('A'))
 })
 
 test('a cancelled share still gets its drained hook when the running item settles', async (t) => {

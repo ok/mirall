@@ -59,29 +59,27 @@ export default function NewKeyModal({ isOpen, onClose }: NewKeyModalProps) {
 
   return (
     <Modal isOpen={isOpen} onClose={handleClose} onConfirm={verdict === 'ok' ? () => void make() : undefined} isDismissable={!busy} ariaLabel={title}>
-      <>
-        <ModalHeader title={title} description={t('backupNewKey.intro')} descriptionSize="sm" onClose={handleClose} closeDisabled={busy} />
-        <div className="px-10 pb-10 space-y-6">
-          {error && (
-            <div className="rounded-xl bg-error-container/60 px-5 py-3 text-sm font-medium text-on-error-container" role="alert">
-              {error}
-            </div>
-          )}
-          <NewPassphraseFields
-            idPrefix="backup-new-key"
-            passphrase={passphrase}
-            confirmation={confirmation}
-            verdict={verdict}
-            onPassphrase={setPassphrase}
-            onConfirmation={setConfirmation}
-          />
-          {busy && <p role="status" className="text-sm text-on-surface-variant">{t('backupNewKey.working')}</p>}
-          <ModalFooter>
-            <Button variant="secondary" size="lg" onClick={handleClose} disabled={busy}>{t('actions.cancel')}</Button>
-            <Button size="lg" onClick={() => void make()} disabled={verdict !== 'ok'} ariaDisabled={busy}>{t('backupNewKey.make')}</Button>
-          </ModalFooter>
-        </div>
-      </>
+      <ModalHeader title={title} description={t('backupNewKey.intro')} descriptionSize="sm" onClose={handleClose} closeDisabled={busy} />
+      <div className="px-10 pb-10 space-y-6">
+        {error && (
+          <div className="rounded-xl bg-error-container/60 px-5 py-3 text-sm font-medium text-on-error-container" role="alert">
+            {error}
+          </div>
+        )}
+        <NewPassphraseFields
+          idPrefix="backup-new-key"
+          passphrase={passphrase}
+          confirmation={confirmation}
+          verdict={verdict}
+          onPassphrase={setPassphrase}
+          onConfirmation={setConfirmation}
+        />
+        {busy && <p role="status" className="text-sm text-on-surface-variant">{t('backupNewKey.working')}</p>}
+        <ModalFooter>
+          <Button variant="secondary" size="lg" onClick={handleClose} disabled={busy}>{t('actions.cancel')}</Button>
+          <Button size="lg" onClick={() => void make()} disabled={verdict !== 'ok'} ariaDisabled={busy}>{t('backupNewKey.make')}</Button>
+        </ModalFooter>
+      </div>
     </Modal>
   )
 }

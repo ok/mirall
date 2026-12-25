@@ -51,8 +51,6 @@ export function acceleratorParts(spec: string): string[] {
   if (a.key.startsWith('digit')) keyLabel = a.key.replace('digit', '')
   else if (a.key === 'enter') keyLabel = isMacRuntime ? '⏎' : 'Enter'
   else if (a.key === 'escape') keyLabel = 'Esc'
-  else if (a.key === ',') keyLabel = ','
-  else if (a.key === '/') keyLabel = '/'
   else if (a.key === 'arrowleft') keyLabel = '←'
   else if (a.key === 'arrowright') keyLabel = '→'
   else if (a.key === 'arrowup') keyLabel = '↑'

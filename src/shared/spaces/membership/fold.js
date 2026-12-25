@@ -282,7 +282,6 @@ export function tombstoneActive(leaveTs, memberTs) {
 // record now says not-a-member. Both gates are positive evidence — a stranger, an unreplicated
 // peer, or a cascade victim never qualifies.
 export function observedLeavers(prevMembers, inactive) {
-  if (!inactive || !inactive.size || !prevMembers || !prevMembers.size) return []
   const out = []
   for (const k of inactive) if (prevMembers.has(k)) out.push(k)
   return out

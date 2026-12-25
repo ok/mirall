@@ -55,8 +55,6 @@ test('observedLeavers = prev members that are now inactive (never a cascade / ne
   t.alike(observedLeavers(prev, inactive), ['B'], 'only a former member now inactive')
   t.alike(observedLeavers(new Set(), inactive), [], 'no prior members → nothing to reconcile')
   t.alike(observedLeavers(prev, new Set()), [], 'nothing inactive → nothing to reconcile')
-  t.alike(observedLeavers(null, inactive), [], 'missing prior set tolerated')
-  t.alike(observedLeavers(prev, null), [], 'missing inactive set tolerated')
   // The registry passes prior as a Map<key, lastTs> — only has/size are consumed.
   t.alike(observedLeavers(new Map([['B', 1000], ['D', 2000]]), inactive), ['B'], 'a Map prior works identically')
 })

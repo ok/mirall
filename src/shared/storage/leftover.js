@@ -125,7 +125,6 @@ async function readSampleKeys(bee) {
   const sample = []
   for await (const node of bee.createReadStream({ limit: 5 }, { wait: false })) {
     sample.push(node.key)
-    if (sample.length >= 5) break
   }
   return sample
 }

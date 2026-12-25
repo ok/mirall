@@ -115,7 +115,6 @@ export function createMirrorLoops({ intervalMs, runPass, onStop = () => {}, onEr
   function restart(key, ctx) {
     stop(key)
     inFlight.delete(key)
-    dirty.delete(key)
     liveness.forget(key)
     start(key, ctx)
     return tick(key, ctx)

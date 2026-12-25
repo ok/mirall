@@ -56,7 +56,6 @@ export default function NetworkDiagnosticsScreen({ onBack }: Props) {
         return
       }
       saveSerialised(serialised, bundleFilename(bundle))
-      setPreview(null)
       saved()
     } catch (err) {
       setStatus(errorText(err))
