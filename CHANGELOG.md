@@ -13,6 +13,12 @@ changes do not appear here.
 
 ### Unreleased
 
+### Changed
+
+- **Mirall starts faster when you mirror large folders.** Every start looked
+  at each mirrored file before showing your spaces. With tens of thousands of
+  files, or a slow or external drive, that was a noticeable wait.
+
 ### Fixed
 
 - **Connecting to an organization says it can receive your activity.** The
