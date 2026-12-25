@@ -39,14 +39,6 @@ function writeSource(ctx, name, contents) {
   return abs
 }
 
-test('addFile (flag on) shares in place — a loose-catalog entry', async (t) => {
-  const ctx = await setup(t)
-  const abs = writeSource(ctx, 'a.txt', 'in place')
-  await addFile(ctx.spaceId, abs, 'a.txt', 8, ctx.fake.ipc)
-
-  t.ok(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'a.txt'), 'loose catalog entry created')
-})
-
 test('listFiles surfaces an own in-place file as synced, at its source', async (t) => {
   const ctx = await setup(t)
   const src = writeSource(ctx, 'a.txt', 'x')

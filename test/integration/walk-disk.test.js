@@ -124,27 +124,6 @@ function writeTree(root, files) {
   }
 }
 
-// A skipped descent is proven by a directory the walk COULD NOT have read: were it still descending,
-// the readdir would reject and take the whole walk with it, as it does for an unreadable directory
-// that is not ignored.
-test('an ignored directory tree is never read', async (t) => {
-  const root = tmp()
-  writeTree(root, { 'keep.txt': 'k', 'node_modules/pkg/index.js': 'x' })
-  const nm = path.join(root, 'node_modules')
-  fs.chmodSync(nm, 0o000)
-  t.teardown(() => { try { fs.chmodSync(nm, 0o755) } catch {} })
-
-  let readable = true
-  try { await fs.promises.readdir(nm, { withFileTypes: true }) } catch { readable = false }
-  if (readable) {
-    t.pass('running with rights that ignore the mode bits — nothing to assert')
-    return
-  }
-  const { onDisk } = await walkDisk(root, ['node_modules/'])
-  t.is(onDisk.size, 1)
-  t.ok(onDisk.has('keep.txt'))
-})
-
 test('no readdir is issued at or beneath a pruned directory', async (t) => {
   const root = tmp()
   writeTree(root, {

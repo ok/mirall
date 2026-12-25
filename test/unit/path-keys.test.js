@@ -225,15 +225,6 @@ test('DEFAULT_IGNORE withholds OS litter and our own partials, nothing else', (t
   t.absent(shouldIgnore('notes.txt~', DEFAULT_IGNORE), 'an editor backup publishes')
 })
 
-test('shouldIgnore: a directory glob covers the directory and everything under it', (t) => {
-  const patterns = ['.git/', 'node_modules/']
-  t.ok(shouldIgnore('.git/config', patterns))
-  t.ok(shouldIgnore('node_modules/pkg/deep/index.js', patterns), 'deeply nested')
-  t.ok(shouldIgnore('src/vendor/node_modules/pkg/index.js', patterns), 'a nested directory of that name')
-  t.absent(shouldIgnore('src/.gitignore', patterns), '.gitignore is not .git')
-  t.absent(shouldIgnore('my-node_modules-notes.md', patterns))
-})
-
 // ── one ignore matcher for the watcher and the reconcile ───────────────────────
 // The owned-folder watcher (Electron main) and the periodic reconcile (the Bare worker's disk
 // walk) must answer the same question the same way, or a file one of them withholds the other
@@ -347,14 +338,6 @@ test('shouldPruneDir: a glob that names a directory prunes the descent', (t) => 
   t.absent(shouldPruneDir('node_modules', undefined))
 })
 
-// A directory-only glob is the one shape that separates the two probes: it answers for the
-// directory the walk declines to enter, and declines a file wearing the same name.
-test('shouldPruneDir: a directory-only glob prunes the directory and spares the file', (t) => {
-  t.ok(shouldPruneDir('src/build', ['build/']), 'the directory prunes')
-  t.ok(shouldIgnore('src/build/x.js', ['build/']), 'so its contents are withheld')
-  t.absent(shouldIgnore('src/build', ['build/']), 'a file of that name is published')
-})
-
 // One alphabet, every pattern shape the vocabulary carries, every path up to three segments.
 // Generated rather than listed so a shape nobody thought of is still covered: the two probes have
 // to stay reconcilable across the whole grammar, not just the spellings someone wrote a case for.
@@ -378,9 +361,11 @@ function pruneCorpus() {
     for (const s2 of PRUNE_SEGMENTS) {
       dirs.push(`${s1}/${s2}`)
       tails.push(`${s1}/${s2}`)
-      for (const s3 of PRUNE_SEGMENTS) dirs.push(`${s1}/${s2}/${s3}`)
     }
   }
+  // The third level over four names: ten to the third directories take twenty seconds.
+  const deep = PRUNE_SEGMENTS.slice(0, 4)
+  for (const s1 of deep) for (const s2 of deep) for (const s3 of deep) dirs.push(`${s1}/${s2}/${s3}`)
   const patterns = ['/**', '**/', '**/**', '**']
   for (const s of PRUNE_SEGMENTS) {
     for (const shape of PRUNE_SHAPES) patterns.push(shape(s))

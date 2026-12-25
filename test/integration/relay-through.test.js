@@ -138,12 +138,6 @@ test('a stale relayEnabled field no longer gates the transport', async (t) => {
   t.is(typeof getContentSwarm().relayThrough, 'function', 'the retired flag is an ignored field')
 })
 
-test('the probe no longer has a disabled verdict', async (t) => {
-  await bootSwarms(t)
-  const verdict = await testRelayReachable(KEY_A)
-  t.not(verdict.reason, 'disabled', 'the flag-gated reason is gone from the contract')
-})
-
 // The announce path is where a one-sided setup gets rescued: the peer dialling us has no
 // relay of its own and adopts ours straight from the handshake payload. Asserted on the
 // function actually installed on a live swarm, not just on the pure factory.

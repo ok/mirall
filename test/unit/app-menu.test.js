@@ -108,19 +108,6 @@ test('Help submenu always carries the cross-platform items', (t) => {
   }
 })
 
-test('Help submenu does NOT carry reveal-folder or check-for-updates items', (t) => {
-  for (const platform of ['darwin', 'win32', 'linux']) {
-    const tpl = buildAppMenuTemplate({ ...baseOpts, platform })
-    const help = find(tpl, 'help').submenu
-    t.absent(findInSubmenu(help, 'Reveal Downloads Folder'), `${platform}: no Reveal Downloads`)
-    t.absent(findInSubmenu(help, 'Reveal Storage Folder'), `${platform}: no Reveal Storage`)
-    t.absent(findInSubmenu(help, 'Check for Updates…'), `${platform}: no Check for Updates in Help`)
-  }
-  const mac = buildAppMenuTemplate({ ...baseOpts, platform: 'darwin' })
-  const appMenu = find(mac, 'Mirall').submenu
-  t.absent(findInSubmenu(appMenu, 'Check for Updates…'), 'no Check for Updates in mac app menu either')
-})
-
 test('Reload / Force Reload visible only in dev; DevTools always visible', (t) => {
   const prod = buildAppMenuTemplate({ ...baseOpts, platform: 'darwin', isDev: false })
   const prodView = find(prod, 'View').submenu

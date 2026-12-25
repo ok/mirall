@@ -15,7 +15,7 @@ import { scaled } from '../helpers/timing.js'
 test('an offline owner never causes the mirror to wipe already-synced files', { timeout: scaled(180000) }, async (t) => {
   const bootstrap = await localTestnet(t)
   const A = await launchPeer(t, { bootstrap, displayName: 'Alice' })
-  const B = await launchPeer(t, { bootstrap, displayName: 'Bob' })
+  const B = await launchPeer(t, { bootstrap, displayName: 'Bob', flags: { foreignPollIntervalMs: 1500 } })
   const spaceId = await connectInSpace(t, A, B)
   const aKey = (await A.request('profile:get')).personKey
 
@@ -41,9 +41,9 @@ test('an offline owner never causes the mirror to wipe already-synced files', { 
   A.kill()
   await B.until('members:online', { spaceId }, (o) => !o.includes(aKey), { ms: 90000 })
 
-  // Let at least one offline materialize tick run (POLL_INTERVAL is 30s). With the
+  // Let several offline materialize ticks run (one every 1.5s here). With the
   // owner offline the guard refuses every deletion, so the mirror is left intact.
-  await new Promise((r) => setTimeout(r, 40000))
+  await new Promise((r) => setTimeout(r, 6000))
   t.ok(fs.existsSync(path.join(mirrorDir, 'keep1.txt')), 'first mirrored file survives offline ticks')
   t.ok(fs.existsSync(path.join(mirrorDir, 'keep2.txt')), 'second mirrored file survives offline ticks')
 })

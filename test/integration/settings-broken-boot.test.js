@@ -48,12 +48,9 @@ async function bootOver(t, prepare) {
   return { file, written, load }
 }
 
-test('the settings a configured user has are a file the worker can read', (t) => {
-  t.is(JSON.parse(userSettings(tmpDir('settings-broken', t))).network.downloadKBps, 256)
-})
-
 test('REGRESSION (FIX-DLTO-R1: boot replaced a settings.json it could not parse): a hand-edit typo comes through boot byte-identical', async (t) => {
   const h = await bootOver(t, (file, root) => {
+    JSON.parse(userSettings(root)) // sound until the typo, so the typo is what breaks it
     const typo = userSettings(root).replace('"https://console.example.org" }', '"https://console.example.org", }')
     fs.writeFileSync(file, typo)
     return typo

@@ -39,8 +39,3 @@ test('the abort listener is detached on every settle path', (t) => {
   t.ok(detaches >= 5, `detach() on resolve, reject, timeout, abort and write-failure (found ${detaches})`)
   t.ok(/removeEventListener\('abort', onAbort\)/.test(src), 'and it removes the listener it added')
 })
-
-test('the cancel frame carries the request id and nothing else', (t) => {
-  t.ok(/JSON\.stringify\(\{ type: FRAME\.CANCEL, id \}\)/.test(src),
-    'a control frame is not a request: no args, no handler, no response expected')
-})

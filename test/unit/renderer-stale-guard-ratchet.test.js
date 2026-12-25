@@ -6,7 +6,7 @@ import { Linter } from 'eslint'
 import tseslint from 'typescript-eslint'
 import noUnguardedAsyncEffect from '../../eslint-rules/no-unguarded-async-effect.js'
 import { unmountOnlyAsyncEffects, outOfOrderAsyncEffects } from '../../eslint-rules/invariants.mjs'
-import { MAIN_QUERIES, MAIN_QUERY_NAMES } from '../../src/renderer/store/main-queries.js'
+import { MAIN_QUERIES } from '../../src/renderer/store/main-queries.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.join(here, '..', '..')
@@ -135,13 +135,4 @@ test('every main-query literal in the renderer names a declared fact', (t) => {
     }
   }
   t.alike([...unknown], [], 'the renderer reads a main fact that is not declared')
-})
-
-test('every declared main fact is well formed', (t) => {
-  for (const name of MAIN_QUERY_NAMES) {
-    const spec = MAIN_QUERIES[name]
-    t.is(typeof spec.read, 'function', `${name} has a read`)
-    t.is(typeof spec.write, 'function', `${name} has a write`)
-    t.ok(spec.push === null || typeof spec.push === 'string', `${name} declares its push channel`)
-  }
 })

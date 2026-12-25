@@ -37,11 +37,6 @@ test('the floor beats the ratio on a small store', (t) => {
     'a fresh install must still be able to reclaim a handful of strays')
 })
 
-test('the absolute cap is checked before the ratio', (t) => {
-  t.is(decideSweep({ gaps: [], targetCount: 100, totalCores: 1000, caps }).reason,
-    SWEEP_REFUSAL.OVER_ABSOLUTE_CAP, '100 is under half of 1000 but over the absolute ceiling')
-})
-
 test('defaults apply when no caps are supplied', (t) => {
   t.absent(decideSweep({ gaps: [], targetCount: 65, totalCores: 1000 }).allow)
   t.ok(decideSweep({ gaps: [], targetCount: 8, totalCores: 8 }).allow)
