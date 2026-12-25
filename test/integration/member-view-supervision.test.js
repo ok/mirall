@@ -14,9 +14,9 @@ import {
 import { setRuntimeConfig, getRuntimeConfig } from '../../src/shared/core/runtime-config.js'
 import { peerReadTimeoutMs } from '../../src/shared/core/with-timeout.js'
 
-// The member fold walks the roster SERIALLY, one bounded peer read per member, so a space whose
+// The member fold walks the roster a bounded number of peer reads at a time, so a large space whose
 // members are unreachable over the network freezes its member set, join requests and share list for
-// the sum of those budgets with nothing reporting it.
+// many read budgets with nothing reporting it.
 //
 // MEASURED, and it shapes this file: a fold with no REPLICATING peer settles immediately — an
 // unknown roster key resolves to an empty local core and boundedUpdate returns at once, because

@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { approvalPath, deriveMemberSet, viewSignature } from '../../src/shared/spaces/member-view.js'
+import { ROSTER_READS_AT_ONCE, approvalPath, deriveMemberSet, viewSignature } from '../../src/shared/spaces/member-view.js'
 
 // Fake bee-reader: a Map of key -> { active, approvals } | (absent => null record).
 const reader = (db) => async (k) => db.get(k) ?? null
@@ -331,4 +331,132 @@ test('viewSignature changes when only the owners or the removed change', (t) => 
   t.not(viewSignature(by(A)), viewSignature(by(B)), 'the removal passed to another owner')
   t.not(viewSignature({ ...base, enforcing: new Set([A]) }), viewSignature(base), 'a member started applying removals')
   t.is(viewSignature({ ...base }), viewSignature(base), 'stable when unchanged')
+})
+
+const walkWith = (readRecord, readsAtOnce, { creatorKey = C, selfKey = S } = {}) => deriveMemberSet({ creatorKey, selfKey, readRecord, readsAtOnce })
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+// Answers a batch only once nothing further is asked for, so the batches it answers in are the round
+// trips a walk waits for on a link.
+function roundTripReader(db) {
+  const trips = []
+  let waiting = []
+  const answer = () => {
+    const batch = waiting
+    waiting = []
+    trips.push(batch.length)
+    for (const { k, resolve } of batch) resolve(db.get(k) ?? null)
+  }
+  const readRecord = (k) => new Promise((resolve) => {
+    if (!waiting.length) setTimeout(answer, 0)
+    waiting.push({ k, resolve })
+  })
+  return { readRecord, trips }
+}
+
+test('REGRESSION (FIX-ROSTER-READS: serial walk): the peers one round names are read together, up to the bound', async (t) => {
+  const roster = Array.from({ length: 50 }, (_, i) => 'member-' + i)
+  const db = new Map([[C, { active: true, approvals: roster }], ...roster.map((k) => [k, { active: true, approvals: [] }])])
+  const { readRecord, trips } = roundTripReader(db)
+  const { members } = await walkWith(readRecord, ROSTER_READS_AT_ONCE)
+  t.is(members.size, 51)
+  t.is(trips.length, 2 + Math.ceil(50 / ROSTER_READS_AT_ONCE), 'the two seeds, then the roster in batches')
+  t.is(Math.max(...trips), ROSTER_READS_AT_ONCE, 'and never more than the bound at once')
+})
+
+test('a walk that names no bound reads one record at a time', async (t) => {
+  const db = new Map([[C, { active: true, approvals: [A, B, X] }]])
+  const { readRecord, trips } = roundTripReader(db)
+  await deriveMemberSet({ creatorKey: C, selfKey: S, readRecord })
+  t.alike(trips, [1, 1, 1, 1, 1])
+})
+
+test('a peer that cannot be read is unread, and its siblings are not', async (t) => {
+  const db = new Map([[C, { active: true, approvals: [A, B, X] }], [A, { active: true, approvals: [] }], [X, { active: true, approvals: [Y] }], [Y, { active: true, approvals: [] }]])
+  const { members, unread } = await walkWith(reader(db), 16)
+  t.alike(sorted(members), [A, C, X, Y])
+  t.alike(sorted(unread), [B, S])
+})
+
+test('a read that throws ends the walk once the reads beside it have settled, and none starts after it', async (t) => {
+  const roster = Array.from({ length: 10 }, (_, i) => 'member-' + i)
+  const started = []
+  let running = 0
+  const readRecord = async (k) => {
+    started.push(k)
+    running++
+    try {
+      if (k === 'member-1') { await tick(); throw new Error('unreadable') }
+      if (k.startsWith('member-')) { await tick(); await tick(); await tick() }
+      return k === C ? { active: true, approvals: roster } : null
+    } finally { running-- }
+  }
+  await t.exception(walkWith(readRecord, 4), /unreadable/)
+  t.is(running, 0, 'no read is left running behind the caller\'s back')
+  await tick()
+  t.alike(started, [C, S, 'member-0', 'member-1', 'member-2', 'member-3'])
+})
+
+// A seeded generator, so a failing space can be built again from the seed in the message.
+function randomFrom(seed) {
+  let a = seed
+  return (n) => {
+    a = (a + 0x6D2B79F5) | 0
+    let r = Math.imul(a ^ (a >>> 15), 1 | a)
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r
+    return ((r ^ (r >>> 14)) >>> 0) % n
+  }
+}
+
+function randomSpace(pick) {
+  const keys = Array.from({ length: 12 + pick(12) }, () => Array.from({ length: 8 }, () => pick(2 ** 32).toString(16).padStart(8, '0')).join(''))
+  const some = (n) => Array.from({ length: pick(n + 1) }, () => keys[pick(keys.length)])
+  const cut = () => ({ length: 1 + pick(40), fork: 0 })
+  const joining = () => (pick(4) ? null : 'joining-' + pick(2))
+  const record = (key) => {
+    const approvals = [...new Set(some(5))].filter((k) => k !== key)
+    const statements = (n, make) => new Map(some(n).map((k) => [k, { seq: pick(40), ...make() }]))
+    return {
+      active: pick(6) > 0, memberTs: pick(100), memberSeq: pick(40), joining: joining(), fork: 0, enforces: !!pick(2), approvals,
+      approvalSeqs: new Map(approvals.map((k) => [k, pick(40)])),
+      approvalJoinings: new Map(approvals.map((k) => [k, joining()])),
+      roles: statements(3, () => (pick(3) ? { role: 'owner', joining: joining(), ...(pick(3) ? {} : { over: pick(40), resume: cut() }) } : { role: 'member', cut: pick(2) ? cut() : null })),
+      removals: statements(2, () => ({ cut: cut() })),
+      readmissions: statements(1, () => ({ resume: cut(), lifts: [{ by: keys[pick(keys.length)], seq: pick(40), cut: cut() }] })),
+    }
+  }
+  const head = new Map(keys.filter((_, i) => i === 0 || pick(8)).map((k) => [k, record(k)]))
+  // What a log held at a cut: the same author, with some of it not written yet.
+  const atCut = new Map([...head].map(([k, rec]) => [k, { ...rec, approvals: rec.approvals.slice(0, pick(5)), roles: new Map([...rec.roles].slice(0, pick(3))) }]))
+  return { creatorKey: keys[0], selfKey: keys[pick(3)], readRecord: async (k, cuts) => (cuts && atCut.get(k)) ?? head.get(k) ?? null }
+}
+
+// Every field, with the order of each set and map kept: callers act in that order.
+const inOrder = (value) => JSON.stringify(value, (_, v) => (v instanceof Map ? { map: [...v] } : v instanceof Set ? { set: [...v] } : v))
+
+test('reads that finish in any order give the serial walk\'s result, order included', async (t) => {
+  const seen = { removed: 0, granted: 0, lifted: 0, unread: 0, standIns: 0, steppedDown: 0, reread: 0, reordered: 0 }
+  const differing = []
+  for (let seed = 1; seed <= 1500; seed++) {
+    const pick = randomFrom(seed)
+    const { creatorKey, selfKey, readRecord } = randomSpace(pick)
+    const serial = await walkWith(readRecord, 1, { creatorKey, selfKey })
+    const asked = []
+    const finished = []
+    const shuffled = async (k, cuts) => {
+      if (cuts) seen.reread++
+      else asked.push(k)
+      for (let turns = pick(12); turns > 0; turns--) await null
+      if (!cuts) finished.push(k)
+      return readRecord(k, cuts)
+    }
+    const parallel = await walkWith(shuffled, 2 + pick(15), { creatorKey, selfKey })
+    if (inOrder(parallel) !== inOrder(serial)) differing.push(seed)
+    if (asked.join() !== finished.join()) seen.reordered++
+    for (const field of ['removed', 'lifted', 'unread', 'steppedDown']) if (serial[field].size) seen[field]++
+    if (serial.owners.size > 1) seen.granted++
+    if (serial.standIns) seen.standIns++
+  }
+  t.alike(differing, [], 'seeds whose result differs')
+  for (const [what, times] of Object.entries(seen)) t.ok(times > 50, what + ' covered in ' + times + ' cases')
 })
