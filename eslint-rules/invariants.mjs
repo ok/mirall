@@ -555,6 +555,7 @@ export const pureNetworkModules = [
   'swarm-diagnostics',
   'swarm-registries',
   'topic-refs',
+  'wake-recovery',
 ]
 
 export const pureFolderPolicyModules = [
