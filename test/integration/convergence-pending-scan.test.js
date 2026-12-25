@@ -8,7 +8,7 @@ import { createTimers } from '../../src/shared/core/timers.js'
 import { getRuntimeConfig, setRuntimeConfig } from '../../src/shared/core/runtime-config.js'
 import { CODES } from '../../src/shared/contract/errors.js'
 import { initConvergenceTick, redriveUnblockedTransfers, rescueStalledTransfers, resetConvergenceTick, startConvergenceTick } from '../../src/shared/network/convergence-tick.js'
-import { spaceDiscoveries } from '../../src/shared/network/swarm-registries.js'
+import { connectedPeers, spaceDiscoveries } from '../../src/shared/network/swarm-registries.js'
 import { createOverlayDownloadEngine } from '../../src/shared/transfer/overlay/overlay-download.js'
 import { _pendingBeeForTests, clearPending, getPendingFor, listPending, recordPending, recordPendingError } from '../../src/shared/transfer/pending-transfers.js'
 
@@ -205,6 +205,21 @@ test('a worker that stops under the scan ends it without starting or refreshing 
   t.ok(judged < 200, `it stopped at the next cede, not at the last row (${judged} judged)`)
   await settle()
   t.is(f.seen.length, 0, 'nothing was fetched')
+})
+
+// Wake recovery drops a dead socket whenever its probes end, which can be while a tick is scanning.
+test('an owner whose connection is dropped under the scan is looked for by the same tick', async (t) => {
+  const f = await scanFixture(t)
+  for (let i = 0; i < 20; i++) await f.add('f' + i)
+  let refreshed = 0
+  spaceDiscoveries.set(SPACE, { refresh: async () => { refreshed += 1 } })
+  connectedPeers.set(OWNER, { spaces: new Set([SPACE]), socket: {} })
+  t.teardown(() => { spaceDiscoveries.delete(SPACE); connectedPeers.delete(OWNER) })
+  t.is(await rescueStalledTransfers({ owners: await redriveUnblockedTransfers() }), false, 'connected throughout: nothing to look for')
+
+  atRow(f.engine, 'f5', () => connectedPeers.delete(OWNER))
+  t.is(await rescueStalledTransfers({ owners: await redriveUnblockedTransfers() }), true, 'the rescue reads the connections after the scan')
+  t.is(refreshed, 1)
 })
 
 test('a swarm that closes under the rescue\'s scan is not refreshed', async (t) => {
