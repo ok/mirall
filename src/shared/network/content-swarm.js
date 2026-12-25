@@ -196,9 +196,11 @@ export function clearContentForcedRelaying() {
 
 export async function refreshContentDiscoveries() {
   if (!contentSwarm) return
-  for (const [, discovery] of contentDiscoveries) {
-    try { await discovery.refresh({ client: true, server: true }) } catch {}
-  }
+  for (const spaceId of contentDiscoveries.keys()) await refreshContentDiscovery(spaceId)
+}
+
+export async function refreshContentDiscovery(spaceId) {
+  try { await contentDiscoveries.get(spaceId)?.refresh({ client: true, server: true }) } catch {}
 }
 
 // Is this owner reachable on the bulk plane at all? A pending download from an owner with no
@@ -211,6 +213,10 @@ export function contentPlaneHasPeer(profileKeyHex) {
 // connectedPeers; this is the other half of the same question.
 export function contentSocketsFor(profileKeyHex) {
   return contentPeerSockets.socketsFor(profileKeyHex)
+}
+
+export function contentConnections() {
+  return [...(contentSwarm?.connections ?? [])]
 }
 
 export function getContentPlaneStatus() {

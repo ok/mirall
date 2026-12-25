@@ -1,10 +1,11 @@
 // Are we reachable, and can we say so? This is the swarm-fact ledger — what the DHT and the
 // connection layer told us about our own connectivity — and the root that wires the canary probe,
-// the link-liveness watch and the status frame around it.
+// the link-liveness watch, the recovery after a sleep and the status frame around it.
 import os from 'bare-os'
 import { createLogger } from '../core/logger.js'
 import { initCanaryProbe, scheduleFirstCanaryProbe, resetCanaryProbe } from './canary-probe.js'
 import { initLinkLiveness, startLinkLiveness, clearLinkFailures, resetLinkLiveness } from './link-liveness.js'
+import { initWakeRecovery, startWakeRecovery, recoverFromWake, resetWakeRecovery } from './wake-recovery.js'
 import { initNetworkStatus, scheduleStatusEmit, resetNetworkStatus } from './network-status.js'
 
 // Read at call time, not captured: the Swarm subsystem reassigns both handles across a restart.
@@ -43,6 +44,7 @@ export function initConnectivity(deps) {
     readInterfaces: () => os.networkInterfaces(),
     onChange: scheduleStatusEmit,
   })
+  initWakeRecovery({ getSwarm: () => getSwarm() })
   initNetworkStatus({
     log,
     diag: deps.diag,
@@ -73,14 +75,16 @@ function onDhtReady() {
   startLinkLiveness()
 }
 
-export function attachSwarmWatchers() {
+export function attachSwarmWatchers(timers) {
   const swarm = getSwarm()
+  startWakeRecovery(timers)
   swarm.on('update', scheduleStatusEmit)
   swarm.dht.on('ready', onDhtReady)
   swarm.dht.fullyBootstrapped().then(onDhtReady, () => {})
   swarm.dht.on('persistent', scheduleStatusEmit)
   swarm.dht.on('network-change', scheduleStatusEmit)
-  swarm.dht.on('wake-up', scheduleStatusEmit)
+  swarm.dht.on('wakeup', scheduleStatusEmit)
+  swarm.dht.on('wakeup', recoverFromWake)
   swarm.dht.on('nat-update', noteNatHost)
 }
 
@@ -111,6 +115,7 @@ export function resetConnectivity() {
   getIpc = () => null
   resetCanaryProbe()
   resetLinkLiveness()
+  resetWakeRecovery()
   resetNetworkStatus()
   ledger = freshLedger()
 }
