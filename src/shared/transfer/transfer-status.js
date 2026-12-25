@@ -1,6 +1,5 @@
 // Pure status derivation for a consumer-side file row — loose, folder-share and mirrored alike —
 // given the on-device verdict, the durable pending row and whether a transfer is in flight for it.
-// The overlay download engine takes pauseReasonFor.
 import { COPY_VERDICT } from './verified-copy.js'
 import { FILE_STATUS } from '../contract/statuses.js'
 

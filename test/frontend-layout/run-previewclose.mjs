@@ -1,9 +1,6 @@
 // REGRESSION (FIX-804: Close on a folder wizard's preview went back a step) — LOCAL/dev only,
 // spawns a real Electron GUI process. Walks the real <AddFolderShareModal> to its preview and
 // asserts Close and Escape close the dialog there, while Cancel steps back and keeps it open.
-//
-//   node test/frontend-layout/run-previewclose.mjs            (builds, then runs)
-//   node test/frontend-layout/run-previewclose.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-previewclose.html', height: 700 })

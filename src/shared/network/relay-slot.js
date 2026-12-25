@@ -9,7 +9,6 @@ import { RELAY_MODES } from '../contract/relay-apply.js'
 import { decodeRelayKey } from './relay-ticket.js'
 /** @import { RelaySlot } from '../contract/relay-apply.js' */
 
-/** @internal */
 export const MAX_LABEL_LENGTH = 64
 
 /** @internal */

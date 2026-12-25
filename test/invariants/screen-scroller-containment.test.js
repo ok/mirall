@@ -23,12 +23,6 @@ const screens = walkScreens(dir)
 // window grows a second scrollbar beside the inner one, most visibly on a
 // long screen like Advanced details. `relative` on the scroller keeps the
 // live region inside the box that already scrolls.
-//
-// The other absolutely positioned descendants of these screens (the search
-// icon in ActivityLog, the toggle knob in ActivityLogSettings, the avatar
-// hover overlay in Account) all sit under their own `relative` parent, and
-// modals position against Modal's `fixed inset-0`, so none of them change
-// containing block here.
 const isScroller = (line) => line.includes('h-[calc(100vh-') && line.includes('overflow-y-auto')
 
 test('REGRESSION (FIX-1): full-height screen scrollers establish a containing block', (t) => {

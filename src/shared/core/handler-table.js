@@ -28,9 +28,6 @@ function checkType(type, value, field) {
         ? null
         : `${field} must be an array of strings`
     case 'object':
-      // Presence and kind only. What is INSIDE stays the handler's business, as it does for every
-      // other type here — this exists to stop a malformed payload reaching a body, not to
-      // re-implement the domain rules.
       return value !== null && typeof value === 'object' && !Array.isArray(value)
         ? null
         : `${field} must be an object`

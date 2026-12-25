@@ -2,9 +2,6 @@
 // agent-desktop frontend suite). Focuses every full-width row of a rounded settings group and
 // asserts the ring is inset, follows the group's corners where the row meets its edge, and the row
 // is tinted while focused.
-//
-//   node test/frontend-layout/run-rowfocus.mjs            (builds, then runs)
-//   node test/frontend-layout/run-rowfocus.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-rowfocus.html', width: 1200, height: 900, focus: true })

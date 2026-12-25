@@ -2,9 +2,6 @@
 // process, like the agent-desktop frontend suite). Mounts the real <SpaceScreen> with one pending
 // request, clicks Approve, and asserts the button disables in-flight while the derived request
 // row is never hidden, then re-enables once the (delayed) call settles.
-//
-//   node test/frontend-layout/run-approval.mjs            (builds, then runs)
-//   node test/frontend-layout/run-approval.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-approval.html', height: 900 })
