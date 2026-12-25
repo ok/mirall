@@ -2,9 +2,6 @@
 // real Electron GUI process. Raises a sticky toast then a burst through the real <ToastProvider> and
 // asserts the sticky one and its action survive, the oldest auto-dismissing toast made room, and a
 // stack of stickies grows rather than dropping one.
-//
-//   node test/frontend-layout/run-toaststack.mjs            (builds, then runs)
-//   node test/frontend-layout/run-toaststack.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-toaststack.html', height: 900 })

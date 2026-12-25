@@ -66,8 +66,6 @@ async function drainAnnounceLedger(beat) {
   const status = new Map()
   for (const spaceId of pending) {
     if (!spaceTopics.has(spaceId) || isSpaceLeaving(spaceId)) continue
-    // announceStatus distinguishes "present but statusless" (owner-created / v1 → 'active',
-    // a real member space) from "gone" (null → settled). Conflating them killed the owner's heal.
     status.set(spaceId, announceStatus(await getSpace(spaceId)))
     beat()
   }
@@ -259,8 +257,6 @@ export function startConvergenceTick(owner = null) {
     runConvergenceTick(pass)
       .catch((err) => log.debug('convergence tick failed:', err.message))
       .finally(() => {
-        // Identity-guarded: a tick abandoned by a recovery must not clear the flag of the tick
-        // that replaced it, which would let two run at once and double-send every re-announce.
         if (mine !== tickGen) return
         convergenceTicking = false
         liveness.ended(TICK, pass)

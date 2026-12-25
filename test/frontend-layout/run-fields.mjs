@@ -3,9 +3,6 @@
 // placeholder and error clears 4.5:1, every field stands apart from its card, every switch clears
 // 3:1, and a focused field wears a ring that clears 3:1. Runs with focus emulation, without which a
 // hidden window never matches :focus-visible.
-//
-//   node test/frontend-layout/run-fields.mjs            (builds, then runs)
-//   node test/frontend-layout/run-fields.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-fields.html', height: 1400, focus: true })

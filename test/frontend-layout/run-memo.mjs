@@ -6,9 +6,6 @@
 // space's download folder changing (no row moves) and this space's (every row moves), and across
 // settings and folder reachability answered again with the same values (no row moves:
 // REGRESSION (FIX-DLTO-R28)).
-//
-//   node test/frontend-layout/run-memo.mjs            (builds, then runs)
-//   node test/frontend-layout/run-memo.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-memo.html', height: 700 })

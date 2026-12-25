@@ -2,9 +2,6 @@
 // real <FolderPeopleCard> in real Chromium: capped avatar stack + "+N" chip, sync state as a ring
 // colour (never opacity), an accessible name listing the mirrors and their states, no body copy, and
 // the "Show all" toggle flush with the card's right content edge (as in the Members tile).
-//
-//   node test/frontend-layout/run-mirrorers.mjs            (builds, then runs)
-//   node test/frontend-layout/run-mirrorers.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-mirrorers.html', height: 260 })

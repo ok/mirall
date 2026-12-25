@@ -2,9 +2,6 @@
 // invalid and describe itself with that error's text — LOCAL/dev-machine only (spawns a real
 // Electron GUI process, like the agent-desktop frontend suite). The macOS AX tree carries neither
 // attribute, so this is the only layer that can assert them.
-//
-//   node test/frontend-layout/run-errorassoc.mjs            (builds, then runs)
-//   node test/frontend-layout/run-errorassoc.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-errorassoc.html', width: 900, height: 900 })

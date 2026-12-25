@@ -25,7 +25,6 @@ import { announceShareReceived } from '../../network/share-received.js'
 import { SHARE_WAIT_SOURCE } from '../share-wait-set.js'
 import { LAYOUT } from './download-job.js'
 
-// A user-blocked fault is a WARN that names the folder; anything else is the generic debug line.
 function logFailure(log, job, result, code) {
   if (code === CODES.TRANSFER_CHECKSUM) log.warn('overlay integrity failure — holder served bytes that do not match the content hash:', job.relPath)
   else if (code === CODES.TRANSFER_DISK_FULL) log.warn('overlay fetch failed — disk full:', job.relPath)

@@ -179,10 +179,6 @@ export async function mirrorDeleteDecision(mount, ownerKey, localRel, onDisk) {
   return mayDeleteMirrorCopy(classifyLocalCopy({ diskHash, ancestorHash: rec.hash })) ? MIRROR_DELETE.DELETE : MIRROR_DELETE.KEEP
 }
 
-// Overlay share: the bytes never enter a drive, so the mirror fetches the file by
-// its content hash straight to the mount path (hash-verified by the overlay). No
-// ensureRemote/release handshake — the holder serves on demand, gated by the
-// serve ACL. A null contentHash means the owner is still hashing; retry next tick.
 // A local I/O failure pauses the mount via the shared pauseMountForIoError
 // classification (full disk / permission / vanished mount); one it declines to pause for is
 // charged to the file; anything else is a logged fetch miss.

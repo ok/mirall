@@ -2,9 +2,6 @@
 // process, like the agent-desktop frontend suite). Mounts the real <SegmentedControl> with the
 // shipped label sets, clicks every segment in turn and asserts the track — and each segment in it
 // — keeps exactly the same size, while the pressed label still paints bolder than the rest.
-//
-//   node test/frontend-layout/run-segments.mjs            (builds, then runs)
-//   node test/frontend-layout/run-segments.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-segments.html', width: 900, height: 500 })

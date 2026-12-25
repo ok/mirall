@@ -1,9 +1,6 @@
 // Unverified member pill harness (LOCAL/dev-machine only — spawns a real Electron GUI process).
 // Mounts the real <SpaceScreen> in real Chromium and asserts that a roster entry flagged unverified
 // wears the pill as one text node in place of the online icon, and loses it in place once cleared.
-//
-//   node test/frontend-layout/run-memberunverified.mjs            (builds, then runs)
-//   node test/frontend-layout/run-memberunverified.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-memberunverified.html', height: 1200 })

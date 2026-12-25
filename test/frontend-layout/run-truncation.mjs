@@ -2,9 +2,6 @@
 // agent-desktop frontend suite). Mounts the real <PathRow>, file cards, a folder row with a file row
 // and a share card in narrow fields and asserts none escapes its field, that a path keeps its final
 // segment, and that a name is middle-truncated with its full form in its card's hover title.
-//
-//   node test/frontend-layout/run-truncation.mjs            (builds, then runs)
-//   node test/frontend-layout/run-truncation.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-truncation.html', width: 600, height: 1100 })

@@ -3,9 +3,6 @@
 // rule in the real stylesheet repaints the logo (opacity/color/fill/filter).
 // The press feedback (`active:scale-95`) is untouched — it moves the logo
 // rather than recolouring it.
-//
-//   node test/frontend-layout/run-logohover.mjs            (builds, then runs)
-//   node test/frontend-layout/run-logohover.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-logohover.html', height: 200 })

@@ -116,9 +116,6 @@ test('unknown command responds NOT_FOUND', async (t) => {
 })
 
 test('handler rejection returns error + code (default UNKNOWN)', async (t) => {
-  // Real handlers are async (`ipc.handle('x', async ...)`), so a throw becomes a
-  // rejected promise that dispatch catches. (A *synchronous* throw from a
-  // non-async handler escapes uncaught — all app handlers avoid that by being async.)
   const pipe = fakePipe()
   const ipc = createIPC(pipe, { requests: TEST_REQUESTS })
   sayHello(pipe)

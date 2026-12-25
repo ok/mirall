@@ -6,9 +6,6 @@
 // percentage whole with the name yielding, and the progressbar aria-valuetext stays complete; the
 // expanded list's groups come in order (Downloading, Waiting, Have it, Not yet), each labelled by its
 // heading, with every live peer under the group its row's label names.
-//
-//   node test/frontend-layout/run-peerdownload.mjs            (builds, then runs)
-//   node test/frontend-layout/run-peerdownload.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-peerdownload.html', height: 480 })

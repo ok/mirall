@@ -2,9 +2,6 @@
 // Mounts the real <FolderTree> for an owner mid-index, a member waiting on that index, and a
 // member with a real download alongside, then reads back the roll-up badge, the row pill and
 // the progress bar's accessible name for each.
-//
-//   node test/frontend-layout/run-indexing.mjs            (builds, then runs)
-//   node test/frontend-layout/run-indexing.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-indexing.html', height: 900, width: 1280 })

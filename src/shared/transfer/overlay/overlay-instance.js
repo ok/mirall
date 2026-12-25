@@ -110,10 +110,6 @@ export async function initOverlay() {
   // membership cannot be probed. Recording it locally does not weaken that — the audit log never
   // goes on the wire — and a refused content request is exactly the "unauthorized access attempt"
   // line an audit trail exists for. Do not "simplify" this away.
-  //
-  // Only a SECURITY denial is recorded: a rate-limited request is flow control mid-transfer, a
-  // missing socket is a teardown race, and a hash we advertise nowhere is a requester asking a
-  // peer it is connected to — recording those is one identical row per file of an ordinary mirror.
   const serveAuthorizer = makeServeAuthorizer({
     peerSocket, socketAuthorized, isApprovedMember, serveLimiter, serveIndex,
     onDeny: (reason, ctx) => {

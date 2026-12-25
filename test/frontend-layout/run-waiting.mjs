@@ -2,9 +2,6 @@
 // Mounts the real loose <FileRow> mid-hash with members waiting at three row widths and asserts the
 // cluster yields before the hash bar: no overflow, the bar keeps its width, the toggle stays in the
 // card, and only the narrow row sheds the avatar stack.
-//
-//   node test/frontend-layout/run-waiting.mjs            (builds, then runs)
-//   node test/frontend-layout/run-waiting.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-waiting.html', height: 700, width: 1000 })

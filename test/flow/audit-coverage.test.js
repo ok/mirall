@@ -80,7 +80,6 @@ const UNTRIGGERABLE = {
   'space.removed_from': 'an owner removes us — covered in member-removal.test.js',
   'transfer.failed': 'needs a transport failure mid-fetch',
   'file.share_failed': 'needs a publish the supervisor evicts — covered in loose-publish-lane.test.js',
-  'share.deleted': 'A deletes via owned-folder:delete; B exercises the plain share:delete path',
   'security.serve_denied': 'needs an unauthorized requester — unit-tested at the gate',
   'security.integrity_failure': 'needs bytes that fail their hash',
   'security.creator_divergence': 'needs a forked member-set root',

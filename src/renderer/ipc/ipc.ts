@@ -227,9 +227,6 @@ function handleLine(line: string): void {
     return
   }
 
-  // Per-listener isolation: a throwing subscriber must not starve the listeners
-  // registered after it, nor abort the chunk loop and drop the remaining NDJSON
-  // lines (which include pending request responses).
   const cbs = listeners.get(msg.type)
   if (cbs) {
     cbs.forEach(cb => {
