@@ -19,6 +19,7 @@ export default async function s186({ runDir, bootstrap }) {
       await A.waitText('Connect Mirall to Acme Test GmbH?', 20000)
       assert(await A.hasText('it@acme.example'), 'the contact line')
       assert(!(await A.hasText('Relay')), 'no list of managed settings')
+      assert(await A.hasText('can also have this computer’s activity sent to it'), 'that activity can be sent, though this configuration does not ask for it')
       assert(await A.hasText('Never your files, the names of your spaces or who you share with'), 'what the organization will see')
       assert(await A.has({ role: 'link', contains: 'Privacy Policy' }), 'the privacy policy link')
       await A.shot('s186-ready', runDir)
