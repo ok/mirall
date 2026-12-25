@@ -21,6 +21,9 @@ changes do not appear here.
 
 ### Fixed
 
+- **People you share with see you online soon after your computer wakes.**
+  After more than about a minute of sleep you could stay offline to them for
+  up to about 11 minutes, and new files waited just as long.
 - **Connecting to an organization says it can receive your activity.** The
   dialog listed what the organization sees, but not that it can also have
   this computer's activity sent to it, now or later.
