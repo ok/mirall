@@ -9,6 +9,17 @@ build-pipeline tweaks, and dependency bumps that don't change how the app
 behaves are intentionally omitted. Releases that contained only such
 changes do not appear here.
 
+## v1.17.0
+
+### Unreleased
+
+### Fixed
+
+- **`mirall service off` removes the stored key in more cases.** With Mirall
+  open and running its own sharing, the key stayed in your system's key
+  store. The command also no longer mentions a key when the service was
+  already off, or reports one removed when your Linux keyring didn't answer.
+
 ## v1.16.0
 
 ### Unreleased
