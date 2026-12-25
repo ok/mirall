@@ -15,6 +15,10 @@ changes do not appear here.
 
 ### Fixed
 
+- **Resume Downloads works through paused files a few at a time.** It started
+  every one at once, so on a slow connection nothing finished for a long
+  while and some downloads stopped again. The rest now wait their turn, and
+  a file you click still starts right away.
 - **Connecting to an organization says it can receive your activity.** The
   dialog listed what the organization sees, but not that it can also have
   this computer's activity sent to it, now or later.

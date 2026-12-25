@@ -51,6 +51,8 @@ export function someWithin(items, { limit, deadlineAt, check }) {
 
 // Counting semaphore with FIFO waiters and an express lane on top of the limit. Work the user just
 // asked for takes the express lane, so a click never queues behind a backlog of automatic resumes.
+// At most `limit` bulk holders and `limit + expressLanes` holders in all run at once: express work
+// fills the lanes first, and an express holder beyond them takes up a bulk slot.
 // `limit` is read per acquire, so a config change takes effect without a restart; a limit of 0 (or
 // less) admits everything, which is the rollback path.
 export function createSemaphore({ limit, expressLanes = 1 } = {}) {
@@ -62,8 +64,8 @@ export function createSemaphore({ limit, expressLanes = 1 } = {}) {
   const roomFor = (express) => {
     const cap = capOf()
     if (!(cap > 0)) return true
-    if (held - expressHeld < cap) return true
-    return express && expressHeld < expressLanes
+    if (express) return held < cap + expressLanes
+    return held - Math.min(expressHeld, expressLanes) < cap
   }
 
   function release(w) {
