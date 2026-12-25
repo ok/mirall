@@ -22,6 +22,9 @@ changes do not appear here.
   open and running its own sharing, the key stayed in your system's key
   store. The command also no longer mentions a key when the service was
   already off, or reports one removed when your Linux keyring didn't answer.
+- **Mirall no longer stutters while a huge download is waiting.** With tens of
+  thousands of files still to fetch, for example while their owner was offline,
+  it froze for a moment every 15 seconds, longest on slower computers.
 
 ## v1.16.0
 

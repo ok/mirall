@@ -1245,6 +1245,12 @@ with 3 s doubling backoff, and parks after `STALL_RETRY_DRY_LIMIT = 3` attempts 
 bytes. While a retry is pending, the paused event still fires with `retrying`; the decoration frame
 terminates and the OS notification is withheld.
 
+The tick reads the rows in one scan that serves both its re-drive and its stalled-owner rescue, and
+the scan cedes the event loop on a loop budget, because a batch writes a row per file. A row can
+therefore change under the scan: the tick starts nothing from what it scanned, it only names the
+(owner, space) whose reconcile reads the rows again. An unchanged bee is no reason to skip the scan,
+because the answer also depends on the owner's presence, the pause markers and the folder's state.
+
 | Case | Rule |
 |---|---|
 | Parked behind the fetch gate | The engine holds the slot but no fetch runs; the listing reads `waiting` (`transferPhase`), and the gate's admission re-derives it as `downloading`. A click takes the express lane; a batch (`share:read-files`, `files:download-many`) takes the bulk lane, so `downloadConcurrency` bounds it and the rest wait |
