@@ -345,18 +345,18 @@ async function openCatalog(spaceId, share) {
 }
 
 // The answer for one file of a click or a batch, whose pause marker the caller has already
-// retired. `express` is a click's lane; a
-// batch takes the bulk lane so the concurrency limit holds and the rest read Waiting. Only a
+// retired. `express` is the lane of a single click; anything that asks for many files takes the bulk
+// lane, so the concurrency limit holds and the rest read Waiting. `layoutOf` is how the caller
+// treats a path this host cannot hold (clickLayout, or layoutFor to refuse it). Only a
 // tombstone means the owner removed the file: a null entry may be an offline owner or replication
 // lag, so a loose click still records its intent row for it. A batch hands over the entry it
 // already read; a click reads it here.
-async function downloadOne(spaceId, share, cat, relPath, { express, destDir, entry = undefined, heldPaused = undefined }) {
+async function downloadOne(spaceId, share, cat, relPath, { express, layoutOf, destDir, entry = undefined, heldPaused = undefined }) {
   const transferId = transferIdFor(spaceId, share.id, relPath)
   if (entry === undefined) entry = cat.readable ? await getPeerEntryState(cat.keyHex, share.id, relPath, { sck: cat.sck }) : null
   if (entry?.removed) return { queued: false }
   if (entry?.contentHash) {
-    const layout = express ? clickLayout(share, relPath) : layoutFor(share)
-    const job = await jobFor({ spaceId, share, relPath, pendingKey: pendingKeyFor(share, relPath), cat, entry, layout, destDir })
+    const job = await jobFor({ spaceId, share, relPath, pendingKey: pendingKeyFor(share, relPath), cat, entry, layout: layoutOf(share, relPath), destDir })
     return engine().start({ ...job, express, heldPaused })
   }
   if (isLoose(share)) return await recordLooseIntent({ spaceId, share, relPath, entry, destDir })
@@ -368,20 +368,21 @@ async function downloadOne(spaceId, share, cat, relPath, { express, destDir, ent
  * The user's download click, and its manual resume. A mirrored share syncs itself, paused or not,
  * so it is refused before the engine is touched: a second copy in the downloads folder would also
  * overwrite the mirror's verified record for the path. A file the owner removed queues nothing.
- * `destDir` is the folder the click names, already validated; absent, see landingRoot.
+ * `destDir` is the folder the click names, already validated; absent, see landingRoot. A caller that
+ * resumes many rows passes `express: false`, so a file clicked meanwhile starts ahead of them.
  * @param {string} spaceId
  * @param {import('./download-job.js').DownloadShare} share
  * @param {string} relPath
- * @param {{ destDir?: string }} [opts]
+ * @param {{ destDir?: string, express?: boolean }} [opts]
  * @returns {Promise<import('../../contract/responses.js').ShareDownloadResult>}
  */
-export async function requestShareDownload(spaceId, share, relPath, { destDir } = {}) {
+export async function requestShareDownload(spaceId, share, relPath, { destDir, express = true } = {}) {
   if (!isLoose(share) && await getForeignMount(spaceId, share.id)) return { ok: true, mirrored: true }
   // Retired before any guard or read can fail: a marker left set suppresses every later auto-resume.
   engine().clearPauseMarker(transferIdFor(spaceId, share.id, relPath))
   if (!getOverlay() || !readCatalogKey(share).keyHex) return { queued: true }
   const cat = await openCatalog(spaceId, share)
-  return await downloadOne(spaceId, share, cat, relPath, { express: true, destDir })
+  return await downloadOne(spaceId, share, cat, relPath, { express, layoutOf: clickLayout, destDir })
 }
 
 // A batch asks for all its bytes at once, through the same preflight each file runs: each file's
@@ -420,7 +421,7 @@ function dropUnopened(res, entry, spaceId, shareId, relPath) {
 // it have started and the ones behind it still can.
 async function downloadBatchFile(spaceId, share, cat, relPath, { entry, destDir, heldPaused }) {
   try {
-    return await downloadOne(spaceId, share, cat, relPath, { express: false, destDir, entry, heldPaused })
+    return await downloadOne(spaceId, share, cat, relPath, { express: false, layoutOf: layoutFor, destDir, entry, heldPaused })
   } catch (err) {
     log.warn('batch file could not start:', relPath, '-', err.message)
     return { failed: true }

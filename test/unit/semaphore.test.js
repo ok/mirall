@@ -195,3 +195,109 @@ test('a bulk acquire beyond the cap parks while an express acquire still runs', 
   const release = await bulk
   release()
 })
+
+// REGRESSION (FIX-RESUME-ALL-CAP: express holders were left out of the count while a bulk slot was
+// free, so 200 express acquires on an idle gate all ran at once.)
+test('REGRESSION (FIX-RESUME-ALL-CAP): express acquires on an idle gate stop at the limit plus the lanes', async (t) => {
+  const sem = createSemaphore({ limit: 6, expressLanes: 2 })
+  for (let i = 0; i < 200; i++) sem.acquire({ express: true })
+  t.alike(sem.stats(), { held: 8, queued: 192, express: 8 })
+})
+
+test('express holders past the lanes use bulk slots, and only those', async (t) => {
+  const sem = createSemaphore({ limit: 3, expressLanes: 1 })
+  await sem.acquire({ express: true })
+  await sem.acquire({ express: true })
+  sem.acquire()
+  sem.acquire()
+  t.is(sem.stats().held, 4, 'one express on the lane, one on a bulk slot, two bulk beside them')
+  sem.acquire()
+  t.is(sem.stats().queued, 1, 'and the next bulk acquire waits')
+})
+
+test('a steady stream of express acquires does not starve a queued bulk waiter', async (t) => {
+  const sem = createSemaphore({ limit: 2, expressLanes: 1 })
+  const running = []
+  const click = () => sem.acquire({ express: true }).then((release) => running.push(release))
+  for (let i = 0; i < 3; i++) click()
+  let bulk = false
+  sem.acquire().then(() => { bulk = true })
+  let finished = 0
+  while (!bulk && finished < 20) {
+    click()
+    await tick()
+    running.shift()()
+    finished += 1
+    await tick()
+  }
+  t.is(finished, 1, 'the first slot to free goes to the bulk waiter at the head of the queue')
+})
+
+test('limit zero admits express work without counting lanes', async (t) => {
+  const sem = createSemaphore({ limit: 0, expressLanes: 1 })
+  for (let i = 0; i < 50; i++) await sem.acquire({ express: i % 2 === 0 })
+  t.alike(sem.stats(), { held: 50, queued: 0, express: 25 })
+})
+
+// A small deterministic generator, so a failure names a seed that reproduces it.
+function randomFrom(seed) {
+  let s = seed
+  return (n) => {
+    s = (Math.imul(s, 1103515245) + 12345) >>> 0
+    return (s >>> 8) % n
+  }
+}
+
+// Checked after every step: the total stays within limit + lanes, bulk within the limit, nobody
+// waits while there is room for them, and each lane is served in acquire order.
+async function runRandomSchedule(seed) {
+  const pick = randomFrom(seed)
+  const limit = 1 + pick(6)
+  const expressLanes = pick(4)
+  const sem = createSemaphore({ limit, expressLanes })
+  const holding = []
+  const queued = { express: [], bulk: [] }
+  const faults = []
+  let nextId = 0
+
+  const acquire = (express) => {
+    const lane = express ? 'express' : 'bulk'
+    const id = nextId++
+    queued[lane].push(id)
+    sem.acquire({ express }).then((release) => {
+      if (queued[lane][0] !== id) faults.push(`${lane} ${id} overtook ${queued[lane][0]}`)
+      queued[lane].splice(queued[lane].indexOf(id), 1)
+      holding.push({ express, release })
+    })
+  }
+  const check = (step) => {
+    const express = holding.filter((h) => h.express).length
+    const bulk = holding.length - express
+    const at = `seed ${seed} step ${step} limit ${limit} lanes ${expressLanes}: ${bulk} bulk + ${express} express`
+    if (holding.length > limit + expressLanes) faults.push('over the total, ' + at)
+    if (bulk > limit) faults.push('bulk over the limit, ' + at)
+    if (queued.express.length && holding.length < limit + expressLanes) faults.push('express waits beside a free slot, ' + at)
+    if (queued.bulk.length && bulk + Math.max(0, express - expressLanes) < limit) faults.push('bulk waits beside a free slot, ' + at)
+  }
+
+  for (let step = 0; step < 200; step++) {
+    if (holding.length && pick(5) < 2) holding.splice(pick(holding.length), 1)[0].release()
+    else acquire(pick(2) === 0)
+    await Promise.resolve()
+    await Promise.resolve()
+    check(step)
+  }
+  while (holding.length) {
+    holding.shift().release()
+    await Promise.resolve()
+    await Promise.resolve()
+  }
+  if (queued.express.length + queued.bulk.length) faults.push(`seed ${seed}: work left queued on an idle gate`)
+  return faults
+}
+
+test('random acquires and releases keep every bound and never strand a waiter', async (t) => {
+  const faults = []
+  for (let seed = 1; seed <= 300; seed++) faults.push(...await runRandomSchedule(seed))
+  t.alike(faults.slice(0, 5), [])
+})
