@@ -1,6 +1,3 @@
-// Settings sections live inline in the screen that shows them. A section only becomes its own file
-// when it would dominate that screen: this one is 390 lines against settings screens of 56-233. Two
-// sections are out here; every other one is inline, and that is the rule, not an accident.
 // Relays section of Settings ▸ Network. One slot, taking either a bare relay key (open
 // relay) or an invite ticket (private relay).
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'

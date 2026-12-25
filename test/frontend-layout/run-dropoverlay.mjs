@@ -3,9 +3,6 @@
 // <SpaceScreen> in real Chromium, dispatches synthetic DragEvents, and asserts the
 // crossfade, geometry (top edge == resting-zone top; sides/bottom == content grid),
 // the file/folder copy, and reset-on-leave.
-//
-//   node test/frontend-layout/run-dropoverlay.mjs            (builds, then runs)
-//   node test/frontend-layout/run-dropoverlay.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-dropoverlay.html', height: 900 })

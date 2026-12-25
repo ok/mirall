@@ -1,9 +1,6 @@
 // Owner-role first-paint harness (LOCAL/dev-machine only — spawns a real Electron GUI process).
 // Mounts the real <SpaceScreen> with the roles answer held back, and asserts the owner's row is never
 // drawn without its role.
-//
-//   node test/frontend-layout/run-ownerrole.mjs            (builds, then runs)
-//   node test/frontend-layout/run-ownerrole.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-ownerrole.html', height: 1200 })

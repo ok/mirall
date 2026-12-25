@@ -4,9 +4,6 @@
 // warmup) state drops aria-valuenow + runs the sweep while the determinate state
 // exposes aria-valuenow, plus that resolveEta resolves to real i18n strings and
 // hides a stale ETA on a stall.
-//
-//   node test/frontend-layout/run-progress.mjs            (builds, then runs)
-//   node test/frontend-layout/run-progress.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-progress.html', height: 300 })

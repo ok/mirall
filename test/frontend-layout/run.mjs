@@ -3,9 +3,6 @@
 // download re-render storm in real Chromium and asserts the DOCUMENT never
 // overflows the viewport (no OS-level scrollbar). Prints the offending elements
 // so a failure is self-diagnosing.
-//
-//   node test/frontend-layout/run.mjs            (builds, then runs)
-//   node test/frontend-layout/run.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness.html' })

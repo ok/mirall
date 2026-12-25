@@ -3,9 +3,6 @@
 // fully-visible focusable control has room for its 2px `focus-visible:ring-2` inside every
 // clipping ancestor. Catches the class of regression where an `overflow-hidden` wrapper or a
 // scroll pane sits flush against a control and shaves the ring off.
-//
-//   node test/frontend-layout/run-focusring.mjs            (builds, then runs)
-//   node test/frontend-layout/run-focusring.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-focusring.html', width: 1400, height: 900 })

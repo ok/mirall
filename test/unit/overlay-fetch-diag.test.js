@@ -4,9 +4,6 @@ import { DELIBERATE_STOPS } from '../../src/shared/transfer/overlay/fetch-outcom
 import { setVerbose } from '../helpers/runtime-verbose.js'
 import { around as capture } from '../helpers/capture-console.js'
 
-// Capture console.{log,warn,error} around a body. The logger maps debug/info →
-// console.log, warn → console.warn, gated on the runtime `verbose` flag.
-
 // Read from the shared vocabulary, so an outcome added there is covered here without an edit —
 // a hand-kept copy is how 'awaiting-republish' went a whole release warning at every user.
 const STOPS = [...DELIBERATE_STOPS]

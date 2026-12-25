@@ -90,6 +90,5 @@ export const PATH_HOST = Object.freeze({ DAEMON: 'daemon', CLIENT: 'client' })
 /** @typedef {(typeof PATH_HOST)[keyof typeof PATH_HOST]} PathHost */
 
 // The worker is the only process that touches the filesystem, so everything it sends is its own.
-// Set honestly from the first commit rather than retrofitted when it stops being true.
 /** @template {object} T @param {T} payload @returns {T & { host: 'daemon' }} */
 export const daemonPaths = (payload) => ({ ...payload, host: PATH_HOST.DAEMON })

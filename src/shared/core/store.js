@@ -31,7 +31,6 @@ let overlayIndexKey = null
 // and deriving it is a key-pair derivation plus a manifest hash. Cleared with M.
 const participationIds = new Map()
 
-// test seam — production opens the store through this file's own _open()
 function initStore(path) {
   if (!path) throw new Error('initStore: storage path is required')
   storagePath = path

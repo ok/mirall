@@ -3,9 +3,6 @@
 // enough to scroll and asserts the DOCUMENT never becomes scrollable — an OS scrollbar over the
 // whole window means a box escaped the pane that was supposed to clip it. Prints the offending
 // elements so a failure is self-diagnosing.
-//
-//   node test/frontend-layout/run-spaceoverflow.mjs            (builds, then runs)
-//   node test/frontend-layout/run-spaceoverflow.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-spaceoverflow.html' })

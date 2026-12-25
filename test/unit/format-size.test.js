@@ -1,20 +1,11 @@
 import test from 'brittle'
 import { formatSize } from '../../src/renderer/format/bytes.js'
 
-// The renderer divided byte counts by 1024 (binary) but labeled the result with
-// decimal units (KB/MB/GB/TB). macOS Finder and GNOME Files both use decimal
-// (1 GB = 1000^3 bytes), so a file the OS reports as 629.68 GB rendered in-app as
-// "586.4 GB" — the same byte count, a binary divisor wearing a decimal label.
-// The fix divides by 1000 so our number matches the operating system.
-
 test('REGRESSION (FIX-SIZE-1): decimal units make the in-app size match the OS', (t) => {
   // The exact bug report: Finder showed 629.68 GB; the app showed 586.4 GB.
   // 629.68 GB decimal == 629.68e9 bytes; the old 1024^3 divisor yielded 586.4.
   const bytes = 629_680_000_000
   t.is(formatSize(bytes, 'en-US'), '629.7 GB', 'matches the OS decimal size, not the old 586.4')
-
-  // The old binary divisor would have produced this — lock it out.
-  t.not(formatSize(bytes, 'en-US'), '586.4 GB', 'no longer the binary-divisor value')
 })
 
 test('FIX-SIZE-2: unit boundaries fall on powers of 1000, not 1024', (t) => {

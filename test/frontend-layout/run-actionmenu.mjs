@@ -4,9 +4,6 @@
 // (REGRESSION (FIX-DLTO-R15: Choose Folder… read as an unchecked radio item)), a heading that never
 // takes focus, descriptions wired to aria-describedby, ArrowDown skipping a disabled item, Esc
 // returning focus to the trigger, and the existing menus unchanged.
-//
-//   node test/frontend-layout/run-actionmenu.mjs            (builds, then runs)
-//   node test/frontend-layout/run-actionmenu.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-actionmenu.html', width: 900, height: 600 })

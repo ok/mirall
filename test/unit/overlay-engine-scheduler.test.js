@@ -221,9 +221,6 @@ test('REGRESSION (FIX-A): cancel during startReceive setup is honored', async (t
   t.is(sent.length, 0, 'no chunk-needs sent after cancel')
 })
 
-// REGRESSION (FIX-A: multi-seeder resume self-trip): while peer A's async startReceive
-// (a long journal-less re-verify) runs, peer B's chunk list must NOT re-arm the idle
-// watchdog — or it fires mid-verify and stall-fails a healthy resume.
 // REGRESSION (FIX-129): a local I/O error during writeChunk (ENOSPC / EACCES) is
 // fatal and non-retryable — the scheduler must fail the fetch carrying the code, not
 // loop over peers re-requesting the chunk. Distinguished from a hash/length mismatch

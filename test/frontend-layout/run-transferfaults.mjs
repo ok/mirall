@@ -2,9 +2,6 @@
 // real Electron GUI process. Emits a burst of per-file transfer errors through the real toast
 // bridge and notification dispatcher and asserts one toast mounted once, and one OS notification
 // re-shown once under the same id with the file count.
-//
-//   node test/frontend-layout/run-transferfaults.mjs            (builds, then runs)
-//   node test/frontend-layout/run-transferfaults.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-transferfaults.html', height: 600 })

@@ -10,8 +10,6 @@ import Icon from '../primitives/Icon.js'
 import { errorTextFor } from '../../errors/error-text.js'
 import { CODES } from '../../../shared/contract/errors.js'
 
-// The reason every control a restore holds points at (aria-describedby), said once here.
-
 interface RestoreBannerProps {
   hold: RestoreHoldView
   restartFailed: boolean

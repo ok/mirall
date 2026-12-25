@@ -2,9 +2,6 @@
 // the agent-desktop frontend suite). Walks <SpacesScreen> across its overflow boundary 1px at a time
 // in production React and asserts the list settles at every height: no nested-update crash (#185), no
 // padding flag that flips within one step, and both states (padded and not) actually reached.
-//
-//   node test/frontend-layout/run-overflowloop.mjs            (builds, then runs)
-//   node test/frontend-layout/run-overflowloop.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-overflowloop.html', deadlineMs: 120000 })

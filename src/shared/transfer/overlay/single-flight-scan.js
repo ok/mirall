@@ -7,9 +7,6 @@
 
 import { makeKeyedCoalescer } from '../../core/coalesce.js'
 
-// Keyed, single-flighted, debounced scan scaffold: the first poke per (owner, space) fires
-// after the debounce; overlapping scans can't stack (one queued trailing re-run absorbs pokes
-// that land mid-scan). Shared by the resume (reconnect) and reconcile (append) drivers below.
 export function makeSingleFlightScan(fn, log) {
   let inFlight = false
   const queued = new Map()

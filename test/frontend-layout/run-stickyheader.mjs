@@ -3,9 +3,6 @@
 // pass behind the pinned "Folders Shared" / "Files Shared" headers, and asserts each header sits
 // flush on the scrollport with no sliver of a row showing above it. Prints every header it
 // measured so a failure is self-diagnosing.
-//
-//   node test/frontend-layout/run-stickyheader.mjs            (builds, then runs)
-//   node test/frontend-layout/run-stickyheader.mjs --no-build (reuse existing bundle)
 import { runHarness } from './run-harness.mjs'
 
 const out = await runHarness({ html: 'harness-stickyheader.html' })

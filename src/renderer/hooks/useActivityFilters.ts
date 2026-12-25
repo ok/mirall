@@ -5,8 +5,6 @@ import { emptyStateFor, searchKindsFor } from '../model/audit-row.js'
 import { KINDS } from '../../shared/contract/audit-kinds.js'
 import type { AuditCategory, AuditFilters } from '../types/types.js'
 
-// The kind names, so a search term typed in any locale can be matched against the TRANSLATED kind
-// text: the stored search blob is proper nouns only.
 const AUDIT_KINDS: readonly string[] = Object.keys(KINDS)
 
 /**

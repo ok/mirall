@@ -15,7 +15,6 @@ import { tmpDir } from '../helpers/bare-tmp.js'
 // core (member/<S> included) to serve to the owner. A sparse record-read is NOT enough — it leaves
 // gaps the owner's contiguous follow can't reconstruct from us. This guards the helper's contract;
 // the multi-peer convergence itself is exercised by the flow suite + the raw transitive test.
-// Root cause + design: .claude/tasks/plan-offline-member-convergence-fix.md.
 
 test('captureJoinerMembership: disabled / complete-copy / unreachable — bounded and never throws', async (t) => {
   const root = tmpDir('capture-jm-store')
