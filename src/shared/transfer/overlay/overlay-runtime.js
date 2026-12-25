@@ -19,7 +19,7 @@ import { endRemovedShareDownloads } from './removed-shares.js'
 import { makeSingleFlightScan } from './single-flight-scan.js'
 import { setPeerSharesChangedHook } from '../../spaces/peer-profile-watch.js'
 import { listSpaces } from '../../spaces/space.js'
-import { listPendingOwnerKeys, listPendingOwnerSpaces } from '../pending-transfers.js'
+import { ownedPendingRows } from '../pending-transfers.js'
 
 const CONTENT_RESUME_COALESCE_MS = 250
 
@@ -118,24 +118,40 @@ export class OverlayBackend extends Subsystem {
     this.engine?.resumeForOwner(ownerKey, spaceId).catch((err) => this.log.debug('download auto-resume failed:', err.message))
   }
 
-  // The owners the convergence tick's stalled-owner rescue reaches for: one scan of the pending
-  // rows, each judged by the engine.
-  awaitedOwnerKeys() {
-    const engine = this.engine
-    return listPendingOwnerKeys({ keep: (row) => !!engine?.awaitsOwner(row) })
+  // The owners the stalled-owner rescue reaches for, for a caller outside the convergence tick (a
+  // click that found its owner away); the tick takes them from redriveUnblocked's scan.
+  async awaitedOwnerKeys() {
+    const awaited = new Set()
+    for await (const row of ownedPendingRows()) {
+      if (this.stopping) break
+      if (this.engine?.awaitsOwner(row)) awaited.add(row.ownerKey)
+    }
+    return awaited
   }
 
-  // The rows the user unblocked since the last tick — a download folder that takes writes again —
-  // re-driven through the reconcile a reconnect runs, once per (owner, space). The engine hands a
-  // row out once per clear and only while its owner is present. `beat` is the tick's liveness.
+  // The convergence tick's one scan of the pending rows. The rows the user unblocked since the last
+  // tick — a download folder that takes writes again — are re-driven through the reconcile a
+  // reconnect runs, once per (owner, space); it reads each row again, so a row that changed under
+  // the scan is not started from what the scan saw. The engine hands a row out once per clear and
+  // only while its owner is present. `beat` is the tick's liveness. Resolves with the owners the
+  // rows still wait on, for the rescue that follows; undefined when the scan did not reach its end.
   async redriveUnblocked({ beat = () => {} } = {}) {
-    if (this.stopping) return
-    const engine = this.engine
-    const keep = (row) => { beat(); return !!engine?.takeUnblocked(row) }
-    for (const { ownerKey, spaceId } of await listPendingOwnerSpaces({ keep })) {
+    if (this.stopping) return undefined
+    const awaited = new Set()
+    const unblocked = new Map()
+    for await (const row of ownedPendingRows()) {
+      if (this.stopping) return undefined
+      beat()
+      const { ownerKey, spaceId } = row
+      if (this.engine?.takeUnblocked(row)) unblocked.set(ownerKey + ':' + spaceId, { ownerKey, spaceId })
+      if (this.engine?.awaitsOwner(row)) awaited.add(ownerKey)
+    }
+    if (this.stopping) return undefined
+    for (const { ownerKey, spaceId } of unblocked.values()) {
       this.log.info('download folder writable again — re-driving downloads in', spaceId, 'from', ownerKey.slice(0, 8))
       this.resumeForOwner(ownerKey, spaceId)
     }
+    return awaited
   }
 
   // The content plane authenticates per owner with no space, so the resume fans out across our

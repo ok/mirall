@@ -37,6 +37,9 @@ changes do not appear here.
 - **Exporting a long activity log no longer locks up the window.** With tens of
   thousands of entries, Mirall stopped responding for seconds, or longer on a
   slow computer, before the file was saved.
+- **Mirall no longer stutters while a huge download is waiting.** With tens of
+  thousands of files still to fetch, for example while their owner was offline,
+  it froze for a moment every 15 seconds, longest on slower computers.
 
 ## v1.16.0
 

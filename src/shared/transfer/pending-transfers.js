@@ -4,6 +4,7 @@
 // rows are what drive resume after a restart and the paused/error states the UI derives.
 import { createLocalBee, storeEpoch } from '../core/store.js'
 import { createKeyedLock } from '../core/concurrency.js'
+import { createLoopBudget } from '../core/loop-budget.js'
 import { createLogger } from '../core/logger.js'
 import { Subsystem } from '../core/subsystem.js'
 import { prefixRange } from '../core/bee-keys.js'
@@ -156,28 +157,16 @@ export async function listPendingForSpace(spaceId) {
   return out
 }
 
-// The owned rows `keep` accepts, in one bee scan; `keep` sees each row as listPending returns it.
-// Both convergence-tick reads go through here, so each is one scan.
-async function keptPendingRows(keep) {
-  const out = []
+// Every row that names an owner, for a caller that judges each one as it passes. A bee the store
+// holds in memory streams without any real I/O, so the scan cedes the loop on its budget. The rows
+// are the ones the scan opened on: one changed or cleared at a cede still arrives as it was, so a
+// caller may use it to decide what to read again, never as the state to act on.
+export async function* ownedPendingRows() {
+  const budget = createLoopBudget()
   for await (const row of pendingRows()) {
-    if (typeof row.ownerKey === 'string' && row.ownerKey !== '' && keep(row)) out.push(row)
+    if (budget.spent()) await budget.cede()
+    if (typeof row.ownerKey === 'string' && row.ownerKey !== '') yield row
   }
-  return out
-}
-
-// Owners of the rows `keep` accepts, deduped.
-export async function listPendingOwnerKeys({ keep }) {
-  return new Set((await keptPendingRows(keep)).map((row) => row.ownerKey))
-}
-
-// The (owner, space) pairs of the rows `keep` accepts, deduped: the key a reconcile is driven by.
-export async function listPendingOwnerSpaces({ keep }) {
-  const pairs = new Map()
-  for (const row of await keptPendingRows(keep)) {
-    pairs.set(row.ownerKey + ':' + row.spaceId, { ownerKey: row.ownerKey, spaceId: row.spaceId })
-  }
-  return [...pairs.values()]
 }
 
 // Leave-time purge. The deletes run through the SAME per-key chain as every single-row write,
