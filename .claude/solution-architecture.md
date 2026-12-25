@@ -1263,7 +1263,7 @@ because the answer also depends on the owner's presence, the pause markers and t
 
 | Case | Rule |
 |---|---|
-| Parked behind the fetch gate | The engine holds the slot but no fetch runs; the listing reads `waiting` (`transferPhase`), and the gate's admission re-derives it as `downloading`. A click takes the express lane; a batch (`share:read-files`, `files:download-many`) takes the bulk lane, so `downloadConcurrency` bounds it and the rest wait |
+| Parked behind the fetch gate | The engine holds the slot but no fetch runs; the listing reads `waiting` (`transferPhase`), and the gate's admission re-derives it as `downloading`. A click takes the express lane; a batch (`share:read-files`, `files:download-many`) and Resume All (`transfers:resume-all`) take the bulk lane, so `downloadConcurrency` bounds it and the rest wait |
 | Owner offline mid-fetch | Not terminal. The partial and row are kept; status derives `paused-offline` / `paused-interrupted` |
 | Owner reconnects | `OverlayBackend.resumeForOwner` re-drives that owner's rows of every share, loose and folder, in one pass. Active, user-paused and still-terminal rows are skipped. The destination is the space's *current* folder |
 | Republish | The superseded in-flight hash is cancelled and re-fetched |
