@@ -60,11 +60,11 @@ test('REGRESSION (MIR-48: a stranger\'s cancel tombstoned a pending joiner)', { 
 
 // A pending joiner B on an invite naming an inviter and a creator; the raw peer holds the inviter's
 // identity and a stranger's on the same socket.
-async function pendingJoiner(t, flags, { topic = hex(), creator = hex(), store = null } = {}) {
+async function pendingJoiner(t, flags, { topic = hex(), creator = hex(), store = null, inviter = null } = {}) {
   const bootstrap = await localTestnet(t)
   const B = await peer(t, bootstrap, 'Bob', flags)
   const atk = await rawPeer(t, { bootstrap, topicHex: topic, store })
-  const owner = boundSender({ noise: atk.keyPair })
+  const owner = boundSender({ ...inviter, noise: atk.keyPair })
   const stranger = boundSender({ noise: atk.keyPair })
   const spaceId = topic.slice(0, 16)
   await B.request('space:join', { inviteCode: encodeInvite({ topic, creator, owner: owner.profileKey, ownerName: 'Olga', schemaVersion: 2 }) })
@@ -74,7 +74,7 @@ async function pendingJoiner(t, flags, { topic = hex(), creator = hex(), store =
   const deny = (fields) => atk.send({ type: 'membership:deny', topicRef, ...fields })
   const sckSealed = () => b4a.toString(sealSck(crypto.randomBytes(32), b4a.from(request.signerKey, 'hex')), 'hex')
   const grant = ({ profileKey, ...binding }) => atk.send({ type: 'membership:grant', topicRef, sckSealed: sckSealed(), creator, granterKey: profileKey, ...binding })
-  return { B, atk, spaceId, owner, stranger, deny, grant, joinerKey: request.profileKey }
+  return { bootstrap, B, atk, spaceId, owner, stranger, deny, grant, joinerKey: request.profileKey }
 }
 
 // A creator roster the raw peer serves: it approves a key nobody serves, so the joiner's fold walk
@@ -167,6 +167,64 @@ test('REGRESSION (MIR-48: a co-member\'s deny was refused once senders were vett
   t.alike(await C.request('space:deny-member', { spaceId, publicKey: bKey }), { outcome: 'denied' }, 'Carol denies')
   await discarded
   t.pass('Bob accepted a deny from a member that is neither the inviter nor the creator')
+})
+
+// Two stores on one stream, until the returned function ends it.
+function link(from, to) {
+  const a = from.replicate(true)
+  const b = to.replicate(false)
+  for (const stream of [a, b]) stream.on('error', () => {})
+  a.pipe(b).pipe(a)
+  return () => { a.destroy(); b.destroy() }
+}
+
+// Alice, the creator, writes once more and is gone before the write itself reaches Carol, who then
+// knows of a version of Alice's record that nobody online can read. The approval that makes Carol a
+// member is in the part she holds. The raw peer is Alice, serving a copy that lacks that last write.
+test('REGRESSION (FIX-DENY-HELD: a co-member\'s deny was refused while the creator\'s last write was missing)', { timeout: scaled(180000) }, async (t) => {
+  const author = new Corestore(mkTmpDir(t))
+  const store = new Corestore(mkTmpDir(t))
+  t.teardown(() => Promise.all([author.close(), store.close()]))
+  const topic = hex()
+  const own = author.get({ name: 'creator' })
+  await own.ready()
+  const bee = new Hyperbee(own, { keyEncoding: 'utf-8', valueEncoding: 'json' })
+  const creator = b4a.toString(own.key, 'hex')
+  const served = store.get({ key: own.key })
+  await served.ready()
+  const inviter = { signer: own.keyPair, namespace: own.manifest.signers[0].namespace }
+  const { bootstrap, B: C, atk: alice, spaceId, owner, grant, joinerKey: cKey } = await pendingJoiner(t, bindFlags(), { topic, creator, store, inviter })
+  t.is(owner.profileKey, creator, 'the raw peer speaks as the creator')
+
+  await bee.put('caps/membership-manifest', true)
+  await bee.put('member/' + spaceId, { active: true, ts: Date.now() })
+  await bee.put('approved/' + spaceId + '/' + cKey, { ts: Date.now() })
+  const held = own.length
+  const unlink = link(author, store)
+  const servedKnows = (length) => until(async () => { await served.update({ wait: true }); return served.length === length }, 15000, { interval: 50 })
+  t.ok(await servedKnows(held), 'Alice serves her record')
+  await served.download({ start: 0, end: held }).done()
+  const granted = C.waitFor('event:membership-granted', (m) => m.spaceId === spaceId, 60000)
+  grant(owner.fields)
+  await granted
+  const carol = () => served.peers.find((p) => b4a.equals(p.stream.remotePublicKey ?? b4a.alloc(0), alice.remotePublicKey()))
+  t.ok(await until(() => carol()?.remoteContiguousLength === held, 30000, { interval: 50 }), 'Carol holds it whole')
+
+  await bee.put('avatar', 'new')
+  t.ok(await servedKnows(own.length), 'Alice announces one more write')
+  t.ok(await until(() => carol()?.remoteLength === own.length, 30000, { interval: 50 }), 'Carol knows of it')
+  t.is(carol().remoteContiguousLength, held, 'and does not have it')
+  unlink()
+  await alice.leave()
+
+  const B = await peer(t, bootstrap, 'Bob')
+  const bKey = (await B.request('profile:get')).personKey
+  await B.request('space:join', { inviteCode: encodeInvite({ topic, creator, owner: creator, ownerName: 'Alice', schemaVersion: 2 }) })
+  await C.until('space:pending-requests', { spaceId }, (r) => r.some((x) => x.publicKey === bKey), { ms: 60000 })
+  const discarded = B.waitFor('event:membership-denied', (m) => m.spaceId === spaceId, 60000)
+  t.alike(await C.request('space:deny-member', { spaceId, publicKey: bKey }), { outcome: 'denied' }, 'Carol denies')
+  await discarded
+  t.absent(await spaceOf(B, spaceId), 'Bob accepted it and discarded the pending space')
 })
 
 // Carol denies Bob while he is offline, and Alice, the inviter and creator, is gone before he

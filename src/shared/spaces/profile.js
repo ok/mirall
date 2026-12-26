@@ -26,7 +26,7 @@ import { openProfileBee, withPeerBee, capturePeerBee } from './peer-bee.js'
 
 // The peer-bee reads keep their address here: three other modules already reach a peer's profile
 // through this one, and openProfileBee is the handle they open it with.
-export { openProfileBee, withPeerBee, capturePeerBee, peerBeeLength, peerBeeCut } from './peer-bee.js'
+export { openProfileBee, withPeerBee, capturePeerBee, peerBeeLength, peerBeeCut, heldLength } from './peer-bee.js'
 
 const log = createLogger('membership')
 
@@ -487,36 +487,51 @@ function loadPeerEntries(profileKeyHex, prefix) {
 // answers from the blocks we already hold, without first waiting on a peer for the head.
 // `cuts` names where this peer's log stops counting, as the fold settled it: the record is then read
 // as the log stood there, so nothing the peer wrote, changed or deleted afterwards is in it.
+// `held` measures how much of the log is at hand. With it, a record whose newest version cannot be
+// read is read as the log stood at that length, on a budget of its own. Such a record may be out of
+// date, so only a caller that can live with that passes it.
+/**
+ * @typedef {{ all?: { length: number }, owner?: { length: number } } | null} RecordCuts
+ * @typedef {(core: import('./peer-bee.js').HeldCore) => number} HeldLength
+ */
 /**
  * @param {string} profileKeyHex @param {string} spaceId
- * @param {{ sync?: boolean, cuts?: { all?: { length: number }, owner?: { length: number } } | null }} [opts]
+ * @param {{ sync?: boolean, cuts?: RecordCuts, held?: HeldLength | null }} [opts]
  */
-export async function readMembershipRecord(profileKeyHex, spaceId, { sync = true, cuts = null } = {}) {
-  try {
-    return await withReadTimeout(loadMembershipRecord(profileKeyHex, spaceId, sync, cuts), peerReadTimeoutMs(), null)
-  } catch {
-    return null
+export async function readMembershipRecord(profileKeyHex, spaceId, { sync = true, cuts = null, held = null } = {}) {
+  /** @param {HeldLength | null} upTo */
+  const read = async (upTo) => {
+    try {
+      return await withReadTimeout(loadMembershipRecord(profileKeyHex, spaceId, { sync, cuts, upTo }), peerReadTimeoutMs(), null)
+    } catch {
+      return null
+    }
   }
+  const newest = await read(null)
+  return newest || !held ? newest : read(held)
 }
 
-function loadMembershipRecord(profileKeyHex, spaceId, sync, cuts) {
-  return withPeerBee(profileKeyHex, async (bee) => {
-
-    const cap = await bee.get(CAP_MEMBERSHIP_MANIFEST)
-    if (!cap?.value) return null
+/** @param {string} profileKeyHex @param {string} spaceId @param {{ sync: boolean, cuts: RecordCuts, upTo: HeldLength | null }} opts */
+function loadMembershipRecord(profileKeyHex, spaceId, { sync, cuts, upTo }) {
+  return withPeerBee(profileKeyHex, async (head) => {
+    const end = upTo ? upTo(head.core) : null
+    if (end === 0) return null
     const views = []
     const at = (length) => {
-      const view = viewAt(bee, length)
-      if (view !== bee) views.push(view)
+      const view = viewAt(head, earliest(length, end))
+      if (view !== head) views.push(view)
       return view
     }
     try {
+      const bee = at(null)
+      const cap = await bee.get(CAP_MEMBERSHIP_MANIFEST)
+      if (!cap?.value) return null
       const all = cuts?.all?.length
       const own = await readOwnRecords(at(all), spaceId, profileKeyHex)
       const said = await readOwnerStatements(at(earliest(all, cuts?.owner?.length)), spaceId, profileKeyHex)
       // The fork the log is on: a cut measured on another fork says nothing about this one. The
-      // capability is read at the head: it says what the peer's build does now.
-      return { ...own, ...said, fork: bee.core.fork, enforces: !!(await bee.get(CAP_ROLES))?.value }
+      // capability is read uncut: it says what the peer's build does now.
+      return { ...own, ...said, fork: head.core.fork, enforces: !!(await bee.get(CAP_ROLES))?.value }
     } finally {
       for (const view of views) await view.close().catch(() => {})
     }
