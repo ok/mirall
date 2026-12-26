@@ -1078,7 +1078,6 @@
     "blockedToast": {
       "generic": "La tua rete blocca le connessioni verso altre persone. Inviti e condivisioni non arriveranno.",
       "peers-unreachable": "Troviamo altre persone ma non riusciamo a connetterci. Inviti e condivisioni non arriveranno.",
-      "os-offline": "Questo dispositivo non è connesso ad alcuna rete.",
       "vpn-only-route": "Mirall non raggiunge la rete. La tua VPN sembra essere l'unica via d'uscita."
     },
     "atRiskToast": {

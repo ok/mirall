@@ -292,10 +292,7 @@ let packagerConfig = {
     /^\/\.env(\..*)?$/,
     /^\/\.gitignore$/,
     /^\/\.gitattributes$/,
-    /^\/\.editorconfig$/,
     /^\/\.npmrc$/,
-    /^\/\.prettierrc.*$/,
-    /^\/\.eslintrc.*$/,
     // Sourcemaps from our own build. The `--sources-content=false` flag
     // already strips embedded source code from the .map; this also keeps
     // the file itself out of the bundle so we don't ship 1.8 MB of

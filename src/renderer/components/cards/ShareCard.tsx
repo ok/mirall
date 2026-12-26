@@ -163,7 +163,6 @@ function ShareCard({
               icon="more_vert"
               items={menuItems}
               triggerVariant="subtle"
-              ariaLabel={t('share.moreActions')}
             />
           </div>
         )}

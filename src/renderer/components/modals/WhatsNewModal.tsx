@@ -45,37 +45,35 @@ export default function WhatsNewModal() {
 
   return (
     <Modal isOpen onClose={handleDismiss} onConfirm={handleDismiss} ariaLabel={t('whatsNew.title')} panelClassName="glass-modal w-full max-w-2xl max-h-[80vh] rounded-3xl shadow-2xl shadow-black/30 overflow-hidden relative flex flex-col">
-      <>
-        <ModalHeader
-          title={t('whatsNew.title')}
-          description={t(introKey)}
-          descriptionSize="sm"
-          onClose={handleDismiss}
-          className="shrink-0"
-        />
-        <div
-          ref={scrollRef}
-          tabIndex={0}
-          role="region"
-          aria-label={t('whatsNew.title')}
-          className={`px-10 pb-6 space-y-8 overflow-y-auto scrollbar-thin focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-secondary${hasOverflow ? ' pr-6' : ''}`}
-        >
-          {rendered.map((e) => (
-            <section key={e.version}>
-              <h2 className="font-headline text-xl font-bold text-accent mb-3">v{e.version}</h2>
-              <div
-                className="whats-new-body text-on-surface text-sm leading-relaxed space-y-3"
-                dangerouslySetInnerHTML={{ __html: e.html }}
-              />
-            </section>
-          ))}
-        </div>
-        <div className="px-10 pb-10 pt-4 shrink-0">
-          <Button size="lg" fullWidth onClick={handleDismiss}>
-            {t('whatsNew.gotIt')}
-          </Button>
-        </div>
-      </>
+      <ModalHeader
+        title={t('whatsNew.title')}
+        description={t(introKey)}
+        descriptionSize="sm"
+        onClose={handleDismiss}
+        className="shrink-0"
+      />
+      <div
+        ref={scrollRef}
+        tabIndex={0}
+        role="region"
+        aria-label={t('whatsNew.title')}
+        className={`px-10 pb-6 space-y-8 overflow-y-auto scrollbar-thin focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-secondary${hasOverflow ? ' pr-6' : ''}`}
+      >
+        {rendered.map((e) => (
+          <section key={e.version}>
+            <h2 className="font-headline text-xl font-bold text-accent mb-3">v{e.version}</h2>
+            <div
+              className="whats-new-body text-on-surface text-sm leading-relaxed space-y-3"
+              dangerouslySetInnerHTML={{ __html: e.html }}
+            />
+          </section>
+        ))}
+      </div>
+      <div className="px-10 pb-10 pt-4 shrink-0">
+        <Button size="lg" fullWidth onClick={handleDismiss}>
+          {t('whatsNew.gotIt')}
+        </Button>
+      </div>
     </Modal>
   )
 }

@@ -19,10 +19,6 @@ export function emptyRelaySnapshot() {
 
 export function createSwarmDiagnostics({ getSwarm, getRelaySelections, getDhtVersion, getRelayedConnections = emptyRelaySnapshot }) {
   function getBootstrapList() {
-    try {
-      const list = global.Pear?.config?.dht?.bootstrap
-      if (Array.isArray(list)) return list.map(String)
-    } catch {}
     // A copy: this array is handed to every status reader, and the fallback must not be mutable
     // through one of them.
     return DEFAULT_BOOTSTRAP.slice()

@@ -174,10 +174,6 @@ export function createWatchHost({ label, atomic = false, ignored, onEvent, onErr
     }
     instances.clear()
     errorWindow.length = 0
-    degraded = false
-    unreachableCodes.clear()
-    pollTargets = 0
-    pollWarned = false
   }
 
   return { add, remove, stop }

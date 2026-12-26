@@ -23,7 +23,6 @@ class LogRing {
     }
     while (this._lines.length > MAX_LINES || this._bytes > MAX_BYTES) {
       const dropped = this._lines.shift()
-      if (!dropped) break
       this._bytes -= dropped.text.length
     }
   }

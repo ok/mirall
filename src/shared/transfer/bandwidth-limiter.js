@@ -42,10 +42,6 @@ export function createBandwidthLimiter(getBytesPerSecond, { now = Date.now, onCl
     cursor: 0,
     getBytesPerSecond,
   }
-  ctx.rate = () => ratePerSecond(ctx)
-  ctx.advance = () => advance(ctx)
-  ctx.arm = () => arm(ctx)
-  ctx.refund = (bytes) => refund(ctx, bytes)
 
   return {
     stream: () => createStream(ctx),

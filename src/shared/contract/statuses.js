@@ -54,9 +54,6 @@ export const BADGE_STATUS = Object.freeze({
 export const FILE_STATUSES = Object.freeze(Object.values(FILE_STATUS))
 export const BADGE_STATUSES = Object.freeze(Object.values(BADGE_STATUS))
 
-/** @typedef {(typeof FILE_STATUSES)[number]} FileStatus */
-/** @typedef {(typeof BADGE_STATUSES)[number]} BadgeStatus */
-
 // The file statuses that mean the bytes are on this disk. A caller asking "is it here?" asks this
 // rather than naming the members. MODIFIED is on the disk too: the bytes are local, they are just not
 // the ones that were verified.
@@ -140,7 +137,6 @@ export const OWNED_MOUNT_STATUSES = Object.freeze([
 export const FOREIGN_MOUNT_STATUSES = Object.freeze(Object.values(MOUNT_STATUS))
 
 /** @typedef {(typeof OWNED_MOUNT_STATUSES)[number]} OwnedMountStatus */
-/** @typedef {(typeof FOREIGN_MOUNT_STATUSES)[number]} ForeignMountStatus */
 
 // The owned statuses that mean nothing is wrong. A row shows a status only when it is not one of
 // these, so the pair is a vocabulary rather than two comparisons at each caller.

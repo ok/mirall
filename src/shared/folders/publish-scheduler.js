@@ -446,7 +446,6 @@ export function createPublishScheduler({
     awaitsRun(spaceId, shareId, relPath) { return !!queues.get(spaceId)?.awaitsRun(shareId, relPath) },
     pendingRelPaths(spaceId, shareId) { return queues.get(spaceId)?.pendingRelPaths(shareId) ?? [] },
     queuedAddPaths(spaceId, shareId) { return queues.get(spaceId)?.queuedAddPaths(shareId) ?? [] },
-    isSpaceIdle(spaceId) { const q = queues.get(spaceId); return !q || isIdle(q) },
     statusFor(spaceId, shareId) { return describeShare(queues, running, slots, tallies, spaceId, shareId, order(), concurrency()) },
     // Resolves once every executor has returned (or after the bound); nothing starts after it.
     stop({ settleMs = 0 } = {}) {

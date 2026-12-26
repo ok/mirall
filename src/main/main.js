@@ -160,7 +160,6 @@ process.on('unhandledRejection', (reason) => {
 })
 
 function getDataDir() {
-  if (customStorage) return customStorage
   return app.getPath('userData')
 }
 

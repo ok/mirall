@@ -52,43 +52,41 @@ function ensurePeerProfileWatch(personKey, profileKeyHex) {
   const held = profileBeeAppendListeners.get(personKey)
   if (held) return held
   const peerProfileBee = openProfileBee(b4a.from(profileKeyHex, 'hex'))
-  {
-    const listener = () => {
-      // The append may be a new approved/<space>/<joiner> record — re-evaluate any
-      // join request we hold for a peer this member may have just approved. (The fold's
-      // own watchers handle member-set re-derivation; this only drives admission.)
-      reconcilePendingRequestersForApprover(personKey).catch(err => {
-        log.warn('approval-driven admit failed:', err.message)
-      })
-      // …or a new/removed `share/<space>/*` record (shares live in the peer's profile bee).
-      // This is the only peer-side trigger that refreshes the share LIST — the drive-append
-      // listener only covers files.
-      emitPeerSharesUpdated(personKey).catch(err => {
-        log.warn('peer shares-updated emit failed:', err.message)
-      })
-      // A removed record also ends the downloads this device has under way from that folder.
-      onSharesChanged(personKey)
-      // The same append is the only signal that a peer created/deleted a folder share or started
-      // mirroring one of ours. This hook is coarse — it fires for ANY bee change — so the
-      // observer diffs the bee's own history rather than trusting the poke.
-      observePeerProfile(personKey, peerProfileBee)
-    }
-    peerProfileBee.core.on('append', listener)
-    profileBeeAppendListeners.set(personKey, { bee: peerProfileBee, listener })
-    // Baseline now, not on the first append — otherwise the first share a peer creates after we
-    // meet them is swallowed as "history".
-    // Drop the entry if the bee never opens: a cached broken holder would make every later avatar
-    // fetch for this peer fail for the process lifetime.
-    peerProfileBee.ready().then(
-      () => observePeerProfile(personKey, peerProfileBee),
-      (err) => {
-        log.warn('peer profile bee failed to open — dropping the watch so the next handshake retries:', err.message)
-        if (profileBeeAppendListeners.get(personKey)?.bee === peerProfileBee) profileBeeAppendListeners.delete(personKey)
-        try { peerProfileBee.core.off('append', listener) } catch {}
-        peerProfileBee.close().catch(() => {})
-      },
-    )
+  const listener = () => {
+    // The append may be a new approved/<space>/<joiner> record — re-evaluate any
+    // join request we hold for a peer this member may have just approved. (The fold's
+    // own watchers handle member-set re-derivation; this only drives admission.)
+    reconcilePendingRequestersForApprover(personKey).catch(err => {
+      log.warn('approval-driven admit failed:', err.message)
+    })
+    // …or a new/removed `share/<space>/*` record (shares live in the peer's profile bee).
+    // This is the only peer-side trigger that refreshes the share LIST — the drive-append
+    // listener only covers files.
+    emitPeerSharesUpdated(personKey).catch(err => {
+      log.warn('peer shares-updated emit failed:', err.message)
+    })
+    // A removed record also ends the downloads this device has under way from that folder.
+    onSharesChanged(personKey)
+    // The same append is the only signal that a peer created/deleted a folder share or started
+    // mirroring one of ours. This hook is coarse — it fires for ANY bee change — so the
+    // observer diffs the bee's own history rather than trusting the poke.
+    observePeerProfile(personKey, peerProfileBee)
   }
+  peerProfileBee.core.on('append', listener)
+  profileBeeAppendListeners.set(personKey, { bee: peerProfileBee, listener })
+  // Baseline now, not on the first append — otherwise the first share a peer creates after we
+  // meet them is swallowed as "history".
+  // Drop the entry if the bee never opens: a cached broken holder would make every later avatar
+  // fetch for this peer fail for the process lifetime.
+  peerProfileBee.ready().then(
+    () => observePeerProfile(personKey, peerProfileBee),
+    (err) => {
+      log.warn('peer profile bee failed to open — dropping the watch so the next handshake retries:', err.message)
+      if (profileBeeAppendListeners.get(personKey)?.bee === peerProfileBee) profileBeeAppendListeners.delete(personKey)
+      try { peerProfileBee.core.off('append', listener) } catch {}
+      peerProfileBee.close().catch(() => {})
+    },
+  )
   return profileBeeAppendListeners.get(personKey)
 }
 

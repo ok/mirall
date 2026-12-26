@@ -4,7 +4,6 @@
 // 256 KB data-URI string length. Tunable per-ingest via runtime-config getMembershipCaps().maxAvatarBytes;
 // this is the production default. The renderer reads the same constant from contract/limits.js.
 import { AVATAR_MAX_BYTES, NAME_MAX, UNKNOWN_DISPLAY_NAME } from './limits.js'
-export { AVATAR_MAX_BYTES }
 /** @import { JsonValue } from './request-args.js' */
 
 const DATA_IMAGE = /^data:image\/(png|jpe?g|webp|gif);base64,/i
