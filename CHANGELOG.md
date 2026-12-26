@@ -33,6 +33,9 @@ changes do not appear here.
 
 ### Fixed
 
+- **A backup warning about lost spaces lasts a week, as intended.** If the
+  last good backup was more than a week old, the warning went away minutes
+  later, and Restore then suggested a backup without the lost spaces.
 - **People you share with see you online soon after your computer wakes.**
   After more than about a minute of sleep you could stay offline to them for
   up to about 11 minutes, and new files waited just as long.

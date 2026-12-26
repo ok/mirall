@@ -33,12 +33,12 @@ test('the baseline is the last unflagged snapshot, until a drop has lasted a wee
   const now = Date.UTC(2026, 9, 10)
   const unflagged = { createdAt: new Date(now - 2 * 24 * 3600 * 1000).toISOString(), vitals: v() }
   const flagged = { suspect: { reasons: ['spaces-halved'] }, vitals: v({ spaces: 2 }) }
-  t.is(lossBaselineManifest(unflagged, flagged, now), unflagged, 'two days on, still compared with before the drop')
-  const old = { ...unflagged, createdAt: new Date(now - ACCEPT_AFTER_MS - 1).toISOString() }
-  t.is(lossBaselineManifest(old, flagged, now), flagged, 'a week on, the drop is the normal')
-  t.is(lossBaselineManifest(old, { vitals: v({ cores: 41 }) }, now), old, 'an unflagged newest snapshot changes nothing')
-  t.is(lossBaselineManifest(null, flagged, now), flagged)
-  t.is(lossBaselineManifest(null, null, now), null, 'the first snapshot has nothing to compare with')
+  const since = (ms) => ({ flaggedSince: new Date(now - ms).toISOString(), now })
+  t.is(lossBaselineManifest(unflagged, flagged, since(2 * 24 * 3600 * 1000)), unflagged, 'two days on, still compared with before the drop')
+  t.is(lossBaselineManifest(unflagged, flagged, since(ACCEPT_AFTER_MS + 1)), flagged, 'a week on, the drop is the normal')
+  t.is(lossBaselineManifest(unflagged, { vitals: v({ cores: 41 }) }, { flaggedSince: null, now }), unflagged, 'an unflagged newest snapshot changes nothing')
+  t.is(lossBaselineManifest(null, flagged, since(0)), flagged)
+  t.is(lossBaselineManifest(null, null, { flaggedSince: null, now }), null, 'the first snapshot has nothing to compare with')
 })
 
 test('REGRESSION (backup loss flag): emptying the Activity Log or rewriting a local bee is not a loss', (t) => {
