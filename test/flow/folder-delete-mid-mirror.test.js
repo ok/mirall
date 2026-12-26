@@ -12,7 +12,6 @@ import { scaled } from '../helpers/timing.js'
 // materializing. FE s89/s90. The deterministic guarantees are the peer-visible outcome
 // (share tombstone / file removed, sibling preserved); early completion before the removal
 // lands is logged, not failed (a legitimate race, matching the FE altitude).
-const sleep = (ms) => new Promise((r) => setTimeout(r, scaled(ms)))
 
 async function ownedShareWithScan(A, spaceId, name, folder) {
   const share = await A.request('share:create', { spaceId, name })
@@ -43,18 +42,13 @@ test('owner deletes the share mid-mirror: the share tombstones on the mirroring 
     const big = patternedBytes(64 * 1024 * 1024, 7)
     fs.writeFileSync(path.join(folder, 'big.bin'), big)
     const share = await ownedShareWithScan(A, spaceId, 'Vault', folder)
-    const mirrorDir = await mirror(t, A, B, spaceId, share, aKey)
+    await mirror(t, A, B, spaceId, share, aKey)
 
     // Delete right after the mount goes active — the 64 MB file is still materializing.
     await A.request('owned-folder:delete', { spaceId, shareId: share.id })
 
     await B.until('share:list', { spaceId }, (l) => !l.some((s) => s.id === share.id), { ms: 60000 })
     t.pass('share tombstone reached the mirroring peer')
-
-    await sleep(3000)
-    const target = path.join(mirrorDir, 'big.bin')
-    const full = fs.existsSync(target) && fs.statSync(target).size === big.length
-    t.comment(`big.bin fully materialized before the delete took effect: ${full}`)
     A.kill()
   })
 

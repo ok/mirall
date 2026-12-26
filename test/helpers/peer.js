@@ -248,6 +248,10 @@ export async function launchPeer(t, {
     }
   }
 
+  // Armed deadlines of waitFor. A test that proves an event never comes leaves its wait open, and a
+  // timer left running holds the whole process until it fires, long after the last test ended.
+  const waits = new Set()
+
   let socketPath = null
   function openSocket(announced) {
     socketPath = announced
@@ -303,6 +307,7 @@ export async function launchPeer(t, {
         let seen = 0
         let off = () => {}
         const to = setTimeout(() => {
+          waits.delete(to)
           off()
           reject(new Error(
             `timeout waiting for ${type} after ${deadline}ms (${displayName}: saw ${seen} ${type} event(s) after the wait was attached, none matched)\n` +
@@ -310,7 +315,12 @@ export async function launchPeer(t, {
             stderrTails([peer, ...[...livePeers].filter((p) => p !== peer)])
           ))
         }, deadline)
-        off = events.on(type, (m) => { seen++; if (pred(m)) { clearTimeout(to); off(); resolve(m) } })
+        waits.add(to)
+        off = events.on(type, (m) => {
+          seen++
+          if (!pred(m)) return
+          clearTimeout(to); waits.delete(to); off(); resolve(m)
+        })
       })
     },
     // Everything the worker has written to stderr so far (logger warn/error).
@@ -391,6 +401,7 @@ export async function launchPeer(t, {
 
   t.teardown(async () => {
     livePeers.delete(peer)
+    for (const to of waits) clearTimeout(to)
     const pid = child?.pid
     // A headless back end is stopped the way its operator stops it on this system, and given the
     // same time to go as any other before the backstop below.

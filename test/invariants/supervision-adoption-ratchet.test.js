@@ -18,7 +18,9 @@ function walk(dir, out = []) {
 // The population, measured by a parser rather than by a grep: a class is a class however the
 // `extends` clause is spelled or wrapped, and a method is declared or it is not. Every subsystem
 // class in src/ is read this way, with the methods its body declares.
+let classesCache = null
 function subsystemClasses() {
+  if (classesCache) return classesCache
   const found = new Map()
   for (const file of walk(path.join(root, 'src'))) {
     const { ast, visitorKeys } = parseSource(readFileSync(file, 'utf8'), file)
@@ -32,7 +34,7 @@ function subsystemClasses() {
       found.set(node.id.name, { file: path.relative(root, file), methods })
     })
   }
-  return found
+  return (classesCache = found)
 }
 
 // Every live-tier subsystem either declares supervisable units or is listed below with the reason

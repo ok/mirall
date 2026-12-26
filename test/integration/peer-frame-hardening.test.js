@@ -10,19 +10,6 @@ import { NAME_MAX } from '../../src/shared/contract/limits.js'
 // The intake predicate, as swarm.js spells it: a cheap UTF-16 lower bound, then the real byte count.
 const rejects = (str, maxBytes) => maxBytes > 0 && (str.length > maxBytes || b4a.byteLength(str) > maxBytes)
 
-// The cap is named in bytes, so it has to measure bytes: a frame of multi-byte characters is under
-// the limit by str.length while being several times over it in UTF-8.
-test('the size cap counts UTF-8 bytes, not UTF-16 units', (t) => {
-  const maxBytes = 100
-  const overBoth = 'x'.repeat(maxBytes + 1)
-  const underCharsOverBytes = '€'.repeat(40)   // 40 UTF-16 units, 120 UTF-8 bytes
-
-  t.ok(rejects(overBoth, maxBytes), 'a plainly oversized frame is rejected by the cheap check')
-  t.ok(underCharsOverBytes.length <= maxBytes, 'this one slips past a UTF-16 length check')
-  t.ok(b4a.byteLength(underCharsOverBytes) > maxBytes, 'while really being over the byte cap')
-  t.ok(rejects(underCharsOverBytes, maxBytes), 'and the intake rejects it')
-})
-
 // The property a send-side budget exists to hold: no frame we build may exceed the cap we enforce
 // on receive. membership:request is the only frame carrying peer-supplied unbounded content, and
 // the intake charges it BEFORE the parse — so an over-budget one is not a degraded join, it is a

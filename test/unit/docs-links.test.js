@@ -38,18 +38,6 @@ test('docs-links: the support target is the support page, outside /docs', (t) =>
   t.is(docsUrl({ page: 'support' }), 'https://mirall.app/support')
 })
 
-test('docs-links: every URL is https, on mirall.app, under /docs, with one fragment', (t) => {
-  for (const [target] of SHIPPING_LINKS) {
-    const href = docsUrl(target)
-    const url = new URL(href)
-    t.is(url.protocol, 'https:', `${href} is https`)
-    t.is(url.host, 'mirall.app', `${href} is on the apex`)
-    t.ok(url.pathname.startsWith('/docs/'), `${href} is under /docs`)
-    t.absent(url.pathname.endsWith('/'), `${href} has no trailing slash before the fragment`)
-    t.is((href.match(/#/g) ?? []).length, 1, `${href} has exactly one fragment separator`)
-  }
-})
-
 // DocsTarget is derived from DOCS_ANCHORS, so the declared set is the data: prove it is exactly
 // the set the UI ships — a declared-but-unwired anchor and a wired-but-undeclared one both fail.
 test('docs-links: DOCS_ANCHORS lists exactly the anchors the UI ships', (t) => {

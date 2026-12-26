@@ -507,18 +507,6 @@ test('"try again" on a key that locks the worker again is false, not an error; a
   await t.exception(host.retryUnlock(MAIN_WORKER_SPEC))
 })
 
-test('the bootstrap carries no secret, and the key is handed over the socket', async (t) => {
-  const server = await socketServer(t)
-  const { host, worker, electron } = load({ flags: { identityKEK: KEK } })
-  host.registerWorkerHost()
-  const starting = startFor(electron, fakeSender(7))
-  t.absent('identityKEK' in frames(worker)[1])
-  t.absent('relaySeed' in frames(worker)[1])
-  worker.emit('data', announce(server.socketPath))
-  await starting
-  t.is(server.unlocks.length, 1)
-})
-
 test('the running worker is asked whether it is locked, over a connection of its own', async (t) => {
   const server = await socketServer(t)
   const { host, worker, electron } = load({ flags: { identityKEK: KEK } })

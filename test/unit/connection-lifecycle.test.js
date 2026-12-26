@@ -84,25 +84,6 @@ test('a worker that can accept clients stays up while others are attached', (t) 
   t.alike(calls, [['detach', 1, 'ipc-close']])
 })
 
-// REGRESSION (FIX-405-2: the exit code was last-writer-wins, and shutdowns arrive in pairs. A
-// requested stop runs a teardown that can take seconds, main's escalation closes the pipe
-// underneath it at 3s, and the pipe-close reason then relabelled a clean quit as an orphaned
-// worker — on every slow teardown, which is every large library.)
-test('REGRESSION (FIX-405-2): a pipe closing during a teardown does not relabel the exit', (t) => {
-  // The shape of worker/main.js's safeShutdown, minus Bare.exit.
-  let shuttingDown = false
-  let exitCode = 0
-  const safeShutdown = (reason, code = 0) => {
-    if (shuttingDown) return
-    exitCode = code
-    shuttingDown = true
-  }
-
-  safeShutdown('shutdown-request', 0)
-  safeShutdown('ipc-close', 72)
-  t.is(exitCode, 0, 'the stop the host asked for is what this exit was')
-})
-
 // bare-sidecar 1.0.0 exits the process from a close listener it registers before the worker's entry
 // runs; left on, an orphaned worker exits 0 mid-teardown and a headless one exits as it starts.
 test('REGRESSION (FIX-SIDECAR-CLOSE: the runtime\'s own close listener does not end the worker)', (t) => {

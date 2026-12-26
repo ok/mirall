@@ -50,7 +50,11 @@ test('REGRESSION (FIX-PI3-3): src/worker/watchers/watch-host.js is the only modu
     const files = walk(path.join(srcDir, tree)).filter((f) => f !== OWNER)
     t.ok(files.length > 0, 'src/' + tree + ' was actually walked')
     for (const file of files) {
-      t.alike(verify(linter, readFileSync(file, 'utf8'), file, sourceType).map((m) => `${m.line}: ${m.message}`), [], path.relative(process.cwd(), file))
+      const source = readFileSync(file, 'utf8')
+      // Linting all of src takes seconds. Only a file that spells the package, or could spell it
+      // through an escape, can break the rule.
+      if (!/chokidar|\\[ux]/.test(source)) continue
+      t.alike(verify(linter, source, file, sourceType).map((m) => `${m.line}: ${m.message}`), [], path.relative(process.cwd(), file))
     }
   }
   t.ok(/from 'chokidar4bare'/.test(readFileSync(OWNER, 'utf8')), 'and watch-host.js is where the watcher actually lives')

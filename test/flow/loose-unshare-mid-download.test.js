@@ -32,6 +32,11 @@ async function startAndFlow(peer, spaceId, name, ownerKey) {
   await peer.request('files:download', { spaceId, path: '/' + name, ownerKey })
   await flowing
 }
+// Slow enough that nothing can finish before the owner unshares.
+const holdBack = (peer) => peer.request('settings:set-bandwidth', { downloadKBps: 512, uploadKBps: 0 })
+// Full speed again, so a download that outlived its teardown would finish while the test watches.
+const letRun = (peer) => peer.request('settings:set-bandwidth', { downloadKBps: 0, uploadKBps: 0 })
+const removal = (peer, name) => peer.waitFor('event:transfer-removed', (m) => m.path === '/' + name, 8000)
 
 // C1 — owner unshares a loose file while a single peer is mid-download.
 test('loose unshare mid-download: the peer never falsely completes the removed content',
@@ -49,16 +54,17 @@ test('loose unshare mid-download: the peer never falsely completes the removed c
     await seeRemote(B, spaceId, 'big.bin')
 
     let completed = false
-    let removed = false
     B.on('event:transfer-complete', (m) => { if (m.path === '/big.bin') completed = true })
-    B.on('event:transfer-removed', (m) => { if (m.path === '/big.bin') removed = true })
+    await holdBack(B)
     await startAndFlow(B, spaceId, 'big.bin', aKey)
 
+    const removed = removal(B, 'big.bin')
     await A.request('files:remove', { spaceId, path: '/big.bin' }) // unshare mid-download
+    t.ok(await removed, 'the unshare terminated the download (event:transfer-removed)')
 
+    await letRun(B)
     await sleep(8000) // let the terminal teardown settle
     t.absent(completed, 'no transfer-complete fired for the removed content')
-    t.ok(removed, 'the unshare terminated the download (event:transfer-removed)')
     t.absent(fs.existsSync(path.join(B.downloads, 'big.bin')), 'no full file landed on the peer')
     const row = (await B.files(spaceId)).find((e) => e.path === '/big.bin')
     t.ok(row == null || row.status !== 'downloaded', 'peer row is not reported as downloaded')
@@ -115,11 +121,17 @@ test('loose unshare mid-download with two peers: neither peer falsely completes'
     let bDone = false; let cDone = false
     B.on('event:transfer-complete', (m) => { if (m.path === '/group.bin') bDone = true })
     C.on('event:transfer-complete', (m) => { if (m.path === '/group.bin') cDone = true })
+    await holdBack(B)
+    await holdBack(C)
     await startAndFlow(B, spaceId, 'group.bin', aKey)
     await startAndFlow(C, spaceId, 'group.bin', aKey)
 
+    const removed = Promise.all([removal(B, 'group.bin'), removal(C, 'group.bin')])
     await A.request('files:remove', { spaceId, path: '/group.bin' }) // unshare with both mid-flight
+    t.ok(await removed, 'the unshare terminated both downloads')
 
+    await letRun(B)
+    await letRun(C)
     await sleep(8000)
     t.absent(bDone, 'Bob never completes the removed content')
     t.absent(cDone, 'Carol never completes the removed content')

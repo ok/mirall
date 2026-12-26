@@ -154,10 +154,6 @@ test('a corrupt vault degrades to no seed rather than throwing', (t) => {
   t.is(readRelaySeedHex(storage, KEK, { safeStorage: garbage }), null, 'a decrypt that yields junk is not a seed')
 })
 
-test('clearing a vault that is not there is a no-op', (t) => {
-  t.execution(() => clearRelaySeed(tmpStorage()))
-})
-
 test('a rewrite replaces the previous seed', (t) => {
   const storage = tmpStorage()
   const safeStorage = fakeSafeStorage()

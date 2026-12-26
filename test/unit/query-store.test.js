@@ -201,14 +201,6 @@ test('an entry watching several scopes is invalidated by any of them', async (t)
   t.is(invalidate({ kind: 'shares', spaceId: 'S1' }).length, 0, 'an unrelated kind does not')
 })
 
-test('a single scope may still be passed unwrapped', async (t) => {
-  const tr = setup(t)
-  const p = fetchQuery('files:list', { spaceId: 'S1' }, { kind: 'files', spaceId: 'S1' })
-  tr.settle(0, [])
-  await p
-  t.is(invalidate({ kind: 'files', spaceId: 'S1' }).length, 1)
-})
-
 // event:state pushes the space list instead of answering a fetch. A pushed value has to land in the
 // same entry a fetch would fill, or the two views of one fact disagree.
 test('setQueryData fills the entry a fetch would have filled', async (t) => {

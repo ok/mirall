@@ -130,6 +130,8 @@ test('a failed departure write releases the profile bee', async (t) => {
 
   bee.batch = realBatch
   const write = bee.put('probe', 1).then(() => 'written')
-  const stalled = new Promise((resolve) => setTimeout(() => resolve('stalled'), 2000))
+  let timer = null
+  const stalled = new Promise((resolve) => { timer = setTimeout(() => resolve('stalled'), 2000) })
+  t.teardown(() => clearTimeout(timer))
   t.is(await Promise.race([write, stalled]), 'written', 'the next write goes through')
 })

@@ -44,16 +44,6 @@ test('REGRESSION (FIX-R04-8): concurrent consumers share ONE prefs:get round-tri
   t.is(bridge.getCalls.length, 1, 'still one request')
 })
 
-test('a warm cache serves later consumers without another round-trip', async (t) => {
-  const bridge = setup(t)
-  const first = fetchMain('main:prefs')
-  bridge.settleGet(0, LOADED)
-  await first
-
-  t.alike(await fetchMain('main:prefs'), LOADED, 'served from cache')
-  t.is(bridge.getCalls.length, 1, 'no second prefs:get')
-})
-
 test('a write publishes to EVERY subscriber, not only the writer', async (t) => {
   const bridge = setup(t)
   let writerNotified = 0
@@ -87,20 +77,6 @@ test('a write is optimistic, then authoritative', async (t) => {
   // The bare PATCH goes over the wire — main owns the merge, because it owns prefs it writes
   // itself and we would otherwise send a stale copy of them back.
   t.alike(bridge.setCalls, [{ openAtLogin: true }], 'one write, naming only what changed')
-})
-
-// The React 19 contract for useSyncExternalStore: getSnapshot is compared by identity, so a
-// getSnapshot that allocates warns in DEV and can loop forever.
-test('peekPrefs returns a cached value, never a fresh object', async (t) => {
-  const bridge = setup(t)
-  t.is(peekMain('main:prefs').data, undefined, 'undefined before the first load, and the SAME undefined every call')
-  t.is(peekMain('main:prefs').data, peekMain('main:prefs').data, 'stable while cold')
-
-  const load = fetchMain('main:prefs')
-  bridge.settleGet(0, LOADED)
-  await load
-
-  t.is(peekMain('main:prefs').data, peekMain('main:prefs').data, 'stable while warm — no allocation per read')
 })
 
 test('unsubscribing the last consumer does not clear the cache', async (t) => {

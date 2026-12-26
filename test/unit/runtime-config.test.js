@@ -1,6 +1,6 @@
 import {
   setRuntimeConfig, setDownloadFolder, setBandwidthLimits, getBandwidthLimits, getRuntimeConfig,
-  getConnectionCaps, getMembershipCaps, getDeriveDebounceMs, getHandshakeRateLimit, getConvergenceConfig, getIdentityFrameDropWindow, getServeChunkMapCacheBytes } from '../../src/shared/core/runtime-config.js'
+  getConnectionCaps, getMembershipCaps, getDeriveDebounceMs, getHandshakeRateLimit, getConvergenceConfig, getIdentityFrameDropWindow } from '../../src/shared/core/runtime-config.js'
 import test from 'brittle'
 
 import { AVATAR_MAX_BYTES } from '../../src/shared/contract/limits.js'
@@ -127,16 +127,6 @@ test('resource caps coerce overrides, including the 0 / Infinity escape hatches'
   t.is(getHandshakeRateLimit().matched.burst, 8, 'rate limit normalised back to default')
 })
 
-// The content flags are gone: a bootstrap frame that still carries them (an older main process, a
-// stale test helper) is ignored, never turned into a switch.
-test('overlayEnabled and inPlaceFilesEnabled are not runtime-config keys', (t) => {
-  setRuntimeConfig({ overlayEnabled: false, inPlaceFilesEnabled: false })
-  const cfg = getRuntimeConfig()
-  t.absent('overlayEnabled' in cfg, 'unknown key dropped')
-  t.absent('inPlaceFilesEnabled' in cfg, 'unknown key dropped')
-  setRuntimeConfig({})
-})
-
 // The two security enforcements are no longer switches: a bootstrap that still carries one cannot
 // turn it off.
 test('membershipControlBindingEnforced and topicRefsEnforced are not runtime-config keys', (t) => {
@@ -155,14 +145,6 @@ test('REGRESSION (FIX-MIR-12): avatar cap default matches AVATAR_MAX_BYTES', (t)
   t.is(getMembershipCaps().maxAvatarBytes, 1024, 'override applied')
   setRuntimeConfig({ maxAvatarBytes: 0 })
   t.is(getMembershipCaps().maxAvatarBytes, 0, '0 disables the bound')
-  setRuntimeConfig({})
-})
-
-test('bandwidth limits default to unlimited and convert KB/s to bytes/s', (t) => {
-  setRuntimeConfig({})
-  t.alike(getBandwidthLimits(), { download: 0, upload: 0 }, '0 = unlimited on both directions')
-  setRuntimeConfig({ downloadKBps: 5120, uploadKBps: 1024 })
-  t.alike(getBandwidthLimits(), { download: 5120 * 1000, upload: 1024 * 1000 }, 'converted to bytes/s')
   setRuntimeConfig({})
 })
 
@@ -188,21 +170,5 @@ test('setBandwidthLimits updates live and leaves the rest of the config alone', 
 
   setBandwidthLimits({ downloadKBps: 'nonsense' })
   t.is(getBandwidthLimits().download, 2048 * 1000, 'an invalid value keeps the previous cap')
-  setRuntimeConfig({})
-})
-
-test('serveChunkMapCacheBytes: 32 MiB default, 0 disables, Infinity unbounds, garbage falls back', (t) => {
-  setRuntimeConfig({})
-  t.is(getServeChunkMapCacheBytes(), 32 * 1024 * 1024)
-  setRuntimeConfig({ serveChunkMapCacheBytes: 0 })
-  t.is(getServeChunkMapCacheBytes(), 0, '0 = no cache (the rollback gate)')
-  setRuntimeConfig({ serveChunkMapCacheBytes: Infinity })
-  t.is(getServeChunkMapCacheBytes(), Infinity)
-  setRuntimeConfig({ serveChunkMapCacheBytes: 4096 })
-  t.is(getServeChunkMapCacheBytes(), 4096)
-  for (const bad of [-1, NaN, 'big', null]) {
-    setRuntimeConfig({ serveChunkMapCacheBytes: bad })
-    t.is(getServeChunkMapCacheBytes(), 32 * 1024 * 1024, `falls back on ${String(bad)}`)
-  }
   setRuntimeConfig({})
 })

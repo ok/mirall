@@ -42,7 +42,9 @@ function watchFills(t, afterAdd = () => {}) {
 
 // Runs `act` once, at a cede the pass takes inside its diff: every beat after the last file of the
 // walk was read is the catalog side or a diff cede, and the catalog side beats only a handful of
-// times, so the twentieth of them is well inside the diff and far from its end.
+// times, so the twentieth of them is well inside the diff and far from its end. The pass stays
+// ceded there until what `act` returns has settled, so a durable write in it lands inside the diff
+// however slow the disk is.
 function atDiffCede(t, ctx, act) {
   const origStat = fs.statSync
   const origProgress = passLiveness.progress
@@ -54,10 +56,21 @@ function atDiffCede(t, ctx, act) {
     origProgress(...args)
     if (walked < FILES || acted) return
     beatsAfterWalk += 1
-    if (beatsAfterWalk === 20) { acted = true; act() }
+    if (beatsAfterWalk === 20) holdNextCede(() => { acted = true; return act() })
   }
   t.teardown(() => { fs.statSync = origStat; passLiveness.progress = origProgress })
   return { acted: () => acted }
+}
+
+// Called from a beat of the pass, whose very next step is to cede again: that cede is the next
+// immediate asked for. `act` starts only once it is caught, with the real immediate back in place.
+function holdNextCede(act) {
+  const immediate = globalThis.setImmediate
+  globalThis.setImmediate = (resume) => {
+    globalThis.setImmediate = immediate
+    const release = () => immediate(resume)
+    Promise.resolve(act()).then(release, release)
+  }
 }
 
 test('a pass that cedes at every file publishes, retires and settles exactly as an uninterrupted one', async (t) => {
@@ -133,7 +146,7 @@ test('a pause that lands while the diff is ceded is not overwritten by the enque
   cedeEverywhere(t)
   const fills = watchFills(t)
   let pausing = null
-  const hook = atDiffCede(t, ctx, () => { pausing = ctx.root.mounts.pauseIndex(ctx.spaceId, ctx.share.id) })
+  const hook = atDiffCede(t, ctx, () => (pausing = ctx.root.mounts.pauseIndex(ctx.spaceId, ctx.share.id)))
 
   const r = await runPublishPass(ctx.spaceId, ctx.share.id, ctx.mountPath, [])
   await pausing

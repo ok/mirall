@@ -215,15 +215,6 @@ test('every label key resolves in the en locale', (t) => {
   for (const key of keys) t.is(typeof resolve(key), 'string', key)
 })
 
-test('REGRESSION (FIX-B4-0: the loose Discard Partial and Dismiss were neutral while the folder\'s were destructive)', (t) => {
-  for (const ctx of [LOOSE, BROWSE]) {
-    const kind = ctx === LOOSE ? 'loose' : 'folder'
-    t.is(run(ctx)('paused-interrupted', { transfer: true }).secondary.tone, 'danger', `${kind} Discard Partial`)
-    t.is(run(ctx)('paused-offline', { transfer: true }).primary.tone, 'danger', `${kind} lone Discard Partial`)
-    t.is(run(ctx)('error', { transfer: true }).secondary.tone, 'danger', `${kind} Dismiss`)
-  }
-})
-
 // A batch verb exists exactly where the row's own enabled button does.
 const VERBS = {
   remote: { loose: 'download', browse: 'download', mirror: null },

@@ -2,7 +2,7 @@ import test from 'brittle'
 import crypto from 'crypto'
 import path from 'path'
 import { localTestnet } from '../helpers/testnet.js'
-import { launchPeer } from '../helpers/peer.js'
+import { awaitMutualMembership, launchPeer } from '../helpers/peer.js'
 import { mkTmpDir } from '../helpers/fixtures.js'
 import { scaled } from '../helpers/timing.js'
 
@@ -25,7 +25,6 @@ test('REGRESSION (FIX-1): an auto-approve link admits with no manual approval', 
   const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage: idStore(t), downloads: mkTmpDir(t), flags: v2flags() })
   const B = await launchPeer(t, { bootstrap, displayName: 'Bob', storage: idStore(t), downloads: mkTmpDir(t), flags: v2flags() })
   const space = await A.request('space:create', { name: 'Open' })
-  const bKey = (await B.request('profile:get')).personKey
   const invite = await A.request('space:invite', { spaceId: space.spaceId, autoAdmit: true, expiresInMs: 2 * 60 * 60 * 1000 })
 
   let prompted = false
@@ -33,8 +32,7 @@ test('REGRESSION (FIX-1): an auto-approve link admits with no manual approval', 
   const bGranted = B.waitFor('event:membership-granted', (m) => m.spaceId === space.spaceId)
   await B.request('space:join', { inviteCode: invite })
   await bGranted
-  await A.until('spaces:list', {}, (l) => (l.find((s) => s.spaceId === space.spaceId)?.members || [])
-    .some((m) => m.publicKey === bKey && m.status === 'approved'), { ms: 60000, every: 1000 })
+  await awaitMutualMembership(A, B, space.spaceId)
   t.absent(prompted, 'no manual approval was required')
 })
 

@@ -390,17 +390,6 @@ test('REGRESSION (FIX-668: a click on a loose file the owner removed records no 
   t.is(started.length, 0, 'nothing started')
 })
 
-// Import cycles are asserted for the whole data layer in import-time.test.js; what is checked
-// here is that each side still loads on its own, which is what a half-initialised module would fail.
-test('REGRESSION (FIX-cycle): the loose modules each import standalone', async (t) => {
-  const fmod = await import('../../src/shared/transfer/files.js')
-  const listing = await import('../../src/shared/transfer/file-listing.js')
-  const lmod = await import('../../src/shared/transfer/overlay/loose-publish.js')
-  t.is(typeof fmod.markOwnedSource, 'function')
-  t.is(typeof listing.addFile, 'function')
-  t.is(typeof lmod.looseShareFile, 'function')
-})
-
 test('R10: fs-event dispatch — change re-hashes, atomic-save unlink is a no-op, real unlink is scoped per space', async (t) => {
   const ctx = await setup(t)
   const spaceB = await consumerSpace(ctx, 'Borealis')
