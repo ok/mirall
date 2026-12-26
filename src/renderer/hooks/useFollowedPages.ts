@@ -2,7 +2,7 @@
 // useFolderListing is built on. A page is read when it comes into view; after that the share is
 // followed by asking what changed (share:changes, model/folder-follow.js), so a change costs the
 // rows it touched and not a read of every page in view.
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { keyOf, peek, readQuery, rereadQuery, subscribeHint } from '../store/query-store.js'
 import { request } from '../ipc/ipc.js'
 import { createFolderFollow, createListingFollower, heldPage, type HeldPage, type Reread } from '../model/folder-follow.js'
@@ -31,17 +31,27 @@ export function useHeldPages(argsOf: (dir: string, offset: number, term: string,
   const following = useRef({ term: null as string | null, follow: createFolderFollow() })
   // When the read in flight for a page started, on the follower's count.
   const starts = useRef(new Map<string, number>())
+  // The key of the page read last. Rows are read in order, so a walk over a folder spells one key
+  // per page and not one per row; what the key holds is looked up on every read.
+  const keyOfPage = useMemo(() => {
+    let last: { dir: string, offset: number, term: string, limit: number, key: string } | null = null
+    return (dir: string, offset: number, term: string, limit: number): string => {
+      if (last?.dir !== dir || last.offset !== offset || last.term !== term || last.limit !== limit) {
+        last = { dir, offset, term, limit, key: keyOf(LIST_FOLDER, argsOf(dir, offset, term, limit)) }
+      }
+      return last.key
+    }
+  }, [argsOf])
   const read = useCallback((dir: string, offset: number, term: string, limit = FOLDER_PAGE_SIZE): ShareFolderListing | null => {
-    const args = argsOf(dir, offset, term, limit)
-    const key = keyOf(LIST_FOLDER, args)
+    const key = keyOfPage(dir, offset, term, limit)
     const held = kept.current.get(key)
     const raw = peek<ShareFolderListing>(key).data ?? null
     const { follow, term: followed } = following.current
-    const next = heldPage(held, raw, { follow, covers: follows(args, followed), startedAt: starts.current.get(key) })
+    const next = heldPage(held, raw, { follow, covers: follows({ filter: term, limit }, followed), startedAt: starts.current.get(key) })
     if (held?.raw !== raw) starts.current.delete(key)
     if (next && next !== held) kept.current.set(key, next)
     return next ? next.page : null
-  }, [argsOf])
+  }, [keyOfPage])
   return { kept, following, starts, read }
 }
 
@@ -53,7 +63,7 @@ interface FollowOpts {
   scopes: ScopePattern[]
   pages: PagesInView
   held: ReturnType<typeof useHeldPages>
-  /** Called when an answer arrived, so the list is laid out again. */
+  /** Called when an answer arrived that no subscription reports, so the list is laid out again. */
   onAnswer: () => void
 }
 
@@ -69,6 +79,11 @@ export function useListingFollow({ ready, share, term, scopes, pages, held, onAn
   const [followed, setFollowed] = useState<string | null>(null)
   const arrived = useRef(onAnswer)
   arrived.current = onAnswer
+  // An answer for a page in view arrives through the list's subscription to it. One that lands after
+  // its page was scrolled away has no subscriber, and the rows it holds are other rows all the same.
+  const landed = useCallback((key: string) => {
+    if (!pages.current.byKey.has(key)) arrived.current()
+  }, [pages])
 
   // Only a page that has just come into view is read: reading it again on every scroll would
   // re-read the whole view per frame.
@@ -81,10 +96,10 @@ export function useListingFollow({ ready, share, term, scopes, pages, held, onAn
       now.add(key)
       if (fetched.current.has(key)) continue
       if (followedPage) starts.current.set(key, following.current.follow.stamp())
-      readQuery(LIST_FOLDER, args, args.limit === 0 ? scopes : null, { coalesceMs: COALESCE_MS })
+      readQuery(LIST_FOLDER, args, args.limit === 0 ? scopes : null, { coalesceMs: COALESCE_MS, onSettled: () => landed(key) })
     }
     fetched.current = now
-  }, [ready, pages, pages.current.sig, scopes, followed, term, following, starts])
+  }, [ready, pages, pages.current.sig, scopes, followed, term, following, starts, landed])
 
   useEffect(() => {
     if (!ready) return
@@ -93,7 +108,7 @@ export function useListingFollow({ ready, share, term, scopes, pages, held, onAn
         if (!follows(args, term) || !fetched.current.has(key)) continue
         if (due !== 'all' && !due.includes(args.dir)) continue
         starts.current.set(key, follow.stamp())
-        rereadQuery(LIST_FOLDER, args)
+        rereadQuery(LIST_FOLDER, args, { onSettled: () => landed(key) })
       }
     }
     const oldestInView = (newest: number) => {
@@ -121,5 +136,5 @@ export function useListingFollow({ ready, share, term, scopes, pages, held, onAn
       off()
       follower.stop()
     }
-  }, [ready, spaceId, ownerKey, shareId, term, scopes, pages, kept, following, starts])
+  }, [ready, spaceId, ownerKey, shareId, term, scopes, pages, kept, following, starts, landed])
 }

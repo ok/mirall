@@ -204,15 +204,16 @@ export function fetchQuery(type, params = {}, scopes = null, { coalesceMs } = {}
 }
 
 // A read whose failure has one reader, the entry: the store keeps the error there and the view
-// renders it, so the rejection itself is nobody's to handle.
+// renders it, so the rejection itself is nobody's to handle. `onSettled` is for a reader that may
+// have dropped its subscription by the time the answer lands.
 /**
  * @param {RequestName} type
  * @param {RequestParams} params
  * @param {Scopes} scopes
- * @param {{ coalesceMs?: number }} [opts]
+ * @param {{ coalesceMs?: number, onSettled?: () => void }} [opts]
  */
-export function readQuery(type, params, scopes, opts) {
-  fetchQuery(type, params, scopes, opts).catch(() => {})
+export function readQuery(type, params, scopes, { onSettled, ...opts } = {}) {
+  fetchQuery(type, params, scopes, opts).finally(onSettled).catch(() => {})
 }
 
 // A reader that follows its view by asking what changed, instead of holding an entry the store
@@ -327,11 +328,11 @@ export function refetchQuery(type, params = {}, scopes = null) {
 }
 
 // refetchQuery for a caller whose view renders the entry: the failure stays there, as readQuery's does.
-/** @param {RequestName} type @param {RequestParams} params */
-export function rereadQuery(type, params) {
+/** @param {RequestName} type @param {RequestParams} params @param {{ onSettled?: () => void }} [opts] */
+export function rereadQuery(type, params, opts) {
   const entry = entries.get(keyOf(type, params))
   if (entry) abandon(entry)
-  readQuery(type, params, entry?.scopes ?? null)
+  readQuery(type, params, entry?.scopes ?? null, opts)
 }
 
 // Read one param back out of a key. keyOf writes `k=String(v)` joined with `&` and encodes
