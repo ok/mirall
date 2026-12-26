@@ -2527,6 +2527,9 @@ not await async listeners.
     remembers the number current when its read started, and a change covers it only if it landed
     after that (`test/unit/folder-follow.test.js`). Do not put the `share-files` scope back on the
     pages: the store would then read every page in view on every change again.
+  - **The list keeps every row's key and place until `rowAt` is another function,** which is every
+    time an answer lands, in view or not. A page that lands after it was scrolled away has no
+    subscription to report it, so its read reports itself (`onSettled`).
   - **Rows out of view are not in the document,** so each row carries its level, its place among
     its siblings and their number for assistive technology.
 - **A shared folder that grows past the file limit keeps what it shares and holds the new files

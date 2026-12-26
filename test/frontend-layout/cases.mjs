@@ -50,6 +50,7 @@ export const CASES = [
   { name: "focusring", title: "Mirall focus-ring clearance harness" },
   { name: "lanefocus", title: "Mirall row action-swap focus harness" },
   { name: "folderselecting", title: "Mirall folder selection-column layout harness" },
+  { name: "foldertree", title: "Mirall folder list rows harness" },
   { name: "spaceselecting", title: "Mirall space selection-column layout harness" },
   { name: "rowfocus", title: "Mirall grouped-row focus harness" },
   { name: "indexing", title: "Mirall indexing-labels harness" },

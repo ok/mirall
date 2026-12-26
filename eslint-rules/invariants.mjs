@@ -112,6 +112,15 @@ export const swallowedRejectionRestrictions = [
   ...noopHandlers.map((handler) => ({ selector: `CallExpression[callee.property.name='then'] > ${handler}.arguments:nth-child(2)`, message: swallowedMessage })),
 ]
 
+// Render-cost invariant: @tanstack/virtual-core memoizes a list's measurements on the identity of
+// `getItemKey`, so a function written in the options makes every render measure every row. Exported
+// so test/invariants/virtual-list-keys.test.js parses the same grammar. Blind spot, stated: a key
+// function rebuilt per render outside the options passes; the foldertree layout case counts it.
+export const virtualListKeyRestrictions = [{
+  selector: "CallExpression[callee.name='useVirtualizer'] > ObjectExpression > Property[key.name='getItemKey']:matches([method=true], [value.type=/^(ArrowFunction|Function)Expression$/])",
+  message: 'Pass getItemKey from useCallback, with the row lookup it reads as a dependency — an inline one re-measures every row of the list on every render.',
+}]
+
 // The sites above that are deliberate: no user is waiting on them, or a store already renders the
 // failure. Each site is keyed by its enclosing scopes and code (test/helpers/lint-site-key.js), and
 // the list is exact, so a new swallow in a listed file is caught as surely as one elsewhere.
@@ -228,7 +237,7 @@ export const swallowedRejectionExemptions = Object.freeze({
   'src/renderer/store/query-store.js': {
     why: 'A hint-driven background refetch, and a view reading an entry it renders; the entry keeps the error and every subscribed screen renders it.',
     sites: [
-      'readQuery: fetchQuery(type, params, scopes, opts).catch(() => {})',
+      'readQuery: fetchQuery(type, params, scopes, opts).finally(onSettled).catch(() => {})',
       'refetch: fetchQuery(entry.type, entry.params ?? {}, entry.scopes).catch(() => {})',
     ],
   },

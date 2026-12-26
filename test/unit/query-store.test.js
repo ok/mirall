@@ -2,6 +2,7 @@ import test from 'brittle'
 import {
   configureQueryStore, fetchQuery, invalidate, keyOf, peek, subscribeKey, resetQueryStore,
   setQueryData, refetchQuery, invalidateKey, pruneByParam, resyncQueries, subscribeHint,
+  readQuery, rereadQuery,
 } from '../../src/renderer/store/query-store.js'
 
 // A transport that records every call and lets a test settle each one by hand, so concurrency is
@@ -684,4 +685,29 @@ test('a hint still gives up the read of an entry nobody is watching', async (t) 
   fetchQuery('share:list-under-way', { spaceId: 'S1' }, scope).catch(() => {})
   invalidate(scope)
   t.alike(tr.aborted, ['share:list-under-way'])
+})
+
+// A list that dropped its subscription to a page scrolled away still has to hear of its answer.
+test('a read reports that it settled to a reader that is not subscribed', async (t) => {
+  const tr = setup(t)
+  const key = keyOf('share:list-folder', { offset: 100 })
+  const seen = []
+  const onSettled = () => seen.push(peek(key).data ?? peek(key).error?.message)
+
+  readQuery('share:list-folder', { offset: 100 }, null, { onSettled })
+  await tick()
+  t.alike(seen, [], 'nothing is reported while the read is on its way')
+  tr.settle(0, 'first')
+  await tick()
+  t.alike(seen, ['first'], 'the answer is in the store when it is reported')
+
+  rereadQuery('share:list-folder', { offset: 100 }, { onSettled })
+  tr.settle(1, 'second')
+  await tick()
+  t.alike(seen, ['first', 'second'], 'a re-read reports too')
+
+  rereadQuery('share:list-folder', { offset: 100 })
+  tr.fail(2, new Error('gone'))
+  await tick()
+  t.is(peek(key).error?.message, 'gone', 'a failure stays on the entry, and a reader that asked for no report gets none')
 })

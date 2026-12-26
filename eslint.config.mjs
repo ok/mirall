@@ -42,6 +42,7 @@ import {
   unmountOnlyAsyncEffects,
   outOfOrderAsyncEffects,
   swallowedRejectionRestrictions,
+  virtualListKeyRestrictions,
   swallowedRejectionExemptions,
   promiseLintAllowlist,
   pureTransferModules,
@@ -61,6 +62,7 @@ const rendererSyntax = {
   status: rendererStatusRestrictions,
   byteLadder: byteFormatterSingleOwnerRestrictions,
   swallowed: swallowedRejectionRestrictions,
+  virtualListKey: virtualListKeyRestrictions,
 }
 const rendererRestrictedSyntax = (...drop) => [
   'error',

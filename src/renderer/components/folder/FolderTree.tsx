@@ -4,7 +4,7 @@
 // technology, so each row says where it sits: its level, its place among its siblings and how many
 // there are. While the selection column is open a folder row draws a tri-state box beside its
 // button, never inside it, and a modified click on the row selects instead of expanding.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import Icon from '../primitives/Icon.js'
@@ -64,6 +64,7 @@ interface FileRowCallbacks {
 interface FolderTreeProps extends FileRowCallbacks {
   /** How many rows the list has, in view or not. */
   length: number
+  /** Another function whenever a row may be another one, and the same function otherwise. */
   rowAt: (index: number) => ListedRow | null
   /** Reports the rows in view, so their pages are read. */
   onRange: (first: number, last: number) => void
@@ -196,11 +197,14 @@ export default function FolderTree(props: FolderTreeProps) {
     const top = listRef.current?.offsetTop ?? 0
     setMargin((prev) => (prev === top ? prev : top))
   }, [])
+  // The virtualizer keeps every row's key and offset until this function is another one, so it has
+  // to be another one exactly when a key can differ, which is what `rowAt` promises.
+  const getItemKey = useCallback((index: number) => keyOfRow(rowAt(index), index), [rowAt])
   const virtualizer = useVirtualizer({
     count: length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_ESTIMATE_PX,
-    getItemKey: (index) => keyOfRow(rowAt(index), index),
+    getItemKey,
     gap: ROW_GAP_PX,
     overscan: OVERSCAN_ROWS,
     scrollMargin: margin,
