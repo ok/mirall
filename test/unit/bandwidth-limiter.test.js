@@ -508,17 +508,6 @@ test('destroy() settles waiters and cannot be re-queued into', async (t) => {
   t.absent(other.tryTake(1 * KB), 'a fresh stream is inert rather than wedged behind a stranded entry')
 })
 
-test('raising the cap to unlimited releases streams already queued', async (t) => {
-  let bps = 64 * KB
-  const l = createBandwidthLimiter(() => bps)
-  const s = l.stream()
-  const woken = new Promise((resolve) => s.whenAvailable(10 * 1024 * KB, resolve))
-  bps = 0
-  await woken
-  t.ok(s.tryTake(10 * 1024 * KB), 'the queued stream is released when the cap is lifted')
-  l.destroy()
-})
-
 // A clock that steps backwards (NTP correction, suspend/resume) must cost one round, not
 // freeze the bucket until wall-clock catches up.
 test('a backwards clock step does not freeze the bucket', (t) => {

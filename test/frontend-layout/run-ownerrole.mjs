@@ -9,7 +9,6 @@ console.log('\n──────── owner role on first paint harness ──
 console.log(`frames with the owner's row : ${out.framesWithOwnerRow}`)
 console.log(`of them without the role    : ${out.framesWithoutRole}`)
 console.log(`owner's line at the end     : ${out.finalLine}`)
-if (out.error) console.log(`error                       : ${out.error}`)
 
 const pass = out.pass === true
 console.log(`\n${pass ? 'ok  ' : 'FAIL'} the owner's row is never drawn without its role`)

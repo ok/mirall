@@ -11,7 +11,6 @@ console.log(`one text node           : ${out.oneNode}`)
 console.log(`online icon withheld    : ${out.iconWithheld}`)
 console.log(`self row has no pill    : ${out.selfClean}`)
 console.log(`cleared in place        : ${out.clearedInPlace}`)
-if (out.error) console.log(`error                   : ${out.error}`)
 
 const pass = out.pass === true
 console.log(`\n${pass ? 'ok  ' : 'FAIL'} an unverified member is labelled as one accessible string, and only while flagged`)

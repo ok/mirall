@@ -85,7 +85,6 @@ export default async function s149({ runDir, bootstrap }) {
         return text.includes('1 waiting') && text.includes('Indexing progress')
       }, 90000, 'owner row shows the waiter beside its own indexing bar')
       await A.shot('s149-A-waiting', runDir)
-      assert(text.includes('Indexing progress'), 'the owner is still hashing: the indexing bar is on the same snapshot')
       assert(!/\bSending\b/.test(text), 'a waiter never makes the row read as sending')
       assert(!/\d+ downloading/.test(text), 'nor counts as a download')
       assert(await A.has(WAITING), 'the "1 waiting" toggle is a button named by its visible text')

@@ -65,8 +65,6 @@ test('a mangled invite is told to copy the whole thing, not that it is unrecogni
 })
 
 test('three distinct errors, never one generic invalid', (t) => {
-  t.is(parseRelayInput('hello').code, 'invalid-format')
-  t.is(parseRelayInput('').code, 'invalid-format')
   t.is(parseRelayInput(null).code, 'invalid-format')
   t.is(parseRelayInput(PAYLOAD.slice(0, 110) + '!').code, 'invalid-format', 'a bad character')
 

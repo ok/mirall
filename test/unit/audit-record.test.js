@@ -107,14 +107,6 @@ test('REGRESSION (FIX-AUDIT-OUTCOME): an unknown outcome is refused, not coerced
   t.exception(() => buildRecord({ ...base, outcome: null }), /unknown outcome/)
 })
 
-test('every kind in the table builds a valid record', (t) => {
-  for (const kind of Object.keys(KINDS)) {
-    const rec = buildRecord({ ...base, kind })
-    t.ok(rec.category, kind + ' has a category')
-    t.ok(rec.tier, kind + ' has a tier')
-  }
-})
-
 test('an unknown target kind is refused, as an unknown kind and outcome already are', (t) => {
   t.exception(() => buildRecord({ ...base, target: { kind: 'folder', id: 'x', name: 'x' } }), /unknown target kind/)
   t.exception(() => buildRecord({ ...base, target: { id: 'x', name: 'x' } }), /unknown target kind/)

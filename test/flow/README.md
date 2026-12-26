@@ -23,7 +23,6 @@ The file watchers run in the worker, and `launchPeer` turns them off (`testFileW
 | File | Scenario |
 |------|----------|
 | `_boot.test.js` | A worker boots under `bare-sidecar` and answers `ping`; two workers boot independently on one testnet (fresh peer has no spaces). |
-| `membership.test.js` | Two peers converge on shared-space membership after the handshake; each sees the other as a member and online; `spaceId` is deterministic from the shared topic. |
 
 ### B. Loose-file sharing & transfers (single files, no folder)
 | File | Scenario |

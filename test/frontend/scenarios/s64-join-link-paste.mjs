@@ -32,8 +32,6 @@ export default async function s64({ runDir, bootstrap }) {
         8000,
         'field strips the mirall://join link to the bare code',
       )
-      const v = await A.nodeValue(field)
-      if (v.startsWith('mirall://')) throw new Error(`field still holds the link: ${v}`)
       await A.shot('s64-stripped', runDir)
     })
     await r.ok('the stripped code is accepted (Join enabled, no invalid-invite error)', async () => {

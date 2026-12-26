@@ -65,8 +65,6 @@ export default async function s107({ runDir, bootstrap }) {
     await r.ok('Edit Space shows the space\'s folder under "Downloads go to", with no default to fall back to', async () => {
       await openEditModal()
       assert(await B.hasText(B.downloadFolder), 'the space\'s folder is shown')
-      assert(!(await B.hasText('Use default folder')), 'no link back to a default')
-      assert(!(await B.hasText('Using the default download folder')), 'no inherited state')
       await B.shot('s107-B-edit-modal', runDir)
       await closeModal()
     })

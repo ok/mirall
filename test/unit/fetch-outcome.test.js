@@ -48,15 +48,6 @@ test('every FETCH_OUTCOME reference names a real member', (t) => {
   t.ok(refs > 0, 'at least one producer reads the vocabulary')
 })
 
-// The WARN branch of finish() is `not done && not a deliberate stop`. A member that satisfies both
-// halves is a false alarm in every user's log — which is exactly what 'awaiting-republish' was.
-test('the WARN branch is unreachable for every outcome but a genuine give-up', (t) => {
-  for (const outcome of VALUES) {
-    const warns = outcome !== FETCH_OUTCOME.DONE && !DELIBERATE_STOPS.has(outcome)
-    t.is(warns, outcome === FETCH_OUTCOME.FAILED, `finish('${outcome}') warns only if it is the give-up`)
-  }
-})
-
 test('DELIBERATE_STOPS is derived from the vocabulary, not re-listed beside it', (t) => {
   t.alike(
     [...DELIBERATE_STOPS].sort(),

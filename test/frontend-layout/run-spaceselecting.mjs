@@ -19,7 +19,6 @@ console.log(`label/name   : Downloads to "${d?.visible}" in "${d?.name}" → ${d
 const s = out.split
 console.log(`label/name   : main half "${s?.visible}" in "${s?.name}" → ${s?.labelInName ? 'contained' : 'NOT CONTAINED'}`)
 console.log(`split button : ${s && s.found ? `"${s.name}", heights [${s.heights}] tops [${s.tops}] baselines [${s.baselines}] → ${s.aligned ? 'aligned' : 'MISALIGNED'}, ${s.joined ? 'joined' : 'APART'}, ${s.pressFlat ? 'presses flat' : 'HALVES SHRINK APART'}` : 'NOT FOUND'}; Cancel N ${s && s.cancelShown ? 'SHOWN' : 'absent'}`)
-if (out.error) console.log(`error        : ${out.error}`)
 
 const pass = out.pass === true
 console.log(`\n${pass ? 'ok  ' : 'FAIL'} the space's selection column keeps one x with the header pinned and no overflow; Downloads to sits right of the filter; the split button lines up with Done`)

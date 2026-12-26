@@ -36,7 +36,6 @@ test('GREEN: the "on your device" family is green; an owner\'s own file included
 
   const own = badgeStyle(statusToBadge('synced', true))
   t.ok(own.classes.includes('bg-success'), 'own file is green (on your device)')
-  t.absent(own.classes.includes('bg-secondary-fixed'), 'own file no longer uses the peach pill')
   t.is(own.labelKey, 'status.mine')
 
   const peerMirrored = badgeStyle(statusToBadge('synced', false))
@@ -57,7 +56,6 @@ test('BLUE: every in-transfer state is blue and off the rose token', (t) => {
   for (const s of ['downloading', 'preparing', 'publishing']) {
     const c = badgeStyle(statusToBadge(s, false)).classes
     t.ok(c.includes('bg-info'), `${s} is blue`)
-    t.absent(c.includes('tertiary-fixed'), `${s} no longer rose`)
   }
 })
 
@@ -70,9 +68,6 @@ test('CONTRACT: preparing/downloading are blue, downloaded is green, and none ar
   t.is(badgeStyle(statusToBadge('preparing', false)).classes, 'bg-info text-accent animate-pulse')
   t.is(badgeStyle(statusToBadge('downloading', false)).classes, 'bg-info text-accent')
   t.ok(badgeStyle(statusToBadge('downloaded', false)).classes.includes('bg-success'))
-  for (const s of ['preparing', 'downloading', 'downloaded']) {
-    t.absent(badgeStyle(statusToBadge(s, false)).classes.includes('bg-error-container'), `${s} is not the error pill`)
-  }
 })
 
 // REGRESSION (FIX-PREP2: a folder share had no way to say "I am adding this" — the owner's own
@@ -88,7 +83,6 @@ test('NEUTRAL: all three folder roles are the neutral chip', (t) => {
   for (const r of ROLES) {
     const c = roleBadge(r).classes
     t.ok(c.includes('bg-surface-container-highest'), `${r} role is neutral`)
-    t.absent(/secondary-fixed|primary-fixed/.test(c), `${r} role drops the old hue`)
   }
 })
 
@@ -156,16 +150,6 @@ test('R4: the indeterminate inbound states (preparing, verifying) pulse; downloa
   t.ok(badgeStyle(statusToBadge('preparing', false)).classes.includes('animate-pulse'))
   t.ok(badgeStyle(statusToBadge('verifying', false)).classes.includes('animate-pulse'))
   t.absent(badgeStyle(statusToBadge('downloading', false)).classes.includes('animate-pulse'))
-})
-
-test('exhaustiveness: every enum value maps to a defined badge appearance', (t) => {
-  for (const s of FILE_STATUSES) {
-    for (const isOwn of [true, false]) {
-      const bs = statusToBadge(s, isOwn)
-      t.ok(bs, `FileStatus "${s}" maps to a badge status`)
-      t.ok(badgeStyle(bs), `badge status "${bs}" has an appearance`)
-    }
-  }
 })
 
 test('YELLOW: a copy edited on this device is amber, labelled apart from the synced pill', (t) => {

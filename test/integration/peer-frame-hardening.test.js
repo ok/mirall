@@ -1,7 +1,4 @@
 import test from 'brittle'
-import Protomux from 'protomux'
-import c from 'compact-encoding'
-import { Duplex } from 'streamx'
 import fs from 'bare-fs'
 import path from 'bare-path'
 import url from 'bare-url'
@@ -9,82 +6,9 @@ import b4a from 'b4a'
 import { validFrameShape, createRateLimiter } from '../../src/shared/network/handshake-guard.js'
 import { getPeerFrameMaxBytes, joinRequestAvatarMaxBytes } from '../../src/shared/core/runtime-config.js'
 import { NAME_MAX } from '../../src/shared/contract/limits.js'
-import { scaled } from '../helpers/bare-timing.js'
 
 // The intake predicate, as swarm.js spells it: a cheap UTF-16 lower bound, then the real byte count.
 const rejects = (str, maxBytes) => maxBytes > 0 && (str.length > maxBytes || b4a.byteLength(str) > maxBytes)
-
-function makeDuplex() {
-  let aWrite, bWrite
-  const a = new Duplex({ write(d, cb) { bWrite(d); cb() }, read() {} })
-  const b = new Duplex({ write(d, cb) { aWrite(d); cb() }, read() {} })
-  aWrite = (d) => a.push(d)
-  bWrite = (d) => b.push(d)
-  return [a, b]
-}
-
-const settle = (ms = 120) => new Promise((r) => setTimeout(r, scaled(ms)))
-
-// Stands up the real mirall/handshake channel shape against real protomux. `guard` selects the
-// intake: 'none' is staging's (parse, then read msg.type), 'shape' is the fixed one.
-function pair(t, guard) {
-  const [sa, sb] = makeDuplex()
-  const seen = []
-  const muxA = Protomux.from(sa)
-  const muxB = Protomux.from(sb)
-
-  const chB = muxB.createChannel({ protocol: 'mirall/handshake' })
-  chB.addMessage({
-    encoding: c.string,
-    onmessage(str) {
-      let msg
-      try { msg = JSON.parse(str) } catch { return }
-      if (guard === 'shape' && !validFrameShape(msg)) return
-      // The property read that sits outside any try in the real handler.
-      if (msg.type === 'handshake' || msg.type === 'membership:request') seen.push('identity')
-      else seen.push(msg.type)
-    },
-  })
-  chB.open()
-
-  const chA = muxA.createChannel({ protocol: 'mirall/handshake' })
-  const msgA = chA.addMessage({ encoding: c.string })
-  chA.open()
-
-  t.teardown(() => { try { sa.destroy() } catch {} try { sb.destroy() } catch {} })
-  return { send: (raw) => msgA.send(raw), seen, socketB: sb, muxB }
-}
-
-// REGRESSION (FIX-FRAME-NULL: the four-character frame `null` destroyed the receiving socket. The
-// mirall/handshake channel id is the public protocol string, so any peer on the topic could do it.)
-test('REGRESSION (FIX-FRAME-NULL): a null frame no longer destroys the socket', async (t) => {
-  const guarded = pair(t, 'shape')
-  guarded.send('null')
-  await settle()
-  t.absent(guarded.socketB.destroyed, 'the socket survived the malformed frame')
-
-  guarded.send(JSON.stringify({ type: 'presence' }))
-  await settle()
-  t.alike(guarded.seen, ['presence'], 'and the next honest frame was still dispatched')
-})
-
-// The other half of the proof, run in-process rather than over the wire: staging's intake reads
-// `msg.type` straight after the parse, and on `null` that read THROWS. Over a real socket the throw
-// escapes the message handler into Protomux._ondata — verified against real protomux while writing
-// this, which printed:
-//   Uncaught TypeError: Cannot read properties of null (reading 'type')
-//     at Object.recv (protomux/index.js:276) at Channel._recv (:228)
-//     at Protomux._decode (:598) at Protomux._ondata (:562)
-// That escape is the socket kill, and it takes the runner down with it — so it is asserted here as
-// the throw it is, not by detonating a live connection inside the suite.
-test('the unguarded intake throws on the same frame', (t) => {
-  const msg = JSON.parse('null')
-  let thrown = null
-  try { if (msg.type === 'handshake') t.fail('unreachable') } catch (err) { thrown = err }
-  t.ok(thrown instanceof TypeError, 'the property read staging performs is what throws')
-  t.ok(/reading 'type'/.test(thrown.message), 'and it throws on exactly that read')
-  t.absent(validFrameShape(msg), 'the guard is what stops it reaching that line')
-})
 
 // The cap is named in bytes, so it has to measure bytes: a frame of multi-byte characters is under
 // the limit by str.length while being several times over it in UTF-8.

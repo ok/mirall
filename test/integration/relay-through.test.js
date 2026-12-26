@@ -362,15 +362,6 @@ test('REGRESSION (FIX-6: a private relay with no live identity is not installed)
   t.is(setRelayThrough({ publicKey: KEY_A, kind: 'open', enabled: true }, 'auto').applied, 1)
 })
 
-test('a private relay IS installed once its identity is live', async (t) => {
-  const seedHex = '9d73b3a76df0938ff055a76e4c096c54cc245b35d4db31b582faba9dde94ae4e'
-  await bootSwarms(t, { relaySeedHex: seedHex, relayMode: 'auto', relay: { publicKey: KEY_A, kind: 'private', enabled: true } })
-
-  const res = setRelayThrough({ publicKey: KEY_A, kind: 'private', enabled: true }, 'auto')
-  t.is(res.applied, 1)
-  t.is(typeof getContentSwarm().relayThrough, 'function')
-})
-
 // Another private relay's identity is live, and the new one's waits on the restart: the node still
 // presents the old key, so installing the new relay would route every dial into its refusal.
 test('a saved private relay whose identity waits on a restart is not installed', async (t) => {

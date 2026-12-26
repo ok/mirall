@@ -225,15 +225,6 @@ These drive the real *filesystem → watcher → publish → replicate → mater
 | s128 | `s128-localized-errors.mjs` | In German, a malformed and an expired invite are rejected in German — the worker's code rendered through the errors catalog, never its English message. |
 ---
 
-## Coverage map
-
-Groups A–J above are the full UI suite. Owned-folder behaviour is exercised end-to-end through the real *filesystem → watcher → publish → replicate → materialize* path, in two layers:
-
-- **Setup** — share, mirror, delete, relocate, unmount, pause (groups F–H).
-- **Live file operations** on an already-shared folder — add, delete, edit, move, copy, subfolders/nesting, multiple folders, ignored junk, empty subfolders, large files, owner-offline (group I).
-
-Loose-file sharing (group F) and the non-sharing surfaces — shell, spaces, settings, onboarding, account, storage (groups A–E) — are covered alongside.
-
 ## Not covered at this layer
 
 Some guarantees are deliberately proven at a lower layer, or need a harness addition. Per `.claude/testing.md`, don't force a flaky UI assertion for something a lower layer proves better — these UI scenarios assert the **user-visible outcome** (a file appears/disappears, a badge changes, bytes land on disk), while byte-level guarantees live in `test/flow/` and `test/integration/`.

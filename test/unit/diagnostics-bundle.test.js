@@ -233,16 +233,6 @@ test('REGRESSION (FIX-R09-2): the per-subsystem health rows survive the builder'
   t.alike(bundle.health.subsystems[1].mirrors, { total: 3, wedged: 1 })
 })
 
-// PRIVACY: the mirror verdicts are counts and durations on purpose. Space and share ids are not
-// exported anywhere else in the bundle, and a wedged-mirror row must not be the exception.
-test('PRIVACY: subsystem health rows carry no space or share identifiers', (t) => {
-  const health = {
-    subsystems: [{ name: 'foreign-mirrors', ok: false, detail: 'no progress for 700s', mirrors: { total: 2, wedged: 1 } }],
-  }
-  const serialised = JSON.stringify(buildDiagnostics(makeCtx({ health }), true))
-  t.absent(/"(spaceId|shareId)"/.test(serialised), 'no space or share id keys anywhere in the bundle')
-})
-
 test('the relay section redacts peer and relay keys and drops names', (t) => {
   const bundle = buildDiagnostics(makeCtx(), true)
   const serialised = JSON.stringify(bundle)

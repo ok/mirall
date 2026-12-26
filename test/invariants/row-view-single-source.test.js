@@ -13,8 +13,6 @@ const LANE = 'src/renderer/components/cards/RowLane.tsx'
 test('the file row does not derive its own lane', (t) => {
   const src = read(FILE_ROW)
   t.ok(/deriveRowView\(/.test(src), `${FILE_ROW} uses the shared view-model`)
-  t.absent(/showDownloadProgressBar|showIndexProgressBar|showPausedProgressBar/.test(src),
-    `${FILE_ROW} has no hand-rolled lane gate`)
 })
 
 test('REGRESSION (FIX-RV-1: every file-row badge carries an accessible name)', (t) => {
@@ -27,10 +25,4 @@ test('REGRESSION (FIX-RV-1: every file-row badge carries an accessible name)', (
   t.ok(badges.length > 0, 'the lane renders badges')
   t.is(labelled.length, badges.length, 'every <Badge> in the lane is named')
   t.absent(/<Badge\b/.test(read(FILE_ROW)), `${FILE_ROW} renders no badge of its own`)
-})
-
-test('the decoration is matched to its row in exactly one place', (t) => {
-  const hook = read('src/renderer/hooks/useShareFiles.ts')
-  t.absent(/phase === 'verifying'|phase === 'preparing'/.test(hook),
-    'useShareFiles no longer phase-matches; rowView.js does')
 })

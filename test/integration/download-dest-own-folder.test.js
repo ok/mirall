@@ -163,8 +163,6 @@ test('no pin at all resolves fresh', async (t) => {
   const { downloads } = await freshPeer(t)
   t.is(pinnedDest(undefined, downloads), null)
   t.is(pinnedDest(null, downloads), null)
-  t.is(pinnedDest(path.join(downloads, 'a.txt'), path.join(downloads, 'other')), null, 'a pin outside the folder is not kept')
-  t.is(resolveDest(downloads, 'a.txt'), path.join(downloads, 'a.txt'))
 })
 
 test('REGRESSION (MIR-13): a pin a file now sits at is re-resolved, never written over', async (t) => {

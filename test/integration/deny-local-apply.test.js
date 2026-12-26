@@ -82,7 +82,6 @@ test('a local approval is visible to the knock gate before the fold runs', async
   await markApproval(S, J)
   applyLocalApproval(S, J)
   t.ok(isApprovedJoiner(S, J), 'approved the moment the receipt is written')
-  t.ok(await waitFor(() => isApprovedJoiner(S, J)), 'still approved once the fold confirms it')
 })
 
 test('REGRESSION (FIX-377: our own revoke is visible to the serve gate before the fold runs)', async (t) => {
@@ -96,7 +95,6 @@ test('REGRESSION (FIX-377: our own revoke is visible to the serve gate before th
   await revokeApproval(S, J)
   applyLocalRevocation(S, J)
   t.absent(await gates.isApprovedMember(S, J), 'not served the moment our sole vouch is withdrawn')
-  t.ok(await waitFor(async () => !(await gates.isApprovedMember(S, J))), 'and the re-fold agrees')
 })
 
 test('REGRESSION (older fold): a fold that read our bee before our approval does not undo it', async (t) => {

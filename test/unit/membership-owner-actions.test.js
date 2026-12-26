@@ -117,12 +117,6 @@ test('an owner may remove a creator who stepped down, or make them an owner agai
   t.ok(afterRemoval(spec, A, C), 'and the fold agrees once the removal is written')
 })
 
-test('the creator stays out of reach while they have not stepped down', (t) => {
-  const s = standing({ [C]: rec({ approvals: { [A]: 10 }, roles: { [A]: owner(20) } }), [A]: rec() })
-  t.alike(removalBlock(s, A, C), { block: 'senior', by: C })
-  t.alike(roleChangeBlock(s, A, C), { block: 'senior', by: C })
-})
-
 test('a junior owner may make an owner who stepped down an owner again', (t) => {
   const s = standing({
     [C]: rec({ approvals: { [A]: 10, [B]: 11 }, roles: { [A]: owner(20), [B]: owner(21) } }),

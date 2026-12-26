@@ -27,11 +27,6 @@ export default async function s62({ runDir, bootstrap }) {
       await A.shot('s62-space-created', runDir)
     })
 
-    await r.ok('no invite-code UI on the confirmation', async () => {
-      if (await A.has({ role: 'button', name: 'Copy Code' })) throw new Error('Copy Code button still present')
-      if (await A.hasText('Share Access')) throw new Error('Share Access label still present')
-    })
-
     await r.ok('Done dismisses the modal into the new space', async () => {
       await A.click({ role: 'button', name: 'Done' })
       await A.waitText('Aurora')

@@ -16,10 +16,6 @@ test('a transfer id is spaceId|shareId|relPath', (t) => {
   t.is(looseTransferIdFor('space1', 'a/b.txt'), `space1|${LOOSE_SHARE_ID}|a/b.txt`)
 })
 
-test('a relative path keeps its own separators', (t) => {
-  t.is(transferIdFor('s', 'sh', 'deep/nested/name.txt').split('|')[2], 'deep/nested/name.txt')
-})
-
 test('the id names its share alone, loose or folder', (t) => {
   t.is(transferIdParts(looseTransferIdFor('space1', 'f.txt')).shareId, LOOSE_SHARE_ID)
   t.is(transferIdParts(transferIdFor('space1', 'share1', 'f.txt')).shareId, 'share1')

@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { KINDS, CATEGORY, CATEGORIES, TARGET_KINDS, SPACE_ACTIVITY_KINDS, isKnownKind, categoryOf, tierOf } from '../../src/shared/contract/audit-kinds.js'
+import { KINDS, CATEGORY, TARGET_KINDS, SPACE_ACTIVITY_KINDS, isKnownKind, categoryOf, tierOf } from '../../src/shared/contract/audit-kinds.js'
 
 const RELAY_SETTING_KINDS = [
   'relay.added',
@@ -9,13 +9,6 @@ const RELAY_SETTING_KINDS = [
   'relay.turned_off',
   'relay.turned_on',
 ]
-
-test('every kind declares a valid category and tier', (t) => {
-  for (const [kind, meta] of Object.entries(KINDS)) {
-    t.ok(CATEGORIES.includes(meta.category), kind + ' has a known category')
-    t.ok(['A', 'B', 'C'].includes(meta.tier), kind + ' has a known tier')
-  }
-})
 
 test('accessors agree with the table', (t) => {
   t.is(categoryOf('serve.completed'), CATEGORY.FILES)

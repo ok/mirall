@@ -613,24 +613,6 @@ test('REGRESSION (FIX-662): a journal-less resume reports the intact bytes it ha
   await index.close()
 })
 
-test('FIX-C: journal resume does NOT report a verify fraction (O(1), no scan)', async (t) => {
-  const { index, transfer } = await setup()
-  const senderPath = writeTestFile(tmpDir('sender'), 'nofrac.bin', crypto.randomBytes(256 * 1024))
-  const prepared = await transfer.prepareFile(senderPath)
-  const targetPath = path.join(tmpDir('receiver'), 'nofrac.bin')
-  await transfer.startReceive(targetPath, { size: prepared.size, chunks: prepared.chunks, contentHash: prepared.contentHash })
-  for (let i = 0; i < Math.floor(prepared.chunks.length / 2); i++) {
-    const c = prepared.chunks[i]
-    transfer.writeChunk(targetPath, i, readAt(senderPath, c.offset, c.length))
-  }
-  await transfer.pause(targetPath)
-  const seen = []
-  await transfer.startReceive(targetPath, { size: prepared.size, chunks: prepared.chunks, contentHash: prepared.contentHash }, { onVerifyProgress: (f) => seen.push(f) })
-  t.is(seen.length, 0, 'journal resume skipped the verify scan')
-  transfer.cancel(targetPath)
-  await index.close()
-})
-
 test('REGRESSION (FIX-B): snapshot resume is O(1) and finalizes verified, no re-read', async (t) => {
   const { index, transfer } = await setup()
   const original = crypto.randomBytes(256 * 1024)

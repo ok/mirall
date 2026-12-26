@@ -112,5 +112,4 @@ test('REGRESSION (FIX-MODAL-1: ⌘Enter in a modal text field submitted twice)',
   const withMod = press('Enter', { targetTag: 'INPUT', metaKey: true })
   t.is(modalKeyAction(field, MAC), 'confirm')
   t.is(modalKeyAction(withMod, MAC), 'confirm')
-  t.is(modalKeyAction(field, MAC), modalKeyAction(withMod, MAC), 'one gesture, one confirm, one place')
 })

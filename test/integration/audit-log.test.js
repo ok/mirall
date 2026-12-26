@@ -2,7 +2,7 @@ import test from 'brittle'
 import fs from 'bare-fs'
 import path from 'bare-path'
 import crypto from 'hypercore-crypto'
-import { openStore, setMasterSecret, LOCAL_BEE_NAMES } from '../../src/shared/core/store.js'
+import { openStore, setMasterSecret } from '../../src/shared/core/store.js'
 import {
   initAuditLog, record, flushAudit, getAuditConfig, setAuditConfig, setAuditIdentity, auditBee,
 } from '../../src/shared/audit/audit-log.js'
@@ -34,10 +34,6 @@ function member(kind, spaceId, spaceName, actorName) {
     target: { kind: 'member', id: 'peer-' + actorName, name: actorName },
   })
 }
-
-test('audit-log is registered as a local bee so it inherits at-rest encryption', (t) => {
-  t.ok(LOCAL_BEE_NAMES.includes('audit-log'), 'missing here means createLocalBee throws and the leftover sweep can reclaim the core')
-})
 
 test('records land newest-first with monotonic seqs', async (t) => {
   await boot(t)

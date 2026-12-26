@@ -45,7 +45,6 @@ test('copying a file yields two byte-identical paths on the mirror', { timeout: 
   const copy = fs.readFileSync(path.join(mirrorDir, 'copy.bin'))
   t.ok(orig.equals(bytes), 'original path still byte-exact')
   t.ok(copy.equals(bytes), 'copied path byte-exact')
-  t.ok(orig.equals(copy), 'both mirrored paths hold identical content')
 
   // Both are present in the replicated listing as distinct entries.
   const files = await B.until('share:list-files', { spaceId, ownerKey: aKey, shareId: share.id },

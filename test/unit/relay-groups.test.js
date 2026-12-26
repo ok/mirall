@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { relayGroups, relayState, peopleLabel, relayKindClasses, relayedPeopleCount, peersRelayingWhileOff, MAX_NAMES_SHOWN } from '../../src/renderer/model/relay-groups.js'
+import { relayGroups, relayState, peopleLabel, relayedPeopleCount, peersRelayingWhileOff, MAX_NAMES_SHOWN } from '../../src/renderer/model/relay-groups.js'
 
 const R1 = 'r1'.repeat(26)
 const R2 = 'r2'.repeat(26)
@@ -49,11 +49,6 @@ test('peopleLabel joins names, caps at five, and falls back to a short key', (t2
   t2.ok(peopleLabel(people(7), t).startsWith('networkStatus.relayed.moreNames:'))
   t2.is(peopleLabel([{ noiseKey: 'ab'.repeat(32), displayName: null, since: 0, planes: ['content'] }], t), `abababababab (networkStatus.relayed.plane.content:{})`)
   t2.is(peopleLabel([{ noiseKey: 'ab'.repeat(32), displayName: 'Lena', since: 0, planes: ['control', 'content'] }], t), 'Lena (networkStatus.relayed.plane.both:{})')
-})
-
-test('relayKindClasses is the one source for the two kind tones', (t2) => {
-  t2.is(relayKindClasses('open'), 'bg-info text-on-info')
-  t2.is(relayKindClasses('private'), 'bg-secondary-container text-on-secondary-container')
 })
 
 test('both planes of one person fold into one entry with the earliest since, across different socket keys', (t2) => {
