@@ -30,7 +30,7 @@ import { gapsToCarry } from '../../shared/spaces/membership/roles.js'
 import { isParticipationId } from '../../shared/spaces/participation.js'
 import { ASK_PEERS, cancelVerdict, denierVerdict, denyVerdict, granterVerdict, knockSettledByRecords, knockInviteVerdict } from '../../shared/spaces/knock-policy.js'
 import { approvalPath, foldHoldsMember } from '../../shared/spaces/member-view.js'
-import { captureJoinerMembership, getIdentitySigner, getLocalPublicKeyHex, requireLocalPublicKeyHex, markOwnerRole, markReadmission, markRemoval, markRequest, markRequestDenied, ownDenialStands, peerBeeCut, readMembershipRecord, readProfileRecord } from '../../shared/spaces/profile.js'
+import { captureJoinerMembership, getIdentitySigner, getLocalPublicKeyHex, heldLength, requireLocalPublicKeyHex, markOwnerRole, markReadmission, markRemoval, markRequest, markRequestDenied, ownDenialStands, peerBeeCut, readMembershipRecord, readProfileRecord } from '../../shared/spaces/profile.js'
 import { getSpace, getSpaceContentKey, mutateSpace, spaceEpoch } from '../../shared/spaces/space.js'
 import { claimJoinRequestAudit, clearJoinRequest, firstSightOfJoinRequest, forgetJoinRequestAudit, hasApprovedVerdict, listJoinRequests, listPendingRequests, recordJoinRequest, releaseJoinRequestAudit, rememberApprovedVerdict } from '../../shared/spaces/join-requests.js'
 import { clearCreatorDivergence, markCreatorDivergence, pinCreatorKey } from '../../shared/spaces/creator-pin.js'
@@ -409,7 +409,7 @@ async function onNextEpochKey(msg, ctx, space) {
 async function granterRecognized(socket, spaceId, space, granterKey) {
   const creatorKey = space.creatorKey ?? null
   const verdict = granterVerdict({ granterKey, inviteOwner: space.inviteOwner ?? null, creatorKey })
-  return deciderHeld(socket, spaceId, creatorKey, granterKey, verdict, { readable: null })
+  return deciderHeld(socket, spaceId, creatorKey, granterKey, verdict, { readable: null, lentSuffices: false })
 }
 
 // A decider verdict settled: 'check-fold' asks the fold rooted at the creator, anything but
@@ -431,33 +431,38 @@ async function deciderHeld(socket, spaceId, creatorKey, key, verdict, opts) {
 // other. A denier serves only the approval chain it names, so the walk reads nothing outside
 // `readable`. Closing a walk's session leaves its core paired on the socket, so the walk is a loan
 // that ends by closing a refused sender's socket unless it was admitted meanwhile.
+// The decider may know of a newer version of a record than it holds, with its author offline. With
+// `lentSuffices` such a record counts as far as the decider holds it. That is for a deny alone: at
+// worst it drops a request that can be made again, while a grant hands over a key and is vetted only
+// against the newest version.
 /**
- * @typedef {{ readable: Set<string> | null }} FoldReadScope
+ * @typedef {{ readable: Set<string> | null, lentSuffices: boolean }} FoldReadScope
  */
 /**
  * @param {object | undefined} socket @param {{ spaceId: string, creatorKey: string, key: string }} member
  * @param {FoldReadScope} opts
  */
-async function foldHoldsOver(socket, { spaceId, creatorKey, key }, { readable }) {
+async function foldHoldsOver(socket, { spaceId, creatorKey, key }, { readable, lentSuffices }) {
   /** @type {{ close: () => Promise<void> }[]} */
   const attached = []
   const self = getLocalPublicKeyHex()
+  const held = lentSuffices ? (/** @type {import('../../shared/spaces/peer-bee.js').HeldCore} */ core) => heldLength(core, socket) : null
   /** @param {string} rosterKey @param {object | null} cuts */
   const readOver = async (rosterKey, cuts) => {
     if (readable && !readable.has(rosterKey)) return null
     const core = socket && rosterKey !== self ? await attachPeerCore(socket, rosterKey) : null
     if (core) attached.push(core)
-    return readMembershipRecord(rosterKey, spaceId, { cuts })
+    return readMembershipRecord(rosterKey, spaceId, { cuts, held })
   }
-  let held = false
+  let recognized = false
   try {
-    held = await foldHoldsMember({ spaceId, creatorKey, key, readRecord: readOver })
-    return held
+    recognized = await foldHoldsMember({ spaceId, creatorKey, key, readRecord: readOver })
+    return recognized
   } finally {
     for (const core of attached) {
       try { await core.close() } catch (err) { log.debug('roster core session close failed:', errorMessage(err)) }
     }
-    if (socket && attached.length && !held) closeIfUnadmitted(socket)
+    if (socket && attached.length && !recognized) closeIfUnadmitted(socket)
   }
 }
 
@@ -524,7 +529,7 @@ async function denierRecognized(socket, peerInfo, space, msg) {
   const creatorKey = space.creatorKey ?? null
   const verdict = denierVerdict({ denierKey, inviteOwner: space.inviteOwner ?? null, creatorKey })
   const readable = new Set(rosterPathOf(msg, { creatorKey, denierKey }) ?? [])
-  const accepted = await deciderHeld(socket, spaceId, creatorKey, denierKey, verdict, { readable })
+  const accepted = await deciderHeld(socket, spaceId, creatorKey, denierKey, verdict, { readable, lentSuffices: true })
   if (!accepted) log.warn('rejected membership:deny — sender is not the inviter, the creator or a member:', denierKey.slice(0, 12))
   return accepted
 }
@@ -624,7 +629,7 @@ async function readmit(spaceId, memberKey) {
 
 // A joiner vets a deny from anyone but its inviter or the creator against the roster, which it can
 // read only from us: lend it the approval chain from the creator to us, and name the chain in the
-// frame. A replayed deny lends it too; only the denied key's own knock triggers one. The loan outlasts twice the joiner's serial read of that chain, since closing the socket
+// frame. A record we know a newer version of than we hold is read as far as we hold it. A replayed deny lends it too; only the denied key's own knock triggers one. The loan outlasts twice the joiner's serial read of that chain, since closing the socket
 // ends it and a check cut short refuses the deny.
 /** @param {StoredSpace} space @param {string} joinerKey */
 async function sendVettableDeny(space, joinerKey) {
@@ -632,7 +637,7 @@ async function sendVettableDeny(space, joinerKey) {
   const self = getLocalPublicKeyHex()
   const creatorKey = space.creatorKey
   const rosterPath = socket && self && creatorKey && self !== creatorKey
-    ? await approvalPath({ creatorKey, key: self, maxLength: MAX_ROSTER_PATH, readRecord: (k) => readMembershipRecord(k, space.spaceId, { sync: false }) })
+    ? await approvalPath({ creatorKey, key: self, maxLength: MAX_ROSTER_PATH, readRecord: (k) => readMembershipRecord(k, space.spaceId, { sync: false, held: heldLength }) })
     : null
   if (socket && rosterPath) await lendPeerCores(socket, rosterPath, 2 * (rosterPath.length + 1) * peerReadTimeoutMs())
   sendMembershipDeny(joinerKey, space.spaceId, rosterPath)
