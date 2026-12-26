@@ -50,6 +50,9 @@ changes do not appear here.
   open and running its own sharing, the key stayed in your system's key
   store. The command also no longer mentions a key when the service was
   already off, or reports one removed when your Linux keyring didn't answer.
+- **`mirall share file download` asks whose file you mean.** When two
+  members shared files of the same name, it took the first one without
+  saying so. Name the member with `--from`.
 - **Exporting a long activity log no longer locks up the window.** With tens of
   thousands of entries, Mirall stopped responding for seconds, or longer on a
   slow computer, before the file was saved.
