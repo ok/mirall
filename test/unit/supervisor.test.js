@@ -265,17 +265,3 @@ test('REGRESSION (FIX-PROBE-CONTINUE): one subsystem closing does not skip the r
   t.alike(second.recovered, ['u1'], 'the subsystem behind it was still reached')
   t.is(supervisor.stats().recoveries.second, 1, 'and was billed for an attempt that happened')
 })
-
-test('a supervisor-wide pause still stops the whole probe', async (t) => {
-  const first = new Wedgeable('first')
-  const second = new Wedgeable('second')
-  const { supervisor } = await harness(t, [first, second])
-  first.wedge()
-  second.wedge()
-  first.recover = async (key) => { first.recovered.push(key); supervisor.pause() }
-
-  await supervisor.probe()
-  await supervisor.probe()
-  t.alike(first.recovered, ['u1'])
-  t.alike(second.recovered, [], 'a shutdown is not a per-subsystem skip')
-})

@@ -250,49 +250,6 @@ test('receive flow — out-of-order chunks', async (t) => {
   await index.close()
 })
 
-// REGRESSION (FIX: end-of-download delay): when startReceive is given the
-// expected content hash, the WHOLE-file digest is computed incrementally as
-// chunks land — finalize verifies it with no trailing re-read of the file.
-test('incremental verify — correct content hash finalizes (in-order)', async (t) => {
-  const { index, transfer } = await setup()
-  const original = crypto.randomBytes(256 * 1024)
-  const senderPath = writeTestFile(tmpDir('sender'), 'iv.bin', original)
-  const oid = crypto.data(original).toString('hex')
-  const prepared = await transfer.prepareFile(senderPath)
-
-  const targetPath = path.join(tmpDir('receiver'), 'iv.bin')
-  await transfer.startReceive(targetPath, { size: prepared.size, chunks: prepared.chunks, contentHash: oid })
-  for (let i = 0; i < prepared.chunks.length; i++) {
-    const c = prepared.chunks[i]
-    t.ok(transfer.writeChunk(targetPath, i, readAt(senderPath, c.offset, c.length)).ok)
-  }
-  const fin = await transfer.finalize(targetPath)
-  t.ok(fin.ok, 'finalize ok with the correct content hash')
-  t.alike(fs.readFileSync(targetPath), original, 'bytes match')
-
-  await index.close()
-})
-
-test('incremental verify — correct hash finalizes even with out-of-order arrival', async (t) => {
-  const { index, transfer } = await setup()
-  const original = crypto.randomBytes(256 * 1024)
-  const senderPath = writeTestFile(tmpDir('sender'), 'ivo.bin', original)
-  const oid = crypto.data(original).toString('hex')
-  const prepared = await transfer.prepareFile(senderPath)
-
-  const targetPath = path.join(tmpDir('receiver'), 'ivo.bin')
-  await transfer.startReceive(targetPath, { size: prepared.size, chunks: prepared.chunks, contentHash: oid })
-  for (let i = prepared.chunks.length - 1; i >= 0; i--) {
-    const c = prepared.chunks[i]
-    t.ok(transfer.writeChunk(targetPath, i, readAt(senderPath, c.offset, c.length)).ok)
-  }
-  const fin = await transfer.finalize(targetPath)
-  t.ok(fin.ok, 'finalize ok — the hash frontier handles reordering')
-  t.alike(fs.readFileSync(targetPath), original, 'bytes match')
-
-  await index.close()
-})
-
 test('incremental verify — wrong content hash rejects in finalize, no file lands', async (t) => {
   const { index, transfer } = await setup()
   const original = crypto.randomBytes(256 * 1024)

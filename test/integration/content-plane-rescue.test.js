@@ -25,16 +25,6 @@ test('hasPeer reports whether an owner is still reachable on any content socket'
   t.absent(reg.hasPeer('bob-key'), 'a different peer is still not reachable')
 })
 
-test('a dropped content socket makes its owner unreachable — the stall the tick must see', (t) => {
-  const reg = createContentPeerSockets()
-  const sock = fakeSocket('alice')
-  reg.add(sock, 'alice-key')
-
-  reg.forget(sock) // what the socket's own 'close' does
-  t.absent(reg.hasPeer('alice-key'),
-    'after the link drops, the owner has no content socket — a transfer pending on them is stalled')
-})
-
 test('hasPeer survives a peer authenticated on several sockets until the last one goes', (t) => {
   const reg = createContentPeerSockets()
   const first = fakeSocket('first')

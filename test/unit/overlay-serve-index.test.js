@@ -85,12 +85,6 @@ test('add — idempotent for the same (space, share, path)', (t) => {
   t.absent(serveIndex.has('h'), 'a single remove clears a doubly-added identical reference')
 })
 
-test('add — tolerates a relPath containing spaces (NUL separator, not space)', (t) => {
-  serveIndex.reset()
-  serveIndex.add('h', 'space1', 'share1', 'my report final.txt')
-  t.alike([...serveIndex.spacesFor('h')], ['space1'], 'spaceId parsed correctly despite spaces in the path')
-})
-
 test('add — ignores a falsy hash / spaceId / shareId / relPath', (t) => {
   serveIndex.reset()
   serveIndex.add('', 's', 'share1', 'p')

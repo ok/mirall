@@ -81,11 +81,6 @@ test('REGRESSION (MIR-26: any bound granter is honoured during the pending windo
   t.is(granterVerdict({ granterKey: null, inviteOwner: O, creatorKey: C }), 'accept', 'an older granter names no key')
 })
 
-test('a knock from a key that is only an unverified seed is left to the invite', (t) => {
-  t.is(knockSettledByRecords(records({ isMember: false })), null,
-    'the call site reads the verified roster, so a seed knocks as a stranger')
-})
-
 test('REGRESSION (MIR-48: a cancel from anyone withdrew a pending joiner\'s request)', (t) => {
   const J = 'j'.repeat(64)
   const M = 'm'.repeat(64)

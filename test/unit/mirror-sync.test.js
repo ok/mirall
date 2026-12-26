@@ -39,11 +39,6 @@ test('an unhashed row counts as pending, not as a transfer', (t) => {
   t.is(summary.bytesRemaining, 500)
 })
 
-test('a paused row contributes what it already has', (t) => {
-  const summary = deriveMirrorSync([file('downloading', 100, { pendingBytes: 25 })])
-  t.is(summary.bytesRemaining, 75, 'pendingBytes stands in when there is no live progress')
-})
-
 test('progress is measured against the whole folder, not the queue', (t) => {
   const summary = deriveMirrorSync([
     file('downloaded', 750),

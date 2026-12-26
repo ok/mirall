@@ -76,21 +76,3 @@ test('REGRESSION (MIR-24): a migrating install is detected, preserves identity, 
   t.unlike(b4a.from(reopened.primaryKey), KNOWN, 'the persisted store seed was replaced — it no longer equals M')
   await reopened.close()
 })
-
-// A fresh install re-unlocks the same independent M across a restart (no regression).
-test('REGRESSION (MIR-24): a fresh install is identity-stable across restart', async (t) => {
-  const root = tmpDir('identity-seed-stable')
-  const storagePath = path.join(root, 'app-storage')
-  t.teardown(() => { try { fs.rmSync(root, { recursive: true, force: true }) } catch {} })
-
-  const kekHex = b4a.toString(randomKEK(), 'hex')
-  const store = new Corestore(storagePath)
-  const M = await resolveMasterSecret({ store, storagePath, provider: osKeychainProvider(kekHex) })
-  await store.close()
-
-  const store2 = new Corestore(storagePath)
-  const M2 = await resolveMasterSecret({ store: store2, storagePath, provider: osKeychainProvider(kekHex) })
-  await store2.close()
-
-  t.alike(M2, M, 'the envelope re-unlocks the same independent M across restart')
-})

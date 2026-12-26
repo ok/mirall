@@ -1,21 +1,23 @@
 import test from 'brittle'
-import { localTestnet } from '../helpers/testnet.js'
+import { firewalledTestnet } from '../helpers/testnet.js'
 import { launchPeer, connectInSpace } from '../helpers/peer.js'
 import { mkTmpDir } from '../helpers/fixtures.js'
 import { scaled } from '../helpers/timing.js'
+import { waitFor } from '../helpers/poll.js'
 import { localRelay, relayFlags, flags, idStore, bothPlanesSettled, RELAY_AUDIT_DWELL_MS } from '../helpers/local-relay.js'
 import { DIAGNOSTICS_SCHEMA } from '../../src/shared/network/support-bundle.js'
 
 test('a relay offered by one peer is attributed on both sides', { timeout: scaled(180000) }, async (t) => {
-  const bootstrap = await localTestnet(t)
+  const bootstrap = await firewalledTestnet(t)
   const relay = await localRelay(t, bootstrap)
 
   const A = await launchPeer(t, { bootstrap, displayName: 'Alice', storage: idStore(t), downloads: mkTmpDir(t), flags: relayFlags(relay.key) })
   const B = await launchPeer(t, { bootstrap, displayName: 'Bob', storage: idStore(t), downloads: mkTmpDir(t), flags: flags() })
   await connectInSpace(t, A, B)
 
-  t.ok(relay.stats.pairings.requested >= 1, 'both sides asked the relay to pair')
-  t.ok(relay.stats.pairings.matched >= 1, 'the relay matched a pairing between the two peers')
+  // The relay counts a match only once the second side's request arrives.
+  await waitFor(() => relay.stats.pairings.matched >= 1, 30000, { label: 'the relay to match both peers' })
+  t.ok(relay.stats.pairings.requested >= 2, 'both sides asked the relay to pair')
 
   const frameA = await A.until('network:status:get', {}, bothPlanesSettled, { ms: 30000 })
   const frameB = await B.until('network:status:get', {}, bothPlanesSettled, { ms: 30000 })

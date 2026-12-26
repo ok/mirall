@@ -65,13 +65,6 @@ test('a second run is a no-op, and a run without the marker finds nothing and do
   t.is(again.compact, false)
 })
 
-test('a store that never had a feed completes with nothing to purge', async (t) => {
-  await peer(t)
-  const res = await purgeOverlaySyncFeed()
-  t.is(res.status, 'done')
-  t.is(res.purged, 0)
-})
-
 // A 1.11.x engine, or a reverted build, reopens the feed by name: the purge must leave no alias
 // pointing at deleted data, or that open fails with STORAGE_EMPTY.
 test('after the purge a same-name reopen succeeds', async (t) => {

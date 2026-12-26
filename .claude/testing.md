@@ -157,6 +157,9 @@ When a fix's precise guarantee isn't cleanly observable at a higher layer (e.g. 
 reclaim, boot-time cleanup), assert it at the layer that *can* (usually Flow/Integration) and verify
 the **user-facing outcome** at the UI layer. Don't force a flaky UI assertion.
 
+Before removing a test in a clean-up, check `test/proven-tests.md`: it lists tests that caught a real
+mistake.
+
 **Coverage blind spots to design around:**
 - **The real watcher is off in most tests, and switched on by name.** The file watchers run in the
   worker. `launchPeer` and `freshPeer` set the `testFileWatchersOff` lever, so a test delivers its
@@ -201,7 +204,8 @@ the **user-facing outcome** at the UI layer. Don't force a flaky UI assertion.
   `lint:ci` [jsx-a11y + a `--max-warnings` ceiling + comment-hygiene] + `knip` [advisory] +
   `test:node:core` = unit + invariants + `test/raw`), **flow** (`test:flow` sharded 6×, plus a 7th
   shard re-running slice 1 over the worker socket and an 8th re-running it against headless
-  workers), **bare**
+  workers; `scripts/ci/run-flow-shard.sh` runs two files at a time and prints each file's seconds,
+  which are the weights in `test/flow-shard.mjs`), **bare**
   (integration, sharded 4x, `MIRALL_TEST_TIMEOUT_SCALE=3`, one process per file with a single retry
   of a failed file), and **flake-ledger**, which grades each suite's pass-on-retry count against its
   own `test/<suite>-flake-budget.json`. Green CI is required to merge.

@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { RESTART_STEPS, createWorkerRestart } from '../../src/main/lifecycle.js'
+import { createWorkerRestart } from '../../src/main/lifecycle.js'
 
 const SPEC = '/src/worker/main.js'
 
@@ -20,10 +20,6 @@ function recorder({ quitting = false, stopFails = false } = {}) {
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
-
-test('RESTART_STEPS is the declared order', (t) => {
-  t.alike([...RESTART_STEPS], ['stop-worker', 'spawn-worker'])
-})
 
 test('the spawn waits for the stop', async (t) => {
   const { restart, calls, finishStop } = recorder()

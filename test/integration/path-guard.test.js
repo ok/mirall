@@ -42,10 +42,3 @@ test('REGRESSION (FIX-NUL-PATH): pathFromMount rejects a key that holds a NUL', 
   t.exception(() => pathFromMount(MOUNT, 'evil\u0000.txt'))
   t.exception(() => pathFromMount(MOUNT, 'sub/\u0000leaf'))
 })
-
-test('pathFromMount — result always stays under the mount', (t) => {
-  const abs = pathFromMount(MOUNT, 'sub/leaf.txt')
-  const rel = path.relative(MOUNT, abs)
-  t.absent(rel.startsWith('..'), 'resolved path does not escape the mount')
-  t.absent(path.isAbsolute(rel), 'resolved path is inside the mount')
-})

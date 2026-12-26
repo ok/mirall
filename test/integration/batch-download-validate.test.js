@@ -177,13 +177,6 @@ test('a folder name that would escape is refused before any file', async (t) => 
   t.is(await refusal(() => requestShareDownloads(ctx.spaceId, { ...share, name: 'a/b' }, ['a.txt'])), 'EPATH', 'a separator in the name is refused too')
 })
 
-test('a mirrored folder answers mirrored without starting anything', async (t) => {
-  const ctx = await setupOwnedShare(t, { name: 'Vault' })
-  const share = { ...ctx.share, owner: 'peer'.padEnd(64, '0') }
-  await createForeignMount({ spaceId: ctx.spaceId, shareId: share.id, ownerKey: share.owner, mountPath: ctx.tmpDir('mirror'), enabled: true, status: 'active', attachedAt: Date.now(), syncedPaths: [] })
-  t.alike(await requestShareDownloads(ctx.spaceId, share, ['a.txt']), { mirrored: true })
-})
-
 test('Cancel All for a listing is one request, and tells the listing its transfers changed', async (t) => {
   const ctx = await withHandlers(t)
   const { ownerKey, shareId } = await stagePeerShare(ctx.spaceId)

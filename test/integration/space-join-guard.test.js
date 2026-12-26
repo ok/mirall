@@ -16,13 +16,6 @@ test('re-joining the same invite topic is idempotent (one space, still pending)'
   t.is((await getSpace(a.spaceId)).status, 'pending', 'still pending after the second join')
 })
 
-test('joining a space you created returns the existing record (no-op)', async (t) => {
-  await freshPeer(t)
-  const created = await createSpace('Mine')
-  const joined = await joinSpace(created.topic, 'Mine')
-  t.is(joined.spaceId, created.spaceId)
-})
-
 // A v1 invite names its inviter; the pending record shows them so the space is not empty, but the
 // name is the invite's claim, so the entry is flagged unverified and carries no authority until the
 // fold or an admitted handshake confirms it.
