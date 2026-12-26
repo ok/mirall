@@ -62,6 +62,9 @@ changes do not appear here.
   open and running its own sharing, the key stayed in your system's key
   store. The command also no longer mentions a key when the service was
   already off, or reports one removed when your Linux keyring didn't answer.
+- **Undoing an edit makes a small file downloadable again.** If someone
+  asked for the file while it was edited, its original content stayed
+  unavailable for good, even after you put it back.
 - **A declined join request is taken back even if the space's creator just went
   offline.** When another member declined it, the person asking could keep
   waiting until the creator was back. Both need this version.
