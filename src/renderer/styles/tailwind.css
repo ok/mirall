@@ -240,10 +240,6 @@ button[aria-disabled="true"],
   cursor: not-allowed;
 }
 
-.font-headline {
-  font-family: "Plus Jakarta Sans", sans-serif;
-}
-
 /* The modal panel surface: fully opaque — the frosted blur lives on the modal backdrop
  * (CrystalBackdrop), not on the panel. */
 .glass-modal {
@@ -388,23 +384,12 @@ input[type='search']::-webkit-search-decoration {
   }
 }
 
-.loading-dots > span {
-  opacity: 1;
-}
-
 .loading-dots > span:nth-child(2) {
   animation: loading-dot-2 1.4s linear infinite;
 }
 
 .loading-dots > span:nth-child(3) {
   animation: loading-dot-3 1.4s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .loading-dots > span {
-    animation: none;
-    opacity: 1;
-  }
 }
 
 /* Window controls — <pear-ctrl> is a shadow-DOM custom element from Pear's runtime preload. Pear
