@@ -56,7 +56,7 @@ function makeJob(ctx, name, over = {}) {
   return {
     spaceId: SPACE, pendingKey: '/Photos/' + name, path: '/Photos/' + name, relPath: name,
     shareId: 'folder1', transferId: SPACE + '|folder1|' + name,
-    contentHash: HASH, size: 4096, ownerKey: OWNER, verifyKey: 'folder1|' + name,
+    contentHash: HASH, size: 1024 * 1024, ownerKey: OWNER, verifyKey: 'folder1|' + name,
     finalPath: path.join(root, name), destRoot: root, layout: LAYOUT.FLAT, ...over,
   }
 }

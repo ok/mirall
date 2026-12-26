@@ -1,5 +1,7 @@
 import { createSemaphore } from '../../core/concurrency.js'
 import { getDownloadConcurrency } from '../../core/runtime-config.js'
+import { createAskBudget } from './ask-budget.js'
+
 // Who is fetching a given transferId right now, across every producer — the engine's registry
 // answers for its own fetches only. The engine is registered as a PROBE rather than copied into a
 // second map: its registry already has exactly the lifetime of its fetch. Only a producer with no
@@ -28,7 +30,7 @@ export function fetchClaimedBy(transferId) {
 export function claimFetch(transferId, owner) {
   const holder = fetchClaimedBy(transferId)
   // Re-entrant for one owner: the question here is cross-producer (may the mirror fetch what an
-  // engine is fetching); a mirror's own overlapping passes are serialised by activeOverlayFetches.
+  // engine is fetching); a mirror's own overlapping passes are serialised by its loop.
   if (holder === owner) return () => {}
   if (holder) return null
   const token = {}
@@ -65,12 +67,32 @@ export function resetFetchClaims() {
 // its own parked passes WITHOUT releasing the engine's backlog into a still-live overlay.
 export const FETCH_OWNER_MIRROR = 'mirror'
 
+// A file this small is over in a few round trips and owns little meanwhile, so a folder of them is
+// bound by latency, not by what a fetch costs: they have a lane of their own, this many wide for
+// each slot of the main one. A click keeps to the main lane, where it may jump the queue.
+const SMALL_FETCH_BYTES = 256 * 1024
+const SMALL_PER_SLOT = 4
+export const isSmallFetch = (size) => Number.isFinite(size) && size <= SMALL_FETCH_BYTES
+
 // Two user-initiated fetches may jump a backlog at once (createSemaphore's default is one).
-// `drained` lives on the gate, so the fresh gate every open builds starts undrained.
-const build = () => ({ slots: createSemaphore({ limit: () => getDownloadConcurrency(), expressLanes: 2 }), drained: false })
+// `drained` lives on the gate, so the fresh gate every open builds starts undrained. The asks sent
+// to each holder are budgeted here too, since the budget is one per holder whoever asks.
+const build = () => ({
+  slots: createSemaphore({ limit: () => getDownloadConcurrency(), expressLanes: 2 }),
+  small: createSemaphore({ limit: () => getDownloadConcurrency() * SMALL_PER_SLOT }),
+  asks: createAskBudget(),
+  drained: false,
+})
 let gate = build()
 
-export const acquireFetchSlot = (opts) => gate.slots.acquire(opts)
+export const acquireFetchSlot = ({ size, ...opts } = {}) =>
+  (isSmallFetch(size) && !opts.express ? gate.small : gate.slots).acquire(opts)
+
+// The right to send `holder` one content request (ask-budget.js), taken while holding a slot.
+export const acquireAsk = (holder, { size, express = false, owner = null, onQueued = null } = {}) =>
+  gate.asks.acquire(holder, { size, small: isSmallFetch(size) && !express, express, producer: owner, onQueued })
+
+export const askWidth = (holder) => gate.asks.width(holder)
 
 // An unscoped drain is the shutdown of every producer still on the gate: it marks the gate drained
 // for the rest of this lifetime, and a producer whose instance outlives the drain reads
@@ -79,15 +101,22 @@ export const acquireFetchSlot = (opts) => gate.slots.acquire(opts)
 export function drainFetchSlots(owner) {
   if (owner == null) gate.drained = true
   gate.slots.drain(owner)
+  gate.small.drain(owner)
+  gate.asks.drain(owner)
 }
 
 export const fetchSlotsDrained = () => gate.drained
 /** @internal */
-export const fetchSlotStats = () => gate.slots.stats()
+export const fetchSlotStats = () => {
+  const main = gate.slots.stats()
+  const small = gate.small.stats()
+  return { held: main.held + small.held, queued: main.queued + small.queued, express: main.express }
+}
 
 // A per-instance semaphore died with the engine that owned it; a module singleton does not.
 // OverlayBackend builds a fresh engine on every _open, so a slot whose release was lost would
 // shrink the cap for the life of the worker, across every later open.
 export function resetFetchSlots() {
+  gate.asks.close()
   gate = build()
 }

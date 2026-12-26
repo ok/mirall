@@ -90,15 +90,15 @@ const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/
 const BRACKET = 'shared/transfer/overlay/fetch-run.js'
 
 test('every producer holds its fetch slot through the one bracket', (t) => {
-  t.ok(/acquireFetchSlot\(\{ express, owner, onQueued \}\)/.test(code(read(BRACKET))), 'the bracket takes the slot')
+  t.ok(/acquireFetchSlot\(\{ size, express, owner, onQueued \}\)/.test(code(read(BRACKET))), 'the bracket takes the slot')
   t.ok(/return runGatedFetch\(\{/.test(code(read('shared/transfer/overlay/fetch-settle.js'))), 'the engine fetches through it')
-  t.ok(/return await runGatedFetch\(\{/.test(code(read(MIRROR))), 'the mirror fetches through it')
+  t.ok(/return \(\) => runGatedFetch\(\{/.test(code(read(MIRROR))), 'the mirror fetches through it')
   const srcRoot = path.resolve(here, '../../src')
   const takers = readdirSync(srcRoot, { recursive: true })
     .map((f) => f.split(path.sep).join('/'))
     .filter((f) => /\.(js|mjs|cjs|ts|tsx)$/.test(f) && f !== BRACKET)
-    .filter((f) => /acquireFetchSlot\(/.test(code(read(f))))
-  t.alike(takers, [], 'no other module takes a slot')
+    .filter((f) => /acquire(FetchSlot|Ask)\(/.test(code(read(f))))
+  t.alike(takers, [], 'no other module takes a slot, or the right to ask a holder')
 })
 
 // One vendor call, so both producers ask the overlay the same way and get the same { res, err,

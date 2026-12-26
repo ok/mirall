@@ -2,6 +2,7 @@ import test from 'brittle'
 import fs from 'bare-fs'
 import path from 'bare-path'
 import { setupSelfMirror } from '../helpers/owned.js'
+import { fillFetchGate } from '../helpers/fetch-gate.js'
 import { SRC } from '../helpers/bare-repo.js'
 import { getOverlay } from '../../src/shared/transfer/overlay/overlay-instance.js'
 import { overlayBackend } from '../../src/shared/transfer/overlay/index.js'
@@ -12,7 +13,7 @@ import { materializeCatalogFile, runMaterializeTick } from '../../src/shared/fol
 import {
   claimFetch, fetchClaimedBy, registerFetchOwner, resetFetchClaims,
 } from '../../src/shared/transfer/overlay/fetch-gate.js'
-import { resetFetchSlots, fetchSlotStats, acquireFetchSlot, drainFetchSlots, FETCH_OWNER_MIRROR } from '../../src/shared/transfer/overlay/fetch-gate.js'
+import { resetFetchSlots, fetchSlotStats, drainFetchSlots, FETCH_OWNER_MIRROR } from '../../src/shared/transfer/overlay/fetch-gate.js'
 import { setRuntimeConfig, getRuntimeConfig } from '../../src/shared/core/runtime-config.js'
 import { transferIdFor } from '../../src/shared/transfer/transfer-id.js'
 import { shareDecoKey } from '../../src/shared/contract/decoration-key.js'
@@ -190,7 +191,7 @@ test('closing the mirror resumes its parked pass into the stop, not into a fetch
   overlay.fetchFile = async () => { fetches += 1; return null }
   t.teardown(() => { overlay.fetchFile = realFetch })
 
-  const hog = await acquireFetchSlot({})
+  const hog = await fillFetchGate()
   t.teardown(() => hog())
   // Settled either way, so a pass that rejects fails the assertions below rather than the process.
   let settled = null
@@ -221,7 +222,7 @@ test('waiting for a slot counts as mirror progress', async (t) => {
   // A 60 ms poll makes the stall window 60 x STALL_FACTOR (20) = 1.2 s of real time.
   setRuntimeConfig({ ...prev, downloadConcurrency: 1, foreignPollIntervalMs: 60 })
 
-  const hog = await acquireFetchSlot({})
+  const hog = await fillFetchGate()
   await startForeignLoop(ctx.mount)
   t.teardown(() => stopForeignLoop(ctx.spaceId, ctx.share.id))
 

@@ -3,10 +3,11 @@ import fs from 'bare-fs'
 import path from 'bare-path'
 import Hyperbee from 'hyperbee'
 import { setupSelfMirror } from '../helpers/owned.js'
+import { fillFetchGate } from '../helpers/fetch-gate.js'
 import { waitFor } from '../helpers/bare-poll.js'
 import { getOverlay } from '../../src/shared/transfer/overlay/overlay-instance.js'
 import { overlayBackend } from '../../src/shared/transfer/overlay/index.js'
-import { acquireFetchSlot, fetchClaimedBy, fetchSlotStats } from '../../src/shared/transfer/overlay/fetch-gate.js'
+import { fetchClaimedBy, fetchSlotStats } from '../../src/shared/transfer/overlay/fetch-gate.js'
 import { materializeCatalogFile, runMaterializeTick, setMirrorReachability } from '../../src/shared/folders/mirror-pass.js'
 import { requestMirrorWalk, setForeignEnabled, stopForeignLoop, unmountForeignFolder } from '../../src/shared/folders/foreign-verbs.js'
 import { getForeignMount } from '../../src/shared/folders/mount-store.js'
@@ -153,7 +154,7 @@ test('a stop that lands while a pass is parked fetches nothing and leaves the us
   fs.writeFileSync(landed, 'user edit')
   requestMirrorWalk(spaceId, shareId)
   const v = vendor(t)
-  const hog = await acquireFetchSlot({})
+  const hog = await fillFetchGate()
   const pass = runMaterializeTick(spaceId, shareId)
   await waitFor(() => fetchSlotStats().queued === 1, 5000, { interval: 10, label: 'the pass to park on the gate' })
 
@@ -170,7 +171,7 @@ test('a stop that lands while a pass is parked fetches nothing and leaves the us
 
 // Parks a pass for a.txt on the gate, runs `meanwhile`, and lets it go on.
 async function parkedPass({ ctx }, meanwhile) {
-  const hog = await acquireFetchSlot({})
+  const hog = await fillFetchGate()
   const pass = runMaterializeTick(ctx.spaceId, ctx.share.id)
   await waitFor(() => fetchSlotStats().queued === 1, 5000, { interval: 10, label: 'the pass to park on the gate' })
   meanwhile()
@@ -228,7 +229,7 @@ test('an owner who leaves while a pass is parked costs that pass one fetch, then
   const { spaceId } = ctx
   const shareId = ctx.share.id
   const v = vendor(t)
-  const hog = await acquireFetchSlot({})
+  const hog = await fillFetchGate()
   const pass = runMaterializeTick(spaceId, shareId)
   await waitFor(() => fetchSlotStats().queued === 1, 5000, { interval: 10, label: 'the pass to park on the gate' })
 

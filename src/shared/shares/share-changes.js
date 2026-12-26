@@ -13,13 +13,12 @@ import { listingDeps, loadListingContext, folderSummaryFor, fetchingBelow, prefe
 /** @import { FolderRecord } from './folder-summary.js' */
 
 // What a member's rows show of its transfers, by path: the download engine's slot and its phase,
-// the file a mirror is fetching, and the download kept across a restart. Two reads that differ for
+// the files a mirror is fetching, and the download kept across a restart. Two reads that differ for
 // a path are a changed row.
 function transferStates(spaceId, share, { mirrored, pending, deps }) {
   const states = new Map()
   for (const relPath of deps.activeShareDownloads(share)) states.set(relPath, 'slot:' + deps.transferPhase(transferIdFor(spaceId, share.id, relPath)))
-  const fetching = mirrored ? deps.foreignFetchPath(spaceId, share.id) : null
-  if (fetching) states.set(fetching, 'fetch')
+  for (const relPath of mirrored ? deps.foreignFetchPaths(spaceId, share.id) : []) states.set(relPath, 'fetch')
   const prefix = '/' + share.name + '/'
   for (const [drivePath, row] of pending) {
     if (row.shareId !== share.id || !drivePath.startsWith(prefix)) continue
