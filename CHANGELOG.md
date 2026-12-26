@@ -71,6 +71,9 @@ changes do not appear here.
 - **A declined join request is taken back even if the space's creator just went
   offline.** When another member declined it, the person asking could keep
   waiting until the creator was back. Both need this version.
+- **`mirall share file download` asks whose file you mean.** When two
+  members shared files of the same name, it took the first one without
+  saying so. Name the member with `--from`.
 - **Exporting a long activity log no longer locks up the window.** With tens of
   thousands of entries, Mirall stopped responding for seconds, or longer on a
   slow computer, before the file was saved.
