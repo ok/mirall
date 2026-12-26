@@ -9,6 +9,7 @@ import { createAdmissionGates } from '../../src/shared/network/admission-gates.j
 import { getSpace, mutateMembers } from '../../src/shared/spaces/space.js'
 import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
 import { UNREAD_INVITE } from '../../src/shared/spaces/invites.js'
+import { readPeerInvite } from '../../src/shared/spaces/profile.js'
 
 // The approval gate asks the fold first, then every other member's bee concurrently under ONE
 // admission budget: an offline member costs at most that budget once, never once per member.
@@ -303,6 +304,23 @@ test('REGRESSION (unread link): a connected member that does not answer leaves t
   const { g, space } = await linkSpaceWith(t, P, true)
   t.is(await g.resolveInvite(space, 'inv-' + hex().slice(0, 8)), UNREAD_INVITE,
     'a read that timed out says nothing about the link')
+})
+
+// The sync inside a read and the timer around the whole read run out together, and either may fire
+// first. The outer timer is the one armed while the read starts, so a late one lets the sync win.
+function readWithSyncRunOut(start) {
+  const armed = globalThis.setTimeout
+  globalThis.setTimeout = (fn, ms, ...args) => armed(fn, ms + 1000, ...args)
+  try { return start() } finally { globalThis.setTimeout = armed }
+}
+
+test('REGRESSION (FIX-UNSYNCED-INVITE: a sync that ran out counted as an answer): an empty copy does not say the link is gone', async (t) => {
+  await freshPeer(t)
+  withConfig(t, { peerReadTimeoutMs: 300 })
+  lookingForPeers(t)
+  const P = await makePeer(t)
+  const read = await readWithSyncRunOut(() => readPeerInvite(P.key, SPACE, 'inv-1'))
+  t.is(read, null, 'the member has not answered')
 })
 
 test('a link every member answers for without a record is absent, not unread', async (t) => {

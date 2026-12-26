@@ -297,8 +297,8 @@ export async function readOwnInvite(spaceId, inviteId) {
 
 // { resolved: true, value } = the LIVE bee answered; value null means the record is
 // genuinely absent there (revoked or never minted) — authoritative, so callers must NOT
-// fall back to a stale snapshot for it. Bare null = the read FAILED (timeout / no serving
-// peer) and says nothing about the record.
+// fall back to a stale snapshot for it. Bare null = the read FAILED (timeout / head sync not
+// finished) and says nothing about the record.
 export async function readPeerInvite(profileKeyHex, spaceId, inviteId) {
   try {
     return await withReadTimeout(loadPeerInvite(profileKeyHex, spaceId, inviteId), peerReadTimeoutMs(), null)
@@ -308,8 +308,8 @@ export async function readPeerInvite(profileKeyHex, spaceId, inviteId) {
 }
 
 function loadPeerInvite(profileKeyHex, spaceId, inviteId) {
-  return withPeerBee(profileKeyHex, async (bee) => {
-
+  return withPeerBee(profileKeyHex, async (bee, { synced }) => {
+    if (!synced) return null
     const cap = await bee.get(CAP_MEMBERSHIP_MANIFEST)
     if (!cap?.value) return { resolved: true, value: null }
     const entry = await bee.get('invite/' + spaceId + '/' + inviteId)
