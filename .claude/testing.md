@@ -312,6 +312,11 @@ and the history that produced each rule, lives here.
   (level-triggered), so a handler that builds one re-creates the edge-triggered divergence the EDA
   alignment removed. The selector is scoped to an `ObjectExpression` so destructured READS of a
   payload's status stay legal; a second selector closes the quoted/computed-key bypass.
+- **No inline key function in a virtual list** (`virtualListKeyRestrictions`;
+  `test/invariants/virtual-list-keys.test.js`). `@tanstack/virtual-core` keeps a list's measurements
+  until `getItemKey` is another function, so an inline one walks every row on every render. The
+  memoized one must change whenever any row's key can: `test:layout:case -- foldertree` counts the
+  walk and reads every commit's keys back.
 - **No timer armed at import** (`moduleLevelTimerRestrictions`;
   `test/invariants/module-level-timers.test.js`). A `setTimeout`/`setInterval` with no function
   ancestor runs at import, so no `close()` can reach it. This is the import-time corner of the

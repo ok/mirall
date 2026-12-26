@@ -18,6 +18,9 @@ changes do not appear here.
 - **The member list fills much sooner after you join a space.** On a slow
   connection, a space with 50 members who were offline could take half a
   minute to show them.
+- **Large folders scroll and download smoothly.** With tens of thousands of
+  files in a folder, scrolling stuttered and running downloads kept the
+  processor busy for as long as the folder was open.
 - **Mirall starts faster when you mirror large folders.** Every start looked
   at each mirrored file before showing your spaces. With tens of thousands of
   files, or a slow or external drive, that was a noticeable wait.
