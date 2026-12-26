@@ -46,6 +46,9 @@ changes do not appear here.
 - **Mirall no longer freezes after a letter-case rename in a big shared
   folder.** Renaming `photos` to `Photos`, or many `.JPG` files to `.jpg`,
   could leave Mirall unresponsive for many seconds on macOS and Windows.
+- **Leaving a space ends your presence on its network at once.** Your
+  computer stayed findable there until you restarted Mirall. No files or
+  profile details were sent.
 - **`mirall service off` removes the stored key in more cases.** With Mirall
   open and running its own sharing, the key stayed in your system's key
   store. The command also no longer mentions a key when the service was
