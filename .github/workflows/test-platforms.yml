@@ -73,6 +73,7 @@ jobs:
           name: flake-report-${{ matrix.os }}-${{ matrix.shard }}
           path: flake-report
           if-no-files-found: ignore
+          retention-days: 3
 
   # The integration shards under Bare, one process per file, as in test.yml.
   bare:
@@ -109,3 +110,4 @@ jobs:
           name: bare-flake-report-${{ matrix.os }}-${{ matrix.shard }}
           path: flake-report
           if-no-files-found: ignore
+          retention-days: 3

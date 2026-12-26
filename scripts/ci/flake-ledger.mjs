@@ -16,7 +16,10 @@ import path from 'path'
 // candidate for the table — because a per-file budget of zero plus an aggregate budget of one
 // contradict each other, and the contradiction would resolve as "red on arrival", which is exactly
 // what trains people to re-run instead of look.
-export function evaluateLedger(reports, budget) {
+//
+// `expected` is the suite's shard count, numbered from 1. A shard that sent no report fails the
+// ledger, because its retries are unknown rather than zero.
+export function evaluateLedger(reports, budget, expected) {
   const flaked = []
   for (const report of reports) {
     for (const entry of report.files || []) {
@@ -34,7 +37,13 @@ export function evaluateLedger(reports, budget) {
   const total = flaked.length
   const overTotal = total > budget.maxTotal
 
-  return { ok: !overTotal && over.length === 0, total, maxTotal: budget.maxTotal, flaked, unbudgeted, over, overTotal }
+  const reported = new Set(reports.map((r) => Number(r.shard)))
+  const wanted = Array.from({ length: expected }, (_, i) => i + 1)
+  const missing = wanted.filter((n) => !reported.has(n))
+  const unexpected = [...reported].filter((n) => !wanted.includes(n))
+
+  const ok = !overTotal && over.length === 0 && missing.length === 0 && unexpected.length === 0
+  return { ok, total, maxTotal: budget.maxTotal, flaked, unbudgeted, over, overTotal, missing, unexpected }
 }
 
 // The suite's name comes from its budget file, so the two can never disagree about which suite a
@@ -50,6 +59,8 @@ export function describeLedger(verdict, budgetPath) {
   if (verdict.overTotal) lines.push(`FAIL: ${verdict.total} pass-on-retry exceeds the budget of ${verdict.maxTotal}`)
   for (const file of verdict.unbudgeted) lines.push(`NEW: ${file} flaked and is not named in ${budgetPath}`)
   for (const line of verdict.over) lines.push(`FAIL: ${line}`)
+  for (const n of verdict.missing) lines.push(`FAIL: no report from shard ${n}, so its retries are unknown`)
+  for (const n of verdict.unexpected) lines.push(`FAIL: unexpected shard ${n}; the shard count passed to the ledger is out of date`)
   if (verdict.ok && verdict.total === 0) lines.push('No retries. The suite passed on first attempt everywhere.')
   return lines.join('\n')
 }
@@ -61,9 +72,14 @@ export function readReports(dir) {
 }
 
 if (process.argv[1] && process.argv[1].endsWith('flake-ledger.mjs')) {
-  const [dir = 'flake-reports', budgetPath = 'test/flow-flake-budget.json'] = process.argv.slice(2)
+  const [dir, budgetPath, count] = process.argv.slice(2)
+  const expected = Number(count)
+  if (!Number.isInteger(expected) || expected < 1) {
+    console.error('usage: node scripts/ci/flake-ledger.mjs <report-dir> <budget.json> <shard-count>')
+    process.exit(2)
+  }
   const reports = readReports(dir)
-  const verdict = evaluateLedger(reports, JSON.parse(readFileSync(budgetPath, 'utf8')))
+  const verdict = evaluateLedger(reports, JSON.parse(readFileSync(budgetPath, 'utf8')), expected)
   const text = describeLedger(verdict, budgetPath)
   console.log(text)
   if (process.env.GITHUB_STEP_SUMMARY) {
