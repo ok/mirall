@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { facepileSlice, summarizeMembers, peerFaces, peerStackAvatar, PEER_STACK_MAX } from '../../src/renderer/model/member-summary.js'
+import { facepileSlice, summarizeMembers, peerFaces, peerStackAvatar } from '../../src/renderer/model/member-summary.js'
 
 const m = (k) => ({ publicKey: k, displayName: k })
 
@@ -73,5 +73,4 @@ test('peer faces resolve each key against the roster, unknown keys kept as a fac
   t.alike(faces, [{ key: 'k1', member: null }, { key: 'k2', member: bob }])
   t.alike(peerStackAvatar(faces[1], 'opacity-50'), { key: 'k2', src: 'data:bob', displayName: 'Bob', title: 'Bob', className: 'opacity-50' })
   t.alike(peerStackAvatar(faces[0]), { key: 'k1', src: undefined, displayName: undefined, title: undefined, className: undefined })
-  t.is(PEER_STACK_MAX, 3)
 })

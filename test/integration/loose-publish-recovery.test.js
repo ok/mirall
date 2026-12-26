@@ -219,7 +219,6 @@ test('REGRESSION (FIX-F4: boot resume of a null-hash entry emits a live progress
 
   await rehydrateOwnedContent()
 
-  console.error('DBG decos', JSON.stringify(decos.map((d) => [d.key, d.phase, d.done])), 'fake', JSON.stringify(ctx.fake.emitted('event:decoration').map((e) => [e.payload.key, e.payload.phase, e.payload.done])))
   t.ok(decos.some((d) => d.phase === 'publishing'), 'resume advertised a visible publishing bar, not a silent hash')
   t.ok((await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, 'resume.bin'))?.contentHash, 'resume completed')
 })

@@ -11,7 +11,6 @@ console.log('\n──────── SpaceScreen sticky-header harness ──
 console.log(`innerHeight            : ${out.innerHeight}px`)
 console.log(`share cards rendered   : ${out.shareCards}`)
 console.log(`list pane scrolls      : ${out.paneScrolls}`)
-if (out.error) console.log(`error                  : ${out.error}`)
 console.log('measurements (gap = band above the pinned header, leak = row visible in it):')
 for (const p of out.phases || []) {
   console.log(`      pane scrollTop=${p.paneScrollTop}`)

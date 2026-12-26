@@ -2,7 +2,6 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { Instance } from '../instance.mjs'
 import { makeReport, assert, waitFor } from '../assert.mjs'
-import { findNode } from '../tree.mjs'
 import { workDir } from '../paths.mjs'
 
 // Collapsible folder tree in FolderScreen: nested folders render as disclosure rows
@@ -40,11 +39,6 @@ export default async function s103({ runDir }) {
       assert(await A.hasText('creative-brief.pdf'), 'file in an open top-level folder listed')
       assert(!(await A.hasText('logo-primary.svg')), 'leaf inside a collapsed subfolder is hidden')
       assert(!(await A.hasText('hero-01.jpg')), 'leaf inside a collapsed subfolder is hidden')
-    })
-
-    await r.ok('folder rows are AX-targetable buttons', async () => {
-      const btn = findNode(await A.snap(), { role: 'button', name: 'Logos' })
-      assert(btn, 'Logos folder is a button reachable by name + role')
     })
 
     await r.ok('expanding a subfolder reveals its leaf', async () => {

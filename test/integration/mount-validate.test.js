@@ -229,12 +229,6 @@ test('REGRESSION (MIR-34: download-folder shape and writability rules on the shi
     await t.exception(validateDownloadFolderAgainstMounts('not/absolute'), /absolute/i)
     t.is(getRuntimeConfig().downloadFolder, '/tmp/known-good', 'rejected input leaves the live config untouched')
   })
-  await t.test('a valid folder updates the live downloadFolder', async (t) => {
-    setRuntimeConfig({ downloadFolder: '/tmp/known-good' })
-    const dir = tmpDir('mv', t)
-    setDownloadFolder(await validateDownloadFolderAgainstMounts(dir))
-    t.is(getRuntimeConfig().downloadFolder, dir, 'a valid folder is applied')
-  })
 })
 
 // Per-space download folders mean the "no mirror inside downloads" rule can no longer

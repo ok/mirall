@@ -83,8 +83,6 @@ Anything that needs **two or more peers** — replication, transfers between pee
 | `storage-history.test.js` | Replaced records are measured per local bee and kept for the next read; "Free up" requests the rewrite of each bee over the bar, and needs no restart when none is; concurrent measurements share one pass. |
 | `space-catalog-cores.test.js` | A named bee's discovery key is derived without opening anything and matches the opened core (own catalog, legacy plaintext catalog, a `/v2` local bee); member catalogs come from the member record, never include our own, and skip a malformed member. |
 
-**FIX index:** FIX-2 (cleanup-orphans), FIX-3 (transfers-resolve-dest), FIX-4/FIX-5 (owned-folder-edge), FIX-6 (foreign-del-guard), FIX-MIRROR-PROMPT/FIX-MIRROR-ECHO (foreign-prompt-materialize), FIX-UNMOUNT-REFRESH (foreign-unmount), FIX-WATCHER-MISS (owned-concurrent-add).
-
 ---
 
 ## Gaps
@@ -93,6 +91,3 @@ The single-peer, integration-testable behaviour of the data layer is covered (gr
 
 - **Multi-peer convergence → `test/flow/`.** Replication, transfers between peers, cross-peer `listFiles` hash-dedup, 3–4-peer share visibility, multiple peers mirroring one folder, same-named folders from two owners, concurrent downloads. A test process is one peer, so none of these are reachable in this suite.
 - **Pure path / string / predicate math → `test/unit/`.** Separator round-trips, share-prefix boundaries, the download collision walk, `shouldIgnore`, `shouldHonorDeletions`, system/reserved-path rejection, and cloud-sync detection live in `src/shared/folders/path-keys.js` (share-name validation in `src/shared/shares/shares.js`). The integration tests that touch the same logic — `mount-validate`, `transfers-resolve-dest`, `ignore-matchers`, `foreign-del-guard` — exercise it against a real drive/filesystem.
-
-## Layering
-Single-peer data-layer correctness lives here; replication / transfers / membership convergence go to `test/flow/`; pure platform/string math goes to `test/unit/`. Where an operation spans layers, its single-peer core is covered here and its convergence in flow.

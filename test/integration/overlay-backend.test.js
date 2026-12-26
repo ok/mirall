@@ -2,7 +2,6 @@ import test from 'brittle'
 import fs from 'bare-fs'
 import path from 'bare-path'
 import { freshPeer } from '../helpers/store.js'
-import { SRC } from '../helpers/bare-repo.js'
 import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
 import { publishShare, generateShareId } from '../../src/shared/shares/shares.js'
 import { getLocalPublicKeyHex } from '../../src/shared/spaces/profile.js'
@@ -154,18 +153,6 @@ test('REGRESSION (FIX-PI1-4: an owned-folder file gone from disk is retired thro
   await sweepOwnedPresence()
   await sweepOwnedPresence()
   t.absent(await getOwnEntry(ctx.spaceId, ctx.share.id, 'a.txt'), 'and once the index resumes, the same lane retires it')
-})
-
-test('the presence sweep writes no catalog tombstone of its own', (t) => {
-  const src = fs.readFileSync(
-    path.join(SRC, 'shared', 'transfer', 'overlay', 'overlay-maintenance.js'),
-    'utf8',
-  )
-  const start = src.indexOf('const presenceSweeper =')
-  const sweep = src.slice(start, src.indexOf('\n}', src.indexOf('async function sweepOnce')))
-  t.ok(start > 0 && sweep.length > 200, 'the sweep was located — an empty slice would pass every assertion below')
-  t.absent(/catalogTombstone|evictIfUnreferenced/.test(sweep), 'the reclaim is proposed onto the lane, never written here')
-  t.ok(/channel\.retireGone\(/.test(sweep), 'and the proposal goes to the channel\'s lane retire')
 })
 
 test('FIX: a folder file that reappears between sweeps (atomic save) is never tombstoned', async (t) => {

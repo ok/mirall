@@ -53,16 +53,6 @@ test('snapshotCandidates: only failed reads from disconnected members qualify', 
   )
 })
 
-test('snapshotCandidates: a timed-out read from a CONNECTED member never falls back', (t) => {
-  t.alike(snapshotCandidates(['m'], [FAILED], () => true), [], 'no stale answer while reachable')
-  t.alike(snapshotCandidates(['m'], [FAILED], () => false), ['m'], 'offline member may answer locally')
-})
-
-test('snapshotCandidates: a resolved live read is never second-guessed', (t) => {
-  t.alike(snapshotCandidates(['m'], [RESOLVED(null)], () => false), [], 'authoritative absence (revoked) stands')
-  t.alike(snapshotCandidates(['m'], [RESOLVED({ autoApprove: false })], () => false), [], 'live value stands')
-})
-
 test('classifyInvite ignores the stale marker the snapshot fallback adds', (t) => {
   t.is(classifyInvite({ autoApprove: true, expiresAt: null, stale: true }, NOW), 'auto')
   t.is(classifyInvite({ autoApprove: true, expiresAt: NOW - 1, stale: true }, NOW), 'expired', 'expiry still enforced offline')

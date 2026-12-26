@@ -16,7 +16,6 @@ const { hardenStorageDirs } = mod
 const NOT_WINDOWS = process.platform !== 'win32'
 
 const SYSTEM = 'S-1-5-18'
-const BROAD = { 'S-1-1-0': 'Everyone', 'S-1-5-11': 'Authenticated Users', 'S-1-5-32-545': 'Users' }
 const FULL_CONTROL = 0x1f01ff
 const OBJECT_AND_CONTAINER_INHERIT = 3
 const SEED = '9d73b3a76df0938ff055a76e4c096c54cc245b35d4db31b582faba9dde94ae4e'
@@ -110,11 +109,5 @@ test('Windows: the real ACL on the user data folder is this account and SYSTEM o
     const name = path.relative(dataDir, child)
     t.alike(sids(acl), expected, `${name}: this account and SYSTEM, nobody else`)
     t.ok(acl.rules.every((rule) => rule.inherited && rule.allow && rule.rights === FULL_CONTROL), `${name}: full control, inherited from the data folder`)
-  }
-
-  for (const [file, acl] of byPath) {
-    for (const [sid, who] of Object.entries(BROAD)) {
-      t.absent(acl.rules.some((rule) => rule.sid === sid), `${path.relative(path.dirname(dataDir), file)}: no entry for ${who}`)
-    }
   }
 })

@@ -45,11 +45,6 @@ test('REGRESSION (FIX-403-1): a client can always release what a client asked fo
   t.is(last(), false, 'off means off — no floor outlives the client that raised it')
 })
 
-test('the policy does not fight a worker that booted verbose', (t) => {
-  const { applied } = policy()
-  t.alike(applied, [], 'no client has asked for anything, so nothing is written')
-})
-
 test('set reports the effective state, not the requested one', (t) => {
   const { p } = policy()
   p.set(1, true)

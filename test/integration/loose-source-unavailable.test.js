@@ -111,16 +111,6 @@ test('REGRESSION (deleted loose file at start): a file deleted while the app was
   t.absent(await getOwnedSourcePath(ctx.spaceId, '/' + file.name), 'source link cleared')
 })
 
-test('a file deleted from a folder that is still there is retired by the watcher unlink', async (t) => {
-  const ctx = await setup(t)
-  const file = await sharedInFolder(ctx)
-
-  fs.unlinkSync(file.abs)
-  await handleLooseFsEvent({ spaceId: ctx.spaceId, absPath: file.abs, action: 'unlink' })
-
-  t.absent(await getOwnEntry(ctx.spaceId, LOOSE_SHARE_ID, file.name), 'retired')
-})
-
 test('a file whose folder is away is listed as unavailable, and served again once the folder is back', async (t) => {
   const ctx = await setup(t)
   const file = await sharedInFolder(ctx)

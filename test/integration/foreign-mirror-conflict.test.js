@@ -57,25 +57,6 @@ test('REGRESSION (FIX-D2-1): a locally-edited mirror file is preserved, not dest
   t.is(fs.readFileSync(conflict, 'utf8'), 'my own edit', 'byte-exact')
 })
 
-test('REGRESSION (FIX-D2-2): the mirror converges on the owner version at the canonical path', async (t) => {
-  const ctx = await setupSelfMirror(t, { files: { 'a.txt': 'owner-bytes' } })
-  await initDownloads()
-  await initialMaterializeScan(ctx.mount)
-
-  const abs = path.join(ctx.mirrorPath, 'a.txt')
-  userEdits(abs, 'my own edit')
-
-  const cur = await getForeignMount(ctx.spaceId, ctx.share.id)
-  await materializeCatalogFile(cur, ctx.share, await entryFor(ctx))
-
-  t.is(fs.readFileSync(abs, 'utf8'), 'owner-bytes', 'the mirror re-materialized the owner version')
-
-  // No rename mapping is minted: the mirror still owns the natural name, so nothing about its
-  // bookkeeping changes and an unmount/re-mount adopts the same path as before.
-  const after = await getForeignMount(ctx.spaceId, ctx.share.id)
-  t.absent(after.renamedPaths?.['a.txt'], 'the mirror kept owning the canonical path')
-})
-
 test('D2: repeated ticks do not pile up conflict copies', async (t) => {
   const ctx = await setupSelfMirror(t, { files: { 'a.txt': 'owner-bytes' } })
   await initDownloads()

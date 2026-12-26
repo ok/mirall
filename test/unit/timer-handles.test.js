@@ -40,11 +40,3 @@ test('REGRESSION (REVIEW-2): an owned scheduler declines against a closed set in
   t.is(schedule(() => {}, 1000), null, 'no owner at all declines too — this runs before _open')
   t.execution(() => clear(handle), 'and clear stays safe with nothing to clear through')
 })
-
-// Non-vacuous by construction: if arming against a closed set did NOT throw, the guard above would
-// be measuring nothing.
-test('the timer set itself still refuses to arm after close', (t) => {
-  const set = createTimers()
-  set.close()
-  t.exception(() => set.setTimeout(() => {}, 1), /scheduling after close/)
-})

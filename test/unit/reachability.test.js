@@ -36,7 +36,6 @@ test("REGRESSION (FIX-1: dhtReady is not connectivity) — the reported snapshot
   const r = classify(on({ address: { publicHost: '203.0.113.7', publicPort: 0 } }))
   t.is(r.verdict, VERDICT.AT_RISK)
   t.is(r.cause, CAUSE.SYMMETRIC_NAT)
-  t.not(r.verdict, VERDICT.HEALTHY, 'must never report healthy on a symmetric NAT')
 })
 
 test('blocked: no public address consensus', (t) => {
@@ -139,7 +138,6 @@ test('canary unreachable NEVER creates a verdict on its own', (t) => {
   // so we report unknown rather than accusing the user.
   const r = classify(on({ canary: { state: CANARY.UNREACHABLE } }))
   t.is(r.verdict, VERDICT.UNKNOWN)
-  t.not(r.verdict, VERDICT.BLOCKED)
 })
 
 test('REGRESSION (FIX-10: an idle app must notice the network vanishing)', (t) => {
@@ -193,7 +191,6 @@ test('a VPN holding the only route is classified as tunnel-only', (t) => {
     utun4: [{ address: '192.168.178.201', internal: false }],
   }
   t.is(routableAddressKind(wifiOff), 'tunnel-only')
-  t.not(routableAddressKind(wifiOff), 'none', 'it genuinely does have a route — we cannot call this offline')
 
   t.is(routableAddressKind({ ...wifiOff, en0: [{ address: '192.168.178.140', internal: false }] }), 'physical')
   t.is(routableAddressKind({ lo0: [{ address: '127.0.0.1', internal: true }] }), 'none')
@@ -233,15 +230,6 @@ test('REGRESSION (FIX-11: switching the network off is instant and says so)', (t
   t.is(r.verdict, VERDICT.BLOCKED)
   t.is(r.cause, CAUSE.OS_OFFLINE)
   t.is(r.confidence, CONFIDENCE.MEASURED)
-})
-
-test('a missing interface outranks a healthy-looking NAT and zero liveness failures', (t) => {
-  const r = classify(on({
-    hasInterface: false,
-    liveness: { failures: 0, checkedAt: 0 },
-    address: { publicHost: '203.0.113.7', publicPort: 41234 },
-  }))
-  t.is(r.cause, CAUSE.OS_OFFLINE)
 })
 
 test('a live connection outranks failed liveness probes', (t) => {

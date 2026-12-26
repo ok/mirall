@@ -5,7 +5,6 @@
 // live region, so progress is read from the bar's value and never announced per change.
 import './harness-bootstrap.js'
 import { createRoot } from 'react-dom/client'
-import '../../src/renderer/platform/i18n.js'
 import i18n from '../../src/renderer/platform/i18n.js'
 import UpdateVerdictBanner from '../../src/renderer/components/about/UpdateVerdictBanner.js'
 import type { UpdateStatus } from '../../src/shared/contract/update-status.js'

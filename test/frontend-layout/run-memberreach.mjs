@@ -12,7 +12,6 @@ console.log(`one text node per row  : ${out.oneNodePerRow}`)
 console.log(`presence dots hidden   : ${out.dotsHidden}`)
 console.log(`falls back in place    : ${out.fallsBackInPlace}`)
 console.log(`no aria-live region    : ${out.noLiveRegion}`)
-if (out.error) console.log(`error                  : ${out.error}`)
 
 const pass = out.pass === true
 console.log(`\n${pass ? 'ok  ' : 'FAIL'} the roster names the reach as one accessible string per row`)

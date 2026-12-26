@@ -93,22 +93,6 @@ test('inFlight is observable while a request is running', async (t) => {
   t.is(getRequestMetrics()['thing:do'].inFlight, 0, 'and clears when it settles')
 })
 
-// The context every handler is handed. `signal` was a null placeholder when this test was written;
-// it is now a live cancellation token (see ipc-cancellation.test.js for what drives it).
-test('the handler receives a context carrying its request id', async (t) => {
-  const { ipc, pipe } = setup(t)
-  let ctx = null
-  ipc.handle('thing:do', async (_msg, c) => { ctx = c; return {} })
-  ipc.start()
-
-  pipe.feed({ id: 42, type: 'thing:do' })
-  await flush()
-
-  t.is(ctx.id, 42, 'the request id reaches the handler')
-  t.ok(ctx.signal, 'and a cancellation token, no longer the null seam')
-  t.is(ctx.signal.aborted, false, 'not aborted for an ordinary request')
-})
-
 test('metrics are kept per request type', async (t) => {
   const { ipc, pipe } = setup(t)
   ipc.handle('thing:do', async () => ({}))

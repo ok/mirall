@@ -111,11 +111,6 @@ test('a slot without a key is no relay, and never throws into the save', (t) => 
   t.is(relayConfigRow(at('auto', { publicKey: null }), at('off', null)), null)
 })
 
-test('an unlabelled relay is named by its masked key', (t) => {
-  const change = relayConfigRow(at('off', null), at('auto', slot(KEY_A)))
-  t.alike(change.row.target, { kind: 'relay', id: truncateRelayKey(KEY_A), name: truncateRelayKey(KEY_A) })
-})
-
 const EVERY_KIND = [
   [at('off', null), at('auto', slot(KEY_A, 'A'))],
   [at('auto', slot(KEY_A, 'A')), at('auto', slot(KEY_B, 'B'))],

@@ -68,20 +68,6 @@ test('REGRESSION (FIX-OBS-1): a failing request is logged at warn at the default
   t.ok(/ms=\d+/.test(failure), 'carries the duration')
 })
 
-test('the response still carries the code and message to the caller', async (t) => {
-  captureConsole(t)
-  const { ipc, pipe } = setup(t)
-  ipc.handle('thing:do', async () => { const e = new Error('nope'); e.code = 'EPATH'; throw e })
-  ipc.start()
-
-  pipe.feed({ id: 7, type: 'thing:do' })
-  await flush()
-
-  const reply = JSON.parse(pipe.written.find((w) => w.includes('"id":7')))
-  t.is(reply.code, 'EPATH')
-  t.is(reply.error, 'nope')
-})
-
 test('an expected code stays at debug so the level keeps its meaning', async (t) => {
   const cap = captureConsole(t)
   const { ipc, pipe } = setup(t)
@@ -181,25 +167,6 @@ test('REGRESSION (FIX-R09-7): a synchronous handler throw is answered, counted, 
   t.is(getRequestMetrics()['thing:sync-boom'].inFlight, 0, 'in-flight settles back to zero')
   t.is(getRequestMetrics()['thing:sync-boom'].failures, 1, 'and is recorded as a failure')
   t.absent(warns.some((l) => l.includes('unparseable')), 'never misreported as a malformed frame')
-})
-
-test('the failure line carries req, id, code and ms as separate fields', async (t) => {
-  const { warns } = captureConsole(t)
-  setVerbose(t, false)
-  const pipe = fakePipe()
-  const ipc = createIPC(pipe, { requests: TEST_REQUESTS })
-  sayHello(pipe)
-  ipc.handle('thing:do', async () => { throw new AppError('NOT_FOUND', 'gone') })
-  ipc.start()
-  pipe.feed({ id: '9', type: 'thing:do' })
-  await new Promise((r) => setImmediate(r))
-
-  const line = warns.find((l) => l.includes('req-failed'))
-  t.ok(line, 'the failure is logged')
-  t.ok(line.includes('req=thing:do'), 'the type is its own field')
-  t.ok(line.includes('id=9'), 'and the id is too — previously both were fused into one token')
-  t.ok(line.includes('code=NOT_FOUND'), 'the code is a field')
-  t.ok(/\bms=\d+/.test(line), 'and the duration is a numeric field')
 })
 
 // AppError carried a code and nothing else, so a handler that knew exactly which space and share

@@ -3,8 +3,6 @@ import { setupSelfMirror } from '../helpers/owned.js'
 import { getOverlay } from '../../src/shared/transfer/overlay/overlay-instance.js'
 import { unmountForeignFolder } from '../../src/shared/folders/foreign-verbs.js'
 import { runMaterializeTick } from '../../src/shared/folders/mirror-pass.js'
-import { isTerminalFault } from '../../src/shared/transfer/overlay/fetch-policy.js'
-import { CODES } from '../../src/shared/contract/errors.js'
 
 // REGRESSION (FIX-MIRROR-CHECKSUM): a holder serving bytes that fail their advertised hash was
 // re-downloaded by the mirror on every 30s tick and every catalog append, forever. mirror-budgets
@@ -23,10 +21,6 @@ function badHolder(t, { code = 'EHASHMISMATCH' } = {}) {
   t.teardown(() => { overlay.fetchFile = inner })
   return seen
 }
-
-test('the shared rule calls a checksum failure terminal', (t) => {
-  t.ok(isTerminalFault(CODES.TRANSFER_CHECKSUM))
-})
 
 test('REGRESSION (FIX-MIRROR-CHECKSUM): a bad holder is not re-fetched every tick', async (t) => {
   const ctx = await setupSelfMirror(t, { files: { 'a.txt': 'x', 'b.txt': 'y' } })

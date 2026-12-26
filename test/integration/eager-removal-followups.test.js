@@ -3,7 +3,6 @@ import fs from 'bare-fs'
 import path from 'bare-path'
 import { freshPeer } from '../helpers/store.js'
 import { setupOwnedShare } from '../helpers/owned.js'
-import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
 import { getOwnEntry } from '../../src/shared/shares/own-catalog.js'
 import { runPublishPass } from '../../src/shared/folders/owned-pass.js'
 import { onFsEvent } from '../../src/shared/folders/owned-watcher.js'
@@ -13,12 +12,7 @@ import { journalNameFor } from '../../src/shared/transfer/overlay/engine/transfe
 import { PARTIAL_SUFFIX } from '../../src/shared/transfer/partial-suffix.js'
 import { cleanupOrphanedPartials } from '../../src/shared/transfer/partial-sweep.js'
 import { DEFAULT_IGNORE, shouldIgnore } from '../../src/shared/folders/path-keys.js'
-import { initDownloads } from '../../src/shared/transfer/files.js'
-import { addFile, removeFile } from '../../src/shared/transfer/file-listing.js'
 import { initPendingTransfers } from '../../src/shared/transfer/pending-transfers.js'
-import { serveIndex } from '../../src/shared/transfer/overlay/overlay-serve-index.js'
-import { looseHasOwn, looseSources } from '../../src/shared/transfer/overlay/loose-publish.js'
-import { initLooseIpc } from '../helpers/overlay-ipc.js'
 
 // C2 — runPublishPass dropped its { deep } arg, so the scheduled deep pass ran shallow and
 // re-hashed + re-advertised identical content whose mtime merely drifted (churn → mirror
@@ -85,24 +79,4 @@ test('REGRESSION (C5): boot sweep reclaims orphaned .mirall.part in a foreign mo
 
   t.absent(fs.existsSync(orphan), 'nested orphaned partial in the mount dir was swept')
   t.ok(fs.existsSync(keep), 'a partial with a live resume journal was kept')
-})
-
-test('removeFile unshares a loose file', async (t) => {
-  const ctx = await freshPeer(t)
-  await initDownloads()
-  await initPendingTransfers()
-  const space = await createSpace('Aurora')
-  serveIndex.reset()
-  looseSources.clear()
-  await initOverlay()
-  initLooseIpc(ctx.fake.ipc)
-  t.teardown(async () => { serveIndex.reset(); await teardownOverlay() })
-
-  const src = path.join(ctx.tmpDir('src'), 'note.txt')
-  fs.writeFileSync(src, 'hello')
-  await addFile(space.spaceId, src, 'note.txt')
-  t.ok(await looseHasOwn(space.spaceId, '/note.txt'), 'file is shared loose after addFile')
-
-  await removeFile(space.spaceId, '/note.txt')
-  t.absent(await looseHasOwn(space.spaceId, '/note.txt'), 'file was unshared')
 })

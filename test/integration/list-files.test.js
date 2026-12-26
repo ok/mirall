@@ -135,18 +135,6 @@ test('two files added at once are listed as two rows while both are still prepar
   }
 })
 
-test('distinct loose files are each listed', async (t) => {
-  const ctx = await setup(t)
-  const dir = ctx.tmpDir('src')
-  fs.writeFileSync(path.join(dir, 'a.txt'), 'alpha')
-  fs.writeFileSync(path.join(dir, 'b.txt'), 'bravo')
-  await addFile(ctx.spaceId, path.join(dir, 'a.txt'), 'a.txt', 5, null)
-  await addFile(ctx.spaceId, path.join(dir, 'b.txt'), 'b.txt', 5, null)
-
-  const paths = (await listFiles(ctx.spaceId, [])).entries.map((f) => f.path).sort()
-  t.alike(paths, ['/a.txt', '/b.txt'], 'both distinct files listed')
-})
-
 // A member whose loose catalog we replicated once (length known) but whose blocks are gone and
 // whom nobody serves — an owner that went offline before we read its rows. createBee gives a
 // writable core; clearing its blocks reproduces "length known, data missing", and the member

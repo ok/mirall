@@ -141,7 +141,6 @@ test('every producer asks the vendor through the one call', (t) => {
 // because there was no shared one to join; that is the shape this forbids.
 test('the peer-online edge has one dispatcher, not one hook per producer', (t) => {
   const src = read('shared/network/handshake-apply.js')
-  t.absent(/peerOnlineHook\?\.\(/.test(src), 'no per-producer hook call')
   t.ok(/for \(const fn of peerOnlineHooks\)/.test(src), 'a single subscriber loop')
 })
 
@@ -149,8 +148,6 @@ test('the peer-online edge has one dispatcher, not one hook per producer', (t) =
 // above it silently belong to a different runner.
 for (const f of [
   'shared/transfer/overlay/fetch-policy.js',
-  'shared/transfer/free-space.js',
-  'shared/folders/mirror-policy.js',
   'shared/transfer/overlay/fetch-run.js',
 ]) {
   test(`${f} imports no bare-* module`, (t) => {

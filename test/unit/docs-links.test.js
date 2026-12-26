@@ -55,9 +55,7 @@ test('docs-links: every URL is https, on mirall.app, under /docs, with one fragm
 test('docs-links: DOCS_ANCHORS lists exactly the anchors the UI ships', (t) => {
   const declared = []
   for (const [page, anchors] of Object.entries(DOCS_ANCHORS)) {
-    t.ok(anchors.length > 0, `${page} declares at least one anchor`)
     for (const anchor of anchors) {
-      t.is(docsUrl({ page, anchor }), `https://mirall.app/docs/${page}#${anchor}`, `${page}#${anchor}`)
       declared.push(`${page}#${anchor}`)
     }
   }

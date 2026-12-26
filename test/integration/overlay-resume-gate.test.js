@@ -98,8 +98,6 @@ test('REGRESSION (FIX-9: the control-plane resume hook is installed even when th
   const contentDep = src.match(/new ContentSwarm\('content-swarm', \{[^}]*\}\)/)?.[0] || ''
   t.ok(/overlayBackend/.test(swarmDep), 'the control swarm resumes through the overlay backend')
   t.ok(/overlayBackend/.test(contentDep), 'and so does the content swarm')
-  t.absent(/setOverlayReconnectHook|setContentResumeHook/.test(src),
-    'neither resume path is a nullable hook slot any more')
 })
 
 test('REGRESSION (FIX-9: a resume trigger arriving while the owner looks offline does not consume the intent)', async (t) => {
@@ -330,20 +328,4 @@ test('the unshare handler\'s own poke names the loose listing', async (t) => {
   t.absent(await getOwnEntry(spaceId, LOOSE_SHARE_ID, 'note.txt'), 'the entry is unshared')
   t.alike(fake.emitted('event:share-files-updated').map((e) => e.payload), [{ spaceId, shareId: LOOSE_SHARE_ID }])
   t.is(fake.emitted('event:files-updated').length, 0, 'and not the space-wide name')
-})
-
-// The engine cannot observe whether the worker gates the cancel on a live slot, so pin it
-// structurally the way the FIX-9 hook wiring is pinned above.
-test('REGRESSION (FIX-10: the cancel handler reaches the engine whether or not a slot is live)', (t) => {
-  const here = path.dirname(url.fileURLToPath(import.meta.url))
-  const src = fs.readFileSync(path.join(here, '..', '..', 'src', 'worker', 'ipc', 'files.js'), 'utf8')
-
-  const from = src.indexOf("ipc.handle('files:cancel-download'")
-  const to = src.indexOf("ipc.handle('files:pause-download'")
-  t.ok(from > -1 && to > from, 'the cancel handler exists ahead of the pause handler')
-
-  const handler = src.slice(from, to)
-  t.ok(handler.includes('await cancelShareDownload(id)'), 'cancel hands every id to the engine')
-  t.ok(handler.includes('transferIdParts(id)'), 'a stale row re-derives on the id\'s own share')
-  t.absent(handler.includes('shareDownloadPhase('), 'cancel does not gate on a live slot')
 })

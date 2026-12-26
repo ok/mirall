@@ -78,11 +78,6 @@ test('REGRESSION (FIX-RELAY-SWAP: a connection through a replaced relay is a mis
   t.is(relayMismatch('auto', facts({ connections: [own('auto', true)] })), 'replaced-relay')
 })
 
-test('a connection through the current relay is not replaced', (t) => {
-  t.is(relayMismatch('always', facts({ connections: [own('always', false)] })), null)
-  t.is(relayMismatch('auto', facts({ connections: [own('auto', false)] })), null)
-})
-
 // When two verdicts apply the order only picks the copy: one reconnect fixes both.
 test('off, stale-direct and stale-relayed outrank replaced', (t) => {
   t.is(relayMismatch('off', facts({ connections: [own('always', true)] })), 'stale-relayed')

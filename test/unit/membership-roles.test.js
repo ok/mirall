@@ -908,7 +908,6 @@ test('a word on a role holds sixteen stretches, and keeps the one that answers t
 // REGRESSION (a stand-in's word ended with their membership): in a space without an owner, a removed
 // member was back, and an owner, once the person who removed them had left.
 test('what a stand-in decided stands after they leave', (t) => {
-  const gone = { active: false, memberSeq: 99 }
   const r = fold(space({ [A]: rec({ ...gone, memberSeq: 20, removals: { [B]: { seq: 5, cut: cut(9) } } }), [B]: rec(), [D]: rec() }, gone))
   t.alike(sorted(r.members), [D])
   t.alike(sorted(r.owners), [D], 'the one who left is no owner')
@@ -916,13 +915,11 @@ test('what a stand-in decided stands after they leave', (t) => {
 })
 
 test('what a stand-in writes after leaving counts for nothing', (t) => {
-  const gone = { active: false, memberSeq: 99 }
   const r = fold(space({ [A]: rec({ ...gone, memberSeq: 20, removals: { [B]: { seq: 25, cut: cut(9) } } }), [B]: rec(), [D]: rec() }, gone))
   t.alike(sorted(r.members), [B, D])
 })
 
 test('a stand-in who stayed lets back in whom one who left removed', (t) => {
-  const gone = { active: false, memberSeq: 99 }
   const r = fold(space({
     [A]: rec({ ...gone, memberSeq: 20, removals: { [B]: { seq: 5, cut: cut(9) } } }),
     [B]: rec(),
@@ -932,7 +929,6 @@ test('a stand-in who stayed lets back in whom one who left removed', (t) => {
 })
 
 test('someone approved who never joined decides nothing in a space without an owner', (t) => {
-  const gone = { active: false, memberSeq: 99 }
   const r = fold(space({ [A]: rec({ active: false, memberSeq: null, removals: { [B]: { seq: 5, cut: cut(9) } } }), [B]: rec() }, gone))
   t.alike(sorted(r.members), [B])
 })

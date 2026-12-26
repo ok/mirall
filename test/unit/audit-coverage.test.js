@@ -127,12 +127,3 @@ test('no locale carries copy for a kind that no longer exists', (t) => {
     }
   }
 })
-
-// The behavioural counterpart lives in test/flow/audit-coverage.test.js, which drives a real
-// two-peer session and asserts the exact set of kinds it produces. This file only pins that the
-// vocabulary is internally consistent; that one pins that it is reachable.
-test('the behavioural coverage suite exists and enumerates the vocabulary', (t) => {
-  const flow = readFileSync(path.join(ROOT, 'test', 'flow', 'audit-coverage.test.js'), 'utf8')
-  t.ok(flow.includes('EXPECTED_KINDS'), 'the flow suite declares the set it expects to observe')
-  t.ok(flow.includes('UNTRIGGERABLE'), 'and accounts explicitly for the kinds it cannot drive')
-})

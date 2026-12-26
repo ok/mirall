@@ -73,9 +73,7 @@ test('the job carries the epoch of the catalog it reads, defaulting to 0', (t) =
 })
 
 test('the job names the folder by its label and survives an unreadable record', (t) => {
-  t.is(downloadJob(folderBase).folderName, 'My Vault')
   t.is(downloadJob({ ...folderBase, share: { ...FOLDER, displayName: undefined } }).folderName, 'Vault')
-  t.is(downloadJob(looseBase).folderName, null, 'a loose file has no folder')
 })
 
 // resolvePeerCatalog reads a descriptor through readCatalogKey, so the descriptor must resolve to

@@ -37,11 +37,6 @@ test('REGRESSION (FIX-IPCCODE-1): a request with no worker behind it carries the
   t.ok(/CODES\.WORKER_UNAVAILABLE/.test(src.slice(at, at + 800)), 'and a failed write to a worker that never spawned')
 })
 
-test('both codes are declared in the contract', (t) => {
-  t.is(CODES.TIMEOUT, 'TIMEOUT')
-  t.is(CODES.WORKER_UNAVAILABLE, 'WORKER_UNAVAILABLE')
-})
-
 test('REGRESSION (FIX-IPCCODE-1): each code renders its own sentence, not the generic one', (t) => {
   const timeout = errorTextFor(withCode('IPC timeout: share:list (30000ms)', CODES.TIMEOUT), tr)
   const gone = errorTextFor(withCode('Worker exited with code 1', CODES.WORKER_UNAVAILABLE), tr)

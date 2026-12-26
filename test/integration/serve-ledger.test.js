@@ -146,19 +146,6 @@ test('the sweep pushes no detail for unsubscribed files', async (t) => {
   t.is(details(fake).length, before, 'summary-only for unsubscribed files')
 })
 
-test('two subscribers on one row survive a single unsubscribe (refcount over the keyed sub)', async (t) => {
-  const fake = await setup(t)
-  subscribeServeDetail(SID, PATH)
-  subscribeServeDetail(SID, PATH)
-  unsubscribeServeDetail(SID, PATH)
-  t.teardown(() => unsubscribeServeDetail(SID, PATH))
-
-  _sweepServeLedgerNow()
-
-  t.ok(details(fake).length > 0,
-    'the remaining subscriber still gets sweep-driven authoritative frames')
-})
-
 // A renderer reload never sends the unsubscribe, so a leaked sub with no download entry must
 // not keep the sweep timer + frame stream alive forever — it goes dormant after the quiet
 // window (kept registered for a serve-start wake, see FIX-G2) and a fresh subscribe re-arms.

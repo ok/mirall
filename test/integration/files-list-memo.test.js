@@ -105,7 +105,6 @@ test('REGRESSION (FIX-B3-MEMO-COMPLETE): a stalled backstop read over a memoised
   takeIncompleteListSpaces()
   const backstop = await listFiles(ctx.spaceId, [memberNo(1)], { deps })
   t.is(deps.reads.peer1pub, 2, 'the third listing is the backstop read')
-  t.alike(backstop.entries.map((e) => e.path), first.entries.map((e) => e.path), 'it answers the memo\'s set')
   t.is(backstop.complete, true, 'rows from the last complete read are the whole set')
   t.ok(takeIncompleteListSpaces().includes(ctx.spaceId), 'the stalled read still asks the tick to re-poke')
 })

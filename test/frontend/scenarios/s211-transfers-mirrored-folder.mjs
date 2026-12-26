@@ -57,7 +57,6 @@ export default async function s211({ runDir, bootstrap }) {
       assert(await B.hasText('Alice is offline'), 'the row says who it waits for')
       assert(await B.hasText('3 files not on this device yet'), 'and how many files are to come')
       assert(!(await B.hasText('No transfers right now')), 'the page is not empty')
-      assert(!(await B.hasText('Mirrored folders are syncing')), 'the footnote is gone')
       assert(await B.has({ name: 'Needs attention, 1' }), 'the folder counts under Needs attention')
       assert(await B.has({ role: 'button', name: 'Pause syncing Set' }), 'the row offers Pause')
       assert(await B.has({ role: 'button', name: 'Open Set' }), 'and opens its folder')

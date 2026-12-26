@@ -13,7 +13,6 @@ console.log(`polite status toast    : ${out.politeStatus}`)
 console.log(`not an alert           : ${out.notAlert}`)
 console.log(`sticky past 5 s        : ${out.sticky}`)
 console.log(`not-open polite toast  : ${out.notOpenPolite}`)
-if (out.error) console.log(`error                  : ${out.error}`)
 
 const pass = out.pass === true
 console.log(`\n${pass ? 'ok  ' : 'FAIL'} A deny on an already-approved member is reported in a sticky polite toast` +

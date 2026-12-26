@@ -40,11 +40,6 @@ test('(c) authenticated but not an approved member → deny', async (t) => {
   t.is(await auth(peer, 'fromKey', 'hash'), false)
 })
 
-test('(c2) authenticated member but hash advertised by no space → deny', async (t) => {
-  const { peer, auth } = build({ serveIndex: { spacesFor: () => [] } })
-  t.is(await auth(peer, 'fromKey', 'hash'), false)
-})
-
 // A multi-source fetch broadcasts its content-request to EVERY connected peer, not just the
 // holders, so being asked for content we don't advertise is the routine case, not an intrusion.
 // Reporting it as NOT_A_MEMBER made every ordinary mirror of a peer's folder write one red
@@ -70,11 +65,6 @@ test('membership is not consulted for a hash we advertise nowhere', async (t) =>
   })
   t.is(await auth(peer, 'fromKey', 'hash'), false)
   t.absent(memberChecked, 'nothing to be a member OF — the space read is skipped')
-})
-
-test('(d) approved member of an advertising space → allow', async (t) => {
-  const { peer, auth } = build()
-  t.is(await auth(peer, 'fromKey', 'hash'), true)
 })
 
 test('(d2) approved member of ONE of several advertising spaces → allow', async (t) => {

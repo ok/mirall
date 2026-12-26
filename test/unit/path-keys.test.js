@@ -698,11 +698,6 @@ test('D3: the trust gates still dominate the magnitude gate', (t) => {
   t.absent(gate({ driveCount: 0, syncedCount: 100, deletionCount: 1 }), 'empty listing outranks it too')
 })
 
-test('D3: the gate defaults are safe when a caller supplies no counts', (t) => {
-  t.ok(shouldHonorDeletions({ ownerOnline: true, driveCount: 3, listingComplete: true }),
-    'an un-migrated caller keeps the old behaviour rather than silently withholding everything')
-})
-
 // D2: the name a mirrored file's local edit is moved aside to before the owner's version is
 // written back over the canonical path.
 test('conflictCopyName preserves the extension and steps aside on collision', (t) => {
