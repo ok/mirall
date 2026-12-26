@@ -63,7 +63,7 @@ test('an unrelated transferId is never claimed by a busy one', (t) => {
 // outlives the pass — and restartForeignLoop, whose whole job is to recover that mount, was then
 // refused by the dead claim of the pass it had just given up on.
 // The registry answers a cross-producer question. A mirror's own overlapping passes are serialised
-// by activeOverlayFetches, so refusing them here would change behaviour FIX-R09-2 pins.
+// by its loop, so refusing them here would change behaviour FIX-R09-2 pins.
 test('the same owner may re-enter, and its second release is inert', (t) => {
   fresh(t)
   const first = claimFetch(ID, FETCH_OWNER_MIRROR)

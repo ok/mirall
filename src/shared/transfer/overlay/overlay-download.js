@@ -49,13 +49,13 @@ const log = createLogger('overlay-download')
 // or an error message, cause = the underlying Error for classification) | { ok:false } (no holder).
 // finalPath was free when the job took it, and the wait for a slot and a holder is unbounded: a file
 // saved there since is the user's (`expectTarget` null: nothing may be there).
-export async function fetchContentToFile(contentHash, { finalPath, by, ownerKey, size, parentMustExist, expectTarget = null, onProgress, onVerify, onEnd }) {
+export async function fetchContentToFile(contentHash, { finalPath, by, ownerKey, size, parentMustExist, expectTarget = null, timeout, onProgress, onVerify, onEnd }) {
   const overlay = getOverlay()
   if (!overlay) return { ok: false }
   let res
   traceEvent(TRACE_EVENTS.FETCH_START, { key: finalPath })
   try {
-    res = await overlay.fetchFile(contentHash, { destPath: finalPath, by, ownerKey, size, parentMustExist, expectTarget, onProgress, onVerify, onEnd })
+    res = await overlay.fetchFile(contentHash, { destPath: finalPath, by, ownerKey, size, parentMustExist, expectTarget, timeout, onProgress, onVerify, onEnd })
   } catch (err) {
     traceEvent(TRACE_EVENTS.FETCH_END, { key: finalPath, ok: false })
     if (err?.code === 'EHASHMISMATCH') return { ok: false, code: 'EHASHMISMATCH' }

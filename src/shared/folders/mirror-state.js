@@ -14,18 +14,20 @@
 import fs from 'bare-fs'
 import { pathFromMount } from './path-guard.js'
 import { nameTakenAt } from '../transfer/download-dest.js'
-import { driveKeyToSegments, nextFreeName } from './path-keys.js'
+import { conflictCopyName, driveKeyToSegments, nextFreeName } from './path-keys.js'
 import { mirrorKey } from './mirror-policy.js'
+import { createNameReservations } from './name-reservations.js'
 
 // A free name for `relPath` beside it in the mirror: `pickName(leaf, isTaken)` chooses the leaf
 // (nextFreeName for a collision sibling, conflictCopyName for a conflict copy) and the directory
-// is kept.
-export function freeMirrorRel(mountPath, relPath, pickName) {
+// is kept. `reserved(rel)` answers for names a running fetch will take, which the disk cannot.
+export function freeMirrorRel(mountPath, relPath, pickName, reserved = () => false) {
   const segs = driveKeyToSegments(relPath)
   const leaf = segs.pop()
   const dir = segs.join('/')
-  const isTaken = (name) => nameTakenAt(pathFromMount(mountPath, dir ? dir + '/' + name : name))
-  return (dir ? dir + '/' : '') + pickName(leaf, isTaken)
+  const relOf = (name) => (dir ? dir + '/' + name : name)
+  const isTaken = (name) => reserved(relOf(name)) || nameTakenAt(pathFromMount(mountPath, relOf(name)))
+  return relOf(pickName(leaf, isTaken))
 }
 
 // The on-disk relPath an owner key was materialized as (its natural name unless a conflict forced
@@ -71,6 +73,7 @@ export function createMirrorState() {
   // mirrorKey -> how many files the last complete walk found the mirror has stopped asking for,
   // kept only when nothing else was missing: such a mirror reads as syncing with nothing to fetch.
   const blockedFiles = new Map()
+  const names = createNameReservations()
 
   function syncedSetFor(mount) {
     const key = mirrorKey(mount.spaceId, mount.shareId)
@@ -129,13 +132,35 @@ export function createMirrorState() {
     return pendingSiblingFor(mount, ownerKey)
   }
 
+  // The name an entry is materialized under, held until `release`: no other fetch of the mount can
+  // be given it, and an entry whose name depends on how a running fetch ends waits for that. So the
+  // choice comes out as if the files before it in the walk had already landed. `wait` wraps each
+  // wait, which lasts as long as the fetch does.
+  async function claimLocalRel(mount, ownerKey, ownerHash, hashOf, synced, { wait = (run) => run() } = {}) {
+    const key = mirrorKey(mount.spaceId, mount.shareId)
+    let rel = ownerKey
+    for (;;) {
+      const blocking = names.blocking(key, ownerKey) ?? names.blocking(key, rel)
+      if (blocking) await wait(() => blocking)
+      rel = await resolveLocalRelPath(mount, ownerKey, ownerHash, hashOf, synced)
+      if (!names.blocking(key, ownerKey) && !names.blocking(key, rel)) return { localRelPath: rel, release: names.reserve(key, rel) }
+    }
+  }
+
+  // The name a user's edit is moved aside to, held like any other until `release`.
+  function claimConflictRel(mount, relPath) {
+    const key = mirrorKey(mount.spaceId, mount.shareId)
+    const rel = freeMirrorRel(mount.mountPath, relPath, conflictCopyName, (name) => names.taken(key, name))
+    return { conflictRel: rel, release: names.reserve(key, rel) }
+  }
+
   function pendingSiblingFor(mount, ownerKey) {
     const key = mirrorKey(mount.spaceId, mount.shareId)
     let pending = pendingSiblings.get(key)
     if (!pending) pendingSiblings.set(key, pending = new Map())
     const picked = pending.get(ownerKey)
-    if (picked && !fs.existsSync(pathFromMount(mount.mountPath, picked))) return picked
-    const localRel = freeMirrorRel(mount.mountPath, ownerKey, nextFreeName)
+    if (picked && !names.taken(key, picked) && !fs.existsSync(pathFromMount(mount.mountPath, picked))) return picked
+    const localRel = freeMirrorRel(mount.mountPath, ownerKey, nextFreeName, (name) => names.taken(key, name))
     pending.set(ownerKey, localRel)
     return localRel
   }
@@ -164,6 +189,10 @@ export function createMirrorState() {
     renamedFor,
     syncFields,
     resolveLocalRelPath,
+    claimLocalRel,
+    claimConflictRel,
+    // The fetches holding names were abandoned: whoever waits on one goes on.
+    dropNames: (key) => names.drop(key),
     recordRenamed,
     pruneRenamedPaths,
 
@@ -227,6 +256,7 @@ export function createMirrorState() {
       skippedTicks.delete(key)
       walkRequests.delete(key)
       blockedFiles.delete(key)
+      names.drop(key)
     },
   }
 }

@@ -15,7 +15,9 @@ import { getLocalPublicKeyHex } from '../spaces/profile.js'
 import { isServableShare } from '../transfer/content-mode.js'
 import { overlayBackend } from '../transfer/overlay/index.js'
 import { isOwnerOnline } from '../network/presence-leases.js'
-import { createMountProbe, materializeOverlayFile, mirrorDeleteDecision } from './mirror-fetch.js'
+import { askWidth } from '../transfer/overlay/fetch-gate.js'
+import { createMountProbe, materializeOverlayFile, mirrorDeleteDecision, planOverlayFile } from './mirror-fetch.js'
+import { createFetchWindow } from './fetch-window.js'
 import { MIRROR_DELETE, mirrorMayFetch, mirrorKey, shouldWalk } from './mirror-policy.js'
 import { localRelOf } from './mirror-state.js'
 import { getForeignMount } from './mount-store.js'
@@ -101,16 +103,15 @@ export async function materializeCatalogFile(mount, share, entry, opts = {}) {
 }
 
 // The half both passes share: materialize every catalog entry and report what the walk learned.
+// Entries are judged one at a time, in catalog order; only the fetches overlap, and the walk
+// returns once every one of them has ended.
 // `stopped` is a cancelled pass, which its caller must return from without writing anything;
 // `noPeers` is a pass that gave up early because there was nothing to fetch from, which leaves its
 // view of the catalog a prefix — the same partial view a truncated listing gives. `faulted` is a walk
 // in which some entry threw rather than reporting an outcome. `blocked` counts the files the mirror
 // has stopped asking for, and is reported only by a whole walk that found nothing else missing.
 async function materializeEntries(mount, share, entries, { key, gen, synced, label }) {
-  let allPresent = true
-  let faulted = false
-  let blocked = 0
-  let retriable = 0
+  const walk = { allPresent: true, noPeers: false, faulted: false, blocked: 0, retriable: 0 }
   const probe = createMountProbe(mount)
   // Asked once, not per entry: a walk that cannot fetch can still ADOPT — reporting what is already
   // on disk needs no holder, and it is the difference between a fully-mirrored folder converging
@@ -118,33 +119,46 @@ async function materializeEntries(mount, share, entries, { key, gen, synced, lab
   // the fetch itself returning no-peers.
   const canFetch = mayFetch(mount)
   if (!canFetch) log.debug('mirror pass will adopt only — owner offline:', mount.shareId)
+  const window = createFetchWindow({ width: () => askWidth(mount.ownerKey) })
+  const stopped = () => mirrorStopped(key, gen)
+  const halted = () => stopped() || walk.noPeers
+  // A NOT-present test rather than a list of miss values: a future outcome must never read as
+  // done, and must never make the mirror own a path it did not fill. Recorded even when the
+  // pass was stopped meanwhile: the bytes landed, and the registry outlives the pause.
+  const note = (entry, outcome) => {
+    if (outcome === 'present') state.recordSynced(key, synced, entry.relPath)
+    else walk.allPresent = false
+    if (outcome === 'blocked') walk.blocked++
+    else if (outcome !== 'present') walk.retriable++
+    if (outcome === 'no-peers') walk.noPeers = true
+    return outcome === 'present'
+  }
+  const noteFault = (entry, err) => {
+    Object.assign(walk, { allPresent: false, faulted: true, retriable: walk.retriable + 1 })
+    log.debug(label, entry.relPath, '-', err.message)
+    return false
+  }
   for (const entry of entries) {
-    if (mirrorStopped(key, gen)) return { allPresent, noPeers: false, stopped: true, faulted, blocked: 0 }
+    if (halted()) break
     // A walk over files already on disk fetches nothing, so the entry itself is the heartbeat.
     loops.noteProgress(key)
+    let plan
     try {
-      const outcome = await materializeCatalogFile(mount, share, entry, { synced, gen, probe, noFetch: !canFetch })
-      // A NOT-present test rather than a list of miss values: a future outcome must never read as
-      // done, and must never make the mirror own a path it did not fill. Recorded even when the
-      // pass was stopped meanwhile: the bytes landed, and the registry outlives the pause.
-      if (outcome === 'present') state.recordSynced(key, synced, entry.relPath)
-      else allPresent = false
-      if (outcome === 'blocked') blocked++
-      else if (outcome !== 'present') retriable++
-      if (outcome === 'no-peers') {
-        log.debug('mirror pass stopped early — nothing to fetch from:', mount.shareId)
-        return { allPresent, noPeers: true, stopped: false, faulted, blocked: 0 }
-      }
+      plan = await planOverlayFile(mount, share, entry, { synced, gen, probe, noFetch: !canFetch })
     } catch (err) {
-      allPresent = false
-      faulted = true
-      retriable++
-      log.debug(label, entry.relPath, '-', err.message)
+      noteFault(entry, err)
+      continue
     }
+    if (typeof plan === 'string') { note(entry, plan); continue }
+    if (!(await window.room(plan.small, halted))) { plan.release(); break }
+    window.start(plan.small, () => plan.fetch().then((outcome) => note(entry, outcome), (err) => noteFault(entry, err)))
   }
+  await window.idle()
+  if (stopped()) return { ...walk, noPeers: false, stopped: true, blocked: 0 }
+  if (walk.noPeers) log.debug('mirror pass stopped early — nothing to fetch from:', mount.shareId)
   // An adopt-only walk read the whole catalog and every file on disk, so its view is COMPLETE — it
   // simply could not fetch what was missing. Calling it a prefix would stop the scan ever settling.
-  return { allPresent, noPeers: false, stopped: false, faulted, blocked: retriable === 0 ? blocked : 0 }
+  return { ...walk, stopped: false, blocked: !walk.noPeers && walk.retriable === 0 ? walk.blocked : 0 }
 }
 
 // The transfers list shows a mirror with only blocked files left as stopped, so it hears a change.
