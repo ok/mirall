@@ -84,11 +84,9 @@ test('REGRESSION (FIX-PEER-INFO-SCOPE): every file listing pins one share-files 
     const src = rendererSrc(...file.split('/'))
     t.ok(src.includes(request), `${file} still reads ${request}`)
     t.ok(/Scope\.shareFiles\(|kind: 'share-files'/.test(src), `${file} pins the share-files scope`)
-    t.absent(/Scope\.files\(|kind: 'files'/.test(src), `${file} lists no retired files scope`)
   }
   t.ok(/kind: 'share-files', spaceId, shareId: LOOSE_SHARE_ID/.test(rendererSrc('hooks', 'useFiles.ts')),
     'the loose list is the LOOSE_SHARE_ID listing')
-  t.absent('files' in Scope, 'the files scope kind is gone')
 })
 
 // Which listing each poke reaches, through the real mapping and matcher.

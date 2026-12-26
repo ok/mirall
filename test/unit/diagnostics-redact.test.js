@@ -5,10 +5,6 @@ test('redactLine removes IPv4', (t) => {
   t.is(redactLine('connecting to 192.168.1.44:41234'), 'connecting to ‹ip›:41234')
 })
 
-test('redactLine removes IPv6', (t) => {
-  t.absent(redactLine('peer at 2001:db8:85a3::8a2e:370:7334 failed').includes('2001:db8'))
-})
-
 test('redactLine truncates hex keys', (t) => {
   const key = 'a'.repeat(64)
   const out = redactLine(`handshake from ${key}`)

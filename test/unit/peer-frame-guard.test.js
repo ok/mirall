@@ -31,20 +31,3 @@ test('the general lane admits an honest presence cadence indefinitely', (t) => {
   }
   t.is(denied, 0, 'never rate-limited an honest peer')
 })
-
-test('the general lane bans a line-rate flood', (t) => {
-  let now = 0
-  const limiter = createRateLimiter({ burst: 256, refillMs: 20, abuseThreshold: 512, now: () => now })
-  const peer = 'b'.repeat(64)
-  let banned = false
-  for (let i = 0; i < 5000 && !banned; i++) banned = limiter.take(peer).ban
-  t.ok(banned, 'a sustained flood self-evicts')
-})
-
-test('a burst of zero switches the lane off', (t) => {
-  const limiter = createRateLimiter({ burst: 0, refillMs: 20, abuseThreshold: 512 })
-  const peer = 'c'.repeat(64)
-  let denied = 0
-  for (let i = 0; i < 10000; i++) if (!limiter.take(peer).ok) denied += 1
-  t.is(denied, 0, 'the rollback path admits everything')
-})

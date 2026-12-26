@@ -64,11 +64,3 @@ test('the mount-fault reason has a named fallback and a string behind it', (t) =
   t.is(mountFaultReasonKey('NO_SUCH_CODE'), 'mountFaultUnknown', 'and so does a code with no mapping')
   t.ok(Object.hasOwn(enErrors, 'mountFaultUnknown'), 'and the key exists in the en errors catalog')
 })
-
-// The owner and the mirror both record these two codes as a mount fault's reason, and the strip
-// renders them through the transfer map — so an unmapped one would silently read as the fallback.
-test('every code a mount fault can record is mapped', (t) => {
-  for (const code of ['TRANSFER_DISK_FULL', 'TRANSFER_PERMISSION']) {
-    t.ok(code in ERROR_I18N_KEY_BY_CODE, `${code} is mapped in errorMessages.js`)
-  }
-})

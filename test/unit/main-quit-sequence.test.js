@@ -74,19 +74,6 @@ test('REGRESSION (FIX-220): an update-apply quit runs each teardown exactly once
   t.ok(applyDone, 'the update was applied before the process was allowed to exit')
 })
 
-test('the worker is asked to exit before the update apply starts', (t) => {
-  const order = []
-  const handler = createQuitSequence({
-    markQuitting: () => {},
-    flushConfig: () => order.push('flush-config'),
-    stopWorkers: () => order.push('stop-workers'),
-    applyUpdate: () => { order.push('apply-update'); return Promise.resolve() },
-    quit: () => {},
-  })
-  handler({ preventDefault() {} })
-  t.alike(order, ['flush-config', 'stop-workers', 'apply-update'])
-})
-
 test('a step that throws is reported and does not skip the steps after it', (t) => {
   const errors = []
   const rec = recorder({

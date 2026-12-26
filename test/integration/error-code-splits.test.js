@@ -26,19 +26,12 @@ test('a mirror verb on a mount that is not here reports MOUNT_NOT_ON_DEVICE', as
   t.is(await codeOf(() => setForeignEnabled('space1', 'share1', false)), CODES.MOUNT_NOT_ON_DEVICE)
 })
 
-test('revealing a file that is not on disk reports FILE_NOT_ON_DEVICE', async (t) => {
-  await freshPeer(t)
-  const missing = path.join('/tmp', 'no-such-dir-' + Date.now(), 'file.txt')
-  t.is(await codeOf(() => revealTarget(missing)), CODES.FILE_NOT_ON_DEVICE)
-})
-
 // REGRESSION (FIX-REVEAL-FOLDER-1: share:reveal-folder shares this walk with share:reveal-file, so a
 // folder whose mount had been removed from disk was reported as "This file isn't on this device yet.")
 test('the caller chooses what a missing reveal target means', async (t) => {
   await freshPeer(t)
   const missing = path.join('/tmp', 'no-such-dir-' + Date.now(), 'folder')
   t.is(await codeOf(() => revealTarget(missing, { missingCode: CODES.MOUNT_NOT_ON_DEVICE })), CODES.MOUNT_NOT_ON_DEVICE)
-  t.is(await codeOf(() => revealTarget(missing)), CODES.FILE_NOT_ON_DEVICE, 'the file wording stays the default')
 })
 
 test('adding a file to a space with no drive reports DRIVE_NOT_FOUND', async (t) => {

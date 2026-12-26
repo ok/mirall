@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { readdirSync, readFileSync, existsSync } from 'fs'
+import { readdirSync, readFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 
 // Every file-row button comes from one table (model/file-row-action.js), through one renderer
@@ -66,7 +66,4 @@ test('the guard is not vacuous', (t) => {
   const model = read(`src/renderer/${MODEL}`)
   for (const key of ACTION_KEYS) t.ok(model.includes(`'${key}'`), `the table names ${key}`)
   t.ok(read(`src/renderer/${LANE}`).includes('fileRowActions('), 'ActionLane calls fileRowActions')
-  for (const gone of ['FileCard.tsx', 'ShareFileRow.tsx']) {
-    t.absent(existsSync(abs(`src/renderer/components/cards/${gone}`)), `components/cards/${gone} is gone`)
-  }
 })

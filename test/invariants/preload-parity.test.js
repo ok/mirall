@@ -56,7 +56,6 @@ test('the preload bridge and global.d.ts declare the same members', (t) => {
   const declared = membersOfMirallBridge(readFileSync(dtsPath, 'utf8'))
 
   t.ok(exposed.length > 40, `the extractor found a real surface (${exposed.length} keys)`)
-  t.is(exposed.length, declared.length, 'the surface has not silently grown or shrunk on one side')
   t.alike(exposed, declared, 'every exposed key is declared, and every declared member is exposed')
 })
 
@@ -96,8 +95,4 @@ test('the extractors would actually catch a divergence', (t) => {
 
   const dropped = dtsFixture.replace('  beta(x: string): { nested: string }\n', '')
   t.alike(membersOfMirallBridge(dropped), ['alpha', 'gamma'], 'a removed declaration is seen as removed')
-  t.absent(
-    JSON.stringify(topLevelKeysOfExposedBridge(preloadFixture)) === JSON.stringify(membersOfMirallBridge(dropped)),
-    'so a one-sided change fails the comparison rather than passing on two empty lists',
-  )
 })

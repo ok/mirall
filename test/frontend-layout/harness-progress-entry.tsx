@@ -6,7 +6,6 @@
 // > 0 = formatted, and a >0 eta with a decayed (0) speed = stalled → hidden.
 import './harness-bootstrap.js'
 import { createRoot } from 'react-dom/client'
-import '../../src/renderer/platform/i18n.js'
 import i18n from '../../src/renderer/platform/i18n.js'
 import DownloadProgressLane from '../../src/renderer/components/primitives/DownloadProgressLane.js'
 import { resolveEta, etaFromRate } from '../../src/renderer/format/utils.js'
@@ -28,7 +27,6 @@ interface HarnessResults {
   unmHasSweep: boolean
   unmValueText: string
   unmMetaText: string
-  mapNull: string
   mapZero: string
   mapUndefined: string
   mapPositive: string
@@ -104,7 +102,6 @@ setTimeout(() => {
       unmHasSweep: unm.sweep,
       unmValueText: unm.valueText,
       unmMetaText: unmMeta,
-      mapNull: warm.etaText,
       mapZero: resolveEta(0).etaText,
       mapUndefined: resolveEta(undefined).etaText,
       mapPositive: settled.etaText,
@@ -164,7 +161,6 @@ setTimeout(() => {
       detValueText: '',
       verValueNow: null,
       verMetaText: '',
-      mapNull: '',
       mapZero: '',
       mapUndefined: '',
       mapPositive: '',

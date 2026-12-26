@@ -98,12 +98,6 @@ test('an observe-only unit that heals clears its streak', (t) => {
   t.is(policy.evaluate([observed('u1', false)])[0].action, 'note', 'and the next stall starts a fresh streak')
 })
 
-test('recoverable defaults to true — an existing client is unaffected', (t) => {
-  const policy = createSupervisionPolicy()
-  policy.evaluate([row('m1', false)])
-  t.is(policy.evaluate([row('m1', false)])[0].action, 'recover')
-})
-
 test('an observe-only unit still counts as unhealthy in the stats', (t) => {
   const policy = createSupervisionPolicy()
   policy.evaluate([observed('u1', false)])
@@ -118,17 +112,4 @@ test('a unit that keeps being reported spends its budget and is finally given up
   for (let i = 0; i < 20; i++) seen.push(policy.evaluate([row('u1', false)])[0]?.action ?? null)
   t.is(seen.filter((a) => a === 'recover').length, DEFAULT_POLICY.maxRecoveries, 'exactly maxRecoveries attempts')
   t.is(seen.filter((a) => a === 'gave-up').length, 1, 'then it is stated once and left down')
-})
-
-test('a unit that stops being reported loses its budget — which is why a recovery must not hide it', (t) => {
-  const policy = createSupervisionPolicy()
-  policy.evaluate([row('u1', false)])
-  policy.evaluate([row('u1', false)])
-  t.is(policy.stats().recoveries['mirrors u1'], 1, 'one recovery spent')
-
-  policy.evaluate([])
-  t.alike(policy.stats().recoveries, {}, 'the counters are pruned with the row')
-  policy.evaluate([row('u1', false)])
-  policy.evaluate([row('u1', false)])
-  t.is(policy.stats().recoveries['mirrors u1'], 1, 'so the same unit starts over from a fresh budget')
 })

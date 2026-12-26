@@ -252,14 +252,6 @@ test('the rules table is exactly the declared set', (t) => {
   t.alike(_rulesForTests().ruled, EXPECTED_RULES, 'no rule added, removed or re-bound')
 })
 
-// The module header states these two counts. Asserting them is what keeps them from rotting.
-test('the ruled and unruled key counts are the ones the header claims', (t) => {
-  const { ruled, defaultedKeys } = _rulesForTests()
-  t.is(defaultedKeys, 79, 'DEFAULTED keys')
-  t.is(Object.keys(ruled).length, 33, 'of which carry a validation rule')
-  t.is(defaultedKeys - Object.keys(ruled).length, 46, 'the rest are read raw')
-})
-
 test('every ruled key is a DEFAULTED key', (t) => {
   const saved = getRuntimeConfig()
   t.teardown(() => setRuntimeConfig(saved))

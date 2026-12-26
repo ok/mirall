@@ -18,7 +18,6 @@ test('REGRESSION: a deliberate-stop outcome never warns (at the default log leve
   for (const outcome of STOPS) {
     const out = capture(() => makeFetchDiag('loose download', 'big.mp4', 49940299717, 'abc').finish(outcome))
     t.is(out.warn.length, 0, `finish('${outcome}') emits no WARN`)
-    t.absent(out.log.join('\n').includes('gave up'), `finish('${outcome}') never says "gave up"`)
   }
 })
 

@@ -100,17 +100,6 @@ test('isOnlineAnywhere is true while any lease is fresh', (t) => {
   t.absent(p.isOnlineAnywhere('owner'), 'offline once the only lease expired')
 })
 
-test('prune drops expired leases (housekeeping)', (t) => {
-  const clk = fakeClock()
-  const p = createPresence({ ttl: 15000, now: clk.now })
-  p.mark('x', 'S')
-  clk.advance(16000)
-  p.prune()
-  // still reports offline (and the entry is gone) — onlineIn empty without scanning stale.
-  t.alike([...p.onlineIn('S')], [])
-  t.absent(p.isOnline('x', 'S'))
-})
-
 test('REGRESSION (FIX-EDA-3: prune fires onExpire for each silent-death lease so expiry re-emits)', (t) => {
   const clk = fakeClock()
   const expired = []

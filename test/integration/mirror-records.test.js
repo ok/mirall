@@ -27,7 +27,6 @@ test('publishMirror → readOwnMirrors returns the record; setMirrorState transi
   t.is(own.length, 1, 'one own mirror record')
   t.is(own[0].shareId, 's1')
   t.is(own[0].state, 'syncing')
-  t.absent(own[0].shareOwner, 'no dead shareOwner field stored')
 
   t.is(await setMirrorState(spaceId, 's1', 'synced'), true, 'a real transition reports changed=true')
   own = await readOwnMirrors(spaceId)

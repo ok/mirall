@@ -24,7 +24,6 @@ for (const l of out.legacy ?? []) {
   console.log(`${l.id.padEnd(13)}: ${l.opened ? 'opened' : 'NEVER OPENED'} · roles ${l.roles.join(', ')} · checked ${l.anyChecked} · described ${l.anyDescribed} · heading ${l.heading} · min-w ${l.popupMinWidth} · heights [${l.itemHeights}]`)
   if (l.triggerClass !== l.expectedTriggerClass) console.log(`  TRIGGER    : "${l.triggerClass}"\n  expected   : "${l.expectedTriggerClass}"`)
 }
-if (out.error) console.log(`error        : ${out.error}`)
 
 const pass = out.pass === true
 console.log(`\n${pass ? 'ok  ' : 'FAIL'} a single-choice menu reads as radio items with one checked; the existing menus are unchanged`)

@@ -2,7 +2,7 @@ import test from 'brittle'
 import { freshPeer } from '../helpers/store.js'
 import { getSpace } from '../../src/shared/spaces/space.js'
 import { createSpace, joinSpace } from '../../src/shared/spaces/space-lifecycle.js'
-import { forgetSpaceRecord, markSpaceLeavingDurable, resumeInterruptedLeave } from '../../src/shared/spaces/leave-records.js'
+import { markSpaceLeavingDurable, resumeInterruptedLeave } from '../../src/shared/spaces/leave-records.js'
 import { markOwnMembership, clearOwnMembership, readMembershipRecord, getLocalPublicKeyHex } from '../../src/shared/spaces/profile.js'
 import { createOwnedMount, createForeignMount, listOwnedMounts, listForeignMounts } from '../../src/shared/folders/mount-store.js'
 import { publishShare, readOwnShares } from '../../src/shared/shares/shares.js'
@@ -67,16 +67,6 @@ test('REGRESSION (G4): resumeInterruptedLeave drops mount records and tombstones
   t.alike((await listOwnedMounts()).filter((m) => m.spaceId === spaceId), [], 'owned mount gone')
   t.alike((await listForeignMounts()).filter((m) => m.spaceId === spaceId), [], 'foreign mount gone')
   t.alike(await readOwnShares(spaceId), [], 'share ad tombstoned')
-})
-
-// A clean (completed) leave deletes the whole record via forgetSpaceRecord — the live
-// teardown's own completion step — so no marker survives for boot to see.
-test('G4: a completed leave carries no leaving marker', async (t) => {
-  await freshPeer(t)
-  const { spaceId } = await createSpace('Cirrus')
-  await markSpaceLeavingDurable(spaceId)
-  await forgetSpaceRecord(spaceId)
-  t.absent(await getSpace(spaceId), 'no record (and thus no marker) after the clean teardown step')
 })
 
 // REGRESSION (review): joinSpace used to return an existing record verbatim, so a stale

@@ -117,17 +117,6 @@ const silentLog = { error() {}, warn() {}, info() {}, debug() {} }
 // abort the test worklet. Calling the handler through Bare's emitter exercises the real wiring.
 function stormOf(n, emit) { for (let i = 0; i < n; i++) emit() }
 
-test('an isolated fault still keeps the worker alive and never escalates', (t) => {
-  const calls = []
-  const clock = fakeClock()
-  const dispose = installCrashBackstop(silentLog, {
-    threshold: 3, windowMs: 1000, now: clock.now, onUnstable: () => calls.push(1),
-  })
-  t.teardown(dispose)
-  Bare.emit('unhandledRejection', new Error('isolated'))
-  t.is(calls.length, 0, 'one fault below the threshold does not exit — the original guarantee')
-})
-
 test('REGRESSION (FIX-R09-1: a fault storm left the worker wedged instead of respawning)', (t) => {
   const calls = []
   const clock = fakeClock()

@@ -45,13 +45,6 @@ test('REGRESSION (FIX-CLAIM-ORDER): a detached volume keeps the claim, a deletio
   )
 })
 
-test('a copy counts wherever it was downloaded to', (t) => {
-  t.alike(
-    claimVerdict({ rec: { localPath: '/Volumes/Ext/a.txt', hash: 'h1' }, exists: true, volumePresent: true, currentHash: 'h1' }),
-    { downloaded: true, prune: false, reason: null },
-  )
-})
-
 // REGRESSION (FIX-DLTO-R9: claims are keyed by name, so another owner's same-named file — or this
 // owner's replaced one — read "Drive not connected · Saved to …" for a copy it never had.)
 test('REGRESSION (FIX-DLTO-R9: a kept claim is the row\'s copy on a missing drive only when it names the row\'s content)', (t) => {

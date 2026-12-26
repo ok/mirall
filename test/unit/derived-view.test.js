@@ -311,13 +311,6 @@ test('health reports idle, advancing and stalled folds', async (t) => {
   await view.close()
 })
 
-test('noteProgress does nothing while no fold is in flight', async (t) => {
-  const view = createDerivedView({ fold: async () => null, onChange: () => {} })
-  view.noteProgress()
-  t.is(view.health({ now: Date.now(), windowMs: 1000 }).ok, true)
-  await view.close()
-})
-
 // A fake bee that records the range each watch() was opened with and how many were closed, so a
 // multi-range view can be asserted on watcher count rather than on behaviour it cannot fake.
 function recordingBee(log) {

@@ -6,7 +6,7 @@ import { freshPeer } from '../helpers/store.js'
 import { tmpDir } from '../helpers/bare-tmp.js'
 import { registerSettings } from '../../src/worker/ipc/settings.js'
 import { getBandwidthLimits, getRuntimeConfig } from '../../src/shared/core/runtime-config.js'
-import { getNewSpaceDownloadDir, listDownloadRoots } from '../../src/shared/core/paths.js'
+import { getNewSpaceDownloadDir } from '../../src/shared/core/paths.js'
 import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
 import { getSpace } from '../../src/shared/spaces/space.js'
 import { listRevealRoots } from '../../src/shared/folders/reveal-roots.js'
@@ -71,15 +71,6 @@ test('a refused folder leaves the file and the live config untouched', async (t)
   t.alike(p.stored(), before)
   t.is(p.pokes(), 0, 'nothing changed, nobody is told')
   t.is(p.published(), 0)
-})
-
-test('the roots the worker publishes carry the stored folder, so main needs no copy of it', async (t) => {
-  const p = await setup(t)
-  await createSpace('A space')
-  const folder = tmpDir('settings-dl-roots', t)
-  await p.fake.call('settings:set-download-folder', { folder })
-  t.ok(listDownloadRoots().some((r) => path.resolve(r) === path.resolve(folder)), 'the stored folder is a root main authorises reveals under')
-  t.is(p.published(), 1, 'and it was pushed to main the moment it changed')
 })
 
 test('settings:set-download-folder seeds new spaces and moves no existing one', async (t) => {

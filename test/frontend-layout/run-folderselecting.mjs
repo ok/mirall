@@ -26,7 +26,6 @@ for (const width of [1024, 1536]) {
   const s = out.split
   console.log(`label/name   : Downloads to "${d?.visible}" in "${d?.name}" → ${d?.labelInName ? 'contained' : 'NOT CONTAINED'}; main half "${s?.visible}" in "${s?.name}" → ${s?.labelInName ? 'contained' : 'NOT CONTAINED'}`)
   console.log(`split button : ${s && s.found ? `"${s.name}", heights [${s.heights}] tops [${s.tops}] baselines [${s.baselines}] → ${s.aligned ? 'aligned' : 'MISALIGNED'}, ${s.joined ? 'joined' : 'APART'}, ${s.pressFlat ? 'presses flat' : 'HALVES SHRINK APART'}` : 'NOT FOUND'}; Cancel N ${s && s.cancelShown ? 'SHOWN' : 'absent'}`)
-  if (out.error) console.log(`error        : ${out.error}`)
   pass = pass && out.pass === true
 }
 console.log(`\n${pass ? 'ok  ' : 'FAIL'} the selection column keeps one x, ring room and no overflow at both widths; Downloads to sits between filter and Expand all; the split button lines up with Done`)

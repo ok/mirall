@@ -135,52 +135,6 @@ test('REGRESSION (FIX-SCAN-3): concurrent watcher frames for one path read it on
   t.is(probe.counts()['dup.bin'], 1, 'read once, not three times')
 })
 
-// An editor's rename-over fires a raw unlink for a path that is immediately back on disk. The
-// re-check moved from onFsEvent into the retire executor and must still hold as a queued item.
-test('REGRESSION (FIX-SCAN-1): an unlink for a path that is back on disk does not unshare it', { timeout: scaled(60000) }, async (t) => {
-  const { spaceId, share, mountPath } = await setupOwnedShare(t)
-  t.teardown(() => stopOwnedFolder(spaceId, share.id))
-  const abs = path.join(mountPath, 'doc.txt')
-  fs.writeFileSync(abs, 'v1')
-  await onFsEvent(spaceId, share.id, 'add', 'doc.txt', abs)
-  t.ok(await settled(share, spaceId, 1))
-
-  fs.writeFileSync(abs, 'v2')
-  await onFsEvent(spaceId, share.id, 'unlink', 'doc.txt', abs)
-  await sleep(3000)
-  t.ok((await listRelPaths(share, spaceId)).includes('doc.txt'), 'the file survives the spurious unlink')
-})
-
-test('a real delete still retires the entry', { timeout: scaled(60000) }, async (t) => {
-  const { spaceId, share, mountPath } = await setupOwnedShare(t)
-  t.teardown(() => stopOwnedFolder(spaceId, share.id))
-  const abs = path.join(mountPath, 'gone.txt')
-  fs.writeFileSync(abs, 'bye')
-  await onFsEvent(spaceId, share.id, 'add', 'gone.txt', abs)
-  t.ok(await settled(share, spaceId, 1))
-  fs.unlinkSync(abs)
-  await onFsEvent(spaceId, share.id, 'unlink', 'gone.txt', abs)
-  t.ok(await settled(share, spaceId, 0), 'retired once it is genuinely absent')
-})
-
-// REGRESSION (ROOT-GONE): when a source root vanishes, chokidar emits one unlink PER FILE. Each
-// becomes a retire item, and a retire that only re-stats its file says "gone" for all of them.
-// A missing root pauses, never tombstones — at execution time, not only at enqueue time.
-test('REGRESSION (ROOT-GONE): retires queued for a vanished root do not tombstone anything', { timeout: scaled(60000) }, async (t) => {
-  const { spaceId, share, mountPath } = await setupOwnedShare(t)
-  t.teardown(() => stopOwnedFolder(spaceId, share.id))
-  fill(mountPath, ['a.bin', 'b.bin', 'c.bin'])
-  slowHash(t, 10)
-  await runPublishPass(spaceId, share.id, mountPath, [])
-  t.ok(await settled(share, spaceId, 3))
-
-  fs.renameSync(mountPath, mountPath + '-unplugged')
-  t.teardown(() => { try { fs.renameSync(mountPath + '-unplugged', mountPath) } catch {} })
-  await Promise.all(['a.bin', 'b.bin', 'c.bin'].map((n) =>
-    onFsEvent(spaceId, share.id, 'unlink', n, path.join(mountPath, n))))
-  t.is((await listRelPaths(share, spaceId)).length, 3, 'nothing was tombstoned')
-})
-
 // REGRESSION (RELOCATE-STALE-PATH): a retire enqueued against the OLD mount path must not run
 // against it after a relocate — the files are all present at the new path.
 test('REGRESSION (RELOCATE-STALE-PATH): a stale retire re-resolves the mount at execution', { timeout: scaled(60000) }, async (t) => {

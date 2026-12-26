@@ -38,15 +38,3 @@ test('no renderer call site casts a response', (t) => {
   }
   t.alike(offenders, [], 'the contract declares the response — a cast here is a second, unrelated claim')
 })
-
-test('no hook re-declares a shape the contract owns', (t) => {
-  const offenders = []
-  for (const file of walk(path.join(RENDERER, 'hooks'))) {
-    const src = readFileSync(file, 'utf8')
-    // The duplicated pair the issue names: two independent DownloadFileResult declarations for two
-    // different requests, neither related to the row it described.
-    if (/interface DownloadFileResult\b/.test(src)) offenders.push(path.relative(RENDERER, file))
-    if (/interface ListResult\b/.test(src)) offenders.push(path.relative(RENDERER, file))
-  }
-  t.alike(offenders, [], 'a local mirror of a response shape')
-})

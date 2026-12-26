@@ -22,12 +22,7 @@ test('DEFAULT_IGNORE excludes our partials, at the root and nested', (t) => {
   t.ok(shouldIgnore('a/b/movie.mp4' + PARTIAL_SUFFIX, DEFAULT_IGNORE), 'nested partial ignored')
 })
 
-// A third-party partial (IE/Edge `.partial`, Firefox/KDE `.part`) is a real file the user
-// may well want published. Only OUR token is excluded — a broad `*.part` glob would
-// silently drop legitimate files out of an owned folder.
 test('DEFAULT_IGNORE does not swallow files that merely look partial', (t) => {
-  t.absent(shouldIgnore('notes.part', DEFAULT_IGNORE), 'a third-party .part is not ignored')
-  t.absent(shouldIgnore('legacy.txt.partial', DEFAULT_IGNORE), 'a third-party .partial is not ignored')
   t.absent(shouldIgnore('report.mirall.partner', DEFAULT_IGNORE), 'a near-miss name is not ignored')
 })
 

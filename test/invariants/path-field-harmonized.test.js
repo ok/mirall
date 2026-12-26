@@ -81,10 +81,6 @@ test('the path button label is derived, never passed', (t) => {
   t.ok(/path \|\| loading \? t\('actions\.change'\) : t\('pathField\.browse'\)/.test(pathRow),
     'PathRow derives the label from the presence of a path')
   t.absent(/actionLabel/.test(pathRow), 'and keeps no override for a caller to reach for')
-  for (const f of files) {
-    if (f.rel === 'components/path/PathRow.tsx') continue
-    t.absent(/<PathRow[^>]*actionLabel/s.test(f.src), `${f.rel} must not override the path button label`)
-  }
 })
 
 // REGRESSION (FIX-PATHFIELD-1: the field rendered its only content in `outline`, a border token

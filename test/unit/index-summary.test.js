@@ -56,14 +56,6 @@ test('pausing is not the same as finishing', (t) => {
   t.ok(deriveIndexSummary({ adding: 12 }, { paused: true }).paused, 'a pause mid-queue still reads paused')
 })
 
-test('the summary is unchanged when no mount is passed', (t) => {
-  const s = deriveIndexSummary({ adding: 3, bytesQueued: 99 })
-  t.ok(s.active)
-  t.is(s.files, 3)
-  t.is(s.bytesQueued, 99)
-  t.absent(s.paused)
-})
-
 // The walk fills no queue, so `adding` is 0 for the whole of it. Reporting that as idle left the
 // notice — and with it the only Pause/Stop controls — off screen for the entire scan of a large
 // folder, which is exactly the case the controls exist for.

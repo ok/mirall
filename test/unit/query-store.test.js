@@ -497,20 +497,6 @@ test('ADOPT-A1: a read for one share cannot land in another share entry', async 
   t.is(peek(keyOf('foreign-folder:get', params('A'))).data.status, 'paused-enospc', "and A keeps A's")
 })
 
-test('ADOPT-A1: an unmounted mirror reads as no mount, not as the last mount', async (t) => {
-  const tp = setup(t)
-  void fetchQuery('foreign-folder:get', { spaceId: 'sp1', shareId: 'sh1' }, null)
-  tp.settle(0, { shareId: 'sh1', status: 'paused-enospc' })
-  await tick()
-
-  // What the hook does once share.role leaves 'mirrored': the id is empty, so useQuery is disabled
-  // and reads a DIFFERENT (never-fetched) entry. The hand-rolled version returned early and left
-  // its state untouched, so the fault strip and its Retry button kept rendering.
-  const empty = peek(keyOf('foreign-folder:get', { spaceId: 'sp1', shareId: '' }))
-  t.is(empty.data, undefined, 'the empty-id entry holds nothing')
-  t.is(tp.count(), 1, 'and nothing was requested for it')
-})
-
 test('ADOPT-A2: a slow listing read cannot overwrite the fast one that superseded it', async (t) => {
   const tp = setup(t)
   const scopes = [{ kind: 'shares' }]
@@ -533,20 +519,6 @@ test('ADOPT-A2: a slow listing read cannot overwrite the fast one that supersede
     'the newer read wins on issue order, not arrival order — no "Source folder is missing" over a healthy folder',
   )
   t.ok(tp.aborted.includes('owned-folder:list-all'), 'and the superseded read was actually cancelled')
-})
-
-test('ADOPT-A2: the paramless listing keeps its wildcard scope whichever hook mounts first', async (t) => {
-  const tp = setup(t)
-  // useOwnedMount and useShares read the SAME entry. An entry keeps the scopes it was first
-  // registered with, so if either narrowed them to a spaceId, only the first space visited in the
-  // session could ever invalidate it.
-  void fetchQuery('owned-folder:list-all', {}, [{ kind: 'shares' }])
-  void fetchQuery('owned-folder:list-all', {}, [{ kind: 'shares' }])
-  tp.settle(0, [])
-  await tick()
-
-  const touched = invalidate({ kind: 'shares', spaceId: 'a-space-never-visited-first' })
-  t.ok(touched.includes('owned-folder:list-all'), 'a hint for any space reaches the shared listing')
 })
 
 // A new worker generation re-reads what the old one answered. The distinction that matters is

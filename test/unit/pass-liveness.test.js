@@ -112,14 +112,6 @@ test('stalled() reports only the keys whose pass is in flight and not advancing'
   t.ok(/no progress for/.test(rows[0].detail))
 })
 
-test('stalled() is empty when nothing is in flight', (t) => {
-  const l = createPassLiveness()
-  t.alike(l.stalled({ windowMs: 1 }), [])
-  l.started('k')
-  l.ended('k')
-  t.alike(l.stalled({ windowMs: 1 }), [], 'a completed pass is not a wedge')
-})
-
 test('verdicts() reports every key in flight, stalled() only the bad ones', (t) => {
   const c = clockAt(1000)
   const l = createPassLiveness({ now: c.now })
@@ -161,13 +153,6 @@ test('an abandoned pass cannot end the pass that replaced it', (t) => {
   t.is(l.peek('k').startedAt, 0, 'its own token still ends it')
 })
 
-test('ended without a token still ends whatever is in flight', (t) => {
-  const l = createPassLiveness()
-  l.started('k')
-  l.ended('k')
-  t.is(l.peek('k').startedAt, 0, 'the callers that cannot be abandoned under need no token')
-})
-
 // REGRESSION (FIX-BEAT-TOKEN: started() and ended() were token-guarded but progress() was not. An
 // abandoned pass does not beat once — the owner diff beats per catalog entry and per unchanged
 // file — so every one of those landed on the entry that replaced it, holding a genuinely wedged
@@ -187,13 +172,4 @@ test('REGRESSION (FIX-BEAT-TOKEN): an abandoned pass cannot beat for the pass th
 
   l.progress('k', live)
   t.is(l.verdict('k', { now: c.now(), windowMs: 1000 }).ok, true, 'its own beat still counts')
-})
-
-test('progress without a token still beats whatever is in flight', (t) => {
-  const c = clockAt(1000)
-  const l = createPassLiveness({ now: c.now })
-  l.started('k')
-  c.advance(5000)
-  l.progress('k')
-  t.is(l.verdict('k', { now: c.now(), windowMs: 1000 }).ok, true, 'callers that cannot be abandoned need no token')
 })

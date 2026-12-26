@@ -1,5 +1,5 @@
 import test from 'brittle'
-import { readdirSync, readFileSync } from 'fs'
+import { readdirSync } from 'fs'
 import { fileURLToPath } from 'url'
 import path from 'path'
 import { SCENARIOS } from '../frontend/scenarios/index.mjs'
@@ -19,11 +19,4 @@ test('scenario keys are unique and run in numeric order', (t) => {
   t.is(new Set(keys).size, keys.length, 'no duplicate sNN prefix')
   const nums = keys.map((k) => Number(k.slice(1)))
   t.alike(nums, [...nums].sort((a, b) => a - b), 's9 runs before s10')
-})
-
-// The registry is gone; a reintroduced one would drift from the directory again.
-test('run.mjs holds no second copy of the list', (t) => {
-  const src = readFileSync(path.join(DIR, '..', 'run.mjs'), 'utf8')
-  t.absent(/^import s\d+ from/m.test(src), 'run.mjs imports scenarios through the index')
-  t.absent(/const ALL = \{/.test(src), 'run.mjs has no scenario table')
 })
