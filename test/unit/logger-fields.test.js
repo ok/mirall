@@ -71,3 +71,14 @@ test('the field tag is registry-global so two module copies agree', (t) => {
   createLogger('probe').warn('cross', { [Symbol.for('mirall.logFields')]: { a: 1 } })
   t.is(joined(lines)[0], 'cross a=1')
 })
+
+test('REGRESSION (a path with a space kept its tail): an absolute path with a space is quoted, so redaction sees its end', (t) => {
+  const lines = capture(t)
+  const log = createLogger('probe')
+  log.warn('folder unavailable:', '/Users/ana/Client Acme', 'later')
+  log.warn('folder unavailable:', 'C:\\Users\\Jane Doe', fields({ attempt: 2 }))
+  log.warn('plain:', '/Users/ana/Docs', 'two words', '/ not a path')
+  t.is(joined(lines)[0], 'folder unavailable: "/Users/ana/Client Acme" later')
+  t.is(joined(lines)[1], 'folder unavailable: "C:\\\\Users\\\\Jane Doe" attempt=2')
+  t.is(joined(lines)[2], 'plain: /Users/ana/Docs two words / not a path', 'everything else prints as it was given')
+})

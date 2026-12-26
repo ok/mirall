@@ -22,7 +22,16 @@ function renderValue(value) {
   return value.includes(' ') || value === '' ? JSON.stringify(value) : value
 }
 
-function render(args) {
+// An absolute path with a space is quoted: arguments are joined by spaces, and without the quotes
+// nothing downstream (redaction above all) can tell where the path ends.
+const ABSOLUTE_PATH = /^(?:\/[^\s/]|[A-Za-z]:[\\/]|\\\\)/
+
+function quotePath(arg) {
+  return typeof arg === 'string' && arg.includes(' ') && ABSOLUTE_PATH.test(arg) ? JSON.stringify(arg) : arg
+}
+
+function render(given) {
+  const args = given.map(quotePath)
   const last = args[args.length - 1]
   if (!last || typeof last !== 'object' || !last[FIELDS]) return args
   const pairs = []
