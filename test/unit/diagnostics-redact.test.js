@@ -65,3 +65,18 @@ test('makeAliaser is stable and non-reversible', (t) => {
   t.absent(String(alias(topic)).includes('ffff'))
   t.is(alias(null), null)
 })
+
+test('REGRESSION (a path with a space kept its tail): a quoted path goes whole', (t) => {
+  t.is(redactLine("ENOENT: no such file or directory, open '/Users/ana/Client Acme/secret plan.pdf'"),
+    "ENOENT: no such file or directory, open '‹path›'")
+  t.is(redactLine("EXDEV, rename '/Users/ana/A b/c' -> 'C:\\Users\\Jane Doe\\d e.txt'"), "EXDEV, rename '‹path›' -> '‹path›'")
+  t.is(redactLine('refused: "C:\\\\Users\\\\Jane Doe\\\\Kunde Meier" now'), 'refused: "‹path›" now', 'as the logger quotes it')
+  t.is(redactLine("open '/Users/ana/Anna's files/tax return.pdf'"), "open '‹path›'", 'an apostrophe inside is not the end')
+})
+
+test('REGRESSION (a path with a space kept its tail): an unquoted path goes up to its last separator', (t) => {
+  t.is(redactLine('at C:\\Users\\Jane Doe\\Documents\\x'), 'at ‹path›')
+  t.is(redactLine('unavailable: /Users/jane/Jane Doe Weddings/raw'), 'unavailable: ‹path›')
+  t.is(redactLine('mounted \\\\nas\\Jane Doe\\raw ok'), 'mounted ‹path› ok', 'a network path too')
+  t.is(redactLine('moved /a/b to /c/d'), 'moved ‹path› to ‹path›', 'the words between two paths stay')
+})

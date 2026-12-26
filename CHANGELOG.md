@@ -43,6 +43,9 @@ changes do not appear here.
 - **Connecting to an organization says it can receive your activity.** The
   dialog listed what the organization sees, but not that it can also have
   this computer's activity sent to it, now or later.
+- **Saved diagnostics hide folder names that contain a space.** Only the
+  part of a path before the first space was removed, so a surname or a
+  client's name could stay in the file.
 - **Mirall no longer freezes after a letter-case rename in a big shared
   folder.** Renaming `photos` to `Photos`, or many `.JPG` files to `.jpg`,
   could leave Mirall unresponsive for many seconds on macOS and Windows.
