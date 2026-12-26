@@ -715,7 +715,6 @@
       "takeOverBody": "Der mirall-Befehl gehört zu einer anderen Mirall-Kopie auf diesem Computer. Ab jetzt startet er diese Kopie.",
       "takeOverConfirm": "Diese Kopie verwenden",
       "adminPrompt": "Mirall möchte seinen Befehl in /usr/local/bin ablegen.",
-      "failed": "Der Befehl konnte nicht geändert werden.",
       "alias": "Der mirall-Befehl",
       "aliasOn": "Ein. Windows führt den Schalter unter „App-Ausführungsaliase“.",
       "aliasOff": "Aus. Schalte ihn in Windows unter „App-Ausführungsaliase“ ein."

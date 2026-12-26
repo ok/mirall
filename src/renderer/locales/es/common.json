@@ -715,7 +715,6 @@
       "takeOverBody": "El comando mirall pertenece a otra copia de Mirall en este ordenador. A partir de ahora ejecutará esta copia.",
       "takeOverConfirm": "Usar esta copia",
       "adminPrompt": "Mirall quiere añadir su comando a /usr/local/bin.",
-      "failed": "No se pudo cambiar el comando.",
       "alias": "El comando mirall",
       "aliasOn": "Activado. Windows tiene el interruptor en «Alias de ejecución de aplicaciones».",
       "aliasOff": "Desactivado. Actívalo en Windows, en «Alias de ejecución de aplicaciones»."

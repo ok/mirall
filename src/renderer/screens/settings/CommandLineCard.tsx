@@ -33,7 +33,7 @@ export default function CommandLineCard() {
     if (code === 'other') setAskTakeOver(true)
     else if (!ok && code === 'failed') throw new Error('the command line was not changed')
   }
-  const run = (on: boolean, takeOver = false) => runAction(() => change(on, takeOver), 'advancedSettings.commandLine.failed')
+  const run = (on: boolean, takeOver = false) => runAction(() => change(on, takeOver), 'commandLineFailed')
 
   if (status?.kind === 'alias' && status.available) {
     return (
