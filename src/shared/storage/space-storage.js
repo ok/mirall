@@ -1,10 +1,10 @@
 // The space-wide storage summary behind the space view's storage widget: ONE
 // {totalBytes, onDeviceBytes, complete} across every folder share (owned,
-// mirrored, browse-only) plus the loose files. Totals ride the existing count-only
-// (limit=0) catalog drains, so a 150k-file share never materialises a row
-// array here; on-device bytes are exact for owned content and derived from the
-// verified-download registry for mirrors (the bulk form of the per-row listing
-// predicate — no per-file disk stats).
+// mirrored, browse-only) plus the loose files. A share's bytes are kept and follow
+// what changes (share-totals.js), so a change costs the change and not the space;
+// on-device bytes are exact for owned content and derived from the verified-download
+// registry for mirrors (the bulk form of the per-row listing predicate — no per-file
+// disk stats).
 import { createLogger } from '../core/logger.js'
 import { getSpace } from '../spaces/space.js'
 import { getLocalPublicKeyHex } from '../spaces/profile.js'
@@ -12,11 +12,10 @@ import { listSharesForSpace } from '../shares/share-registry.js'
 import { isServableShare } from '../transfer/content-mode.js'
 import { overlayBackend as backend } from '../transfer/overlay/index.js'
 import { getForeignMount } from '../folders/mount-store.js'
-import { listVerifiedForShare } from '../transfer/files.js'
 import { listFiles } from '../transfer/file-listing.js'
 import { isOnDeviceStatus } from '../contract/statuses.js'
 import { markListIncomplete } from '../transfer/list-deficits.js'
-import { readShareCatalog } from '../shares/share-listing.js'
+import { shareTotalsFor } from '../shares/share-totals.js'
 import { isOwnerOnline } from '../network/presence-leases.js'
 import { rosterOf } from '../spaces/membership/read.js'
 
@@ -34,34 +33,17 @@ async function shareContribution(spaceId, share, me) {
   if (!isServableShare(share)) return ZERO
   if (share.owner === me) {
     // An owned folder serves in place — its bytes are on this device by definition.
-    const { totalBytes } = await readShareCatalog({ spaceId, share, isOwn: true, backend, limit: 0 })
+    const { totalBytes } = await shareTotalsFor({ spaceId, share, isOwn: true, mirrored: false, backend })
     return { totalBytes, onDeviceBytes: totalBytes, complete: true }
   }
-  const mount = await getForeignMount(spaceId, share.id)
-  if (!mount?.enabled) {
-    // Browse-only: the share counts toward what the space holds, nothing is materialized.
-    const { totalBytes, stalled } = await readShareCatalog({ spaceId, share, isOwn: false, backend, limit: 0 })
-    return { totalBytes, onDeviceBytes: 0, complete: peerComplete(share, stalled) }
-  }
+  // Browse-only or paused: the share counts toward what the space holds, and nothing as on device.
   // Mirrored: a file counts on-device iff the mirror's own verified record still matches the
-  // owner's advertised hash, joined in bulk during the one count-only drain with no per-file
-  // stat. A copy edited in place still counts, as its 'modified' row does; a copy the user
-  // deleted from the mirror keeps counting only until the sync loop re-lands it.
-  const verified = await listVerifiedForShare(spaceId, share.id, { mirrorOnly: true })
-  let onDeviceBytes = 0
-  const { totalBytes, stalled } = await readShareCatalog({
-    spaceId,
-    share,
-    isOwn: false,
-    backend,
-    limit: 0,
-    onEach: (entry) => {
-      if (entry.contentHash && verified.get(entry.relPath) === entry.contentHash && Number.isFinite(entry.size)) {
-        onDeviceBytes += entry.size
-      }
-    },
-  })
-  return { totalBytes, onDeviceBytes, complete: peerComplete(share, stalled) }
+  // owner's advertised hash, with no per-file stat. A copy edited in place still counts, as its
+  // 'modified' row does; a copy the user deleted from the mirror keeps counting only until the sync
+  // loop re-lands it.
+  const mount = await getForeignMount(spaceId, share.id)
+  const { totalBytes, heldBytes, stalled } = await shareTotalsFor({ spaceId, share, isOwn: false, mirrored: !!mount?.enabled, backend })
+  return { totalBytes, onDeviceBytes: heldBytes, complete: peerComplete(share, stalled) }
 }
 
 export async function spaceStorageSummary(spaceId) {

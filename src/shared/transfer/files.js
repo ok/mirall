@@ -102,37 +102,24 @@ export async function getVerifiedHash(spaceId, key, { expectLocal = null } = {})
   return rec.hash || null
 }
 
-// Bulk form of getVerifiedHash for one share: relPath -> verified hash, in a single
-// range scan. The space-storage summary joins this map against the owner's catalog
-// to sum a mirror's on-device bytes without stat'ing each file, and asks for the mirror's own
-// records (`mirrorOnly`): a download of the same share writes under the same keys. The map is
-// transient and worker-only (never serialized over IPC); for a fully-mirrored huge share it
-// holds O(files) short strings — bounded, unlike retaining full row arrays.
-export async function listVerifiedForShare(spaceId, shareId, { keep = null, mirrorOnly = false } = {}) {
-  return await scanVerified(spaceId, shareId, keep, (rec) => rec.hash, null, mirrorOnly ? isMirrorRecord : null)
-}
-
-// The same scan keeping the whole record, for a listing that must judge whether each local copy is
-// still the file the record fingerprinted. `keep` bounds retention to the rows it renders.
+// Bulk form of getVerifiedRecord for one share: relPath -> record, in a single range scan, for a
+// listing that must judge whether each local copy is still the file the record fingerprinted. `keep`
+// bounds retention to the rows it renders.
 export async function listVerifiedRecordsForShare(spaceId, shareId, { keep = null, span = null } = {}) {
-  return await scanVerified(spaceId, shareId, keep, (rec) => rec, span)
+  const prefix = verifiedPrefix(spaceId, shareId)
+  const map = new Map()
+  for await (const node of downloadsBee.createReadStream(recordRange(prefix, span))) {
+    const relPath = node.key.slice(prefix.length)
+    if (keep && !keep.has(relPath)) continue
+    if (node.value?.hash) map.set(relPath, node.value)
+  }
+  return map
 }
 
 // The range of one share's records, or of the `span` of paths a page of its listing covers: the
 // records are keyed by path like the catalog, so a page's rows sit between its first and last path.
 function recordRange(prefix, span) {
   return span ? { gte: prefix + span.first, lte: prefix + span.last } : prefixRange(prefix)
-}
-
-async function scanVerified(spaceId, shareId, keep, project, span = null, accept = null) {
-  const prefix = verifiedPrefix(spaceId, shareId)
-  const map = new Map()
-  for await (const node of downloadsBee.createReadStream(recordRange(prefix, span))) {
-    const relPath = node.key.slice(prefix.length)
-    if (keep && !keep.has(relPath)) continue
-    if (node.value?.hash && (!accept || accept(node.value))) map.set(relPath, project(node.value))
-  }
-  return map
 }
 
 // Bulk form of the downloaded-claim read for one share: drivePath -> claim record, in a single

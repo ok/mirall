@@ -24,6 +24,9 @@ changes do not appear here.
 - **Mirall starts faster when you mirror large folders.** Every start looked
   at each mirrored file before showing your spaces. With tens of thousands of
   files, or a slow or external drive, that was a noticeable wait.
+- **An open space costs less while its files change.** The storage card read
+  every folder in the space again after each change. In a large space that
+  kept a processor core busy while you added a folder or a mirror synced.
 
 ### Fixed
 
