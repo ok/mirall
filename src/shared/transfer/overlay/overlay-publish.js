@@ -6,7 +6,7 @@ import fs from 'bare-fs'
 import { ownCatalogWriter } from '../../shares/own-catalog.js'
 import { createLogger } from '../../core/logger.js'
 import { getOverlay } from './overlay-instance.js'
-import { evictIfUnreferenced, makeServable } from './serve-registration.js'
+import { evictIfUnreferenced, makeServable, releaseReplaced } from './serve-registration.js'
 
 const log = createLogger('overlay')
 
@@ -66,6 +66,7 @@ export async function publishContent(spaceId, shareId, relPath, absPath, { onAdv
     throw err
   }
   await makeServable({ spaceId, shareId, relPath, absPath, contentHash, size: st.size })
+  if (prev && prev.contentHash !== contentHash) await releaseReplaced({ contentHash: prev.contentHash, spaceId, shareId, relPath })
   return { changed: true, contentHash }
 }
 
