@@ -133,11 +133,15 @@ export class Repository {
     return null
   }
 
-  // The newest snapshot that was not flagged as a loss.
+  // The newest snapshot that was not flagged as a loss, and when the first flagged one after it was
+  // taken. Retention keeps both for longer than a drop takes to be accepted.
   async latestUnflagged() {
+    let flaggedSince = null
     for (const name of await this.listSnapshots()) {
       const manifest = await this.readSnapshot(name)
-      if (manifest && !manifest.suspect) return { name, manifest }
+      if (!manifest) continue
+      if (!manifest.suspect) return { name, manifest, flaggedSince }
+      flaggedSince = manifest.createdAt
     }
     return null
   }

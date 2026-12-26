@@ -23,10 +23,11 @@ export function storeVitals(entries, spaceCount) {
 }
 
 // What to compare a new snapshot with: the last unflagged one, or — once flagged snapshots have
-// followed it for a week — the newest snapshot, whose drop has become the normal.
-export function lossBaselineManifest(lastUnflagged, newest, now) {
+// followed it for a week — the newest snapshot, whose drop has become the normal. The week starts at
+// the first flagged snapshot: the last healthy one can be old because no backup ran for a while.
+export function lossBaselineManifest(lastUnflagged, newest, { flaggedSince, now }) {
   if (!lastUnflagged) return newest ?? null
-  if (newest?.suspect && now - Date.parse(lastUnflagged.createdAt) > ACCEPT_AFTER_MS) return newest
+  if (newest?.suspect && now - Date.parse(flaggedSince) > ACCEPT_AFTER_MS) return newest
   return lastUnflagged
 }
 

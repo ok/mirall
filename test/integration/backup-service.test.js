@@ -145,6 +145,28 @@ test('losing spaces marks a snapshot suspect, and pruning keeps the healthy ones
   t.ok((await repo.listSnapshots()).includes(healthy.lastSnapshot), 'pruning never takes the last healthy snapshot')
 })
 
+test('REGRESSION (a loss was accepted at once): after a long gap between backups a drop still stays flagged for a week', async (t) => {
+  const { storage, backupFolder } = await bootWith(t, { configured: false })
+  const target = new FolderTarget(backupFolder)
+  const lossAt = Date.now()
+  let repoId = null
+  let step = 0
+  const backupAt = async (at) => {
+    await setProfile({ displayName: 'Step ' + step++ })
+    const run = await runBackup({ store: getStore(), storagePath: storage, target, wrapKey: backupWrapKey(), repoId, installId: 'i', appVersion: 't', now: () => at })
+    repoId = run.repoId
+    return run.latest.suspect?.reasons ?? null
+  }
+  const spaces = [await createSpace('One'), await createSpace('Two')]
+  t.is(await backupAt(lossAt - 8 * DAY), null, 'the last healthy backup is eight days old')
+  for (const { spaceId } of spaces) await deleteSpaceRecord(spaceId)
+  t.alike(await backupAt(lossAt), ['spaces-halved'])
+  t.alike(await backupAt(lossAt + 5 * 60 * 1000), ['spaces-halved'], 'minutes later it is still a loss')
+  await pruneRepo(await openRepo(target, { wrapKey: backupWrapKey(), expectedRepoId: repoId }), { now: lossAt + 6 * DAY })
+  t.alike(await backupAt(lossAt + 6 * DAY), ['spaces-halved'], 'and six days later')
+  t.is(await backupAt(lossAt + 8 * DAY), null, 'a week on it is the normal')
+})
+
 test('pruning removes snapshots retention does not keep and the objects only they named', async (t) => {
   // No folder configured, so the service never runs on its own beside the passes this test makes.
   const { storage, backupFolder } = await bootWith(t, { configured: false })
