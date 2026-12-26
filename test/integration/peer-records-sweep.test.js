@@ -248,8 +248,10 @@ test('REGRESSION (FIX-445: a held row of a quiet peer was never retried)', async
   const lift = failOwnShareReads(t, spaceId)
   await observePeerProfile(PEER, bee)
   lift()
-  t.ok(await until(async () => (await rowsOf('mirror.peer_mirrored')).length === 1, 5000), 'the retry fires on its own')
-  t.is(await getSeenVersion(BEE_ID), bee.version, 'and advances the watermark')
+  // The watermark is the sweep's last write, so the row it covers has been handed to the log by then.
+  t.ok(await until(async () => (await getSeenVersion(BEE_ID)) === bee.version, 5000), 'the retry fires on its own and advances the watermark')
+  await flushAudit()
+  t.is((await rowsOf('mirror.peer_mirrored')).length, 1, 'having recorded the held row once')
 })
 
 test("a mirror of our folder reports its first complete copy once, and again only after an unmirror", async (t) => {

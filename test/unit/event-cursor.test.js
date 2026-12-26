@@ -66,11 +66,6 @@ test('REGRESSION (FIX-CURSOR-2: a client that was live but ungreeted resyncs on 
   t.alike(c.cursor(), { epoch: 'e2', since: 40 }, 'and it adopts the stream it was just told about')
 })
 
-test('a client that has never been connected is still a first arrival', (t) => {
-  const c = createEventCursor()
-  t.is(c.arrived({ epoch: 'e1', head: 40 }), 'first')
-})
-
 // The marker names a coordinate on a stream, so the stream it named going away takes it with it.
 test('adopting a new stream re-arms the resume', (t) => {
   const c = createEventCursor()

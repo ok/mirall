@@ -25,7 +25,9 @@ import { SPACE, OWNER, testChannel, makeJob, readOnlyDir, writableDir, writingHo
 // connected — the case neither the reconnect nor a catalog append ever reaches.
 
 const silent = { debug() {}, info() {}, warn() {}, error() {} }
-const tick = () => new Promise((r) => setTimeout(r, scaled(60)))
+// start() resolves before the attempt has settled. The error event follows the verdict's durable
+// write, so the row can be read once it is out.
+const refusal = (f) => until(() => errorsIn(f.events).length > 0, 2000, { interval: 10 })
 const settle = () => new Promise((r) => setTimeout(r, scaled(400)))
 const DEST_VERDICT_TTL_MS = 60_000
 
@@ -174,7 +176,7 @@ test('REGRESSION (FIX-DLTO-R11: a download refused before its first byte is judg
 async function refusedOnce(t, f) {
   writingHolder(f.seen)
   await f.engine.start(f.job)
-  await tick()
+  await refusal(f)
   t.is(f.seen.length, 1, 'precondition: the first fetch ran')
   t.is(errorsIn(f.events)[0], CODES.TRANSFER_PERMISSION, 'precondition: the folder refused the download')
 }
@@ -277,7 +279,7 @@ test('REGRESSION (FIX-473: a disk-full download is not retried once the user fre
   writingHolder(f.seen)
 
   await f.engine.start(f.job)
-  await tick()
+  await refusal(f)
   t.is(f.seen.length, 0, 'precondition: the preflight refused before any fetch')
   t.is(errorsIn(f.events)[0], CODES.TRANSFER_DISK_FULL, 'precondition: refused as a full disk')
   t.is((await getPendingFor(SPACE, f.job.pendingKey))?.errorCode, CODES.TRANSFER_DISK_FULL, 'and the verdict is durable')
@@ -302,7 +304,7 @@ test('REGRESSION (FIX-473: a download folder that comes back is not retried unti
   writingHolder(f.seen)
 
   await f.engine.start(f.job)
-  await tick()
+  await refusal(f)
   t.is(f.seen.length, 0, 'precondition: the preflight refused before any fetch')
   t.is(errorsIn(f.events)[0], CODES.TRANSFER_DEST_UNAVAILABLE, 'precondition: refused as a missing folder')
 
@@ -373,7 +375,7 @@ test('REGRESSION (FIX-473: an ENOSPC no free-space reading predicted is re-drive
   enospcHolder(f.seen)
 
   await f.engine.start(f.job)
-  await tick()
+  await refusal(f)
   t.is(f.seen.length, 1, 'precondition: the preflight let it through and the write failed')
   t.is(errorsIn(f.events)[0], CODES.TRANSFER_DISK_FULL, 'precondition: recorded as a full disk')
 

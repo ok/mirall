@@ -97,8 +97,12 @@ test('REGRESSION (FIX-EVENTS-1): a bare emit() is seen by the contract guard', (
   t.alike(seen('const emit = 1'), [], 'a mention that is not a call is not collected')
 })
 
+// Parsing the data layer takes most of a second, so both directions read one scan of it.
+let emittedCache = null
+const emittedEvents = () => (emittedCache ??= collect(DATA_LAYER, /\.js$/, emitSites))
+
 test('every event the worker emits is declared in the contract', (t) => {
-  const emitted = collect(DATA_LAYER, /\.js$/, emitSites)
+  const emitted = emittedEvents()
   t.ok(emitted.size > 10, 'the data layer was actually walked')
   const undeclared = [...emitted.keys()].filter((e) => !EVENT_NAMES.includes(e)).sort()
     .map((e) => `${e} (${emitted.get(e).join(', ')})`)
@@ -108,7 +112,7 @@ test('every event the worker emits is declared in the contract', (t) => {
 // The reverse direction, which was never measured. Empty today; a name that stops being emitted
 // should lose its contract row in the same commit, not linger as vocabulary nothing speaks.
 test('every declared event is emitted somewhere', (t) => {
-  const emitted = collect(DATA_LAYER, /\.js$/, emitSites)
+  const emitted = emittedEvents()
   const dead = EVENT_NAMES.filter((e) => !emitted.has(e)).sort()
   t.alike(dead, [], 'events declared in the contract that nothing emits')
 })

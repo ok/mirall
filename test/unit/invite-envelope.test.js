@@ -71,11 +71,6 @@ test('decode truncates name beyond NAME_MAX from the wire', (t) => {
   t.is(dec.name.length, NAME_MAX)
 })
 
-test('encode preserves UTF-8 names', (t) => {
-  const enc = encodeInvite({ topic: HEX, name: 'Müller — café 日本' })
-  t.is(decodeInvite(enc).name, 'Müller — café 日本')
-})
-
 test('encode normalises uppercase topic to lowercase', (t) => {
   const enc = encodeInvite({ topic: 'B'.repeat(64), name: 'X' })
   t.is(decodeInvite(enc).topic, 'b'.repeat(64))

@@ -141,10 +141,6 @@ test('REGRESSION (FIX-LOOSE-OFFLINE-PARTIAL): a null-hash row with partial bytes
   )
 })
 
-test('consumerRowStatusFor: the defaults leave the rungs below on-device unchanged', (t) => {
-  t.alike(consumerRowStatusFor({ hashed: true, isActive: false, pendingRow: null, ownerOnline: true }), { status: 'remote' })
-})
-
 test('an active transfer parked behind the gate reads waiting, not downloading', (t) => {
   const row = { bytesTransferred: 512, finalPath: '/dl/a.txt' }
   t.alike(

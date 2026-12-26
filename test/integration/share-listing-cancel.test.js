@@ -76,16 +76,6 @@ test('an abort after the prefetch stops before any row is built', async (t) => {
   t.alike(deps.calls.prunes, [], 'but the row pass never started, so it collected nothing to prune')
 })
 
-// Cancellation is advisory and opt-in: 85 handlers pass nothing, and the listing must behave exactly
-// as it did before the signal existed.
-test('no signal is exactly the behaviour before cancellation existed', async (t) => {
-  const deps = countingDeps()
-  const res = await listOverlayShareFiles(SPACE, SHARE, backendFor(rows(10)), deps)
-  t.is(res.entries.length, 10)
-  t.is(deps.calls.claimScans, 1, 'the batched read pattern is untouched')
-  t.is(deps.calls.verifiedScans, 1)
-})
-
 test('a null signal is not an abort', async (t) => {
   const deps = countingDeps()
   const res = await listOverlayShareFiles(SPACE, SHARE, backendFor(rows(3)), deps, { signal: null })

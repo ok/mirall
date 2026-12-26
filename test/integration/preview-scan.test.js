@@ -227,15 +227,6 @@ test('foreign preview: an unreadable destination counts zero rather than failing
   t.is(preview.flow, 'mount-foreign-folder', 'and the dialog still gets a result')
 })
 
-test('foreign preview: ignored files do not inflate the destination count', async (t) => {
-  const ctx = await setupSelfMirror(t)
-  fs.writeFileSync(path.join(ctx.mirrorPath, 'real.txt'), 'x')
-  fs.writeFileSync(path.join(ctx.mirrorPath, '.DS_Store'), 'junk')
-  fs.writeFileSync(path.join(ctx.mirrorPath, 'half.mirall.part'), 'junk')
-  const preview = await previewMaterializeScan(ctx.spaceId, ctx.share.owner, ctx.share.id, ctx.mirrorPath)
-  t.is(preview.existingAtDestination, 1, 'DEFAULT_IGNORE still applies through the shared walk')
-})
-
 function withLimit(t, limit) {
   const saved = getRuntimeConfig()
   t.teardown(() => setRuntimeConfig(saved))

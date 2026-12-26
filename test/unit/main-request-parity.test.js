@@ -44,7 +44,9 @@ function commandOf(frame) {
   return { opaque: true }
 }
 
+let sitesCache = null
 function emitSites() {
+  if (sitesCache) return sitesCache
   const sites = []
   for (const file of walk(SRC)) {
     // POSIX separators: path.join yields 'src\\worker\\main.js' on win32, which matched neither
@@ -64,7 +66,7 @@ function emitSites() {
       sites.push({ file, constant: null, literal: null, opaque: false, ...commandOf(node.arguments[1]) })
     })
   }
-  return sites
+  return (sitesCache = sites)
 }
 
 function stubDeps({ debug = false, quitting = false } = {}) {

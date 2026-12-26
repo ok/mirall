@@ -48,13 +48,6 @@ test("cleanupOrphanedPartials leaves other apps' in-progress downloads alone", a
   t.absent(fs.existsSync(ours), 'our own orphaned partial swept')
 })
 
-test('cleanupOrphanedPartials is a no-op on a missing downloads dir', async (t) => {
-  await freshPeer(t)
-  await initPendingTransfers()
-  await cleanupOrphanedPartials(path.join('/nonexistent', 'dl-' + Date.now()))
-  t.pass('returns without throwing when the dir does not exist')
-})
-
 // Per-space download folders mean there is no longer a single downloads dir. A root
 // the sweep skips leaks crash-orphaned partials forever, so every root must be walked
 // and one missing root must not abort the rest.

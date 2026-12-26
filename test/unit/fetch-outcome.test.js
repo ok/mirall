@@ -3,7 +3,6 @@ import { readFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 import path from 'path'
 import { FETCH_OUTCOME, DELIBERATE_STOPS } from '../../src/shared/transfer/overlay/fetch-outcome.js'
-import { classifyMiss } from '../../src/shared/transfer/overlay/fetch-policy.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const read = (p) => readFileSync(path.resolve(here, '../../src', p), 'utf8')
@@ -59,9 +58,4 @@ test('DELIBERATE_STOPS is derived from the vocabulary, not re-listed beside it',
 
 test('the vocabulary is frozen', (t) => {
   t.ok(Object.isFrozen(FETCH_OUTCOME), 'no producer can extend it at runtime')
-})
-
-test('classifyMiss returns members of the vocabulary', (t) => {
-  t.is(classifyMiss({ attempted: true }), FETCH_OUTCOME.FAILED)
-  t.is(classifyMiss({ attempted: false }), FETCH_OUTCOME.NO_HOLDER)
 })

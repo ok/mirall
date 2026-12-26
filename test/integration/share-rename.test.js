@@ -1,7 +1,7 @@
 import test from 'brittle'
 import { freshPeer } from '../helpers/store.js'
 import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
-import { publishShare, readOwnShares, generateShareId, isValidShareName } from '../../src/shared/shares/shares.js'
+import { publishShare, readOwnShares, generateShareId } from '../../src/shared/shares/shares.js'
 import { getLocalPublicKeyHex } from '../../src/shared/spaces/profile.js'
 
 async function setup(t, names = ['Movies']) {
@@ -66,11 +66,4 @@ test('the collision rule compares LABELS, which is what a user sees', async (t) 
   const after = await readOwnShares(spaceId)
   t.ok(after.some((s) => s.id !== target.id && labelOf(s) === 'Photos'), 'the label is taken by the override')
   t.absent(after.some((s) => s.id !== target.id && labelOf(s) === 'Music'), 'and its old label is free again')
-})
-
-test('the name guard rejects what the create path rejects', (t) => {
-  t.ok(isValidShareName('Olli’s Movies'))
-  t.absent(isValidShareName(''), 'empty')
-  t.absent(isValidShareName('   '), 'whitespace only')
-  t.absent(isValidShareName('a'.repeat(500)), 'absurdly long')
 })

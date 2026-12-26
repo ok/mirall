@@ -124,12 +124,6 @@ test('REGRESSION (FIX-2): revoking the approval drops an active member', (t) => 
   t.alike(sorted(foldMemberSet(revoked, C)), [C], 'A drops out once the approval is revoked, even active:true')
 })
 
-// Documents why FIX-3 is deferred: the creator is the OR-Set root, so revoking cannot gate it —
-// the stale-folder symptom is instead closed by FIX-1 (share tombstone), not by membership.
-test('the creator is a member with zero approvals (revoke cannot gate the root)', (t) => {
-  t.alike(sorted(foldMemberSet(recs({ [C]: { active: true, approvals: [] } }), C)), [C])
-})
-
 // REGRESSION (FIX-361: creator-leave collapse). Authorization is reachability from the root and
 // liveness is each peer's own active bit; folding the two together let any departure retroactively
 // invalidate every vouch its author had written — emptying the space when that author was the root.

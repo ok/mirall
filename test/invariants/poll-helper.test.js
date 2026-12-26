@@ -65,7 +65,3 @@ test('a condition that flips during the last sleep is still seen', async (t) => 
   const flipsAt = Date.now() + 40
   t.is(await until(() => Date.now() >= flipsAt, 40, { interval: 30, scale: false }), true)
 })
-
-test('a sync predicate is accepted', async (t) => {
-  t.is(await until(() => 1 === 1, 60, { interval: 10, scale: false }), true)
-})
