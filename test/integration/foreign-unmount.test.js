@@ -2,7 +2,7 @@ import test from 'brittle'
 import { setupSelfMirror } from '../helpers/owned.js'
 import { unmountForeignFolder } from '../../src/shared/folders/foreign-verbs.js'
 import { getForeignMount } from '../../src/shared/folders/mount-store.js'
-import { listVerifiedForShare, markVerified } from '../../src/shared/transfer/files.js'
+import { listVerifiedRecordsForShare, markVerified } from '../../src/shared/transfer/files.js'
 import { entryRef } from '../../src/shared/contract/entry-ref.js'
 
 // REGRESSION (FIX-UNMOUNT-REFRESH): unmounting reclaims the materialized blobs,
@@ -38,13 +38,13 @@ async function mirrorWithRows(t) {
 test('a user\'s unmount keeps the mirror\'s verified rows for a re-mount', async (t) => {
   const ctx = await mirrorWithRows(t)
   await unmountForeignFolder(ctx.spaceId, ctx.shareId)
-  const left = await listVerifiedForShare(ctx.spaceId, ctx.shareId)
+  const left = await listVerifiedRecordsForShare(ctx.spaceId, ctx.shareId)
   t.ok(left.has('mirrored.txt'), 'the ancestor survives')
 })
 
 test('REGRESSION (FIX-499-VERIFIED): unmounting the mirror of a gone share drops its verified rows, not a manual download\'s', async (t) => {
   const ctx = await mirrorWithRows(t)
   await unmountForeignFolder(ctx.spaceId, ctx.shareId, { shareGone: true })
-  const left = await listVerifiedForShare(ctx.spaceId, ctx.shareId)
+  const left = await listVerifiedRecordsForShare(ctx.spaceId, ctx.shareId)
   t.alike([...left.keys()].sort(), ['manual.txt', 'unaddressed.txt'], 'only the mirror\'s rows are gone')
 })

@@ -193,13 +193,13 @@ export async function loadListingContext(spaceId, share, isOwn, deps) {
 // space as a list deficit (list-deficits.js), so the convergence tick re-pokes it; a cancelled read
 // flags nothing. `onEach` observes every counted entry regardless of `limit`.
 /**
- * @param {{ spaceId: string, share: StoredShare, isOwn: boolean, backend: typeof import('../transfer/overlay/index.js').overlayBackend, limit?: number, onEach?: ((entry: { relPath: string, size: number, contentHash: string | null }) => void) | null, signal?: CancellationSignal | null }} opts
+ * @param {{ spaceId: string, share: StoredShare, isOwn: boolean, backend: typeof import('../transfer/overlay/index.js').overlayBackend, limit?: number, onEach?: ((entry: { relPath: string, size: number, contentHash: string | null }) => void) | null, signal?: CancellationSignal | null, timeoutMs?: number }} opts
  */
-export async function readShareCatalog({ spaceId, share, isOwn, backend, limit = Infinity, onEach = null, signal = null }) {
+export async function readShareCatalog({ spaceId, share, isOwn, backend, limit = Infinity, onEach = null, signal = null, timeoutMs }) {
   let read
   try {
     // A local read never waits on a peer, so it is never stalled.
-    read = isOwn ? { ...await backend.listOwn(spaceId, share.id, limit, onEach), stalled: false } : await backend.listPeerWithMeta(spaceId, share, { limit, onEach })
+    read = isOwn ? { ...await backend.listOwn(spaceId, share.id, limit, onEach), stalled: false } : await backend.listPeerWithMeta(spaceId, share, { limit, onEach, timeoutMs })
   } catch (err) {
     if (!isOwn && !signal?.aborted) markListIncomplete(spaceId)
     throw err
@@ -306,15 +306,46 @@ export async function heldBy(spaceId, share, { isOwn, mirrored, deps }) {
 // all at once, and a whole read holds none.
 const FOLLOW_MAX = 5000
 
+// What the catalog and this device's records changed in a share since the versions `at` counts, or
+// null when it cannot say: the caller reads the share whole. A path either one changed is listed as
+// it was and as it is, each side read at one version, so counting the one out and the other in
+// gives what a whole read at the returned versions gives. `at.mode` is holdModeOf's, or 'unheld'
+// for a member's share whose reader does not ask what this device holds. It cannot say past `limit`
+// changed paths.
+/** @param {{ mode: string, catalog: number, records: number }} at */
+export async function changesSince(at, { spaceId, share, backend, deps, limit = FOLLOW_MAX, timeoutMs }) {
+  const own = at.mode === 'own'
+  const mirrored = at.mode === 'mirror'
+  const counted = mirrored || at.mode === 'browse'
+  const marks = counted ? await deps.diffHoldMarks(spaceId, share, { mirrored, since: at.records, limit }) : null
+  if (counted && !marks) return null
+  const opts = { since: at.catalog, also: marks ? [...marks.changes.keys()] : [], limit, timeoutMs }
+  const entries = own ? await backend.ownChanges(spaceId, share.id, opts) : await backend.peerChanges(spaceId, share, opts)
+  if (!entries) return null
+  const unmarked = marks ? [...entries.changes.keys()].filter((relPath) => !marks.changes.has(relPath)) : []
+  const steady = unmarked.length ? await deps.holdMarksAt(spaceId, share, { mirrored, version: marks.version, relPaths: unmarked }) : new Map()
+  const markOf = (relPath) => marks?.changes.get(relPath) ?? { before: steady.get(relPath), after: steady.get(relPath) }
+  const changes = [...entries.changes].map(([relPath, { before, after }]) => {
+    const mark = markOf(relPath)
+    return {
+      relPath,
+      before,
+      heldBefore: before !== null && holdsEntry(at.mode, before, mark.before),
+      after,
+      heldAfter: after !== null && holdsEntry(at.mode, after, mark.after),
+    }
+  })
+  return { catalog: entries.version, records: marks ? marks.version : 0, changes }
+}
+
 // Counts each changed path out of a kept summary as it was and in as it is, and names it in the
 // summary's journal. Returns the files that came and went, for the kept names.
-function countChanges(kept, changes, markOf) {
+function countChanges(kept, changes) {
   const added = []
   const removed = []
-  for (const [relPath, { before, after }] of changes) {
-    const mark = markOf(relPath)
-    const was = before !== null && kept.build.remove(before, holdsEntry(kept.mode, before, mark.before))
-    const is = after !== null && kept.build.add(after, holdsEntry(kept.mode, after, mark.after))
+  for (const { relPath, before, heldBefore, after, heldAfter } of changes) {
+    const was = before !== null && kept.build.remove(before, heldBefore)
+    const is = after !== null && kept.build.add(after, heldAfter)
     if (was && !is) removed.push(relPath)
     if (is && !was) added.push(relPath)
     if (was !== is) kept.journal.relist(parentDir(relPath))
@@ -323,27 +354,16 @@ function countChanges(kept, changes, markOf) {
   return { added, removed }
 }
 
-// Brings a kept summary from the versions it counts to the live ones, by what changed in the
-// catalog and in this device's records in between. A path either one changed is counted out as it
-// was and in as it is, each side read at one version, so the result is what a whole read at those
-// versions builds. False when it could not: the caller reads the share whole.
+// Brings a kept summary from the versions it counts to the live ones, by what changed in between.
+// False when it could not: the caller reads the share whole.
 async function followChanges(kept, { spaceId, share, needle, backend, deps }) {
-  const own = kept.mode === 'own'
-  const mirrored = kept.mode === 'mirror'
-  const marks = own ? null : await deps.diffHoldMarks(spaceId, share, { mirrored, since: kept.records, limit: FOLLOW_MAX })
-  if (!own && !marks) return false
-  const opts = { since: kept.catalog, also: marks ? [...marks.changes.keys()] : [], limit: FOLLOW_MAX }
-  const entries = own ? await backend.ownChanges(spaceId, share.id, opts) : await backend.peerChanges(spaceId, share, opts)
-  if (!entries) return false
-  const unmarked = marks ? [...entries.changes.keys()].filter((relPath) => !marks.changes.has(relPath)) : []
-  const steady = unmarked.length ? await deps.holdMarksAt(spaceId, share, { mirrored, version: marks.version, relPaths: unmarked }) : new Map()
-
+  const since = await changesSince(kept, { spaceId, share, backend, deps })
+  if (!since) return false
   // Nothing below yields: the summary moves from one version to the next in one step.
-  const markOf = (relPath) => marks?.changes.get(relPath) ?? { before: steady.get(relPath), after: steady.get(relPath) }
-  const { added, removed } = countChanges(kept, entries.changes, markOf)
-  moveFolderNames(spaceId, share, needle, { from: kept.catalog, to: entries.version, added, removed })
-  kept.catalog = entries.version
-  kept.records = marks ? marks.version : 0
+  const { added, removed } = countChanges(kept, since.changes)
+  moveFolderNames(spaceId, share, needle, { from: kept.catalog, to: since.catalog, added, removed })
+  kept.catalog = since.catalog
+  kept.records = since.records
   return true
 }
 
