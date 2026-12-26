@@ -208,7 +208,8 @@ mistake.
   which are the weights in `test/flow-shard.mjs`), **bare**
   (integration, sharded 4x, `MIRALL_TEST_TIMEOUT_SCALE=3`, one process per file with a single retry
   of a failed file), and **flake-ledger**, which grades each suite's pass-on-retry count against its
-  own `test/<suite>-flake-budget.json`. Green CI is required to merge.
+  own `test/<suite>-flake-budget.json` and fails when a shard's report is missing. The reports are
+  kept for three days. Green CI is required to merge.
 - **CI on macOS and Windows (nightly and manual, not a gate):**
   `.github/workflows/test-platforms.yml` runs `test:node:core`, the flow shards (socket and headless
   slices included) and the bare shards on `macos-15` and `windows-latest`. It has no push or
