@@ -82,6 +82,9 @@ changes do not appear here.
   it froze for a moment every 15 seconds, longest on slower computers.
 - **A failed change to the `mirall` command says so in plain words.** If you
   cancelled the password prompt on a Mac, the message was an internal name.
+- **An invite link that lets people in does so on a slow connection too.** When
+  another member was slow to answer, someone joining through such a link could
+  be shown for approval instead of being let in.
 
 ## v1.16.0
 
