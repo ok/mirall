@@ -802,6 +802,12 @@ re-diffable against upstream while it was tracked. Categories:
     target that differs is refused with `ETARGETCHANGED` before a chunk is asked for, and a
     joiner's copy checks it too. Without the option nothing changes. Covered by
     `test/integration/overlay-engine-partial.test.js`.
+34. **A chunk map is stored only for the bytes it describes (`protocol/serve-session.js`).** The
+    serve path chunks a file that has no map yet and stored the result under the requested hash
+    without comparing the two, so a file edited since it was registered left a wrong map behind
+    for good. It now answers nothing when the hashes differ. A stored map whose length is not the
+    file's is rebuilt below the size at which `prepareForServe` stores maps, and refused above it.
+    Covered by `test/integration/overlay-engine-serve-chunkmap.test.js`.
 
 ## Re-diffing against the snapshot (archaeology only)
 

@@ -15,6 +15,7 @@
 
 import fs from 'bare-fs'
 import { selectTier } from '../chunker.js'
+import { PERSIST_MAP_MIN_BYTES } from '../transfer/prepare.js'
 import { contentHashOf, contentPath } from '../content-path.js'
 import { sendChunkHashes } from '../wire/paging.js'
 import { CONTROL_STOPPED } from '../wire/messages.js'
@@ -157,17 +158,23 @@ export class ServeSession {
 
   // Chunking is deterministic on bytes, so a map computed at publish, by an earlier serve or
   // before a restart is reused instead of re-reading the whole file before the first byte ships.
+  //
+  // The file can have been edited since it was registered under this hash, so a map is stored for
+  // the hash only when the bytes read have it. A stored map of another length than the file is
+  // rebuilt for a small file, whose map this path wrote; a large one's was written with its hash,
+  // so there it is the file that changed, and the hash is not held.
   async _chunkMapFor(contentHash, diskPath) {
     const stored = await this._fileIndex.getChunkMapByHash(contentHash)
     if (stored) {
       let size = 0
-      try { size = fs.statSync(diskPath).size } catch {}
-      return { tier: selectTier(size), chunks: stored }
+      try { size = fs.statSync(diskPath).size } catch { return null }
+      if (mapLength(stored) === size) return { tier: selectTier(size), chunks: stored }
+      if (size >= PERSIST_MAP_MIN_BYTES) return null
     }
     const prepared = await this._transfer.prepareFile(diskPath)
-    if (!prepared) return null
+    if (prepared?.contentHash !== contentHash) return null
     // prepareFile persists a map only for large files; the serve loop resolves every map by hash.
-    if (!await this._fileIndex.hasChunkMapByHash(contentHash)) await this._fileIndex.putChunkMapByHash(contentHash, prepared.chunks)
+    await this._fileIndex.putChunkMapByHash(contentHash, prepared.chunks)
     return { tier: prepared.tier, chunks: prepared.chunks }
   }
 
@@ -254,6 +261,12 @@ export class ServeSession {
       clearInterval(timer)
     }
   }
+}
+
+function mapLength(chunks) {
+  let bytes = 0
+  for (const chunk of chunks) bytes += chunk.length
+  return bytes
 }
 
 // A cold-restart map entry whose file is gone is not held.

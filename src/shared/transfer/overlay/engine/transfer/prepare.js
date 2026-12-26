@@ -21,7 +21,7 @@ export function hostReadBlock() {
   return os.totalmem() < LOW_RAM_THRESHOLD ? READ_BLOCK_LOW_RAM : READ_BLOCK_DEFAULT
 }
 // A map is persisted at prepare time only for files this large; the serve path persists the rest.
-const PERSIST_MAP_MIN_BYTES = 1048576
+export const PERSIST_MAP_MIN_BYTES = 1048576
 
 // File blocks of at least the tier's largest chunk, so chunkStream drains every block instead of
 // re-copying a growing pending buffer. Owns its fd and closes it on every terminal path: normal
