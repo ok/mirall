@@ -120,6 +120,9 @@ pub enum FileCommand {
         space: String,
         #[arg(required = true)]
         names: Vec<String>,
+        /// Whose files, when several members share one of the same name
+        #[arg(long, value_name = "MEMBER")]
+        from: Option<String>,
         /// Where the files land; the space's download folder unless given
         #[arg(long, value_name = "FOLDER")]
         to: Option<String>,
@@ -491,12 +494,48 @@ fn folder(ctx: &mut Ctx, command: FolderCommand) -> Result<Output, Failure> {
 }
 
 // A single file is listed under its name with a leading slash; either spelling names it.
-fn single<'a>(files: &'a Value, name: &str) -> Result<&'a Value, Failure> {
+fn named<'a>(files: &'a Value, name: &str) -> Vec<&'a Value> {
     let bare = name.trim_start_matches('/');
-    list(&files["entries"])
-        .iter()
-        .find(|file| file["path"].as_str().is_some_and(|path| path.trim_start_matches('/') == bare))
-        .ok_or_else(|| Failure::failed(format!("No single file named \"{name}\" is shared in this space.")))
+    list(&files["entries"]).iter().filter(|file| file["path"].as_str().is_some_and(|path| path.trim_start_matches('/') == bare)).collect()
+}
+
+fn not_shared(name: &str) -> Failure {
+    Failure::failed(format!("No single file named \"{name}\" is shared in this space."))
+}
+
+fn single<'a>(files: &'a Value, name: &str) -> Result<&'a Value, Failure> {
+    named(files, name).first().copied().ok_or_else(|| not_shared(name))
+}
+
+// Several members can share a file of the same name. The user's own is never the one to download,
+// and between two others only the user can say whose.
+fn to_download<'a>(ctx: &mut Ctx, files: &'a Value, name: &str, from: Option<&str>) -> Result<&'a Value, Failure> {
+    let mut found = named(files, name);
+    if found.is_empty() {
+        return Err(not_shared(name));
+    }
+    if let Some(member) = from {
+        found.retain(|file| is_member(&file["owner"], member));
+        if found.is_empty() {
+            return Err(Failure::failed(format!("\"{member}\" shares no single file named \"{name}\" in this space.")));
+        }
+    }
+    if found.len() > 1 {
+        let me = ctx.call(&ops::PROFILE_GET, json!({}))?;
+        found.retain(|file| file["owner"]["publicKey"] != me["personKey"]);
+    }
+    match found.as_slice() {
+        [one] => Ok(one),
+        [] => Err(not_shared(name)),
+        several => {
+            let owners: Vec<String> = several.iter().map(|file| format!("{} ({})", text(&file["owner"]["displayName"]), text(&file["owner"]["publicKey"]))).collect();
+            Err(Failure::usage(format!("More than one member shares \"{name}\". Say whose with --from: {}", owners.join(", "))))
+        }
+    }
+}
+
+fn is_member(owner: &Value, wanted: &str) -> bool {
+    owner["publicKey"] == wanted || owner["displayName"].as_str().is_some_and(|name| name.to_lowercase() == wanted.to_lowercase())
 }
 
 fn file_on_disk(full: &str) -> Result<std::fs::Metadata, Failure> {
@@ -543,13 +582,13 @@ fn file(ctx: &mut Ctx, command: FileCommand) -> Result<Output, Failure> {
             ctx.call(&ops::FILES_RELOCATE, json!({ "spaceId": space["spaceId"], "path": listed, "sourcePath": path }))?;
             Ok(Output::new(json!({ "path": listed, "source": path }), format!("{} is shared from {path} now.", text(&listed))))
         }
-        FileCommand::Download { space, names, to } => {
+        FileCommand::Download { space, names, from, to } => {
             let dest = to.as_deref().map(absolute).transpose()?;
             let space = find_space(ctx, &space)?;
             let files = ctx.call(&ops::FILES_LIST, json!({ "spaceId": space["spaceId"] }))?;
             let mut by_owner: Vec<(Value, Vec<String>)> = Vec::new();
             for name in &names {
-                let entry = single(&files, name)?;
+                let entry = to_download(ctx, &files, name, from.as_deref())?;
                 let owner = entry["owner"]["publicKey"].clone();
                 let path = text(&entry["path"]);
                 match by_owner.iter_mut().find(|(key, _)| *key == owner) {
