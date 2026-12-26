@@ -33,9 +33,9 @@ export function openProfileBee(publicKeyBuffer, { timeoutMs = 0, active = true }
 }
 
 // Bounded head refresh: race update() against `ms` so an already-up-to-date core (no upgrade
-// coming) can't hang the caller on update({ wait: true }).
+// coming) can't hang the caller on update({ wait: true }). False when the refresh did not finish.
 async function boundedUpdate(core, ms) {
-  await withReadTimeout(core.update({ wait: true }).catch(() => {}), ms, undefined)
+  return await withReadTimeout(core.update({ wait: true }).then(() => true, () => false), ms, false)
 }
 
 // An update weighs only the first few paired peers, so the author's own head is rechecked this often.
@@ -77,7 +77,9 @@ async function untilEvent(core, event, socket, done, ms) {
 // listener), and corestore reclaims it on idle GC once the last session goes, which also takes it
 // off every replication stream. A close while update() is in flight cancels it (REQUEST_CANCELLED),
 // which callers already map to the fallback. One budget covers the head sync and the read together,
-// so a caller's deadline is charged once rather than once per phase.
+// so a caller's deadline is charged once rather than once per phase. A head sync that did not finish
+// still runs `fn`, on whatever copy is held; `synced` tells it so, for a reader to whom a missing
+// record means something.
 export async function withPeerBee(profileKeyHex, fn, {
   timeoutMs = peerReadTimeoutMs(),
   fallback = null,
@@ -94,8 +96,8 @@ export async function withPeerBee(profileKeyHex, fn, {
     // (buildWantedKeys awaits this bare, and one throw would abort the whole leftover scan).
     bee = openProfileBee(b4a.from(profileKeyHex, 'hex'), { timeoutMs, active })
     await bee.ready()
-    if (sync) await boundedUpdate(bee.core, Math.max(0, deadline - Date.now()))
-    return await withReadTimeout(fn(bee), Math.max(0, deadline - Date.now()), fallback)
+    const synced = sync && await boundedUpdate(bee.core, Math.max(0, deadline - Date.now()))
+    return await withReadTimeout(fn(bee, { synced }), Math.max(0, deadline - Date.now()), fallback)
   } catch (err) {
     // Say it: without this the callers' own catch/log lines are unreachable, and a real bug in
     // `fn` (a bad key encoding, a decode failure) is indistinguishable from "peer offline".
