@@ -108,3 +108,46 @@ test('the vendor gets every option but the instruments’, plus the wired callba
   t.is(ticks.length, 1, 'and its tick')
   t.alike(verified, [0.5], 'and the verify callback is the caller’s')
 })
+
+// A permit that records what the call reports about the holder.
+function permit({ timeout, next = null } = {}) {
+  const seen = { received: [], ends: [], again: 0 }
+  return { seen, timeout, received: (n) => seen.received.push(n), settle: (end) => seen.ends.push(end), again: () => { seen.again++; return next } }
+}
+const ENDED = { reason: 'timeout', receivedBytes: 0, totalBytes: 4, chunksRemaining: 1, totalChunks: 1, peers: 1 }
+
+test('a probe the holder left unanswered asks once more, at the holder\'s pace', async (t) => {
+  const timeouts = []
+  const second = permit()
+  const first = permit({ timeout: 3000, next: second })
+  const got = await callVendor({ fetchFile: async (_hash, opts) => {
+    timeouts.push(opts.timeout)
+    if (timeouts.length === 1) { opts.onEnd({ ...ENDED, ok: false, elapsedMs: 3001 }); return null }
+    opts.onProgress(4, 4)
+    opts.onEnd({ ...ENDED, ok: true, elapsedMs: 5 })
+    return { ok: true }
+  } }, HASH, { ...OPTS, onProgress: () => {}, ask: first })
+  t.is(got.err, null)
+  t.alike(got.res, { ok: true })
+  t.alike(timeouts, [3000, undefined], 'the probe alone has the short timeout')
+  t.alike(first.seen.ends, [{ asked: true, refused: true }])
+  t.alike(second.seen, { received: [4], ends: [{ asked: true, refused: false }], again: 0 })
+  got.diag.finish('done')
+})
+
+test('no other miss is asked again', async (t) => {
+  const legs = [
+    ['a holder that went away', { timeout: 3000 }, (opts) => { opts.onEnd({ ...ENDED, ok: false, elapsedMs: 200 }) }],
+    ['a probe that got bytes', { timeout: 3000 }, (opts) => { opts.onProgress(2, 4); opts.onEnd({ ...ENDED, ok: false, elapsedMs: 9000 }) }],
+    ['an ordinary ask', {}, (opts) => { opts.onEnd({ ...ENDED, ok: false, elapsedMs: 30_000 }) }],
+    ['a stop', { timeout: 3000 }, (opts) => { opts.onEnd({ ...ENDED, ok: false, elapsedMs: 4000 }); throw Object.assign(new Error('stop'), { code: 'ECANCELLED' }) }],
+  ]
+  for (const [what, shape, run] of legs) {
+    const ask = permit(shape)
+    let calls = 0
+    const got = await callVendor({ fetchFile: async (_hash, opts) => { calls++; run(opts); return null } }, HASH, { ...OPTS, onProgress: () => {}, ask })
+    t.is(calls, 1, what)
+    t.is(ask.seen.ends.length, 1, 'and its permit was given back once')
+    got.diag.finish('done')
+  }
+})

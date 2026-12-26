@@ -572,7 +572,14 @@ its record. An unknown kind is left untouched, so a downgrade cannot eat a newer
 **Bounds** (runtime-config levers; `0` disables). `downloadConcurrency` (6) gates fetches through a
 FIFO semaphore with express lanes for user clicks, so a reconnect backlog cannot start a scheduler
 per pending row. The download engine and the mirror both hold their slot through one bracket,
-`runGatedFetch` in `src/shared/transfer/overlay/fetch-run.js`. `peerFrameBurst` and `peerFrameMaxBytes` meter and cap **every** peer frame before
+`runGatedFetch` in `src/shared/transfer/overlay/fetch-run.js`. Files up to 256 KB have a lane of
+their own, four times as wide, because a folder of them is bound by round trips. What one owner is
+asked for at once is budgeted across every producer (`ask-budget.js`): below the point where its
+serve pacer refuses, at the rate an owner from before the pacer answers when it behaves like one,
+and for no further small file while it owes more than it delivers in three seconds, so a slow link cannot
+queue a file past its stall timeout. A mirror decides its files one at a time and only fetches them
+together, starting from one; `name-reservations.js` holds the names of the files under way, so the
+result is the one a serial walk gives. `peerFrameBurst` and `peerFrameMaxBytes` meter and cap **every** peer frame before
 decode. `peerCatalogCacheLimit` (64) is a refcounted LRU; watchers and reads pin entries, because
 eviction closes live handles.
 

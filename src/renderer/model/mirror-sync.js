@@ -1,8 +1,8 @@
 // What a mirror still has to fetch, derived from the rows the view already holds — no new IPC.
 //
-// Deliberately counts what is NOT here yet rather than what is moving: a mirror fetches one file at
-// a time (`activeOverlayFetches` holds one entry per mount), so counting 'downloading' rows would
-// report "1 file" for a 5,000-file folder and flicker to zero between every file. And 'preparing'
+// Deliberately counts what is NOT here yet rather than what is moving: a mirror fetches a handful of
+// files at a time, so counting 'downloading' rows would report that handful for a 5,000-file folder
+// and flicker between files. And 'preparing'
 // is not our work at all — it means the OWNER has not hashed that entry yet.
 //
 // The percentage is dropped when the listing is truncated: past the cap the rows are a capped

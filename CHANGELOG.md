@@ -15,6 +15,9 @@ changes do not appear here.
 
 ### Changed
 
+- **Mirroring a folder of many small files is much faster.** A mirror now
+  fetches several small files at once instead of one after the other, which
+  matters most when the owner is far away. Large files work as before.
 - **The member list fills much sooner after you join a space.** On a slow
   connection, a space with 50 members who were offline could take half a
   minute to show them.

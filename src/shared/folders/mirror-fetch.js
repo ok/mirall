@@ -1,7 +1,7 @@
 // The per-entry fetch: everything between "the pass decided it wants this file" and "the bytes are
 // at the natural name".
 //
-// It is separate from the pass because it owns what a pass must not: the one in-flight fetch per
+// It is separate from the pass because it owns what a pass must not: the in-flight fetches of each
 // mount, the paused-stop markers left with holders, the per-(file, hash) attempt budget and the
 // integrity rows. A pass can be abandoned and restarted; these survive it.
 
@@ -22,7 +22,7 @@ import { entryRef } from '../contract/entry-ref.js'
 import { CODES } from '../contract/errors.js'
 import { AppError } from '../core/errors.js'
 import { getForeignPollIntervalMs } from '../core/runtime-config.js'
-import { claimFetch, dropFetchClaim, fetchClaimedBy } from '../transfer/overlay/fetch-gate.js'
+import { claimFetch, dropFetchClaim, fetchClaimedBy, isSmallFetch } from '../transfer/overlay/fetch-gate.js'
 import { classifyMiss, isTerminalFault } from '../transfer/overlay/fetch-policy.js'
 import { callVendor, runGatedFetch } from '../transfer/overlay/fetch-run.js'
 import { FETCH_OWNER_MIRROR } from '../transfer/overlay/fetch-gate.js'
@@ -42,8 +42,6 @@ import { pauseMount, pauseMountForIoError } from './foreign-pause.js'
 import { emitMirrorEvent } from './mirror-signals.js'
 import { MIRROR_DELETE, classifyLocalCopy, mayDeleteMirrorCopy, mayOverwriteInPlace, mirrorKey } from './mirror-policy.js'
 import { STATUS_MOUNT_GONE, faultFromError, statusForFaultCode } from './mount-fault.js'
-import { conflictCopyName } from './path-keys.js'
-import { freeMirrorRel } from './mirror-state.js'
 import { mountRootAvailable } from './publish-service.js'
 import { shareLabel } from '../shares/share-label.js'
 import { tipHint, TIP_HINT } from '../tips/tip-hints.js'
@@ -64,9 +62,9 @@ export function initMirrorFetch(d) {
 
 const mirrorGen = (key) => loops.generationOf(key)
 
-// The file the mirror is fetching right now (one per mirrorKey — the catalog materialize is
-// strictly sequential): contentHash so stopForeignLoop can abort the in-flight overlay
-// download, relPath so foreignFetchActive can identify the row.
+// The files each mirror is fetching right now, mirrorKey → relPath → record: contentHash so
+// stopForeignLoop can abort the in-flight overlay download, relPath so foreignFetchActive can
+// identify the row.
 //
 // The record is written before the first await past the slot re-check, so a stop landing while
 // the pass makes a folder or moves a local edit aside finds it. `issued` turns true when the vendor
@@ -76,18 +74,36 @@ const mirrorGen = (key) => loops.generationOf(key)
 const activeOverlayFetches = new Map()
 // The paused-stop markers this mount left with holders, so a later unmount can still tell them we
 // stopped rather than leaving their "who is downloading" row paused until the 5-min sweep.
+// One marker per file, by transferId, since a pause can stop several.
 const pausedHolders = createPausedHolders({ notifyStopped: (hash) => getOverlay()?.notifyTransferStopped(hash) })
+const pausedByMount = new Map()   // mirrorKey → Set<transferId>
+
+function rememberPaused(key, { transferId, contentHash }) {
+  pausedHolders.remember(transferId, contentHash)
+  if (!pausedByMount.has(key)) pausedByMount.set(key, new Set())
+  pausedByMount.get(key).add(transferId)
+}
+
+function supersedePaused(key, transferId) {
+  pausedHolders.supersede(transferId)
+  pausedByMount.get(key)?.delete(transferId)
+}
+
+function stopPaused(key) {
+  for (const transferId of pausedByMount.get(key) ?? []) pausedHolders.stop(transferId)
+  pausedByMount.delete(key)
+}
+
 // Is the mirror loop actively fetching THIS row? Consulted by the worker's share:list-files
 // derivation so a materializing mirror row reports 'downloading'.
 export function foreignFetchActive(spaceId, shareId, relPath) {
-  const inflight = activeOverlayFetches.get(mirrorKey(spaceId, shareId))
-  return !!inflight?.issued && inflight.relPath === relPath
+  return !!activeOverlayFetches.get(mirrorKey(spaceId, shareId))?.get(relPath)?.issued
 }
 
-// The path the mirror loop is fetching right now, for a folder row that counts what is under way.
-export function foreignFetchPath(spaceId, shareId) {
-  const inflight = activeOverlayFetches.get(mirrorKey(spaceId, shareId))
-  return inflight?.issued ? inflight.relPath : null
+// The paths the mirror loop is fetching right now, for a folder row that counts what is under way.
+export function foreignFetchPaths(spaceId, shareId) {
+  const flights = activeOverlayFetches.get(mirrorKey(spaceId, shareId))
+  return flights ? [...flights.values()].filter((f) => f.issued).map((f) => f.relPath) : []
 }
 
 const integritySeen = createIntegritySeen({
@@ -142,7 +158,7 @@ async function preserveLocalEdit(mount, entry, { verifyKey, diskHash, abs, local
   if (mayOverwriteInPlace(classifyLocalCopy({ diskHash, ownerHash: entry.contentHash, ancestorHash }))) return false
   if (halted()) return false
 
-  const conflictRel = freeMirrorRel(mount.mountPath, entry.relPath, conflictCopyName)
+  const { conflictRel, release } = state.claimConflictRel(mount, entry.relPath)
   try {
     await fs.promises.rename(abs, pathFromMount(mount.mountPath, conflictRel))
     log.warn('mirror conflict on', entry.relPath, '- the local copy was not the one we delivered; kept it as', conflictRel)
@@ -153,6 +169,8 @@ async function preserveLocalEdit(mount, entry, { verifyKey, diskHash, abs, local
     // recoverable on the next tick, and destroying the edit is not.
     log.error('could not preserve a locally-edited mirror file — leaving it untouched:', entry.relPath, '-', err.message)
     throw new AppError(CODES.TRANSFER_PERMISSION, 'could not preserve a local edit')
+  } finally {
+    release()
   }
 }
 
@@ -288,21 +306,46 @@ async function statLocal(abs, entry) {
 }
 
 export async function materializeOverlayFile(mount, share, entry, opts = {}) {
+  const plan = await planOverlayFile(mount, share, entry, opts)
+  return typeof plan === 'string' ? plan : await plan.fetch()
+}
+
+// The half of a materialize that judges the disk: resolves the entry's outcome when nothing has to
+// be fetched, else the fetch, still to be run. A mount's entries are planned one at a time, and
+// only the fetches overlap; the plan holds the entry's name until its fetch has ended, so exactly
+// one of `fetch` and `release` must be called.
+/** @returns {Promise<string | { small: boolean, fetch: () => Promise<string>, release: () => void }>} */
+export async function planOverlayFile(mount, share, entry, opts = {}) {
   const hashOf = opts.hashOf || overlayHashFile
-  const verifyKey = entryRef(mount.shareId, entry.relPath)
-  const transferId = trackShareWait(mount, entry, opts)
   const streamKey = mirrorKey(mount.spaceId, mount.shareId)
-  // Fall back to the LIVE generation rather than undefined: loops.stopped compares against it, so
-  // an absent gen would read as 'stopped' and refuse every fetch. A caller without one still gets
-  // the check it needs — a stop landing during the waits below.
-  const gen = opts.gen ?? mirrorGen(streamKey)
-  const writer = passWriter(mount, gen)
   // A pass binds its synced set and collision map when it starts; a lone call binds them here.
   if (!opts.synced) state.renamedFor(mount)
   // Overlay content hashes are leaf/size-prefixed, NOT plain blake2b — compare
   // the on-disk copy with the overlay hasher, or the skip/adopt checks never
   // match and the mirror re-fetches every file every tick.
-  const localRelPath = await state.resolveLocalRelPath(mount, entry.relPath, entry.contentHash, hashOf, opts.synced || state.syncedSetFor(mount))
+  const { localRelPath, release } = await state.claimLocalRel(mount, entry.relPath, entry.contentHash, hashOf, opts.synced || state.syncedSetFor(mount),
+    { wait: (run) => beating(streamKey, run) })
+  let fetch = null
+  try {
+    const judged = await judgeOverlayFile(mount, share, entry, { ...opts, hashOf, streamKey, localRelPath })
+    if (typeof judged === 'string') return judged
+    fetch = judged
+  } finally {
+    if (!fetch) release()
+  }
+  return { small: isSmallFetch(entry.size), fetch: () => fetch().finally(release), release }
+}
+
+// Resolves an outcome, or the function that fetches the file.
+async function judgeOverlayFile(mount, share, entry, opts) {
+  const { hashOf, streamKey, localRelPath } = opts
+  const verifyKey = entryRef(mount.shareId, entry.relPath)
+  const transferId = trackShareWait(mount, entry, opts)
+  // Fall back to the LIVE generation rather than undefined: loops.stopped compares against it, so
+  // an absent gen would read as 'stopped' and refuse every fetch. A caller without one still gets
+  // the check it needs — a stop landing during the waits below.
+  const gen = opts.gen ?? mirrorGen(streamKey)
+  const writer = passWriter(mount, gen)
   const abs = pathFromMount(mount.mountPath, localRelPath)
   // Before the stat and the hash, so whatever is written from here on shows as a change.
   const seen = targetFingerprint(abs)
@@ -313,7 +356,7 @@ export async function materializeOverlayFile(mount, share, entry, opts = {}) {
   if (onDisk?.isFile() && entry.contentHash) {
     // Already-mirrored file: the verified record skips the full re-hash the poll
     // would otherwise run over every file each tick; only hash on a cache miss. No `expectLocal`
-    // is needed: `abs` is the path resolveLocalRelPath just chose for these bytes, so a record
+    // is needed: `abs` is the path claimLocalRel just chose for these bytes, so a record
     // this mount wrote describes that same file.
     if (await isVerifiedUnchanged(mount.spaceId, verifyKey, entry.contentHash, entry.size, onDisk)) return 'present'
     try {
@@ -340,7 +383,9 @@ export async function materializeOverlayFile(mount, share, entry, opts = {}) {
   // Never express: a background materialize must not outrank a click. Tagged so the mirror's close
   // drains only its own parked passes.
   let overlay = null
-  return await runGatedFetch({
+  return () => runGatedFetch({
+    size: entry.size,
+    holder: mount.ownerKey,
     owner: FETCH_OWNER_MIRROR,
     wait: (acquire) => beating(streamKey, acquire),
     // The stop the catalog walk tests at every entry, and the overlay, which can be torn down while
@@ -356,8 +401,8 @@ export async function materializeOverlayFile(mount, share, entry, opts = {}) {
       return overlay ? null : 'no-overlay'
     },
     abandon: () => 'missing',
-    holding: () => fetchOverlayEntry(mount, share, entry, {
-      overlay, abs, verifyKey, localRelPath, streamKey, writer, diskHash, localExists: !!onDisk || unreadable, seen,
+    holding: (ask) => fetchOverlayEntry(mount, share, entry, {
+      ask, overlay, abs, verifyKey, localRelPath, streamKey, writer, diskHash, localExists: !!onDisk || unreadable, seen,
     }),
   })
 }
@@ -394,12 +439,13 @@ async function mkdirUnderMount(mountPath, localRelPath) {
 // The gated half of a materialize, run holding the slot: everything past it owns a chunk
 // scheduler, a watchdog, an fd and a ticker. `overlay` is the one the re-check past the slot wait
 // found live.
-async function fetchOverlayEntry(mount, share, entry, { overlay, abs, verifyKey, localRelPath, streamKey, writer, diskHash = null, localExists = false, seen }) {
+async function fetchOverlayEntry(mount, share, entry, { ask, overlay, abs, verifyKey, localRelPath, streamKey, writer, diskHash = null, localExists = false, seen }) {
   const transferId = transferIdFor(mount.spaceId, mount.shareId, entry.relPath)
   // The in-flight record, written now and issued at the vendor call (activeOverlayFetches says why).
   const inflight = { contentHash: entry.contentHash, relPath: entry.relPath, transferId, issued: false }
-  activeOverlayFetches.set(streamKey, inflight)
-  const stopped = () => activeOverlayFetches.get(streamKey) !== inflight
+  const flights = activeOverlayFetches.get(streamKey) ?? new Map()
+  activeOverlayFetches.set(streamKey, flights.set(entry.relPath, inflight))
+  const stopped = () => flights.get(entry.relPath) !== inflight
   // A pause or relocate invalidates the generation before it stops the loop, so either one counts.
   const halted = () => stopped() || writer.stopped()
   // Runs BEFORE any fault policy: a pause stops the loop, whose stop path cancels whatever fetch
@@ -408,7 +454,7 @@ async function fetchOverlayEntry(mount, share, entry, { overlay, abs, verifyKey,
   // paused it.
   // The claim is not part of it and stays held until the settle below.
   const dropRecord = () => {
-    if (!stopped()) activeOverlayFetches.delete(streamKey)
+    if (!stopped()) flights.delete(entry.relPath)
   }
   // The same local I/O classification the fetch below gets: a folder we cannot create is a full
   // disk, a permission fault or a vanished mount, and pauses the mount like one.
@@ -447,7 +493,7 @@ async function fetchOverlayEntry(mount, share, entry, { overlay, abs, verifyKey,
     // Again past the move: a stop that landed during the rename itself.
     if (halted()) return 'missing'
     inflight.issued = true
-    pausedHolders.supersede(streamKey)
+    supersedePaused(streamKey, transferId)
     // The row just flipped to 'downloading' (foreignFetchActive) — poke the list re-derive.
     emitMirrorEvent('event:share-files-updated', { spaceId: mount.spaceId, shareId: mount.shareId, cause: 'transfer' })
     // The overlay scheduler reports CUMULATIVE bytes; the ticker diffs them into speed/ETA.
@@ -473,6 +519,7 @@ async function fetchOverlayEntry(mount, share, entry, { overlay, abs, verifyKey,
         channel: 'transfer', spaceId: mount.spaceId, key: decoKey, phase: 'verifying', verifyFraction: fraction, bytes: recovered, total,
       }),
       onTick: () => loops.noteProgress(streamKey),
+      ask,
     }))
     if (err) {
       dropRecord()
@@ -565,34 +612,36 @@ async function finishLandedFetch(mount, entry, res, { abs, verifyKey, localRelPa
   return 'present'
 }
 
-// Abort the file this mount is fetching right now. discardPartial:false (pause) keeps the partial
+// Abort the files this mount is fetching right now. discardPartial:false (pause) keeps the partial
 // + journal so the next tick resumes; true (unmount) unlinks it. cancelFetch also tells the holder
 // we paused/stopped, so its "who is downloading" indicator clears now rather than on the idle
 // sweep. A pause releases the fetch slot while the holder still shows us paused, so the hash is
 // remembered and a later unmount with no live fetch tells the holder we stopped.
 export function cancelInflightFetch(key, discardPartial) {
-  const inflight = activeOverlayFetches.get(key)
-  if (inflight) {
-    activeOverlayFetches.delete(key)
+  const flights = activeOverlayFetches.get(key)
+  const inflight = [...flights?.values() ?? []]
+  flights?.clear()
+  activeOverlayFetches.delete(key)
+  state.dropNames(key)
+  for (const fetch of inflight) {
     // A cancelled pass may never settle at all — a wedged fetch is exactly what restartForeignLoop
     // exists to recover — so the claim cannot wait for its finally, or the restart is refused by
     // the dead claim of the pass it just gave up on. A pass stopped before its claim has none.
-    dropFetchClaim(inflight.transferId)
+    dropFetchClaim(fetch.transferId)
+    // Only an issued fetch has anything in the vendor or with a holder (activeOverlayFetches).
+    if (!fetch.issued) continue
+    try { getOverlay()?.cancelFetch(fetch.contentHash, { discardPartial, by: fetch.transferId }) } catch {}
+    if (discardPartial) supersedePaused(key, fetch.transferId)
+    else rememberPaused(key, fetch)
   }
-  // Only an issued fetch has anything in the vendor or with a holder (activeOverlayFetches).
-  if (inflight?.issued) {
-    try { getOverlay()?.cancelFetch(inflight.contentHash, { discardPartial, by: inflight.transferId }) } catch {}
-    if (discardPartial) pausedHolders.supersede(key)
-    else pausedHolders.remember(key, inflight.contentHash)
-  } else if (discardPartial) {
-    pausedHolders.stop(key)
-  }
+  if (discardPartial) stopPaused(key)
 }
 
 // Subsystem teardown: the markers left with holders, the integrity ledger and the attempt budget
 // all die with the process that made the claims.
 export function resetMirrorFetch() {
   pausedHolders.clear()
+  pausedByMount.clear()
   integritySeen.clear()
   attempts.clear()
 }

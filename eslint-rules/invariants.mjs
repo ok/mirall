@@ -559,8 +559,8 @@ export const pureNetworkModules = [
 ]
 
 export const pureFolderPolicyModules = [
-  'echo-guard', 'mirror-budgets', 'mirror-loop', 'mirror-policy',
-  'mount-fault', 'owned-policy', 'owned-state', 'path-keys', 'preview-tally',
+  'echo-guard', 'fetch-window', 'mirror-budgets', 'mirror-loop', 'mirror-policy',
+  'mount-fault', 'name-reservations', 'owned-policy', 'owned-state', 'path-keys', 'preview-tally',
   'publish-queue', 'publish-scheduler', 'retire-confirm', 'share-limits', 'work-item',
 ]
 

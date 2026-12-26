@@ -376,7 +376,7 @@ function spyDeps(spans) {
     listHoldMarks,
     diffHoldMarks,
     holdMarksAt,
-    foreignFetchPath: () => null,
+    foreignFetchPaths: () => [],
     activeShareDownloads: () => [],
     downloadsNotStarted: () => ({ files: 0, bytes: 0 }),
     downloadRun: () => null,
