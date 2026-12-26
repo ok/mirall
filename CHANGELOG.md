@@ -40,6 +40,9 @@ changes do not appear here.
   every one at once, so on a slow connection nothing finished for a long
   while and some downloads stopped again. The rest now wait their turn, and
   a file you click still starts right away.
+- **Changing a copy of a shared file no longer blocks the original.** After
+  you edited or deleted a copy, nobody could download the untouched original
+  until you restarted Mirall or up to a day had passed.
 - **Connecting to an organization says it can receive your activity.** The
   dialog listed what the organization sees, but not that it can also have
   this computer's activity sent to it, now or later.
