@@ -1171,7 +1171,11 @@ joiner always applies a deny from the invite's inviter or the creator it names. 
 we are not pending in does nothing. A frame that names no sender is dropped. Another member's deny counts only when the fold rooted at the creator holds that
 member, walked like a granter's over the approval chain the denier lends with the deny and names in
 `rosterPath` (each roster core it reads is attached to the denier's socket, never our own); a deny
-replayed to a reconnecting joiner lends it too. With no creator named, only the inviter counts
+replayed to a reconnecting joiner lends it too. When the newest version of a record on that chain
+cannot be read, because its author went offline before anyone had all of it, both sides read it as
+far as the denier holds it. So a deny can count although a write nobody online has removed the
+denier: at worst the joiner loses a request it can make again. A grant hands over a key and names a
+creator, so it is vetted against the newest version only. With no creator named, only the inviter counts
 (`cancelVerdict`, `denierVerdict`, `src/shared/spaces/knock-policy.js`).
 
 **Budgets** (defaults in `src/shared/core/runtime-config-schema.js`). Every frame first passes a 64

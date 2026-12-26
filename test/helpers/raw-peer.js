@@ -68,6 +68,8 @@ export async function rawPeer(t, { bootstrap, topicHex, keyPair = crypto.keyPair
     // must reach each of them.
     waitConnections,
     openSockets: () => senders.size,
+    // Goes offline before the test ends.
+    leave: () => swarm.destroy(),
     closedSockets: () => closedSockets,
     // Every open socket gets the frame.
     send: (obj) => { for (const sender of senders) sender(obj) },
