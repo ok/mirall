@@ -56,6 +56,8 @@ changes do not appear here.
 - **Mirall no longer stutters while a huge download is waiting.** With tens of
   thousands of files still to fetch, for example while their owner was offline,
   it froze for a moment every 15 seconds, longest on slower computers.
+- **A failed change to the `mirall` command says so in plain words.** If you
+  cancelled the password prompt on a Mac, the message was an internal name.
 
 ## v1.16.0
 

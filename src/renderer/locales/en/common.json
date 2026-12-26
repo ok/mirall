@@ -746,7 +746,6 @@
       "takeOverBody": "The mirall command belongs to another copy of Mirall on this computer. From now on it will run this copy.",
       "takeOverConfirm": "Use This Copy",
       "adminPrompt": "Mirall wants to add its command to /usr/local/bin.",
-      "failed": "The command could not be changed.",
       "alias": "The mirall command",
       "aliasOn": "On. Windows keeps the switch under App execution aliases.",
       "aliasOff": "Off. Turn it on in Windows under App execution aliases."
