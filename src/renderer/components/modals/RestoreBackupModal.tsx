@@ -165,49 +165,47 @@ export default function RestoreBackupModal({ isOpen, onClose, onRestored, locked
       isDismissable={!busy}
       ariaLabel={title}
     >
-      <>
-        <ModalHeader
-          title={title}
-          description={snapshots ? t('restoreBackup.introPick') : t('restoreBackup.introChoose')}
-          descriptionSize="sm"
-          onClose={handleClose}
-          closeDisabled={busy}
-        />
-        <div className="px-10 pb-10 space-y-6">
-          {error && (
-            <div id="restore-backup-error" className="rounded-xl bg-error-container/60 px-5 py-3 text-sm font-medium text-on-error-container" role="alert">
-              {error}
-            </div>
-          )}
-          {!snapshots ? (
-            <SourceFields
-              folder={folder}
-              peek={peek}
-              passphrase={passphrase}
-              fieldError={fieldError}
-              busy={busy}
-              onOpenFolder={(pick) => void openFolder(pick)}
-              onPassphrase={(v) => { setPassphrase(v); setFieldError(null) }}
-            />
+      <ModalHeader
+        title={title}
+        description={snapshots ? t('restoreBackup.introPick') : t('restoreBackup.introChoose')}
+        descriptionSize="sm"
+        onClose={handleClose}
+        closeDisabled={busy}
+      />
+      <div className="px-10 pb-10 space-y-6">
+        {error && (
+          <div id="restore-backup-error" className="rounded-xl bg-error-container/60 px-5 py-3 text-sm font-medium text-on-error-container" role="alert">
+            {error}
+          </div>
+        )}
+        {!snapshots ? (
+          <SourceFields
+            folder={folder}
+            peek={peek}
+            passphrase={passphrase}
+            fieldError={fieldError}
+            busy={busy}
+            onOpenFolder={(pick) => void openFolder(pick)}
+            onPassphrase={(v) => { setPassphrase(v); setFieldError(null) }}
+          />
+        ) : (
+          <RestoreChoice snapshots={snapshots} chosen={chosen} onChoose={setChosen} confirm={confirm} onOldGone={(oldGone) => setConfirm((c) => ({ ...c, oldGone }))} />
+        )}
+        {progress && <p role="status" className="text-sm text-on-surface-variant">{progress}</p>}
+        <ModalFooter>
+          {snapshots ? (
+            <>
+              <Button variant="secondary" size="lg" onClick={() => { setSnapshots(null); setError(null) }} disabled={busy}>{t('actions.back')}</Button>
+              <Button size="lg" onClick={() => void restore()} disabled={!chosen || !confirm.oldGone} ariaDisabled={busy}>{t('restoreBackup.restore')}</Button>
+            </>
           ) : (
-            <RestoreChoice snapshots={snapshots} chosen={chosen} onChoose={setChosen} confirm={confirm} onOldGone={(oldGone) => setConfirm((c) => ({ ...c, oldGone }))} />
+            <>
+              <Button variant="secondary" size="lg" onClick={handleClose} disabled={busy}>{t('actions.cancel')}</Button>
+              <Button size="lg" onClick={() => void showBackups()} disabled={!ready} ariaDisabled={busy}>{t('restoreBackup.showBackups')}</Button>
+            </>
           )}
-          {progress && <p role="status" className="text-sm text-on-surface-variant">{progress}</p>}
-          <ModalFooter>
-            {snapshots ? (
-              <>
-                <Button variant="secondary" size="lg" onClick={() => { setSnapshots(null); setError(null) }} disabled={busy}>{t('actions.back')}</Button>
-                <Button size="lg" onClick={() => void restore()} disabled={!chosen || !confirm.oldGone} ariaDisabled={busy}>{t('restoreBackup.restore')}</Button>
-              </>
-            ) : (
-              <>
-                <Button variant="secondary" size="lg" onClick={handleClose} disabled={busy}>{t('actions.cancel')}</Button>
-                <Button size="lg" onClick={() => void showBackups()} disabled={!ready} ariaDisabled={busy}>{t('restoreBackup.showBackups')}</Button>
-              </>
-            )}
-          </ModalFooter>
-        </div>
-      </>
+        </ModalFooter>
+      </div>
     </Modal>
   )
 }

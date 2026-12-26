@@ -1109,7 +1109,6 @@
     "blockedToast": {
       "generic": "Your network is blocking connections to other people. Invites and shares won't arrive.",
       "peers-unreachable": "We can find other people but can't connect to them. Invites and shares won't arrive.",
-      "os-offline": "This device isn't connected to any network.",
       "vpn-only-route": "Mirall can't reach the network. Your VPN appears to be the only route out."
     },
     "atRiskToast": {

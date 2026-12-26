@@ -39,7 +39,6 @@ fn main() {
     out.push_str(&format!("pub const RUN_RECORD_FILE: &str = {:?};\n", operations["runRecord"]["file"].as_str().unwrap()));
     out.push_str(&format!("pub const RUN_RECORD_VERSION: u64 = {};\n", operations["runRecord"]["version"]));
     out.push_str(&format!("pub const ERROR_CODES: &[&str] = {};\n", strings(&operations["errorCodes"])));
-    out.push_str(&format!("pub const IDENTITY_LOCK_CODES: &[&str] = {};\n", strings(&operations["identityLockCodes"])));
 
     let mut names = Vec::new();
     for (request, row) in operations["requests"].as_object().expect("requests") {

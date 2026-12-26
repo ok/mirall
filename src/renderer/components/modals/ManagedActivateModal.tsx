@@ -86,31 +86,29 @@ export default function ManagedActivateModal({ code, onClose }: ManagedActivateM
 
   return (
     <Modal isOpen onClose={onClose} isDismissable={!connecting} ariaLabel={title} ariaDescribedBy="managed-activate-body" panelClassName="glass-modal w-full max-w-md rounded-3xl shadow-2xl shadow-black/30 overflow-hidden relative">
-      <>
-        <ModalHeader title={title} onClose={onClose} closeDisabled={connecting} />
-        <div className="px-10 pb-10 space-y-6">
-          {state.s === 'checking' && (
-            <>
-              <Checking />
-              <ModalFooter>
-                <Button size="lg" variant="secondary" onClick={onClose}>{t('actions.cancel')}</Button>
-              </ModalFooter>
-            </>
-          )}
-          {state.s === 'ready' && (
-            <ReadyBody
-              preview={state.preview}
-              error={state.error}
-              connecting={connecting}
-              onConnect={() => runAction(() => connect(state.preview))}
-              onClose={onClose}
-            />
-          )}
-          {state.s !== 'checking' && state.s !== 'ready' && (
-            <FailedBody state={state} onClose={onClose} onRetry={() => setAttempt((n) => n + 1)} />
-          )}
-        </div>
-      </>
+      <ModalHeader title={title} onClose={onClose} closeDisabled={connecting} />
+      <div className="px-10 pb-10 space-y-6">
+        {state.s === 'checking' && (
+          <>
+            <Checking />
+            <ModalFooter>
+              <Button size="lg" variant="secondary" onClick={onClose}>{t('actions.cancel')}</Button>
+            </ModalFooter>
+          </>
+        )}
+        {state.s === 'ready' && (
+          <ReadyBody
+            preview={state.preview}
+            error={state.error}
+            connecting={connecting}
+            onConnect={() => runAction(() => connect(state.preview))}
+            onClose={onClose}
+          />
+        )}
+        {state.s !== 'checking' && state.s !== 'ready' && (
+          <FailedBody state={state} onClose={onClose} onRetry={() => setAttempt((n) => n + 1)} />
+        )}
+      </div>
     </Modal>
   )
 }

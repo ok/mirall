@@ -9,7 +9,6 @@ import IconButton from './IconButton.js'
 type ModalHeaderProps = {
   description?: ReactNode
   descriptionSize?: 'base' | 'sm'
-  descriptionId?: string
   onClose?: () => void
   closeDisabled?: boolean
   className?: string
@@ -23,7 +22,6 @@ export default function ModalHeader({
   titleNode,
   description,
   descriptionSize = 'base',
-  descriptionId,
   onClose,
   closeDisabled,
   className,
@@ -49,7 +47,6 @@ export default function ModalHeader({
       </div>
       {description && (
         <p
-          id={descriptionId}
           className={`text-on-surface-variant font-medium${descriptionSize === 'sm' ? ' text-sm' : ''}`}
         >
           {description}

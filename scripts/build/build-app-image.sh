@@ -88,16 +88,6 @@ Categories=Utility;Network;FileTransfer;
 EOF
 )
 
-MIME_TYPES=$(jq -r '
-  (.build?.protocols // .protocols // [])
-  | map(.schemes // []) | add // []
-  | map("x-scheme-handler/" + ascii_downcase)
-  | join(";")
-' "$PKG")
-if [ -n "$MIME_TYPES" ] && [ "$MIME_TYPES" != "null" ]; then
-  DESKTOP_ENTRY="${DESKTOP_ENTRY}"$'\n'"MimeType=${MIME_TYPES};"
-fi
-
 CONFIG_JSON=$(jq -n \
   --arg name "$APP_NAME" \
   --arg desktop "$DESKTOP_ENTRY" \

@@ -187,7 +187,6 @@ function MenuPopup({ items, heading, widthClass, onAction, onClose, menuProps: e
     menuRef
   )
 
-  if (typeof document === 'undefined') return null
   if (!position) return null
 
   // `contain` keeps Tab inside the open menu instead of walking the page behind it;

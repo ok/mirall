@@ -112,26 +112,24 @@ async function sendIdentityFrame(socket, msgHandler, spaceId, profile) {
   }
   // No participation yet ⇒ a pending join: announce a join request instead, echoing the
   // (single-use) auto-admit nonce from the invite so an auto-admit invite resolves.
-  if (space?.status === 'pending') {
-    sendFrame(msgHandler, {
-      type: PEER_FRAME.MEMBERSHIP_REQUEST,
-      profileKey: profileKeyHex,
-      displayName,
-      // Not avatarMaxBytes: this is the one frame carrying peer-supplied unbounded content, and it
-      // is charged against peerFrameMaxBytes on the far side BEFORE it is parsed. An avatar sized
-      // for storage would take the whole join request over that cap, and the request would be
-      // dropped unread — no banner for the owner, no feedback for us, pending forever. Over budget
-      // the joiner arrives with initials instead of a picture, which is what an avatar-less peer
-      // already renders as.
-      avatar: sanitizeAvatar(profile?.avatar, joinRequestAvatarMaxBytes()),
-      ...topic,
-      inviteId: space.inviteId || null,
-      // The joining this request is for, so an approval can name it.
-      joining: joiningOf(spaceId, space),
-      ...(getLocalBinding() || {}),
-    })
-    announceLedger.recordSend(socket, spaceId, 'request', Date.now())
-  }
+  sendFrame(msgHandler, {
+    type: PEER_FRAME.MEMBERSHIP_REQUEST,
+    profileKey: profileKeyHex,
+    displayName,
+    // Not avatarMaxBytes: this is the one frame carrying peer-supplied unbounded content, and it
+    // is charged against peerFrameMaxBytes on the far side BEFORE it is parsed. An avatar sized
+    // for storage would take the whole join request over that cap, and the request would be
+    // dropped unread — no banner for the owner, no feedback for us, pending forever. Over budget
+    // the joiner arrives with initials instead of a picture, which is what an avatar-less peer
+    // already renders as.
+    avatar: sanitizeAvatar(profile?.avatar, joinRequestAvatarMaxBytes()),
+    ...topic,
+    inviteId: space.inviteId || null,
+    // The joining this request is for, so an approval can name it.
+    joining: joiningOf(spaceId, space),
+    ...(getLocalBinding() || {}),
+  })
+  announceLedger.recordSend(socket, spaceId, 'request', Date.now())
 }
 
 export async function sendSingleHandshake(socket, msgHandler, spaceId) {

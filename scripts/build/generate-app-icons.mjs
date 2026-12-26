@@ -72,7 +72,6 @@ const ICO_SIZES = [16, 32, 48, 64, 128, 256]
 // for the plate to add.
 const MSIX_ASSETS = [
   ['Square150x150Logo.png', 150],
-  ['Square71x71Logo.png', 71],
   ['Square44x44Logo.png', 44],
   ['StoreLogo.png', 50],
   ...[16, 24, 32, 48, 256].flatMap((n) => [
@@ -209,10 +208,6 @@ function makeMaster(src, label) {
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mirall-icons-'))
 
 try {
-  if (!fs.existsSync(SRC)) {
-    console.error(`missing source: ${SRC}`)
-    process.exit(1)
-  }
   const master = makeMaster(SRC, 'macos')
   const masterWin11 = makeMaster(SRC_WIN11, 'win11')
 

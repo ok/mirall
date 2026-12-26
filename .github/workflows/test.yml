@@ -199,11 +199,6 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Ensure bare runtime on PATH
         run: |
-          # npm ci normally links node_modules/.bin/bare from the bare-runtime
-          # devDep; create it defensively if missing, then verify it runs.
-          if [ ! -e node_modules/.bin/bare ]; then
-            ln -sf ../bare-runtime/bin/bare node_modules/.bin/bare
-          fi
           node_modules/.bin/bare --version
       - name: Integration tests (shard ${{ matrix.shard }}/4)
         # --jobs 2 is the runner's vCPU count: four concurrent processes on a 2-vCPU runner is the
