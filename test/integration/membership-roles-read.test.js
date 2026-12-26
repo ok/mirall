@@ -4,8 +4,9 @@ import { makePeer, replicate, waitFor } from '../helpers/peer-bee.js'
 import { getStore } from '../../src/shared/core/store.js'
 import {
   getLocalPublicKeyHex, getProfileBee, markOwnMembership, clearOwnMembership, markApproval, markOwnerRole, markReadmission, peerBeeCut,
-  peerBeeLength, readMembershipRecord,
+  capturePeerBee, heldLength, peerBeeLength, readMembershipRecord,
 } from '../../src/shared/spaces/profile.js'
+import { getRuntimeConfig, setRuntimeConfig } from '../../src/shared/core/runtime-config.js'
 import { deriveMemberSet } from '../../src/shared/spaces/member-view.js'
 
 const sorted = (set) => [...set].sort()
@@ -63,6 +64,49 @@ test('a record read at a cut holds nothing written, changed or deleted after it'
   t.alike(atCut.approvals, [early], 'the vouch deleted after the cut is back, the later one is gone')
   t.is(atCut.active, true, 'and so is the member record as it stood')
   t.ok(atCut.approvalSeqs.get(early) < length)
+})
+
+// The author's last write is announced and never delivered: what a member is left with when the author
+// goes offline a moment too early.
+test('REGRESSION (FIX-DENY-HELD): a record whose newest version is missing reads as far as it is held', async (t) => {
+  await freshPeer(t)
+  const prev = getRuntimeConfig()
+  setRuntimeConfig({ ...prev, peerReadTimeoutMs: 500 })
+  t.teardown(() => setRuntimeConfig(prev))
+  const S = 'space-held-read'
+  const joiner = '5'.repeat(64)
+  const B = await memberPeer(t, S)
+  await B.bee.put('approved/' + S + '/' + joiner, { ts: 1 })
+  t.ok(await vouchArrived(B, S, joiner), 'the vouch replicated')
+  t.ok((await capturePeerBee(B.key)).complete, 'and the log is here whole')
+  const held = B.bee.core.length
+  await B.bee.put('member/' + S, { active: false, ts: 2 })
+  const local = getStore().get({ key: B.bee.core.key })
+  t.teardown(() => local.close())
+  await waitFor(async () => { await local.update({ wait: true }); return local.length === held + 1 })
+  await B.store.close()
+  await local.clear(held)
+  t.is(heldLength(local), held, 'the last write is known of and not held')
+
+  t.is(await readMembershipRecord(B.key, S), null, 'the newest version cannot be read')
+  t.is(await readMembershipRecord(B.key, S, { sync: false }), null, 'nor can it locally')
+  const rec = await readMembershipRecord(B.key, S, { sync: false, held: heldLength })
+  t.alike(rec?.approvals, [joiner], 'the held part answers')
+  t.is(rec.active, true, 'as the log stood there')
+  const cut = await readMembershipRecord(B.key, S, { sync: false, held: heldLength, cuts: { all: { length: held + 1 } } })
+  t.alike(cut?.approvals, [joiner], 'a cut past the held part does not reach outside it')
+  t.is(await readMembershipRecord(B.key, S, { sync: false, held: () => 0 }), null, 'nothing held is no record')
+})
+
+test('the held part is not used while the newest version can be read', async (t) => {
+  await freshPeer(t)
+  const S = 'space-newest-read'
+  const joiner = '6'.repeat(64)
+  const B = await memberPeer(t, S)
+  await B.bee.put('approved/' + S + '/' + joiner, { ts: 1 })
+  t.ok(await vouchArrived(B, S, joiner))
+  const rec = await readMembershipRecord(B.key, S, { held: () => 1 })
+  t.alike(rec.approvals, [joiner])
 })
 
 test('an owner cut reads only the owner statements at the cut', async (t) => {

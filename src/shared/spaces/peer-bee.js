@@ -188,6 +188,17 @@ export async function peerBeeCut(profileKeyHex) {
   }
 }
 
+// How far a peer's log can be read without a gap from what we hold, or from what the peer on `socket`
+// says it holds, whichever is longer. 0 when there is nothing to read.
+/**
+ * @typedef {{ length: number, contiguousLength: number, peers: { stream: object, remoteContiguousLength: number }[] }} HeldCore
+ */
+/** @param {HeldCore} core @param {object | null} [socket] */
+export function heldLength(core, socket = null) {
+  const lender = socket ? core.peers.find((peer) => peer.stream === socket) : null
+  return Math.min(core.length, Math.max(core.contiguousLength, lender?.remoteContiguousLength ?? 0))
+}
+
 // Per-key scheduler for peer-bee captures: single-flight, throttled, and re-armed when
 // the peer's core grew past what we captured. Pure factory — capture/coreLength are
 // injected (profile.js wires the real ones in member-registry), so the policy is
