@@ -208,7 +208,6 @@ function drawFalling(ctx: CanvasRenderingContext2D, field: Field) {
     dot(ctx, c.x, c.y, c.radius)
     if (!dark) ctx.stroke()
   }
-  ctx.globalAlpha = 1
 }
 
 function runSnow(settledCanvas: HTMLCanvasElement, scrolledCanvas: HTMLCanvasElement, fallingCanvas: HTMLCanvasElement): () => void {
