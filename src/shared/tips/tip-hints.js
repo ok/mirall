@@ -36,10 +36,6 @@ export function initTipHints(fn) {
   receiver = fn
 }
 
-export function resetTipHints() {
-  receiver = null
-}
-
 /** @param {string} kind @param {TipHintDetail} [detail] */
 export function tipHint(kind, detail = {}) {
   receiver?.(kind, detail)

@@ -7,7 +7,6 @@ assets/dist/
 out/
 worktrees/
 test/frontend/evidence/
-test/frontend/fixtures/
 test/frontend/.work/
 test/frontend-layout/dist/
 

@@ -19,7 +19,6 @@ import { useFolderExpansion } from './useFolderExpansion.js'
 import type { ShareFileRow } from '../types/types.js'
 import type { ShareFolderListing } from '../../shared/contract/responses.js'
 
-export { FOLDER_PAGE_SIZE }
 const NO_SEGMENTS: Segment[] = []
 
 /** A row of the list, resolved against what has been read: a file not read yet has no entry. */

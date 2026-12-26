@@ -18,7 +18,6 @@ let configFor = null
 function initPrefs({ config }) {
   configFor = config
   prefs = { ...PREFS_DEFAULTS, ...configFor().get('general') }
-  return prefs
 }
 
 function getPrefs() {
@@ -30,7 +29,6 @@ function getPrefs() {
 function setPrefs(next) {
   prefs = next
   configFor().set('general', next)
-  return prefs
 }
 
 module.exports = { PREFS_DEFAULTS, initPrefs, getPrefs, setPrefs }

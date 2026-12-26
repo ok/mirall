@@ -1078,7 +1078,6 @@
     "blockedToast": {
       "generic": "Dein Netzwerk blockiert Verbindungen zu anderen Teilnehmern. Einladungen und Freigaben kommen nicht an.",
       "peers-unreachable": "Wir finden andere Teilnehmer, können sie aber nicht erreichen. Einladungen und Freigaben kommen nicht an.",
-      "os-offline": "Dieses Gerät ist mit keinem Netzwerk verbunden.",
       "vpn-only-route": "Mirall erreicht das Netzwerk nicht. Dein VPN scheint der einzige Weg nach außen zu sein."
     },
     "atRiskToast": {

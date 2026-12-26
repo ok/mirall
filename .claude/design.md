@@ -247,7 +247,7 @@ Two self-hosted fonts (`@font-face` in `src/renderer/styles/tailwind.css`), mapp
 
 - **Plus Jakarta Sans** — `font-headline` / `.font-headline`. Only weights **700–800** are loaded.
   All headings, button labels, section/segment labels.
-- **Manrope** — `font-body` / `font-label`, and the default on `<body>`. Weights **400–600**. All
+- **Manrope** — `font-label`, and the default on `<body>`. Weights **400–600**. All
   body and UI text.
 
 There is **no named type scale** (no `display-lg`, `body-lg`, etc.). Headings use plain Tailwind

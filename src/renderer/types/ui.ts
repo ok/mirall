@@ -66,7 +66,6 @@ export type IconName =
   | 'settings'
   | 'shield'
   | 'star'
-  | 'stop'
   | 'swap_vert'
   | 'table_chart'
   | 'tips_and_updates'
