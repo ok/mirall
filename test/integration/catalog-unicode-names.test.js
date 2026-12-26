@@ -5,7 +5,7 @@ import { getStore } from '../../src/shared/core/store.js'
 import { createSpace } from '../../src/shared/spaces/space-lifecycle.js'
 import { advertise, collectOwnShare } from '../../src/shared/shares/own-catalog.js'
 import { collectPeerShare } from '../../src/shared/shares/peer-catalog.js'
-import { markVerified, markDownloaded, listVerifiedForShare, listDownloadClaimsForShare } from '../../src/shared/transfer/files.js'
+import { markVerified, markDownloaded, listVerifiedRecordsForShare, listDownloadClaimsForShare } from '../../src/shared/transfer/files.js'
 
 const shareId = 's1'
 
@@ -50,7 +50,7 @@ test('REGRESSION (FIX-BEEKEY-1): the download-history bulk scans see names above
     await markDownloaded(space.spaceId, '/' + shareName + '/' + name, '/tmp/' + name, { hash: 'h'.repeat(64) })
   }
 
-  const verified = await listVerifiedForShare(space.spaceId, shareId)
+  const verified = await listVerifiedRecordsForShare(space.spaceId, shareId)
   t.is(verified.size, NAMES.length, 'verified-hash scan sees every name')
 
   const claims = await listDownloadClaimsForShare(space.spaceId, shareName)

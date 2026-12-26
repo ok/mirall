@@ -3,7 +3,8 @@
 // read. Each is held at the version it describes, per filter term; the listing brings a kept one
 // up to the live version from what changed, and reads whole only what it cannot. Both are bounded,
 // so neither typing a filter nor opening folders can grow them: the oldest goes first. The names
-// are the one thing here that grows with a folder's files, which is why few folders are kept.
+// are the one thing here that grows with a folder's files, which is why few folders are kept. Beside
+// them, and never in their place, the bytes of whole shares (share-totals.js).
 import { compareListingOrder } from '../contract/listing-order.js'
 /** @import { createFolderSummary } from './folder-summary.js' */
 /** @import { createListingJournal } from './listing-journal.js' */
@@ -149,6 +150,34 @@ export function moveFolderNames(spaceId, share, needle, { from, to, added, remov
   }
 }
 
+// The files of a share and their bytes, in all and held here, at the versions of the catalog and of
+// the download history they count. A few numbers whatever the share's size, so there is room for every share of
+// any space someone opens; the one read longest ago goes first. The key names the catalog and whose
+// records say a file is held, so totals counted from one are never moved by the changes of another.
+/** @typedef {{ catalog: number, records: number, files: number, totalBytes: number, heldBytes: number }} KeptTotals */
+/** @typedef {{ spaceId: string, shareId: string, catalogKey: string | null, mode: string }} TotalsOf */
+
+const TOTALS_LIMIT = 2000
+
+/** @type {Map<string, KeptTotals>} */
+const keptTotals = new Map()
+
+/** @param {TotalsOf} of */
+const totalsKey = ({ spaceId, shareId, catalogKey, mode }) => [spaceId, shareId, catalogKey, mode].join('|')
+
+/** @param {TotalsOf} of @returns {KeptTotals | null} */
+export function keptShareTotals(of) {
+  return keptTotals.get(totalsKey(of)) ?? null
+}
+
+/** @param {TotalsOf} of @param {KeptTotals} totals */
+export function keepShareTotals(of, totals) {
+  const key = totalsKey(of)
+  keptTotals.delete(key)
+  keptTotals.set(key, totals)
+  while (keptTotals.size > TOTALS_LIMIT) keptTotals.delete(/** @type {string} */ (keptTotals.keys().next().value))
+}
+
 // A poke of a listing that does not say where its change is recorded (`cause`) may have changed
 // anything the listing shows: no reader follows its listing across it. A poke with no share id is
 // every listing's in the space.
@@ -163,6 +192,7 @@ export function noteListingPoke(scope, payload = {}) {
 
 export function resetFolderSummaries() {
   kept.clear()
+  keptTotals.clear()
   keptNames.clear()
   turns.clear()
 }
