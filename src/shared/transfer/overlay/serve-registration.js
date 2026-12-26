@@ -15,7 +15,7 @@ export async function makeServable({ spaceId, shareId, relPath, absPath, content
   if (!overlay) return
   const registered = await overlay.registerFile(absPath, { contentHash, size })
   if (!registered) return
-  serveIndex.add(contentHash, spaceId, shareId, relPath)
+  serveIndex.add(contentHash, spaceId, shareId, relPath, absPath)
 }
 
 // The reconcile's self-heal for a file it will not re-publish: free while the reference is held.
@@ -25,9 +25,25 @@ export async function ensureServable(servable) {
   await makeServable(servable)
 }
 
-// Drops this path's reference; the durable chunk map goes only with the last one.
+// Drops this path's reference; the durable chunk map goes only with the last one. The overlay holds
+// one source per hash, the last one registered, so while other paths still advertise the hash it is
+// pointed at one of them: it may have been served from the file that just went.
 export async function evictIfUnreferenced({ contentHash, spaceId, shareId, relPath }) {
   if (!contentHash) return
-  if (!serveIndex.remove(contentHash, spaceId, shareId, relPath)) return
+  if (!serveIndex.remove(contentHash, spaceId, shareId, relPath)) return await serveFromRemaining(contentHash)
   try { await getOverlay()?.evictContent(contentHash) } catch (err) { log.warn('evictContent failed:', err.message) }
+}
+
+// The path has new content; what it held before may still be advertised by another path. The old
+// chunk map stays: compaction rebuilds the index only when it finds a map to drop, so deleting it
+// here would leave its bytes on disk with nothing to reclaim them.
+export async function releaseReplaced({ contentHash, spaceId, shareId, relPath }) {
+  if (!contentHash) return
+  if (!serveIndex.remove(contentHash, spaceId, shareId, relPath)) await serveFromRemaining(contentHash)
+}
+
+async function serveFromRemaining(contentHash) {
+  for (const absPath of serveIndex.sourcesFor(contentHash)) {
+    if (await getOverlay()?.registerFile(absPath, { contentHash })) return
+  }
 }

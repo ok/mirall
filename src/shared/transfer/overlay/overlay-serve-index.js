@@ -15,18 +15,18 @@
 
 const EMPTY = new Set()
 const SEP = String.fromCharCode(0) // NUL — cannot occur in a spaceId, shareId or a relPath
-const hashToRefs = new Map() // contentHash → Set<spaceId + NUL + shareId + NUL + relPath>
+const hashToRefs = new Map() // contentHash → Map<spaceId + NUL + shareId + NUL + relPath, absPath>
 
 function refKey(spaceId, shareId, relPath) {
   return spaceId + SEP + shareId + SEP + relPath
 }
 
 export const serveIndex = {
-  add(contentHash, spaceId, shareId, relPath) {
+  add(contentHash, spaceId, shareId, relPath, absPath = null) {
     if (!contentHash || !spaceId || !shareId || !relPath) return // reject '' too, so add/remove keys can't desync
     let refs = hashToRefs.get(contentHash)
-    if (!refs) hashToRefs.set(contentHash, (refs = new Set()))
-    refs.add(refKey(spaceId, shareId, relPath))
+    if (!refs) hashToRefs.set(contentHash, (refs = new Map()))
+    refs.set(refKey(spaceId, shareId, relPath), absPath)
   },
 
   // Returns true iff this dropped the hash's LAST reference (now unserved) — the
@@ -45,7 +45,7 @@ export const serveIndex = {
     const refs = hashToRefs.get(contentHash)
     if (!refs || refs.size === 0) return EMPTY
     const spaces = new Set()
-    for (const ref of refs) spaces.add(ref.slice(0, ref.indexOf(SEP)))
+    for (const ref of refs.keys()) spaces.add(ref.slice(0, ref.indexOf(SEP)))
     return spaces
   },
 
@@ -55,12 +55,17 @@ export const serveIndex = {
     const refs = hashToRefs.get(contentHash)
     if (!refs || refs.size === 0) return []
     const out = []
-    for (const ref of refs) {
+    for (const ref of refs.keys()) {
       const i = ref.indexOf(SEP)
       const j = ref.indexOf(SEP, i + 1)
       out.push({ spaceId: ref.slice(0, i), shareId: ref.slice(i + 1, j), relPath: ref.slice(j + 1) })
     }
     return out
+  },
+
+  // The source files on disk behind the live references.
+  sourcesFor(contentHash) {
+    return [...(hashToRefs.get(contentHash)?.values() ?? [])].filter(Boolean)
   },
 
   has(contentHash) {

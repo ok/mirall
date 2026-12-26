@@ -349,6 +349,32 @@ test('dedup: two identical files share one hash; deleting one keeps the other se
   t.absent(serveIndex.has(e1.contentHash), 'forgotten once both identical paths are deleted')
 })
 
+test('REGRESSION (a copy took its original down): deleting or editing the last registered copy leaves the original served', async (t) => {
+  for (const change of ['delete', 'edit']) {
+    const ctx = await setup(t, { files: { 'a.txt': 'same exact bytes', 'copy.txt': 'same exact bytes' } })
+    const original = path.join(ctx.mountPath, 'a.txt')
+    const copy = path.join(ctx.mountPath, 'copy.txt')
+    await overlayBackend.publishAdd(ctx.spaceId, ctx.share, 'a.txt', original)
+    await overlayBackend.publishAdd(ctx.spaceId, ctx.share, 'copy.txt', copy)
+    const { contentHash } = await getOwnEntry(ctx.spaceId, ctx.share.id, 'a.txt')
+
+    if (change === 'delete') {
+      fs.unlinkSync(copy)
+      await overlayBackend.publishDelete(ctx.spaceId, ctx.share, 'copy.txt')
+    } else {
+      fs.writeFileSync(copy, 'a longer text of its own')
+      await overlayBackend.publishAdd(ctx.spaceId, ctx.share, 'copy.txt', copy)
+      const edited = await getOwnEntry(ctx.spaceId, ctx.share.id, 'copy.txt')
+      t.not(edited.contentHash, contentHash, 'precondition: the copy has a hash of its own')
+      t.ok(serveIndex.has(edited.contentHash), 'the edited copy is servable')
+      t.alike(serveIndex.refsFor(contentHash).map((r) => r.relPath), ['a.txt'], 'and no longer claims the old hash')
+    }
+
+    const got = await getOverlay().fetchFile(contentHash, {})
+    t.is(got?.destPath, original, `${change}: the hash is served from the original`)
+  }
+})
+
 // The owner must be refreshed at advertise-time (the row it can already see), not only
 // after the slow hash — so it tracks the consumer instead of lagging a whole
 // scan behind. Deterministic proof: the share-files-updated refresh is emitted

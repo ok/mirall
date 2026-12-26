@@ -39,9 +39,9 @@ export async function compactOverlayIndex() {
   if (!overlay || compactingIndex) return { compacted: false }
   compactingIndex = true
   try {
-    // Authoritative "still served" set = the live owned-catalog hashes. serveIndex is
-    // rebuilt from it on boot but accumulates superseded hashes across a session, so it
-    // can't be trusted to decide which content-addressed maps are dead.
+    // Authoritative "still served" set = the live owned-catalog hashes. serveIndex holds only
+    // what this run has registered so far, so it can't be trusted to decide which
+    // content-addressed maps are dead.
     const served = new Set()
     const addCatalogHashes = async (spaceId, shareId) => {
       for await (const entry of listOwnShare(spaceId, shareId)) {
