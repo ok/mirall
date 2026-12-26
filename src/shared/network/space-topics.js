@@ -59,11 +59,11 @@ export async function joinSpaceTopic(spaceId) {
   }
 }
 
+// Reads the topic that was joined, not the space record: a leave has already deleted the record.
 export async function leaveSpaceTopic(spaceId) {
-  const space = await getSpace(spaceId)
-  if (!space) return
-  const topic = b4a.from(space.topic, 'hex')
-  await getSwarm().leave(topic)
+  const topicHex = spaceTopics.get(spaceId)
+  if (!topicHex) return
+  await getSwarm().leave(b4a.from(topicHex, 'hex'))
   spaceTopics.delete(spaceId)
   spaceDiscoveries.delete(spaceId)
   try { await leaveContentTopic(spaceId) } catch {} // no-op unless the content plane is active
