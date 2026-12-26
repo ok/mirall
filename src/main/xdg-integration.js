@@ -38,6 +38,21 @@ function desktopEntryFor(source, { appimage, mimeToken, wmClass }) {
   return desktop.replace(/(\n?)$/, `\nMimeType=${mimeToken};\n`)
 }
 
+// Detached + unref so we neither block startup nor care about the result. If a tool is missing, the
+// desktop environment picks the change up on its next scan anyway: spawn reports that through an
+// 'error' event after it returned, and an event nobody listens to is an uncaught exception.
+function refreshDesktop({ appsDir, packageName, mimeToken, spawn = require('child_process').spawn }) {
+  const run = (tool, args) => {
+    try {
+      const child = spawn(tool, args, { detached: true, stdio: 'ignore' })
+      child.on('error', () => {})
+      child.unref()
+    } catch {}
+  }
+  run('update-desktop-database', [appsDir])
+  run('xdg-mime', ['default', `${packageName}.desktop`, mimeToken])
+}
+
 // The entry is written as <packageName>.desktop because KWin finds a window's icon by the file named
 // exactly after its Wayland app ID (`mirall`); under the product name (`Mirall.desktop`) the title
 // bar fell back to the generic Wayland icon. An entry left under the product name is removed, so the
@@ -70,11 +85,7 @@ function integrateXdgLinux({ appName, packageName, protocol, isLinux, homedir, e
     copyFileIfChanged(src, path.join(destDir, `${appName}.png`))
   }
 
-  // Detached + unref so we neither block startup nor care about the result. If the tool is
-  // missing, the desktop environment picks the new entry up on its next scan anyway.
-  const run = spawn || require('child_process').spawn
-  try { run('update-desktop-database', [appsDir], { detached: true, stdio: 'ignore' }).unref() } catch {}
-  try { run('xdg-mime', ['default', `${packageName}.desktop`, mimeToken], { detached: true, stdio: 'ignore' }).unref() } catch {}
+  refreshDesktop({ appsDir, packageName, mimeToken, spawn })
   return true
 }
 
@@ -96,9 +107,7 @@ function retireXdgAppImageEntry({ appName, protocol, packageName, homedir, spawn
   }
 
   const mimeToken = 'x-scheme-handler/' + protocol
-  const run = spawn || require('child_process').spawn
-  try { run('update-desktop-database', [appsDir], { detached: true, stdio: 'ignore' }).unref() } catch {}
-  try { run('xdg-mime', ['default', `${packageName}.desktop`, mimeToken], { detached: true, stdio: 'ignore' }).unref() } catch {}
+  refreshDesktop({ appsDir, packageName, mimeToken, spawn })
   return true
 }
 

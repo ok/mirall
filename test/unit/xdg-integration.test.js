@@ -2,6 +2,8 @@ import test from 'brittle'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import { spawn as realSpawn } from 'child_process'
+import { once } from 'events'
 import {
   integrateXdgLinux,
   retireXdgAppImageEntry,
@@ -25,7 +27,7 @@ function fakeSpawn() {
   const calls = []
   const spawn = (cmd, args) => {
     calls.push({ cmd, args })
-    return { unref() {} }
+    return { on() {}, unref() {} }
   }
   return { spawn, calls }
 }
@@ -266,4 +268,24 @@ test('with no AppImage entry to retire, a deb install touches nothing and spawns
   const { spawn, calls } = fakeSpawn()
   t.absent(retireXdgAppImageEntry({ appName: 'Mirall', protocol: 'mirall', packageName: 'mirall', homedir: home, spawn }))
   t.is(calls.length, 0)
+})
+
+test('REGRESSION (missing desktop tools raised an uncaught error): a tool that is not installed is ignored on both paths', async (t) => {
+  const home = tmpdir(t)
+  const appdir = tmpdir(t)
+  fs.writeFileSync(path.join(appdir, 'Mirall.desktop'), '[Desktop Entry]\nExec=AppRun\n')
+  // The real spawn reports a missing program through an 'error' event, after the call returned.
+  const children = []
+  const spawn = (cmd, args, opts) => {
+    const child = realSpawn(path.join(home, 'not-installed', cmd), args, opts)
+    children.push(child)
+    return child
+  }
+  const base = { appName: 'Mirall', packageName: 'mirall', protocol: 'mirall', homedir: home, spawn }
+
+  t.ok(integrateXdgLinux({ ...base, isLinux: true, env: { APPIMAGE, APPDIR: appdir } }))
+  t.ok(retireXdgAppImageEntry(base))
+  t.is(children.length, 4, 'both tools were tried on both paths')
+  for (const child of children) t.ok(child.listenerCount('error') > 0, 'the failure has a listener')
+  await Promise.all(children.filter((child) => child.listenerCount('error') > 0).map((child) => once(child, 'close').catch(() => {})))
 })

@@ -39,6 +39,9 @@ changes do not appear here.
 - **People you share with see you online soon after your computer wakes.**
   After more than about a minute of sleep you could stay offline to them for
   up to about 11 minutes, and new files waited just as long.
+- **Mirall starts without an error on Linux systems missing desktop tools.**
+  The AppImage failed on `update-desktop-database` or `xdg-mime` when they
+  were not installed. It does not need them.
 - **Resume Downloads works through paused files a few at a time.** It started
   every one at once, so on a slow connection nothing finished for a long
   while and some downloads stopped again. The rest now wait their turn, and
