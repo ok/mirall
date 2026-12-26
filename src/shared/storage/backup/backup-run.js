@@ -90,7 +90,7 @@ function summary(snapshot) {
 // that saw it go, until the leftover sweep.
 async function lossCheck(repo, previous, current, { now, removedSpaces }) {
   const lastUnflagged = previous && !previous.manifest.suspect ? previous : await repo.latestUnflagged()
-  const baseline = lossBaselineManifest(lastUnflagged?.manifest ?? null, previous?.manifest ?? null, now())
+  const baseline = lossBaselineManifest(lastUnflagged?.manifest ?? null, previous?.manifest ?? null, { flaggedSince: lastUnflagged?.flaggedSince ?? null, now: now() })
   if (!baseline?.vitals) return { suspect: null, explained: null }
   const explained = explainedLoss(baseline, current, await removedSpaces())
   const suspect = lossVerdict(adjustBaseline(baseline.vitals, explained), current.vitals)
