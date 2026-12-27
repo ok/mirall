@@ -112,7 +112,7 @@ export default async function s174({ runDir, bootstrap }) {
       await B.press('escape')
       await B.waitText('Selection ended', 20000)
       assert(!(await B.has({ role: 'checkbox', name: 'Select Floorplan-final.pdf' })), 'no row box remains')
-      assert(await B.has(START), 'the control that opens the column is back')
+      assert(await B.shows(START), 'the control that opens the column is back')
     })
   } catch {}
   return { pass: r.summary(), instances: [A, B] }

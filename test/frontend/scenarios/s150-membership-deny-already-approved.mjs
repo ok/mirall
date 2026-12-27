@@ -89,7 +89,7 @@ export default async function s150({ runDir, bootstrap }) {
       await waitFor(async () => !(await B.has({ role: 'button', name: 'Deny Carol' })), 20000, 'Bob\'s banner clears')
       await B.shot('s150-bob-warned', runDir)
       await sleep(6000)
-      assert(await B.hasText(WARNING), 'the warning outlives the 5 s auto-dismiss')
+      assert(await B.shows(WARNING), 'the warning outlives the 5 s auto-dismiss')
     })
   } catch {}
 

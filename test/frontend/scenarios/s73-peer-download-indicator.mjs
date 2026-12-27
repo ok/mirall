@@ -1,41 +1,27 @@
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
 import { Instance } from '../instance.mjs'
-import { connectInSpace } from '../helpers.mjs'
+import { capDownloads, connectInSpace, SLOW_FILE_BYTES } from '../helpers.mjs'
 import { makeReport, assert, waitFor } from '../assert.mjs'
 import { workDir } from '../paths.mjs'
 
-const sleep = (ms) => new Promise((res) => setTimeout(res, ms))
-
-// The file OWNER sees who is currently downloading their loose file. While a peer
-// pulls, the owner's row grows a "Show who is downloading" expander (avatar stack
-// + aggregate bar) in place of its status badge; expanding it lists the peer with
-// a per-peer progress bar; once the peer finishes, the expander clears.
-//
-// The deterministic signal is the expander BUTTON: absent at rest, present while a
-// peer pulls, gone after. Catching it (and the expanded per-peer list) mid-transfer
-// is best-effort — local loopback can finish even a big download inside the AX poll
-// window (the documented s48/s42 race) — so a lost race is not a failure; the
-// always-checked bookends are no-indicator-at-rest and indicator-clears-after, plus
-// the file landing on the peer. The two-tier event gating + byte accounting are
-// proven in test/integration/peer-download-ledger and the flow tests.
+// The owner sees who is downloading their loose file: while a peer pulls, the owner's row carries a "Show
+// who is downloading" expander that lists the peer with a progress bar of its own; there is none before,
+// and it goes once the file has landed. The byte accounting behind it is
+// test/integration/peer-download-ledger.
 export default async function s73({ runDir, bootstrap }) {
   mkdirSync(runDir, { recursive: true })
   const r = makeReport()
   const A = new Instance({ name: 'Alice', bootstrap, slot: 0, total: 2 })
   const B = new Instance({ name: 'Bob', bootstrap, slot: 1, total: 2 })
+  capDownloads(B)
 
   const srcDir = workDir('src-')
   const srcFile = path.join(srcDir, 'payload.bin')
   mkdirSync(srcDir, { recursive: true })
-  // 256 MB widens the serve window so the owner-side indicator usually renders
-  // before the transfer completes (matches s48's sizing rationale).
-  writeFileSync(srcFile, Buffer.alloc(256 * 1024 * 1024, 9))
+  writeFileSync(srcFile, Buffer.alloc(SLOW_FILE_BYTES, 9))
   const landed = path.join(B.downloadFolder, 'payload.bin')
   const SHOW = { role: 'button', name: 'Show who is downloading' }
-
-  let sawIndicator = false
-  let sawPeerRow = false
 
   try {
     await r.ok('A shares payload.bin (loose); B sees it as Available', async () => {
@@ -46,7 +32,7 @@ export default async function s73({ runDir, bootstrap }) {
       await A.waitText('payload', 60000)
       await B.waitText('payload', 90000)
       // "Available" requires A's content hash to be advertised → A's publish (the
-      // 256 MB hash) has finished and the row has settled.
+      // hash) has finished and the row has settled.
       await B.waitText('Available', 90000)
     })
 
@@ -56,31 +42,16 @@ export default async function s73({ runDir, bootstrap }) {
       await A.shot('s73-A-at-rest', runDir)
     })
 
-    await r.ok('B downloads; A surfaces the downloader indicator + per-peer list when the race allows', async () => {
+    await r.ok('B downloads; A shows the downloader indicator and the per-peer list', async () => {
       await B.downloadRow()
-      await A.focus()
-
-      const deadline = Date.now() + 25000
-      while (Date.now() < deadline) {
-        if (await A.has(SHOW)) { sawIndicator = true; break }
-        if (existsSync(landed)) break // loopback finished before the poll caught it
-        await sleep(200)
-      }
-
-      if (sawIndicator) {
-        // Everything after detection is best-effort: a fast loopback download can clear the
-        // transient indicator between has() and the click, and a lost race is not a failure.
-        try {
-          assert(await A.has({ role: 'progressbar' }), 'collapsed aggregate progress bar is AX-targetable')
-          await A.shot('s73-A-indicator', runDir)
-          await A.click(SHOW)
-          await waitFor(() => A.has({ name: 'People and this file' }), 6000, 'recipients region')
-          assert(await A.hasText('Bob'), 'the downloading peer (Bob) is named in the expanded list')
-          assert(await A.has({ role: 'progressbar', name: "Bob's download" }), 'per-peer progress bar for Bob')
-          sawPeerRow = true
-          await A.shot('s73-A-peer-list', runDir)
-        } catch {}
-      }
+      assert(await A.shows(SHOW, 15000), 'the indicator is on the owner\'s row')
+      await A.shot('s73-A-indicator', runDir)
+      await A.click(SHOW)
+      assert(await A.shows({ name: 'People and this file' }), 'the list opens')
+      assert(await A.shows('Bob'), 'and names Bob')
+      assert(await A.shows({ role: 'progressbar', name: "Bob's download" }), 'with a progress bar for Bob')
+      await A.shot('s73-A-peer-list', runDir)
+      assert(!existsSync(landed), 'all of it while the file was still on its way')
     })
 
     await r.ok('the file lands on B; A clears the indicator', async () => {
@@ -93,8 +64,6 @@ export default async function s73({ runDir, bootstrap }) {
         'expanded indicator also gone after completion')
       await A.shot('s73-A-settled', runDir)
     })
-
-    console.log(`s73: owner indicator caught: ${sawIndicator}; per-peer list asserted: ${sawPeerRow}`)
   } catch {}
   return { pass: r.summary(), instances: [A, B] }
 }

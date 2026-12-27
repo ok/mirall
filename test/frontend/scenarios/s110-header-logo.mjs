@@ -17,13 +17,13 @@ export default async function s110({ runDir, bootstrap }) {
     await r.ok('onboarding header exposes the wordmark as a named image', async () => {
       await A.launch({ onboard: false })
       await A.waitText('Welcome to Mirall', 45000)
-      assert(await A.has({ role: 'image', name: 'Mirall' }), 'onboarding logo is not an image named "Mirall"')
+      assert(await A.shows({ role: 'image', name: 'Mirall' }), 'onboarding logo is not an image named "Mirall"')
       await A.shot('s110-onboarding-logo', runDir)
     })
 
     await r.ok('top bar logo stays one node, named "Home"', async () => {
       await A.onboard()
-      assert(await A.has({ role: 'button', name: 'Home' }), 'top bar home button lost its accessible name')
+      assert(await A.shows({ role: 'button', name: 'Home' }), 'top bar home button lost its accessible name')
       // The decorative half: the SVG must not surface an announceable node of
       // its own next to the button that already names it. A logo that reads as
       // "Home, Mirall image" is the regression this catches. Scoped to images —

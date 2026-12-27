@@ -1,14 +1,20 @@
 import { spawn } from 'node:child_process'
-import { rmSync, openSync, closeSync } from 'node:fs'
+import { rmSync, openSync, closeSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { ad } from './agent.mjs'
+import { chromiumDriver } from './chromium-driver.mjs'
 import { tile } from './layout.mjs'
 import { workDir } from './paths.mjs'
 import { MainChannel } from './main-channel.mjs'
-import { POLL_MS, mirallWindows, REPO, STORE_RELEASE_TIMEOUT_MS, storeHeldByApp, background } from './ax-support.mjs'
+import { opensBehind, windowsInFront } from './window-order.mjs'
+import { POLL_MS, mirallWindows, REPO, STORE_RELEASE_TIMEOUT_MS, storeHeldByApp, background, driver, WINDOWS } from './ax-support.mjs'
 
 import { withAx } from './ax.mjs'
 import { withFlows } from './flows.mjs'
+
+// The binary itself, not the .bin wrapper: the spawned process is then the one that owns the window.
+const ELECTRON = createRequire(import.meta.url)('electron')
 
 class InstanceBase {
   constructor({ name, bootstrap = null, slot = 0, total = 2, flags = null, env = null }) {
@@ -33,11 +39,12 @@ class InstanceBase {
     // never clobber each other's latest. this.ad threads the session onto snapshots
     // and ref-consuming actions (the calls whose ref must resolve cross-process).
     this.session = `mirall-${name}`.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 64)
-    this.ad = (a, opts = {}) => ad(a, { session: this.session, ...opts })
+    this.ad = driver() === 'chromium'
+      ? chromiumDriver(() => this.main)
+      : (a, opts = {}) => ad(a, { session: this.session, ...opts })
   }
 
   async launch({ onboard = true } = {}) {
-    const before = new Set((await mirallWindows()).map((w) => w.id))
     const env = {
       ...process.env,
       MIRALL_NO_DEVTOOLS: '1',
@@ -50,7 +57,7 @@ class InstanceBase {
     if (this.bootstrap) env.MIRALL_DHT_BOOTSTRAP = JSON.stringify(this.bootstrap)
     if (this.flags) env.MIRALL_FEATURE_FLAGS = JSON.stringify(this.flags)
     if (background()) env.MIRALL_FE_BACKGROUND = '1'
-    this.logPath = `/tmp/mirall-fe-${this.name}.log`
+    this.logPath = `${this.store}.log`
     const logFd = openSync(this.logPath, 'w')
     // Electron directly, not `npx electron-forge start` (whose start step builds nothing here) — the
     // wrapper costs seconds per launch. `--inspect=0` goes after the app's own flags, which its argv
@@ -62,7 +69,7 @@ class InstanceBase {
     const launchArgs = ['.', '--no-updates', '--storage', this.store, '--inspect=0']
     if (background() && process.platform === 'darwin') launchArgs.push('-ApplePersistenceIgnoreState', 'YES')
     this.proc = spawn(
-      path.join(REPO, 'node_modules/.bin/electron'),
+      ELECTRON,
       launchArgs,
       { cwd: REPO, env, detached: true, stdio: ['ignore', logFd, logFd] },
     )
@@ -70,18 +77,7 @@ class InstanceBase {
     // launches in a full run don't leak 82 descriptors in the test runner.
     closeSync(logFd)
 
-    const deadline = Date.now() + 90000
-    while (Date.now() < deadline) {
-      const fresh = (await mirallWindows()).filter((w) => !before.has(w.id))
-      if (fresh.length) {
-        this.windowId = fresh[fresh.length - 1].id
-        this.pid = fresh[fresh.length - 1].pid
-        break
-      }
-      await new Promise((r) => setTimeout(r, POLL_MS))
-    }
-    if (!this.windowId) throw new Error(`${this.name}: Mirall window never appeared`)
-    console.error(`[${this.name}] before=[${[...before].join(',')}] resolved=${this.windowId}`)
+    this.pid = this.proc.pid
     // Background: the window opened inactive and the MIRALL_FE_BACKGROUND hook keeps its renderer
     // painting; focus emulation makes the page behave as the focused one (document focus,
     // clipboard writes) without the app ever becoming frontmost. Foreground: raise the new window
@@ -90,12 +86,45 @@ class InstanceBase {
     if (background()) {
       this.main = await MainChannel.open(this.logPath)
       await this.main.focusEmulation()
+      const source = await this.main.mediaSourceId()
+      mkdirSync(WINDOWS, { recursive: true })
+      writeFileSync(path.join(WINDOWS, source), '')
+      // `window:<number>:0`, whose window server number agent-desktop writes as `w-<number>`.
+      this.windowId = `w-${source.split(':')[1]}`
     } else {
+      this.windowId = await this._windowOnScreen()
       await ad(['focus-window', '--window-id', this.windowId], { allowError: true, headed: true })
     }
     await this._waitForAx()
+    if (background()) await this._noteWindowOrder()
     if (onboard) await this.onboard()
     return this
+  }
+
+  // Another worker's window counts as the user's until that worker has registered it, a moment after it
+  // opens, so only an order that lasts is held against this window.
+  async _noteWindowOrder() {
+    for (let looks = 0; looks < 4; looks++) {
+      if (looks) {
+        // The app places its window among those of the space in view; a switch meanwhile puts others below it.
+        await this.main.sendBehind().catch(() => {})
+        await new Promise((r) => setTimeout(r, 1000))
+      }
+      const state = await this.main.windowState()
+      this.windowsInFront = windowsInFront(state)
+      this.openedInFront = !opensBehind(state, new Set(readdirSync(WINDOWS)))
+      if (!this.openedInFront) return
+    }
+  }
+
+  async _windowOnScreen(timeout = 90000) {
+    const deadline = Date.now() + timeout
+    while (Date.now() < deadline) {
+      const own = (await mirallWindows()).find((w) => w.pid === this.pid)
+      if (own) return own.id
+      await new Promise((r) => setTimeout(r, POLL_MS))
+    }
+    throw new Error(`${this.name}: Mirall window never appeared`)
   }
 
   // Chromium attaches a renderer's AX tree lazily, so a window can be listed and painted a beat

@@ -20,9 +20,9 @@ export default async function s221({ runDir, bootstrap }) {
       await A.launch()
       await A.gotoSettings('Appearance')
       await A.waitText('Colors for the whole app', 8000)
-      if (!(await A.has({ role: 'radiogroup', name: 'Theme' }))) throw new Error('no Theme radio group')
+      if (!(await A.shows({ role: 'radiogroup', name: 'Theme' }))) throw new Error('no Theme radio group')
       for (const name of ['Mirall', 'Solarized', 'Catppuccin', 'Gruvbox', 'High contrast']) {
-        if (!(await A.has(familyRadio(name)))) throw new Error(`no ${name} radio`)
+        if (!(await A.shows(familyRadio(name)))) throw new Error(`no ${name} radio`)
       }
       if ((await A.nodeValue(familyRadio('Mirall'))) !== '1') throw new Error('Mirall is not the picked family')
     })

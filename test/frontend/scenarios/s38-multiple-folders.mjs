@@ -38,7 +38,7 @@ export default async function s38({ runDir, bootstrap }) {
     await r.ok('A shares a second folder "Beta"; B sees both', async () => {
       await A.addOwnedFolder(betaDir)
       await B.waitText('Beta', 60000)
-      assert(await B.hasText('Alpha'), 'Alpha card still present alongside Beta')
+      assert(await B.shows('Alpha'), 'Alpha card still present alongside Beta')
     })
     await r.ok('Alpha keeps syncing independently after Beta is added', async () => {
       writeFileSync(path.join(alphaDir, 'a2.txt'), 'alpha two')

@@ -52,7 +52,7 @@ export default async function s142({ runDir }) {
       const text = allText(await A.snap())
       assert(!/adding files is paused/i.test(text),
         'and the paused strip is gone — the missing source is the state the user can act on')
-      assert(await A.hasText('Missing'), 'the tile pill agrees with the strip')
+      assert(await A.shows('Missing'), 'the tile pill agrees with the strip')
 
       const buttons = flatten(await A.snap()).filter((n) => n.role === 'button')
       assert(buttons.some((b) => /locate folder/i.test(b.label || '')), 'the strip carries Locate folder…')

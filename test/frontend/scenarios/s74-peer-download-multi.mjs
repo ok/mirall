@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
 import { Instance } from '../instance.mjs'
-import { createSpaceWithInvite, joinPending } from '../helpers.mjs'
+import { createSpaceWithInvite, joinPending, openJoinRequests } from '../helpers.mjs'
 import { makeReport, assert, waitFor } from '../assert.mjs'
 import { workDir } from '../paths.mjs'
 
@@ -46,9 +46,7 @@ export default async function s74({ runDir, bootstrap }) {
       await joinPending(C, code)
       await joinPending(D, code)
       await A.focus()
-      await A.waitText('to join', 30000)
-      await A.click({ role: 'button', contains: 'Review' })
-      await A.waitText('Requests to Join', 10000)
+      await openJoinRequests(A, 3)
       await A.click({ role: 'button', contains: 'Approve all' })
       for (const P of peers) await P.waitText('Drop to Share', 40000)
     })
@@ -85,7 +83,7 @@ export default async function s74({ runDir, bootstrap }) {
         try {
           if (!opened && await A.has(SHOW)) {
             sawIndicator = true
-            assert(await A.has({ role: 'progressbar' }), 'collapsed aggregate progress bar is AX-targetable')
+            assert(await A.shows({ role: 'progressbar' }), 'collapsed aggregate progress bar is AX-targetable')
             await A.shot('s74-A-indicator', runDir)
             await A.click(SHOW)
             await waitFor(() => A.has({ name: 'People and this file' }), 8000, 'recipients region')

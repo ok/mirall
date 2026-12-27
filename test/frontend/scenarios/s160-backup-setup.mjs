@@ -71,7 +71,7 @@ export default async function s160({ runDir, bootstrap }) {
         { role: 'switch', name: 'Remind me to check my passphrase' },
         automatic,
       ]) {
-        if (!(await A.has(sel))) throw new Error(`missing ${sel.role} ${sel.name}`)
+        if (!(await A.shows(sel))) throw new Error(`missing ${sel.role} ${sel.name}`)
       }
       await A.shot('s160-settings', runDir)
     })
@@ -95,7 +95,7 @@ export default async function s160({ runDir, bootstrap }) {
       await A.openAccount()
       await A.click({ role: 'button', name: 'Backup' })
       await A.waitText("You're protected", 30000)
-      if (!(await A.has({ role: 'button', name: 'Back up now' }))) throw new Error('not the Backup screen')
+      if (!(await A.shows({ role: 'button', name: 'Back up now' }))) throw new Error('not the Backup screen')
       await A.shot('s160-status', runDir)
     })
     await r.ok('the switch at the top turns the backup off after asking', async () => {

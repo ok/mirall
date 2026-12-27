@@ -21,10 +21,10 @@ export default async function s21({ runDir, bootstrap }) {
     })
     await r.ok('the no-spaces state offers the docs card', async () => {
       await A.waitText('New to Mirall?', 8000)
-      assert(await A.has({ role: 'link', contains: 'Send your first files' }), 'tutorial link present')
-      assert(await A.has({ role: 'link', contains: 'Create a space' }), 'create-a-space link present')
-      assert(await A.has({ role: 'link', contains: 'Join a space with an invite' }), 'join-a-space link present')
-      assert(await A.hasText('Opens mirall.app in your browser'), 'the destination is in the accessible name')
+      assert(await A.shows({ role: 'link', contains: 'Send your first files' }), 'tutorial link present')
+      assert(await A.shows({ role: 'link', contains: 'Create a space' }), 'create-a-space link present')
+      assert(await A.shows({ role: 'link', contains: 'Join a space with an invite' }), 'join-a-space link present')
+      assert(await A.shows('Opens mirall.app in your browser'), 'the destination is in the accessible name')
       await A.shot('s21-no-spaces-docs', runDir)
     })
     await r.ok('the empty Favorites tab explains favorites and their shortcuts', async () => {
@@ -50,9 +50,9 @@ export default async function s21({ runDir, bootstrap }) {
     })
     await r.ok('the empty space offers the sharing docs card', async () => {
       await A.waitText('What happens when you share', 8000)
-      assert(await A.has({ role: 'link', contains: 'When members can download from you' }), 'availability link present')
-      assert(await A.has({ role: 'link', contains: 'Share individual files' }), 'share-files link present')
-      assert(await A.has({ role: 'link', contains: 'Share a whole folder' }), 'share-folder link present')
+      assert(await A.shows({ role: 'link', contains: 'When members can download from you' }), 'availability link present')
+      assert(await A.shows({ role: 'link', contains: 'Share individual files' }), 'share-files link present')
+      assert(await A.shows({ role: 'link', contains: 'Share a whole folder' }), 'share-folder link present')
       await A.shot('s21-empty-space-docs', runDir)
     })
   } catch {}

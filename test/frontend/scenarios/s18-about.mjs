@@ -51,7 +51,7 @@ export default async function s18({ runDir, bootstrap }) {
       await A.click({ role: 'button', name: 'Got it' })
     })
     await r.ok("the legal section links to Mirall's license", async () => {
-      if (!(await A.has({ name: "Mirall's License" }))) throw new Error("no Mirall's License row")
+      if (!(await A.shows({ name: "Mirall's License" }))) throw new Error("no Mirall's License row")
     })
   } catch {}
   return { pass: r.summary(), instances: [A] }

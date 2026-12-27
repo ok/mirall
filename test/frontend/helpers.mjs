@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { readdirSync, lstatSync } from 'node:fs'
+import { lstatSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { waitFor } from './assert.mjs'
 
@@ -75,6 +75,15 @@ export async function connectInSpace(A, B, { name = 'Aurora' } = {}) {
   return code
 }
 
+// Open the approval dialog for `count` pending joiners from the space's banner. The button is matched by
+// its full name: each request's toast has a Review button too, and that one opens no dialog.
+export async function openJoinRequests(A, count) {
+  const review = { role: 'button', name: `Review ${count} requests` }
+  await waitFor(() => A.has(review), 30000, `${count} requests to reach the banner`)
+  await A.click(review)
+  await A.waitText('Requests to Join', 10000)
+}
+
 // Through the setup dialog, once it is open: a folder on this computer's disk (so the same-disk
 // warning is confirmed), then the passphrase twice. Setup ends in a toast.
 export async function setUpBackup(A, folder, passphrase) {
@@ -97,4 +106,13 @@ export async function setUpBackup(A, folder, passphrase) {
 export async function firstBackupDone(A) {
   await A.gotoSettings('Backup')
   await A.waitText("You're protected", 120000)
+}
+
+// A download that outlasts the steps taken while it runs, however fast the machine: before its launch the
+// instance is capped to 4 MB/s, so SLOW_FILE_BYTES takes about twelve seconds.
+export const SLOW_FILE_BYTES = 48 * 1024 * 1024
+
+export function capDownloads(instance) {
+  mkdirSync(instance.store, { recursive: true })
+  writeFileSync(path.join(instance.store, 'settings.json'), JSON.stringify({ network: { downloadKBps: 4096 } }))
 }

@@ -18,6 +18,7 @@ export default async function s209({ runDir, bootstrap }) {
       await A.launch()
       await B.launch()
       await connectInSpace(A, B, { name: 'Aurora' })
+      await A.memberMenuOffered('Bob')
       await B.quit()
       await A.focus()
       await A.memberAction('Bob', 'Make owner')

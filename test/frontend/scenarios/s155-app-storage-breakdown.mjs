@@ -34,7 +34,7 @@ export default async function s155({ runDir, bootstrap }) {
       await waitFor(async () => !(await A.hasText('Download Folder')), 8000, 'Storage closes')
       await A.click({ name: 'More' })
       await new Promise((resolve) => setTimeout(resolve, 400))
-      assert(await A.has({ name: 'Leave Space' }), 'the space screen offers Leave')
+      assert(await A.shows({ name: 'Leave Space' }), 'the space screen offers Leave')
       await A.press('Escape')
     })
   } catch {}

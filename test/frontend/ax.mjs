@@ -3,6 +3,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { ad, withRetry, RETRYABLE } from './agent.mjs'
 import { findNode, allText } from './tree.mjs'
+import { readClipboard, withClipboard, writeClipboard } from './clipboard.mjs'
 import { POLL_MS, mirallWindows, electronWindows, background } from './ax-support.mjs'
 
 // The accessibility-tree half of Instance: everything that talks to agent-desktop and nothing that
@@ -15,8 +16,10 @@ export const withAx = (Base) => class extends Base {
     let last = null
     while (Date.now() < deadline) {
       try {
-        await this.snap({ interactive: true })
-        return
+        // A page that has not rendered yet answers with an empty tree.
+        const tree = await this.snap({ interactive: true })
+        if (tree.children?.length) return
+        await new Promise((r) => setTimeout(r, POLL_MS))
       } catch (e) {
         if (e.code !== 'ACTION_NOT_SUPPORTED' && e.code !== 'WINDOW_NOT_FOUND') throw e
         last = e
@@ -291,6 +294,19 @@ export const withAx = (Base) => class extends Base {
     return !!node && (node.states ?? []).includes('disabled')
   }
 
+  // For a claim that something is on screen: true as soon as it is, false once it has had `timeout` to
+  // appear. What a click or an event changes reaches the page in several renders, so asking once
+  // tests which render came first. A claim that something is absent, or stays, asks has/hasText.
+  async shows(target, timeout = 5000) {
+    const seen = () => (typeof target === 'string' ? this.hasText(target) : this.has(target))
+    const deadline = Date.now() + timeout
+    while (!(await seen())) {
+      if (Date.now() > deadline) return false
+      await new Promise((r) => setTimeout(r, POLL_MS))
+    }
+    return true
+  }
+
   async has(sel) {
     return !!findNode(await this.snap(), sel)
   }
@@ -299,21 +315,25 @@ export const withAx = (Base) => class extends Base {
   // the instance in the new space's view. For single-peer scenarios.
 
   async clipboard() {
-    return (await ad(['clipboard-get'])).data.text
+    return readClipboard()
   }
 
   // Click a copy button and return the freshly-copied text. Guards against a
   // stale clipboard (a renderer clipboard write that never lands) by seeding a
   // sentinel first and waiting for it to change.
 
-  async copyFrom(buttonSel, timeout = 5000) {
+  copyFrom(buttonSel, timeout = 5000) {
+    return withClipboard(() => this._copyAndRestore(buttonSel, timeout))
+  }
+
+  async _copyAndRestore(buttonSel, timeout) {
     // The pasteboard is the user's too: in background mode they are working while this runs, so
     // their text is put back once the copy has been read.
     const saved = background() ? await this.clipboard().catch(() => null) : null
     try {
       return await this._copyFrom(buttonSel, timeout)
     } finally {
-      if (saved != null) await ad(['clipboard-set', saved], { allowError: true, headed: true })
+      if (saved != null) writeClipboard(saved)
     }
   }
 
@@ -334,7 +354,7 @@ export const withAx = (Base) => class extends Base {
 
   async _copyOnce(buttonSel, timeout) {
     const sentinel = `__sentinel_${Date.now()}__`
-    await ad(['clipboard-set', sentinel], { headed: true })
+    writeClipboard(sentinel)
     await this.focus()
     await this.click(buttonSel)
     const deadline = Date.now() + timeout

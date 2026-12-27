@@ -97,7 +97,7 @@ export default async function s184({ runDir, bootstrap }) {
       await reopen()
       await waitFor(() => B.has(row('Drive not connected')), 60000, 'the row reads Drive not connected')
       await B.waitText(`Saved to ${shown(path.join(pressKit, 'Handover'))}`, 20000)
-      assert(await B.has({ role: 'combobox', name: 'Download to…' }), 'it offers Download to… for a fresh copy')
+      assert(await B.shows({ role: 'combobox', name: 'Download to…' }), 'it offers Download to… for a fresh copy')
       assert(!(await B.hasText('which is not connected')), 'a recent folder that is not the space\'s raises no toast')
       await B.shot('s184-detached', runDir)
     })

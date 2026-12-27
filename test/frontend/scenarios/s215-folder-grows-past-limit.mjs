@@ -33,7 +33,7 @@ export default async function s215({ runDir }) {
       writeFileSync(file(5), 'y'.repeat(64))
       writeFileSync(file(6), 'y'.repeat(64))
       await A.waitText('2 new files are waiting', 60000)
-      assert(await A.hasText('past the 5-file limit'), 'the notice names the limit')
+      assert(await A.shows('past the 5-file limit'), 'the notice names the limit')
       assert(!(await A.hasText('f05.txt')), 'a waiting file is not shared, so it is not listed')
       await A.shot('s215-A-waiting', runDir)
     })

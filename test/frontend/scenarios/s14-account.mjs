@@ -49,7 +49,7 @@ export default async function s14({ runDir, bootstrap }) {
     // The AX tree carries no aria-describedby, so the count's link to the field is pinned by the
     // `fields` layout harness; here the field must still be named by its own label.
     await r.ok('the display name field is named by its label', async () => {
-      if (!(await A.has({ role: 'textfield', name: 'Display Name' }))) throw new Error('no textfield named "Display Name"')
+      if (!(await A.shows({ role: 'textfield', name: 'Display Name' }))) throw new Error('no textfield named "Display Name"')
     })
   } catch {}
   return { pass: r.summary(), instances: [A, B] }

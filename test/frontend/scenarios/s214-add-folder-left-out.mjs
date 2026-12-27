@@ -29,9 +29,9 @@ export default async function s214({ runDir }) {
     })
     await r.ok('the preview counts the files and says what is left out, by reason', async () => {
       await A.waitText('1 entry will be left out', 30000)
-      assert(await A.hasText('Upload 2 files'), 'the link is not counted as an upload')
-      assert(await A.hasText('1 link'), 'the reason is named')
-      assert(await A.hasText('Links are not followed'), 'and the rule behind it')
+      assert(await A.shows('Upload 2 files'), 'the link is not counted as an upload')
+      assert(await A.shows('1 link'), 'the reason is named')
+      assert(await A.shows('Links are not followed'), 'and the rule behind it')
       await A.shot('s214-A-preview-left-out', runDir)
     })
     await r.ok('after sharing, the Activity Log entry carries the same number', async () => {
@@ -39,7 +39,7 @@ export default async function s214({ runDir }) {
       await A.waitText('Plates', 30000)
       await A.openActivityLog()
       await A.waitText('1 left out', 60000)
-      assert(await A.hasText('1 link'), 'with the same split')
+      assert(await A.shows('1 link'), 'with the same split')
       await A.shot('s214-A-activity-left-out', runDir)
     })
   } catch {}
