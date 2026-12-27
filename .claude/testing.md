@@ -45,8 +45,9 @@ lost with it. `test/bare-runner.mjs` runs one bare process per file, `--jobs` of
 a death is attributable to its file and bounded to it. It fails a file that exits 0 without a
 brittle summary, and one that registered no tests — both of which an exit-code check reads as a
 pass. `--retries 1` re-runs only the failed files, one at a time, and `--report` writes the same
-flake-ledger record the flow shards write. `test/unit/bare-runner.test.js` drives it over fixtures
-in `test/fixtures/bare-runner/`.
+flake-ledger record the flow shards write. A file still running after 15 minutes is killed and fails
+like any other, with a sample of where it was stuck on macOS. `test/unit/bare-runner.test.js` drives
+it over fixtures in `test/fixtures/bare-runner/`.
 
 **Deadlines in an integration test scale.** `MIRALL_TEST_TIMEOUT_SCALE` is set to 3 on the bare job,
 as it is on flow. Bare has no `process`, so the scale is read through `test/helpers/bare-timing.js`
