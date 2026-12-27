@@ -11,9 +11,9 @@ import path from 'path'
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const fixture = (name) => `test/fixtures/bare-runner/${name}`
 
-// How the operating system reports a process that aborted: SIGABRT's 128 + 6 on POSIX, the
-// fail-fast status code on Windows.
-const ABORT_EXIT = process.platform === 'win32' ? 0xC0000409 : 134
+// How the operating system reports a process that aborted: the signal on POSIX, the fail-fast
+// status code on Windows.
+const ABORTED = process.platform === 'win32' ? `exit ${0xC0000409}` : 'killed by SIGABRT'
 
 function runRunner(args) {
   const r = spawnSync(process.execPath, ['test/bare-runner.mjs', ...args], { cwd: repo, encoding: 'utf8' })
@@ -24,7 +24,7 @@ test('REGRESSION (FIX-255: an aborting file is named, and takes no other file wi
   const { status, out } = runRunner(['--jobs', '2', fixture('aborting.test.js'), fixture('passing.test.js')])
 
   t.ok(out.includes(`FAIL ${fixture('aborting.test.js')}`), 'the file that aborted is named')
-  t.ok(out.includes(`exit ${ABORT_EXIT}`), 'with how it died')
+  t.ok(out.includes(ABORTED), 'with how it died')
   t.ok(out.includes('nothing awaits this'), 'and its output is printed, not swallowed')
   t.ok(out.includes(`ok   ${fixture('passing.test.js')}`), 'the sibling file still ran and passed')
   t.not(status, 0, 'the run exits non-zero')
@@ -67,4 +67,13 @@ test('a clean run reports every file and exits zero', async (t) => {
 
   t.ok(out.includes('1/1 file(s), 1/1 test(s) passed'), 'the file and test totals are both stated')
   t.is(status, 0, 'and the run is green')
+})
+
+test('REGRESSION (FIX-WEDGED: a file that never exits is killed at the limit)', { timeout: 90_000 }, async (t) => {
+  const startedAt = Date.now()
+  const { status, out } = runRunner(['--file-timeout', '5000', fixture('wedged.test.js')])
+
+  t.ok(Date.now() - startedAt < 45_000, 'the run does not wait for the file to end by itself')
+  t.ok(out.includes('no exit after 5000ms'), 'the reason is stated')
+  t.not(status, 0, 'the run exits non-zero')
 })

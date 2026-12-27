@@ -90,8 +90,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
-      # Through bare-runtime's Node launcher, the way test/bare-runner.mjs starts it: a missing
-      # prebuild for this system fails here, by name, instead of once per test file.
+      # A missing prebuild for this system fails here, by name, instead of once per test file.
       - name: Check the bare runtime starts
         run: node node_modules/bare-runtime/bin/bare --version
       - name: Integration tests (shard ${{ matrix.shard }}/4)
