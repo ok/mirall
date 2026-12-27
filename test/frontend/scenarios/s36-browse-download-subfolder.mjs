@@ -31,7 +31,7 @@ export default async function s36({ runDir, bootstrap }) {
       await B.waitText('2024', 20000) // reports is top-level → open by default, its subfolder row shows
       await B.click({ role: 'button', name: '2024' }) // 2024 is nested → collapsed by default
       await B.waitText('q4.txt', 20000)
-      assert(await B.hasText('Available'), 'nested file shown as available to download')
+      assert(await B.shows('Available'), 'nested file shown as available to download')
     })
     await r.ok('B downloads the nested file → it lands in the download folder', async () => {
       await B.downloadRow()

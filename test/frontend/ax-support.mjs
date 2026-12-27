@@ -4,8 +4,13 @@
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import { ad } from './agent.mjs'
+import { WORK } from './paths.mjs'
 
 export const REPO = path.resolve(import.meta.dirname, '../..')
+
+// One empty file per window any worker opened this run, named by its media source id, so a worker can
+// tell another worker's windows from the user's.
+export const WINDOWS = path.join(WORK, 'windows')
 
 // `electron-forge start` runs unbranded, so our dev windows surface under
 // app_name "Electron" (real Electron apps like Signal/Keet report their
@@ -20,10 +25,20 @@ export const REPO = path.resolve(import.meta.dirname, '../..')
 // exclude them by title to keep pid-based re-resolution on the main window.
 export const NATIVE_PANEL_TITLES = new Set(['Open', 'Save'])
 
-// Poll interval for the harness's own wait loops. Each iteration does a ~0.4s
-// snapshot, so the snapshot dominates and a tight sleep just trims dead time
-// between polls without spamming the AX system.
-export const POLL_MS = 150
+// Which driver reads and clicks: 'chromium' asks the page over the main-process channel; 'agent-desktop'
+// goes through the macOS accessibility API, one process per command. Foreground mode acts as a user
+// at the desktop, which only agent-desktop can.
+const DRIVERS = ['chromium', 'agent-desktop']
+const DEFAULT_DRIVER = 'chromium'
+export function driver() {
+  const name = background() ? process.env.FE_DRIVER || DEFAULT_DRIVER : 'agent-desktop'
+  if (!DRIVERS.includes(name)) throw new Error(`unknown driver "${name}" (${DRIVERS.join(' or ')})`)
+  return name
+}
+
+// Poll interval for the harness's own wait loops: a sleep between two snapshots, so it only has to
+// keep the loop from spinning.
+export const POLL_MS = 50
 
 // Attempts (and per-attempt wait) for getting a native Open panel on screen; the
 // product is the old single 20s budget, so a lost trigger costs no extra wall
@@ -71,14 +86,3 @@ export async function mirallWindows() {
     .filter((w) => w.app_name === 'Electron' && w.visible === true && !NATIVE_PANEL_TITLES.has(w.title))
     .map((w) => ({ id: w.id, pid: w.pid }))
 }
-
-// Mirall windows that hold focus. In background mode this must stay empty: the harness never raises
-// a window, so a focused one means something stole the user's foreground.
-export async function focusedMirallWindows() {
-  return (await electronWindows())
-    .filter((w) => w.is_focused && w.visible === true && !NATIVE_PANEL_TITLES.has(w.title))
-    .map((w) => w.id)
-}
-
-// Process lifecycle only. The AX primitives and the app flows are mixins — three files, one
-// class, and the surface the 135 scenarios call is unchanged.

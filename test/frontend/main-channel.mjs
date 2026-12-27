@@ -168,6 +168,15 @@ function installHooks() {
       }
       return true
     },
+    // One DevTools command to the page, over the session focus emulation already holds.
+    page(method, params) {
+      const win = appWindow()
+      if (!win) throw new Error('no app window')
+      return attach(win.webContents).sendCommand(method, params)
+    },
+    async mediaSourceId() {
+      return (await loadedAppWindow())?.getMediaSourceId() ?? null
+    },
     accelerators() {
       return menuItems().map((i) => i.accelerator).filter(Boolean)
     },
@@ -208,10 +217,16 @@ function installHooks() {
         `(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.scrollIntoView({ block: 'center' }); return new Promise((r) => requestAnimationFrame(() => r(true))) })()`,
       )
     },
-    // Every on-screen window, front to back, and which one is this instance's.
-    async windowOrder() {
+    // Every on-screen window, front to back, which one is this instance's, and whether it has the focus.
+    async windowState() {
       const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 }, fetchWindowIcons: false })
-      return { own: appWindow()?.getMediaSourceId() ?? null, ids: sources.map((s) => s.id) }
+      const win = appWindow()
+      return { own: win?.getMediaSourceId() ?? null, focused: win?.isFocused() ?? false, ids: sources.map((s) => s.id) }
+    },
+    async sendBehind() {
+      const { own, ids } = await this.windowState()
+      const bottom = ids.filter((id) => id !== own).at(-1)
+      if (bottom) appWindow().moveAbove(bottom)
     },
     armPick(absPath) {
       if (fe.waiting) {
@@ -264,11 +279,18 @@ export class MainChannel {
       ws.addEventListener('error', () => reject(new Error(`inspector connect failed: ${url}`)), { once: true })
     })
     const channel = new MainChannel(ws)
+    // The inspector answers before Electron has loaded the app's entry module, which the hooks need.
+    while (!(await channel.eval('!!process.mainModule'))) {
+      if (Date.now() > deadline) throw new Error(`the app never loaded its entry module within ${timeout}ms`)
+      await new Promise((r) => setTimeout(r, 20))
+    }
     await channel.eval(`(${installHooks.toString()})()`)
     return channel
   }
 
   eval(expression) {
+    // A closed socket drops what it is sent without a word, and the answer would never come.
+    if (this.ws.readyState !== WebSocket.OPEN) return Promise.reject(new Error('inspector connection closed'))
     const id = ++this.nextId
     return new Promise((resolve, reject) => {
       this.pending.set(id, (msg) => {
@@ -279,6 +301,16 @@ export class MainChannel {
       })
       this.ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }))
     })
+  }
+
+  page(method, params = {}) {
+    return this.eval(`globalThis.__fe.page(${JSON.stringify(method)}, ${JSON.stringify(params)})`)
+  }
+
+  async mediaSourceId() {
+    const id = await this.eval('globalThis.__fe.mediaSourceId()')
+    if (!id) throw new Error('the app window never finished loading app://')
+    return id
   }
 
   async focusEmulation() {
@@ -327,8 +359,12 @@ export class MainChannel {
     return this.eval(`globalThis.__fe.scrollIntoView(${JSON.stringify(selector)})`)
   }
 
-  windowOrder() {
-    return this.eval('globalThis.__fe.windowOrder()')
+  windowState() {
+    return this.eval('globalThis.__fe.windowState()')
+  }
+
+  sendBehind() {
+    return this.eval('globalThis.__fe.sendBehind()')
   }
 
   // Move the synthetic pointer to the content's top-left corner, off every element, so the element

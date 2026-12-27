@@ -40,7 +40,7 @@ export default async function s34({ runDir, bootstrap }) {
     await r.ok('the nested files show in B’s folder view', async () => {
       await B.openFolder('Project')
       await B.waitText('index.js', 20000) // src is top-level → open by default, so its file shows
-      assert(await B.hasText('guide.md'), 'a file in another top-level subfolder is listed')
+      assert(await B.shows('guide.md'), 'a file in another top-level subfolder is listed')
       await B.click({ role: 'button', name: 'util' }) // util is nested → collapsed by default
       await B.waitText('helpers.js', 10000)
     })

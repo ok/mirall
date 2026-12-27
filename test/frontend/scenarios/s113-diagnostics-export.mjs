@@ -17,14 +17,14 @@ export default async function s113({ runDir, bootstrap }) {
 
     await r.ok('both diagnostics toggles are reachable by name', async () => {
       for (const name of ['Remove identifying details', 'Include detailed logs']) {
-        if (!(await A.has({ role: 'switch', name }))) throw new Error(`toggle missing: ${name}`)
+        if (!(await A.shows({ role: 'switch', name }))) throw new Error(`toggle missing: ${name}`)
       }
     })
 
     await r.ok('preview opens, shows the bundle, and closes', async () => {
       await A.click({ role: 'button', contains: "Preview what's included" })
       await A.waitText("What's in the File", 15000)
-      if (!(await A.hasText('"schema"'))) throw new Error('preview does not show the bundle JSON')
+      if (!(await A.shows('"schema"'))) throw new Error('preview does not show the bundle JSON')
       await A.shot('s113-preview', runDir)
       await A.click({ role: 'button', name: 'Close' })
     })

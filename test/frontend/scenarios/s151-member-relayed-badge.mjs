@@ -55,7 +55,7 @@ export default async function s151({ runDir, bootstrap }) {
         return
       }
       await B.waitText('is connected to you through their own relay', 30000)
-      if (!(await B.hasText('Alice'))) throw new Error('the note does not name Alice')
+      if (!(await B.shows('Alice'))) throw new Error('the note does not name Alice')
       await B.shot('s151-settings-adopted-note', runDir)
     })
 

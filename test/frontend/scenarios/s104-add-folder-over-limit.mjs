@@ -31,8 +31,8 @@ export default async function s104({ runDir }) {
     })
     await r.ok('the preview refuses it, naming the count and the limit, and disables the confirm', async () => {
       await A.waitText('above the 5-file limit', 30000)
-      assert(await A.hasText('8'), 'the refusal names the ACTUAL file count (8)')
-      assert(await A.hasText('above the 5-file limit'), 'and the limit it exceeds')
+      assert(await A.shows('8'), 'the refusal names the ACTUAL file count (8)')
+      assert(await A.shows('above the 5-file limit'), 'and the limit it exceeds')
       assert(
         await A.isDisabled({ role: 'button', name: 'Add Folder', last: true }),
         'the confirm button is DISABLED — the folder cannot be shared, not merely warned about',

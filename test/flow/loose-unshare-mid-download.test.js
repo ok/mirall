@@ -8,7 +8,7 @@ import { mkTmpDir, patternedBytes } from '../helpers/fixtures.js'
 import { scaled } from '../helpers/timing.js'
 
 // Owner UNSHARES a loose file while peers are transferring (or have finished). The FE
-// scenarios s88/s91/s97 exercise this UI-side; these prove the two-peer data-layer
+// scenarios s88/s91 exercise this UI-side; these prove the two-peer data-layer
 // behaviour that fails in real multi-machine use. A deliberate unshare is terminal
 // (FIX-REMOVE-1): a peer whose source is unshared mid-download tears the download down —
 // discarding the partial and clearing the row — rather than settling to a resumable

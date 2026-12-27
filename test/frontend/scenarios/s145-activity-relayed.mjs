@@ -54,7 +54,7 @@ export default async function s145({ runDir, bootstrap }) {
     })
     await r.ok('a direct row, when present, says how long the relay carried the person', async () => {
       if (!(await A.hasText('is connected directly again'))) return
-      if (!(await A.hasText('Relayed for'))) throw new Error('direct row without its relayed-for meta line')
+      if (!(await A.shows('Relayed for'))) throw new Error('direct row without its relayed-for meta line')
     })
   } catch {}
   return { pass: r.summary(), instances: [A] }

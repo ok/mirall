@@ -87,8 +87,8 @@ export default async function s149({ runDir, bootstrap }) {
       await A.shot('s149-A-waiting', runDir)
       assert(!/\bSending\b/.test(text), 'a waiter never makes the row read as sending')
       assert(!/\d+ downloading/.test(text), 'nor counts as a download')
-      assert(await A.has(WAITING), 'the "1 waiting" toggle is a button named by its visible text')
-      assert(await A.has({ name: 'Waiting for this file: Bob' }), 'the avatar stack names the waiting member')
+      assert(await A.shows(WAITING), 'the "1 waiting" toggle is a button named by its visible text')
+      assert(await A.shows({ name: 'Waiting for this file: Bob' }), 'the avatar stack names the waiting member')
     })
 
     await r.ok('expanded, the dropdown lists Bob under Waiting as Waiting for indexing with no progress bar, and Carol as Not yet', async () => {

@@ -53,7 +53,7 @@ export default async function s179({ runDir, bootstrap }) {
       assert(items[0].name === name(B.downloadFolder) && items[0].value === '1', `the space's folder is first and checked (saw ${JSON.stringify(items[0])})`)
       assert(items[1].name === 'Choose Folder…' && items[1].value !== '1', 'Choose Folder… is last and not checked')
       assert(findNode(await B.snap(), { role: 'statictext', name: 'DOWNLOAD TO' }), 'the heading is read')
-      assert(await B.hasText(shown(B.downloadFolder)), 'the folder\'s path is its second line')
+      assert(await B.shows(shown(B.downloadFolder)), 'the folder\'s path is its second line')
       await B.shot('s179-menu', runDir)
     })
 

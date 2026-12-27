@@ -42,7 +42,7 @@ export default async function s56({ runDir, bootstrap }) {
 
     await r.ok('the decline toast is sticky — hovering it does not auto-dismiss it', async () => {
       await B.focus()
-      if (!(await B.hasText('declined'))) throw new Error('precondition: decline toast not present')
+      if (!(await B.shows('declined'))) throw new Error('precondition: decline toast not present')
       // Hover the toast (cursor onto its Dismiss control), then move the cursor off it.
       // Pre-fix, that mouseleave re-armed a 1s dismiss even though duration is 0.
       await B.hover({ role: 'button', name: 'Dismiss' })

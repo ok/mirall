@@ -20,7 +20,7 @@ export default async function s112({ runDir, bootstrap }) {
 
     await r.ok('the connection summary is present and readable', async () => {
       for (const label of ['Connection summary', 'Reachable from outside', 'Connection test', 'People']) {
-        if (!(await A.hasText(label))) throw new Error(`summary row missing: ${label}`)
+        if (!(await A.shows(label))) throw new Error(`summary row missing: ${label}`)
       }
     })
 

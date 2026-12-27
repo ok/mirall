@@ -43,7 +43,7 @@ export default async function s165({ runDir, bootstrap }) {
       await A.click(HAVE)
       await waitFor(() => A.has({ name: 'People and this file' }), 8000, 'recipients region')
       await A.waitText('Bob has it, received', 8000)
-      assert(await A.has(HAVE), 'the toggle keeps its name while open')
+      assert(await A.shows(HAVE), 'the toggle keeps its name while open')
       await A.shot('s165-A-expanded', runDir)
     })
 

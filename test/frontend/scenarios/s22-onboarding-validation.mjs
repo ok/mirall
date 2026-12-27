@@ -17,7 +17,7 @@ export default async function s22({ runDir, bootstrap }) {
     // The AX tree carries no aria-describedby, so the help line's link to the field is pinned by the
     // `fields` layout harness; here the field is named by its label and the help line is shown.
     await r.ok('the name field is named by its label, with its help line', async () => {
-      if (!(await A.has({ role: 'textfield', name: 'Display Name' }))) throw new Error('no textfield named "Display Name"')
+      if (!(await A.shows({ role: 'textfield', name: 'Display Name' }))) throw new Error('no textfield named "Display Name"')
       await A.waitText('This is how your team and friends will see you.', 8000)
     })
     await r.ok('a whitespace-only name keeps Continue disabled', async () => {

@@ -1,31 +1,25 @@
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
 import { Instance } from '../instance.mjs'
-import { connectInSpace } from '../helpers.mjs'
+import { capDownloads, connectInSpace, SLOW_FILE_BYTES } from '../helpers.mjs'
 import { makeReport, assert } from '../assert.mjs'
 import { workDir } from '../paths.mjs'
 
-const sleep = (ms) => new Promise((res) => setTimeout(res, ms))
-
-// A3 — pause a loose download, then Discard Partial from the paused row (distinct
-// from cancel-while-running in s83): the row returns to "Available" + Download and
-// the partial is removed (files:cancel-download). Best-effort on catching the paused
-// state — loopback can finish a 256 MB download before we can pause — so when the
-// pause is lost the discard path simply isn't exercised (logged, not failed); when
-// it is caught, the discard→revert is the asserted guarantee.
+// Discard Partial on a paused loose download (cancelling a running one is s83): the row goes back to
+// Available with its Download control, and no file is left at the destination.
 export default async function s84({ runDir, bootstrap }) {
   mkdirSync(runDir, { recursive: true })
   const r = makeReport()
   const A = new Instance({ name: 'Alice', bootstrap, slot: 0, total: 2 })
   const B = new Instance({ name: 'Bob', bootstrap, slot: 1, total: 2 })
+  capDownloads(B)
 
   const dir = workDir('loose-discard-')
   const big = path.join(dir, 'draft.bin')
   mkdirSync(dir, { recursive: true })
-  writeFileSync(big, Buffer.alloc(256 * 1024 * 1024, 21))
+  writeFileSync(big, Buffer.alloc(SLOW_FILE_BYTES, 21))
   const landed = path.join(B.downloadFolder, 'draft.bin')
 
-  let sawPaused = false
   try {
     await r.ok('A shares a big loose file; B sees it Available', async () => {
       await A.launch()
@@ -39,42 +33,18 @@ export default async function s84({ runDir, bootstrap }) {
 
     await r.ok('B downloads, pauses, then discards the partial → reverts to Available', async () => {
       await B.downloadRow({ last: true })
-
-      let sawPause = false
-      const dl = Date.now() + 20000
-      while (Date.now() < dl) {
-        if (await B.has({ role: 'button', name: 'Pause Download' })) { sawPause = true; break }
-        if (await B.hasText('On your device')) break
-        await sleep(200)
-      }
-      if (!sawPause) { console.log('s84: download finished before pause could be caught — discard path not exercised'); return }
-
+      assert(await B.shows({ role: 'button', name: 'Pause Download' }, 15000), 'Pause Download is on the running row')
       await B.click({ role: 'button', name: 'Pause Download' })
-      const pd = Date.now() + 15000
-      while (Date.now() < pd) {
-        if (await B.has({ role: 'button', name: 'Discard Partial' })) { sawPaused = true; break }
-        if (await B.hasText('On your device')) break
-        await sleep(200)
-      }
-      if (!sawPaused) { console.log('s84: pause click lost the race to completion — discard path not exercised'); return }
-
-      assert(await B.hasText('Paused'), 'row shows Paused before discard')
+      assert(await B.shows({ role: 'button', name: 'Discard Partial' }, 15000), 'Discard Partial is on the paused row')
+      assert(await B.shows('Paused'), 'row shows Paused before discard')
       await B.shot('s84-B-paused', runDir)
 
       await B.click({ role: 'button', name: 'Discard Partial' })
-
-      const rev = Date.now() + 15000
-      let back = false
-      while (Date.now() < rev) {
-        if (await B.has({ role: 'combobox', name: 'Download to…' }) && await B.hasText('Available')) { back = true; break }
-        await sleep(200)
-      }
-      assert(back, 'row reverts to Available + Download after discarding the partial')
+      assert(await B.shows({ role: 'combobox', name: 'Download to…' }, 15000), 'the Download control is back')
+      assert(await B.shows('Available'), 'and the row reads Available')
       assert(!existsSync(landed), 'no file landed at the destination after discard')
       await B.shot('s84-B-discarded', runDir)
     })
-
-    console.log(`s84: paused-row caught: ${sawPaused}`)
   } catch {}
   return { pass: r.summary(), instances: [A, B] }
 }

@@ -25,7 +25,7 @@ export default async function s126({ runDir, bootstrap }) {
       await B.focus()
       await B.openActivityLog()
       await B.waitText('gave you access', 20000)
-      assert(await B.hasText('Alice gave you access to Aurora'),
+      assert(await B.shows('Alice gave you access to Aurora'),
         'the sentence names the granter and the space — it used to read "was granted access" with a hole where the actor goes')
       await B.shot('s126-granted-row', runDir)
     })

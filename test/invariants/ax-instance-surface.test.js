@@ -6,7 +6,7 @@ import { Instance } from '../frontend/instance.mjs'
 const SURFACE = [
   'launch', 'kill', 'quit', 'relaunch',
   'snap', 'click', 'hover', 'type', 'setRaw', 'focus', 'press',
-  'waitText', 'hasText', 'isChecked', 'nodeValue', 'isDisabled', 'has',
+  'waitText', 'hasText', 'isChecked', 'nodeValue', 'isDisabled', 'has', 'shows',
   'clipboard', 'copyFrom', 'shot',
   'onboard', 'createSpaceOnly', 'openSettings', 'gotoSettings', 'openAccount', 'openNetworkStatus',
   'openActivityLog', 'openJoinModal', 'openInviteModal', 'openEditSpace', 'back', 'nativeChoosePath',

@@ -64,7 +64,7 @@ export default async function s107({ runDir, bootstrap }) {
 
     await r.ok('Edit Space shows the space\'s folder under "Downloads go to", with no default to fall back to', async () => {
       await openEditModal()
-      assert(await B.hasText(B.downloadFolder), 'the space\'s folder is shown')
+      assert(await B.shows(B.downloadFolder), 'the space\'s folder is shown')
       await B.shot('s107-B-edit-modal', runDir)
       await closeModal()
     })
@@ -76,7 +76,7 @@ export default async function s107({ runDir, bootstrap }) {
       await closeModal()
       assert(!(await B.hasText('now go to')), 'nothing was saved, so nothing is announced')
       await openEditModal()
-      assert(await B.hasText(B.downloadFolder), 'closing kept the space\'s folder')
+      assert(await B.shows(B.downloadFolder), 'closing kept the space\'s folder')
       assert(!(await B.hasText(spaceDl)), 'the staged pick is gone')
       await closeModal()
     })

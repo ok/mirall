@@ -51,7 +51,7 @@ export default async function s94({ runDir, bootstrap }) {
         if (await B.hasText('On your device')) break
         await sleep(200)
       }
-      if (paused) { assert(await B.hasText('Paused'), 'row shows Paused after manual pause'); await B.shot('s94-B-paused', runDir) }
+      if (paused) { assert(await B.shows('Paused'), 'row shows Paused after manual pause'); await B.shot('s94-B-paused', runDir) }
       else console.log('s94: pause click lost the race to completion — not exercised')
     })
 

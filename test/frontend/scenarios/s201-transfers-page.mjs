@@ -12,13 +12,13 @@ export default async function s201({ runDir, bootstrap }) {
     await r.ok('the header carries Transfers and Send Feedback as named buttons', async () => {
       await A.launch()
       await A.waitText('Create Space')
-      assert(await A.has({ role: 'button', name: 'Transfers' }), 'no button named "Transfers" in the header')
-      assert(await A.has({ role: 'button', name: 'Send Feedback' }), 'no button named "Send Feedback" in the header')
+      assert(await A.shows({ role: 'button', name: 'Transfers' }), 'no button named "Transfers" in the header')
+      assert(await A.shows({ role: 'button', name: 'Send Feedback' }), 'no button named "Send Feedback" in the header')
     })
     await r.ok('Transfers opens the page with its empty state', async () => {
       await A.click({ role: 'button', name: 'Transfers' })
       await A.waitText('No transfers right now')
-      assert(await A.has({ role: 'link', contains: 'See every transfer in one place' }), 'the empty page links to its guide')
+      assert(await A.shows({ role: 'link', contains: 'See every transfer in one place' }), 'the empty page links to its guide')
       await A.shot('s201-transfers-empty', runDir)
     })
     await r.ok('Back returns to the spaces list', async () => {

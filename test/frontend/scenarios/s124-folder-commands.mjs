@@ -43,9 +43,9 @@ export default async function s124({ runDir, bootstrap }) {
 
     await r.ok('the owner\'s folder acts are listed, and the mirror act is not', async () => {
       await palette(A, 'archive')
-      assert(await A.hasText('Open folder Archive'), 'Open is offered')
-      assert(await A.hasText('Pause syncing Archive'), 'Pause is offered')
-      assert(await A.hasText('Edit folder Archive'), 'Edit is offered')
+      assert(await A.shows('Open folder Archive'), 'Open is offered')
+      assert(await A.shows('Pause syncing Archive'), 'Pause is offered')
+      assert(await A.shows('Edit folder Archive'), 'Edit is offered')
       // Absent rather than greyed: mirroring a folder you own is meaningless, not blocked.
       assert(!(await A.hasText('Mirror Archive to disk')), 'no mirror act on a folder you own')
       assert(!(await A.hasText('Locate folder Archive')), 'no locate act while the source is present')
@@ -57,11 +57,11 @@ export default async function s124({ runDir, bootstrap }) {
     // dead Pause. One id, one row, a label that swings with the folder's state.
     await r.ok('firing Pause from the palette swings the entry to Resume', async () => {
       await palette(A, 'pause syncing')
-      assert(await A.hasText('Pause syncing Archive'), 'the row is there to fire')
+      assert(await A.shows('Pause syncing Archive'), 'the row is there to fire')
       await A.press('return')
       await A.waitText('Paused', 30000)
       await palette(A, 'syncing')
-      assert(await A.hasText('Resume syncing Archive'), 'the same entry now offers the way back')
+      assert(await A.shows('Resume syncing Archive'), 'the same entry now offers the way back')
       assert(!(await A.hasText('Pause syncing Archive')), 'and never lists both verbs at once')
       await A.shot('s124-A-palette-resume', runDir)
       await A.press('escape')
@@ -83,7 +83,7 @@ export default async function s124({ runDir, bootstrap }) {
     await r.ok('REGRESSION: the palette does not list itself', async () => {
       await palette(A, 'command palette')
       assert(!(await A.hasText('Open Command Palette')), 'the palette opener stays hidden')
-      assert(await A.hasText('No commands match'), 'and nothing else claims that query')
+      assert(await A.shows('No commands match'), 'and nothing else claims that query')
       await A.press('escape')
     })
 
@@ -92,7 +92,7 @@ export default async function s124({ runDir, bootstrap }) {
       await B.waitText('Archive', 60000)
       await B.openFolder('Archive')
       await palette(B, 'mirror')
-      assert(await B.hasText('Mirror Archive to disk'), 'the mirror act is offered')
+      assert(await B.shows('Mirror Archive to disk'), 'the mirror act is offered')
       assert(!(await B.hasText('Pause syncing Archive')), 'nothing to pause on a folder you only browse')
       assert(!(await B.hasText('Open folder Archive')), 'and no local folder to open')
       await B.shot('s124-B-palette-browse', runDir)
