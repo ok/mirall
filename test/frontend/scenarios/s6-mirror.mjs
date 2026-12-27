@@ -53,7 +53,7 @@ export default async function s6({ runDir, bootstrap }) {
     await r.ok('unmount reverts the share to Browse', async () => {
       await B.unmountShare()
       await waitFor(async () => !(await B.hasText('Mirrored')), 30000, 'Mirrored badge to clear')
-      assert(await B.hasText('Browse'), 'share did not revert to Browse')
+      assert(await B.shows('Browse'), 'share did not revert to Browse')
       await B.shot('s6-B-unmounted', runDir)
     })
   } catch {}

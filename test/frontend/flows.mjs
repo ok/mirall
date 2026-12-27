@@ -1,5 +1,6 @@
 import { ad, withRetry } from './agent.mjs'
-import { findNode, flatten } from './tree.mjs'
+import { waitFor } from './assert.mjs'
+import { allText, findNode, flatten } from './tree.mjs'
 import { POLL_MS, PANEL_TRIES, PANEL_WAIT_MS, background, electronWindows } from './ax-support.mjs'
 
 // The app-flow half of Instance: onboarding, navigation and the mount/share verbs. Knows Mirall's
@@ -343,12 +344,19 @@ export const withFlows = (Base) => class extends Base {
   // Mirror a browse share to disk. Opens the share card's own ⋯ menu (it renders
   // after the header "More", so match the last one), Browse to mirrorDir, confirm.
 
-  async mirrorShare(mirrorDir) {
+  // The preview counts what is listed at that moment and is not taken again, so the dialog is left only once
+  // it counts the folder's files.
+  async _fillMirrorDialog(mirrorDir) {
     await this.click({ name: 'More', last: true })
     await new Promise((r) => setTimeout(r, POLL_MS))
     await this.click({ name: 'Mirror to Disk…' })
     await this.waitText('to Disk', 20000)
     await this.nativeChoosePath(mirrorDir, { trigger: () => this.click({ role: 'button', name: 'Browse…' }) })
+    await waitFor(async () => /[1-9][\d.,]* files · .*Owned by/.test(allText(await this.snap())), 30000, 'the mirror dialog counts the files')
+  }
+
+  async mirrorShare(mirrorDir) {
+    await this._fillMirrorDialog(mirrorDir)
     await this._confirmPreview('Start Mirroring', 'Download')
   }
 
@@ -356,11 +364,7 @@ export const withFlows = (Base) => class extends Base {
   // so the preview's own verdict can be inspected before committing.
 
   async openMirrorPreview(mirrorDir) {
-    await this.click({ name: 'More', last: true })
-    await new Promise((r) => setTimeout(r, POLL_MS))
-    await this.click({ name: 'Mirror to Disk…' })
-    await this.waitText('to Disk', 20000)
-    await this.nativeChoosePath(mirrorDir, { trigger: () => this.click({ role: 'button', name: 'Browse…' }) })
+    await this._fillMirrorDialog(mirrorDir)
     await this._previewReady()
     await this.click({ role: 'button', name: 'Next: Preview' })
     await this.waitText('Download', 20000)
@@ -407,6 +411,17 @@ export const withFlows = (Base) => class extends Base {
     await this.waitText('People', 15000)
   }
 
+  // Inside a folder: open the subfolders that are closed. They open by themselves only when the folder's
+  // files were already listed as it was opened.
+  async openSubfolders(...names) {
+    for (const name of names) {
+      const row = { role: 'button', name }
+      if (!(await this.shows(row, 20000))) throw new Error(`no subfolder ${name}`)
+      const { states } = findNode(await this.snap(), row)
+      if (!states.includes('expanded')) await this.click(row)
+    }
+  }
+
   // From space-view: More → Manage Storage → StorageSettings. "Manage Storage"
   // lives in the space *header* menu, so target the first "More" — once a folder
   // is shared, the share card adds its own "More" (the last one), which has no
@@ -421,8 +436,9 @@ export const withFlows = (Base) => class extends Base {
 
   // Leave the current space via the More menu → Leave Space → confirm.
 
-  // An owner's row menu in the member list: open the list if it is folded to faces, then pick.
-  async openMemberMenu(memberName, timeout = 30000) {
+  // An owner's row menu in the member list, opening the list if it is folded to faces. A member has
+  // one only once their membership records have arrived here.
+  async memberMenuOffered(memberName, timeout = 30000) {
     const trigger = { name: `Actions for ${memberName}` }
     const deadline = Date.now() + timeout
     while (!(await this.has(trigger))) {
@@ -430,7 +446,11 @@ export const withFlows = (Base) => class extends Base {
       if (Date.now() > deadline) throw new Error(`no row menu for ${memberName}`)
       await new Promise((r) => setTimeout(r, POLL_MS))
     }
-    await this.click(trigger)
+    return trigger
+  }
+
+  async openMemberMenu(memberName) {
+    await this.click(await this.memberMenuOffered(memberName))
     await new Promise((r) => setTimeout(r, POLL_MS))
   }
 

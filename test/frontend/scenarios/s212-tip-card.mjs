@@ -36,7 +36,7 @@ export default async function s212({ runDir, bootstrap }) {
       await A.launch({ onboard: false })
       await A.waitText(TIP, 30000)
       for (const name of ['Open Command Palette', 'Got it']) {
-        if (!(await A.has({ role: 'button', name }))) throw new Error(`no "${name}" button on the tip`)
+        if (!(await A.shows({ role: 'button', name }))) throw new Error(`no "${name}" button on the tip`)
       }
       await A.shot('s212-tip', runDir)
     })
@@ -80,7 +80,7 @@ export default async function s212({ runDir, bootstrap }) {
       writeFileSync(join(A.store, 'tips-state.json'), JSON.stringify(record))
       await A.launch({ onboard: false })
       await A.waitText(UNSHARE_TIP, 30000)
-      if (!(await A.has({ role: 'button', name: 'Got it' }))) throw new Error('no "Got it" button on the tip')
+      if (!(await A.shows({ role: 'button', name: 'Got it' }))) throw new Error('no "Got it" button on the tip')
       if (await A.has({ role: 'button', name: 'Open Command Palette' })) throw new Error('a button the tip does not have')
       await A.shot('s212-tip-no-action', runDir)
       await A.click({ role: 'button', name: 'Got it' })

@@ -22,7 +22,7 @@ export default async function s171({ runDir, bootstrap }) {
       await held.ready()
       await A.launch({ onboard: false })
       await A.waitText('Mirall is already running', 30000)
-      assert(await A.hasText('Quit the other copy'), 'and what to do about it')
+      assert(await A.shows('Quit the other copy'), 'and what to do about it')
       const heading = findNode(await A.snap(), { name: 'Mirall is already running' })
       assert(heading?.role === 'heading', `the title is a heading (role ${heading?.role})`)
       await A.shot('s171-already-running', runDir)

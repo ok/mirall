@@ -23,7 +23,7 @@ export default async function s204({ runDir, bootstrap }) {
       await A.waitText('Connected to Acme Test GmbH', 15000)
       await A.gotoSettings('Activity Log')
       await A.waitText(SENT, 10000)
-      assert(await A.hasText(WHAT), 'what is sent and what is not')
+      assert(await A.shows(WHAT), 'what is sent and what is not')
       assert(!(await A.has({ role: 'switch', name: SENT })), 'no control of its own')
       await waitFor(() => fixture.upward.some((u) => u.call === 'audit-ingest'), 30000, 'activity reached the organization')
       await A.shot('s204-settings-sent', runDir)
@@ -35,7 +35,7 @@ export default async function s204({ runDir, bootstrap }) {
       await waitFor(() => A.has({ role: 'button', name: 'Organization' }), 10000, 'the Organization row')
       await A.click({ role: 'button', name: 'Organization' })
       await A.waitText('Managed by Acme Test GmbH', 8000)
-      assert(await A.hasText(`${SENT}. ${WHAT}`), 'the line in the words of the settings')
+      assert(await A.shows(`${SENT}. ${WHAT}`), 'the line in the words of the settings')
       await A.shot('s204-organization-sent', runDir)
     })
 

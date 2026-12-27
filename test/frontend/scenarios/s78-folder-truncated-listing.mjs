@@ -33,7 +33,7 @@ export default async function s78({ runDir }) {
     await r.ok('every file is listed, and no banner speaks of a limit', async () => {
       await A.waitText('f00.txt', 30000)
       await A.waitText('f0' + (N - 1) + '.txt', 30000)
-      assert(await A.hasText(N + ' files'), 'the folder header shows the true total')
+      assert(await A.shows(N + ' files'), 'the folder header shows the true total')
       assert(!(await A.hasText('above the 3-file limit')), 'nothing is cut off, so nothing says so')
       await A.shot('s78-A-all-listed', runDir)
     })

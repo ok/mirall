@@ -33,10 +33,10 @@ export default async function s136({ runDir, bootstrap }) {
     })
 
     await r.ok('the space header carries a back control, the space name and its actions', async () => {
-      assert(await A.has({ name: 'Back' }), 'the back control is reachable by name')
-      assert(await A.hasText('Aurora'), 'the space name is on screen')
-      assert(await A.has({ name: 'Invite' }), 'the primary action is reachable by name')
-      assert(await A.has({ name: 'More' }), 'the overflow menu is reachable by name')
+      assert(await A.shows({ name: 'Back' }), 'the back control is reachable by name')
+      assert(await A.shows('Aurora'), 'the space name is on screen')
+      assert(await A.shows({ name: 'Invite' }), 'the primary action is reachable by name')
+      assert(await A.shows({ name: 'More' }), 'the overflow menu is reachable by name')
       await A.shot('s136-space-header', runDir)
     })
 
@@ -46,17 +46,17 @@ export default async function s136({ runDir, bootstrap }) {
       // wait on it returns while the space screen is still up and the assertions below race the
       // navigation.
       await A.waitText('in Aurora', 20000)
-      assert(await A.hasText('Shared by you'), 'the eyebrow says who shares it')
-      assert(await A.has({ name: 'Back' }), 'the back control survives the second screen')
-      assert(await A.has({ name: 'Open Folder' }), 'the primary action is reachable by name')
-      assert(await A.has({ name: 'More' }), 'and so is the overflow menu')
+      assert(await A.shows('Shared by you'), 'the eyebrow says who shares it')
+      assert(await A.shows({ name: 'Back' }), 'the back control survives the second screen')
+      assert(await A.shows({ name: 'Open Folder' }), 'the primary action is reachable by name')
+      assert(await A.shows({ name: 'More' }), 'and so is the overflow menu')
       await A.shot('s136-folder-header-owner', runDir)
     })
 
     await r.ok('going back restores the space header', async () => {
       await A.back()
       await A.waitText('Aurora', 20000)
-      assert(await A.has({ name: 'Invite' }), 'the space actions are back')
+      assert(await A.shows({ name: 'Invite' }), 'the space actions are back')
       // The folder screen's eyebrow must not survive the navigation: a header that kept it would be
       // a header rendered for the wrong screen.
       //
@@ -72,8 +72,8 @@ export default async function s136({ runDir, bootstrap }) {
       await B.waitText('Quarterlies', 60000)
       await B.openFolder('Quarterlies')
       await B.waitText('in Aurora', 20000)
-      assert(await B.hasText('Owned by Alice'), 'the eyebrow names the owner instead of you')
-      assert(await B.has({ name: 'Back' }), 'the back control is there for the peer too')
+      assert(await B.shows('Owned by Alice'), 'the eyebrow names the owner instead of you')
+      assert(await B.shows({ name: 'Back' }), 'the back control is there for the peer too')
       await B.shot('s136-folder-header-peer', runDir)
     })
   } catch {}

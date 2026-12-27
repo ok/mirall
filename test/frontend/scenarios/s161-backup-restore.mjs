@@ -47,7 +47,7 @@ export default async function s161({ runDir, bootstrap }) {
       await B.setRaw(passphrase, PASS)
       await B.click(showBackups)
       await B.waitText('Choose the backup to restore.', 60000)
-      if (!(await B.has({ role: 'radiogroup', name: 'Backups' }))) throw new Error('no backup list')
+      if (!(await B.shows({ role: 'radiogroup', name: 'Backups' }))) throw new Error('no backup list')
       await B.waitText('Latest', 8000)
       await B.shot('s161-snapshots', runDir)
     })

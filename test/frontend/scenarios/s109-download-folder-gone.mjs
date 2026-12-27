@@ -76,7 +76,7 @@ export default async function s109({ runDir, bootstrap }) {
       // Raised off the worker probe, which the renderer re-queries the moment a transfer reports
       // the folder gone — so it must be up without waiting out the 60s probe interval.
       await B.waitText(`Aurora downloads to ${gone()}, which is not connected`, 20000)
-      assert(await B.hasText('Choose another folder'), 'the toast offers a way out')
+      assert(await B.shows('Choose another folder'), 'the toast offers a way out')
       await waitFor(() => B.has({ name: offlineButton() }), 20000, 'the Downloads to button reads not connected')
       await B.shot('s109-B-toast', runDir)
     })
@@ -84,7 +84,7 @@ export default async function s109({ runDir, bootstrap }) {
     await r.ok('"Choose another folder" opens the space, which offers the folder change', async () => {
       await B.click({ role: 'button', name: 'Choose another folder' })
       await B.waitText('Folders Shared', 20000)
-      assert(await B.has({ name: 'Open Archive' }), 'the space view lists its folders')
+      assert(await B.shows({ name: 'Open Archive' }), 'the space view lists its folders')
       // The space lists no loose file of another member: the button is there for the folder alone.
       await waitFor(() => B.has({ name: offlineButton() }), 20000, 'the space\'s Downloads to button reads not connected')
     })

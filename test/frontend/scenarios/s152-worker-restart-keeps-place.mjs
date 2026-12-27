@@ -53,7 +53,7 @@ export default async function s152({ runDir, bootstrap }) {
       await A.type({ name: 'Name (optional)' }, 'Family relay')
       await A.click({ name: 'Add relay' })
       await A.waitText('Family relay', 15000)
-      if (!(await A.has({ name: 'Reconnect now' }))) throw new Error('no way to apply the new identity')
+      await waitFor(() => A.has({ name: 'Reconnect now' }), 15000, 'a way to apply the new identity')
     })
 
     await r.ok('the restart leaves the user exactly where they were', async () => {

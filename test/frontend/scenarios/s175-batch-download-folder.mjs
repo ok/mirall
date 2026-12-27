@@ -38,6 +38,7 @@ export default async function s175({ runDir, bootstrap }) {
       await A.addOwnedFolder(ownDir)
       await B.waitText('Vault', 60000)
       await B.openFolder('Vault')
+      await B.openSubfolders('big')
       await B.selectAllFiles('Select all 4 files', 60000)
       await B.waitText('4 selected', 20000)
       await B.downloadSelected(4)
@@ -63,9 +64,13 @@ export default async function s175({ runDir, bootstrap }) {
     await r.ok('a second batch lands same-named files in their own folders and clears its strip', async () => {
       await B.selectAllFiles('Select all 4 files')
       await B.waitText('selected', 20000)
-      const offered = (n) => B.has({ role: 'button', contains: `Download ${n} to ${path.basename(B.downloadFolder)}` })
-      await waitFor(async () => (await offered(4)) || (await offered(3)), 20000, 'the download verb is offered')
-      await B.downloadSelected((await offered(4)) ? 4 : 3)
+      // The small files may have landed before the cancel; the verb counts what is left.
+      let left = null
+      await waitFor(async () => {
+        for (const n of [4, 3, 2]) if (await B.has({ role: 'button', contains: `Download ${n} to ${path.basename(B.downloadFolder)}` })) left = n
+        return left
+      }, 20000, 'the download verb is offered')
+      await B.downloadSelected(left)
       await waitFor(() => ['big/one.bin', 'big/two.bin', 'small/a.txt', 'a.txt'].every((rel) => existsSync(landed(...rel.split('/')))), 180000, 'every file landed')
       assert(readFileSync(landed('small', 'a.txt'), 'utf8') === 'the one in small', 'the nested copy is the nested file')
       assert(readFileSync(landed('a.txt'), 'utf8') === 'the one at the root', 'the root copy is the root file')

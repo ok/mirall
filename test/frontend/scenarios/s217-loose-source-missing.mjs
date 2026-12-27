@@ -27,7 +27,8 @@ export default async function s217({ runDir }) {
       await A.launch()
       await A.createSpaceOnly('Aurora')
       await A.addFile(path.join(volume, 'grade.mov'))
-      await A.waitText('grade.mov', 60000)
+      // Shared, not only listed: a file that goes while it is being added is dropped, not missing.
+      await waitFor(() => A.has({ name: 'grade.mov: Shared by you' }), 60000, 'the file is shared')
     })
 
     await r.ok('its folder goes away: the file stays, marked missing on disk, with why and what to do', async () => {
@@ -45,7 +46,7 @@ export default async function s217({ runDir }) {
       await A.nativeChoosePath(elsewhere, { trigger: () => A.click({ role: 'button', name: 'Locate file…' }) })
       await A.waitText('Reconnected', 30000)
       await waitFor(async () => !/File is missing on disk/.test(allText(await A.snap())), 30000, 'the missing badge clears')
-      assert(await A.hasText('grade.mov'), 'under its name in the space')
+      assert(await A.shows('grade.mov'), 'under its name in the space')
       await A.shot('s217-located', runDir)
     })
   } catch {}

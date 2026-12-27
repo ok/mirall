@@ -16,7 +16,7 @@ export default async function s144({ runDir, bootstrap }) {
       await A.openNetworkStatus()
     })
     await r.ok('the summary carries a relay row with one of its three values', async () => {
-      if (!(await A.hasText('Relay'))) throw new Error('relay row missing from the connection summary')
+      if (!(await A.shows('Relay'))) throw new Error('relay row missing from the connection summary')
       const values = ['Not in use', 'Off', 'Used for']
       let seen = false
       for (const value of values) if (await A.hasText(value)) seen = true
@@ -30,8 +30,8 @@ export default async function s144({ runDir, bootstrap }) {
     })
     await r.ok('the relayed section, when present, exposes its controls by name', async () => {
       if (!(await A.hasText('Relayed connections'))) return
-      if (!(await A.has({ role: 'button', name: 'Reveal' }))) throw new Error('reveal button not reachable by name')
-      if (!(await A.has({ role: 'button', name: 'Copy' }))) throw new Error('copy button not reachable by name')
+      if (!(await A.shows({ role: 'button', name: 'Reveal' }))) throw new Error('reveal button not reachable by name')
+      if (!(await A.shows({ role: 'button', name: 'Copy' }))) throw new Error('copy button not reachable by name')
     })
     await A.shot('s144-relay-transparency', runDir)
   } catch {}

@@ -19,7 +19,7 @@ export default async function s162({ runDir, bootstrap }) {
       await A.createSpaceOnly('Aurora')
       await A.click({ name: 'Home' })
       await A.waitText('Protect Your Spaces', 15000)
-      if (!(await A.has({ role: 'button', name: 'Set up backup' }))) throw new Error('no Set up backup button')
+      if (!(await A.shows({ role: 'button', name: 'Set up backup' }))) throw new Error('no Set up backup button')
       await A.shot('s162-offer', runDir)
     })
     await r.ok('"Not now" hides it and says where it lives', async () => {

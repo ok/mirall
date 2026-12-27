@@ -46,7 +46,7 @@ export default async function s5({ runDir, bootstrap }) {
     await r.ok('REGRESSION (FIX-2): owner sees "Shared by you" on their own files', async () => {
       await A.openFolder('Photos')
       await A.waitText('a.txt', 20000)
-      assert(await A.hasText('Shared by you'), 'owned file not labelled "Shared by you"')
+      assert(await A.shows('Shared by you'), 'owned file not labelled "Shared by you"')
       assert(!(await A.hasText('On your device')), 'owned file wrongly labelled "On your device"')
       await A.shot('s5-A-owner-file-badge', runDir)
       await A.back()
@@ -58,7 +58,7 @@ export default async function s5({ runDir, bootstrap }) {
     // not the only thing shown.
     await r.ok('REGRESSION: re-adding an already-shared folder shows a clear reason', async () => {
       await A.openAddFolderAndPick(ownDir)
-      assert(await A.hasText('already'), 'overlap error not surfaced in plain language')
+      assert(await A.shows('already'), 'overlap error not surfaced in plain language')
       await A.shot('s5-A-overlap-error', runDir)
       await A.click({ role: 'button', name: 'Cancel' })
     })
@@ -67,7 +67,7 @@ export default async function s5({ runDir, bootstrap }) {
       await A.memberAction('Bob', 'Make owner')
       await A.waitText('Bob is now an owner', 30000)
       await A.leaveSpace()
-      assert(await A.hasText('Create Space'), 'did not return to Shared Spaces after leave')
+      assert(await A.shows('Create Space'), 'did not return to Shared Spaces after leave')
       await A.shot('s5-A-after-leave', runDir)
     })
   } catch {}

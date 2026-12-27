@@ -47,7 +47,7 @@ export default async function s121({ runDir }) {
         const text = allText(await A.snap())
         return /adding files is paused/i.test(text) && !/adding \d+ files? to this folder/i.test(text)
       }, 60000, 'the indexing notice is replaced by the paused notice')
-      assert(await A.hasText('Resume'), 'and the paused notice offers the way back')
+      assert(await A.shows('Resume'), 'and the paused notice offers the way back')
       await A.shot('s121-A-paused', runDir)
     })
 

@@ -64,8 +64,8 @@ export default async function s137({ runDir, bootstrap }) {
     // onto the home screen); it waits for a reconnect the user asks for, and the section says so.
     await r.ok('the pending reconnect is explained in place, not performed behind the user', async () => {
       await Relays.waitText('It takes effect when Mirall reconnects', 8000)
-      if (!(await Relays.has({ name: 'Reconnect now' }))) throw new Error('no way to apply the new identity')
-      if (!(await Relays.has({ name: 'Options for Family relay' }))) throw new Error('navigated away from Network')
+      if (!(await Relays.shows({ name: 'Reconnect now' }))) throw new Error('no way to apply the new identity')
+      if (!(await Relays.shows({ name: 'Options for Family relay' }))) throw new Error('navigated away from Network')
       await Relays.shot('s137-pending', runDir)
     })
 

@@ -24,13 +24,13 @@ export default async function s189({ runDir, bootstrap }) {
       await A.waitText('Managed by Acme Test GmbH', 8000)
       await A.click({ role: 'button', name: 'Leave…' })
       await A.waitText('Leave Acme Test GmbH?', 8000)
-      assert(await A.hasText('Mirall tells Acme Test GmbH that this computer has left.'), 'the organization hears of it')
+      assert(await A.shows('Mirall tells Acme Test GmbH that this computer has left.'), 'the organization hears of it')
       await A.shot('s189-confirm', runDir)
       await A.click({ role: 'button', name: 'Leave', last: true })
       await A.waitText('Left Acme Test GmbH', 15000)
       assert(fixture.upward.at(-1)?.report.state === 'left', 'the organization was told')
       await waitFor(async () => !(await A.has({ role: 'button', name: 'Organization' })), 10000, 'the Organization row is gone')
-      assert(await A.hasText('Version, updates'), 'back on About')
+      assert(await A.shows('Version, updates'), 'back on About')
     })
 
     await r.ok('after a relaunch the install is still unmanaged', async () => {
@@ -38,7 +38,7 @@ export default async function s189({ runDir, bootstrap }) {
       await A.gotoSettings('Activity Log')
       await A.waitText('Record activity', 8000)
       assert(!(await A.hasText('Set by')), 'nothing locked')
-      assert(await A.has({ role: 'button', name: 'Delete…' }), 'Delete is there')
+      assert(await A.shows({ role: 'button', name: 'Delete…' }), 'Delete is there')
       assert(!(await A.isDisabled({ role: 'button', name: 'Delete…' })), 'the log can be deleted again')
     })
   } catch {} finally {

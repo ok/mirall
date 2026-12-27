@@ -76,7 +76,7 @@ prove alignment, not appearance; green tests are the precondition for asking.
 **Run the `test:fe` scenarios that cover a change yourself; ask before the full suite or
 `--foreground`.** Background mode keeps the windows behind the user's apps and never takes the
 keyboard or pointer, so a targeted run does not interrupt them. `run.mjs` with no scenario id (or with
-only flags) runs the whole suite, about 35 minutes; `--foreground` takes the keyboard and pointer.
+only flags) runs the whole suite; `--foreground` takes the keyboard and pointer.
 Never start a second run while one is going: every run wipes `test/frontend/.work`.
 
 ## Tests that pass for the wrong reason
@@ -378,6 +378,17 @@ name goes in `aria-describedby`.** Chromium 156 prunes a button's children (nati
 status dot, a summary line or a facepile inside one reaches neither VoiceOver nor the harness. The described
 text travels as `AXCustomContent`, not `AXDescription`; agent-desktop reports it as `description` only with
 custom-content support, and a scenario reads it from the button's `description`, never from child nodes.
+
+**A slow driver hides a test's races.** A step that looks once right after an action passes while every
+command costs a process and fails once commands are instant. Wait for what should appear (`shows`),
+bound a retry by time rather than by a count of tries, and read a failure at a new speed as a race in
+the scenario before suspecting the driver.
+
+**macOS can make a directly launched app frontmost before any of its code runs.** An app started by its
+binary asks for the front as it registers; the window server mostly denies it for having no windows, and
+sometimes does not. The tell is `SETFRONT` in `log show` for `launchservicesd`, ahead of the app's first
+log line. `app.hide()` returns the focus to its owner and `showInactive()` brings the window back without
+it; `open -g` avoids the request but loses the Screen Recording grant of the launching terminal.
 
 **A menu trigger is not a `button` in the AX tree.** react-aria's `aria-haspopup` makes it a pop-up
 button (`role: "combobox"`). Match menu triggers by name only.

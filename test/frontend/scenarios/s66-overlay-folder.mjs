@@ -35,14 +35,14 @@ export default async function s66({ runDir, bootstrap }) {
     await r.ok('overlay owner sees "Shared by you" on their files', async () => {
       await A.openFolder('InPlace')
       await A.waitText('report.txt', 20000)
-      assert(await A.hasText('Shared by you'), 'overlay owned file not labelled "Shared by you"')
+      assert(await A.shows('Shared by you'), 'overlay owned file not labelled "Shared by you"')
       assert(!(await A.hasText('On your device')), 'overlay owned file wrongly labelled "On your device"')
       await A.back()
     })
     await r.ok('B sees the file as Available (from the catalog, no bytes imported)', async () => {
       await B.openFolder('InPlace')
       await B.waitText('report.txt', 20000)
-      assert(await B.hasText('Available'), 'overlay file not shown as available')
+      assert(await B.shows('Available'), 'overlay file not shown as available')
     })
     await r.ok('B downloads in place → fetched by content hash, bytes land', async () => {
       await B.downloadRow()

@@ -77,7 +77,7 @@ export default async function s117({ runDir, bootstrap }) {
       await A.click({ name: 'Open Borealis' })
       await A.waitText('Nothing shared yet', 30000)
       await A.waitText('What happens when you share', 20000)
-      assert(await A.has({ role: 'link', contains: 'Share a whole folder' }), 'docs card links still render')
+      assert(await A.shows({ role: 'link', contains: 'Share a whole folder' }), 'docs card links still render')
       await A.shot('s117-borealis-empty', runDir)
     })
   } catch {}

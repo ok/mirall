@@ -94,16 +94,18 @@ function adOnce(args, { allowError = false, session = null, headed = false } = {
   })
 }
 
-export async function withRetry(fn, tries = 3) {
-  let last
-  for (let i = 0; i < tries; i++) {
+// How long an action keeps looking for its target. A time and not a number of tries, because one try
+// takes seconds with one driver and milliseconds with the other.
+const RETRY_BUDGET_MS = 3000
+
+export async function withRetry(fn, budget = RETRY_BUDGET_MS) {
+  const deadline = Date.now() + budget
+  for (let tries = 1; ; tries++) {
     try {
       return await fn()
     } catch (e) {
-      last = e
-      if (!isRetryable(e)) throw e
-      await new Promise((r) => setTimeout(r, 150))
+      if (!isRetryable(e) || (tries >= 3 && Date.now() > deadline)) throw e
+      await sleep(150)
     }
   }
-  throw last
 }

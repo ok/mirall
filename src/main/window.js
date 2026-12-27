@@ -191,6 +191,15 @@ async function showBehindOthers(win) {
   if (bottom) win.moveAbove(bottom.id)
 }
 
+// macOS now and then makes a directly launched app the frontmost one, whatever its window asks for.
+// Hiding the app returns the focus to whoever had it; the window then comes back without it.
+function handFocusBack(win) {
+  const shown = win.isVisible()
+  console.log('[harness] gave the focus back')
+  app.hide()
+  if (shown) showBehindOthers(win).catch((err) => console.error('showBehindOthers failed:', err))
+}
+
 async function createWindow() {
   // Required here, not at module scope: the contract package is ESM, and requiring it while the
   // entry's own CJS load is still in flight trips Node's require(esm) race guard. By the time a
@@ -234,7 +243,12 @@ async function createWindow() {
   }
   const showInactive = applyHarnessWindowHooks(winOpts)
   const win = new BrowserWindow(winOpts)
-  if (showInactive) showBehindOthers(win).catch((err) => console.error('showBehindOthers failed:', err))
+  if (showInactive) {
+    const onActive = () => handFocusBack(win)
+    if (isMac) app.on('did-become-active', onActive)
+    win.once('closed', () => app.off('did-become-active', onActive))
+    showBehindOthers(win).catch((err) => console.error('showBehindOthers failed:', err))
+  }
   applyAppMenuVisibility(win)
 
   // Links leave for the browser, and a mailto: link (an organization's support address) for the mail

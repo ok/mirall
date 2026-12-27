@@ -35,7 +35,7 @@ export default async function s157({ runDir, bootstrap }) {
       await A.launch({ onboard: false })
       await A.waitText("Mirall can't open your data", 45000)
       for (const name of ['Restore from a backup', 'Try again', 'Start fresh and create a new identity']) {
-        if (!(await A.has({ role: 'button', name }))) throw new Error(`no button named ${name}`)
+        if (!(await A.shows({ role: 'button', name }))) throw new Error(`no button named ${name}`)
       }
       // The key moves into the store on the next start before it is read, so it is set aside where
       // the newly minted one is, not where it was corrupted.

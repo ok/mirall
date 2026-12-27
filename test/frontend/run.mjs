@@ -1,12 +1,11 @@
-import { execFileSync, spawn } from 'node:child_process'
-import { rmSync, mkdirSync, copyFileSync } from 'node:fs'
+import { execFileSync, fork, spawn } from 'node:child_process'
+import { rmSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import path from 'node:path'
-import { startTestnet } from './testnet.mjs'
-import { SCENARIOS, load } from './scenarios/index.mjs'
-import { drainReports } from './assert.mjs'
+import { SCENARIOS } from './scenarios/index.mjs'
 import { WORK } from './paths.mjs'
 import { agentDesktopTooOld, MIN_AGENT_DESKTOP } from './preflight.mjs'
-import { focusedMirallWindows } from './ax-support.mjs'
+import { driver, WINDOWS } from './ax-support.mjs'
 import { agentDesktopReadsDescriptions } from './description-probe.mjs'
 
 const REPO = path.resolve(import.meta.dirname, '../..')
@@ -14,21 +13,8 @@ const runDir = path.join(REPO, 'test/frontend/evidence', new Date().toISOString(
 const args = process.argv.slice(2)
 if (args.includes('--foreground')) process.env.FE_MODE = 'foreground'
 const foreground = process.env.FE_MODE === 'foreground'
-
-// Background mode's other promise: the windows stay behind the user's. The app orders a test window
-// above the bottom-most foreign window, so at most one of the user's windows is ever below it; more
-// means it was raised (showInactive alone does that on macOS, and the active app still stays on top).
-async function raisedMirallWindows(instances) {
-  const live = instances.filter((i) => i.main)
-  const orders = await Promise.all(live.map((i) => i.main.windowOrder().catch(() => null)))
-  const ids = orders.find(Boolean)?.ids ?? []
-  const owns = new Set(orders.map((o) => o?.own).filter(Boolean))
-  const foreignBelow = (own) => {
-    const at = ids.indexOf(own)
-    return at < 0 ? 0 : ids.slice(at + 1).filter((id) => !owns.has(id)).length
-  }
-  return live.filter((_, k) => foreignBelow(orders[k]?.own) > 1).map((i) => i.name)
-}
+const driverArg = args.find((a) => a.startsWith('--driver='))
+if (driverArg) process.env.FE_DRIVER = driverArg.slice('--driver='.length)
 
 // Fail fast on an environment that can't drive the UI, instead of letting every
 // scenario stall for 90s on "Mirall window never appeared" / STALE_REF.
@@ -89,69 +75,81 @@ async function checkDescriptions(picked) {
   console.error(`warning: ${message}`)
 }
 
-async function keepFailureEvidence(key, instances) {
-  mkdirSync(runDir, { recursive: true })
-  for (const i of instances) {
-    try { copyFileSync(i.logPath, path.join(runDir, `${key}-${i.name}.log`)) } catch {}
-    if (i.windowId) await i.shot(`${key}-at-failure`, runDir).catch(() => {})
-  }
-}
-
 const pick = args.filter((a) => !a.startsWith('--'))
 const keys = pick.length ? pick : SCENARIOS.map((s) => s.key)
 
 // key → scenario file slug (s4 → s4-transfer) for the progress banner.
 const slugByKey = Object.fromEntries(SCENARIOS.map((s) => [s.key, s.slug]))
 
+// agent-desktop builds one inventory of every window and acts on one app at a time, so only the
+// chromium driver runs side by side.
+function workerCount() {
+  if (driver() === 'agent-desktop') return 1
+  const asked = args.find((a) => a.startsWith('--workers='))
+  const count = asked ? Number(asked.slice('--workers='.length)) : Math.min(4, Math.floor(availableParallelism() / 2))
+  if (!Number.isInteger(count)) throw new Error(`${asked}: not a number of workers`)
+  return Math.max(1, count)
+}
+
+// Last durations per scenario, so the long ones start first and none is left running alone at the end.
+const DURATIONS = path.join(REPO, 'test/frontend/evidence/durations.json')
+function readDurations() {
+  try { return JSON.parse(readFileSync(DURATIONS, 'utf8')) } catch { return {} }
+}
+
+function longestFirst(list) {
+  const known = readDurations()
+  const secs = (key) => known[key] ?? Number.MAX_SAFE_INTEGER
+  return [...list].sort((a, b) => secs(b) - secs(a))
+}
+
+function rememberDurations(results) {
+  const passed = results.filter((r) => r.pass).map((r) => [r.key, r.secs])
+  mkdirSync(path.dirname(DURATIONS), { recursive: true })
+  writeFileSync(DURATIONS, JSON.stringify({ ...readDurations(), ...Object.fromEntries(passed) }))
+}
+
+// `live` streams the scenario's output; side by side it is held back so scenarios do not interleave.
+function runInChild(key, live) {
+  return new Promise((resolve) => {
+    const child = fork(path.join(import.meta.dirname, 'run-scenario.mjs'), [key, runDir], { stdio: live ? 'inherit' : ['ignore', 'pipe', 'pipe', 'ipc'] })
+    let output = ''
+    let result = null
+    for (const stream of [child.stdout, child.stderr]) stream?.on('data', (chunk) => { output += chunk })
+    child.on('message', (message) => { result = message })
+    child.on('close', (code, signal) => resolve({
+      output,
+      result: result ?? { key, pass: false, crash: `the scenario process ended early (${signal ?? code})`, failedSteps: [], secs: 0 },
+    }))
+  })
+}
+
 ;(async () => {
-  preflight()
+  if (driver() === 'agent-desktop') preflight()
   keepDisplayAwake()
   rmSync(WORK, { recursive: true, force: true })
-  mkdirSync(WORK, { recursive: true })
+  mkdirSync(WINDOWS, { recursive: true })
   isolateAgentDesktopState()
-  await checkDescriptions(pick.length > 0)
-  console.log(`mode: ${foreground ? 'foreground (raises windows, real keystrokes)' : 'background (the desktop stays yours)'}`)
+  if (driver() === 'agent-desktop') await checkDescriptions(pick.length > 0)
+  console.log(`mode: ${foreground ? 'foreground (raises windows, real keystrokes)' : 'background (the desktop stays yours)'}, driver: ${driver()}`)
   if (!args.includes('--no-build')) execFileSync('npm', ['run', 'build'], { cwd: REPO, stdio: 'inherit' })
-  const net = await startTestnet()
+  const workers = workerCount()
+  const started = Date.now()
+  const queue = longestFirst(keys)
   const results = []
-  try {
-    for (const [idx, key] of keys.entries()) {
-      // Attribute live log output (launch lines, step failures) to a numbered scenario.
-      console.log(`\n──── ${slugByKey[key] ?? key} (${idx + 1}/${keys.length}) ────`)
-      let instances = []
-      let pass = false
-      let crash = null
-      const started = Date.now()
-      try {
-        const out = await (await load(key))({ runDir, bootstrap: net.bootstrap })
-        pass = out.pass
-        instances = out.instances || []
-      } catch (e) {
-        crash = e.message
-      }
-      // The background-mode promise: the harness never makes a Mirall window the focused one. Checked
-      // before teardown, while the windows still exist.
-      if (!foreground) {
-        const stolen = await focusedMirallWindows().catch(() => [])
-        if (stolen.length) crash = `${crash ? crash + '; ' : ''}harness left a Mirall window focused (${stolen.join(', ')})`
-        const raised = await raisedMirallWindows(instances).catch(() => [])
-        if (raised.length) crash = `${crash ? crash + '; ' : ''}harness left a Mirall window above the user's windows (${raised.join(', ')})`
-      }
-      const secs = Math.round((Date.now() - started) / 100) / 10
-      // Collect this scenario's per-step report(s) so the final summary can name
-      // exactly which steps failed without scrolling back through the log.
-      const failedSteps = drainReports()
-        .flatMap((r) => r.steps.filter((s) => !s.pass).map((s) => ({ label: s.label, err: s.err })))
-      results.push({ key, pass: pass && !crash, crash, failedSteps, secs })
-      // Each launch overwrites its instance log, so a failure's log is kept with its evidence, with
-      // a last look at every window.
-      if (!(pass && !crash)) await keepFailureEvidence(key, instances)
-      // Tear down and WAIT before the next scenario launches: overlapping teardowns starve worker IPC.
-      await Promise.all(instances.map((i) => i.kill({ hard: true })))
+  const total = queue.length
+  console.log(`running ${total} scenario${total === 1 ? '' : 's'}, ${workers} at a time`)
+  await Promise.all(Array.from({ length: workers }, async () => {
+    while (queue.length) {
+      const key = queue.shift()
+      const { result, output } = await runInChild(key, workers === 1)
+      results.push(result)
+      if (output) console.log(`\n──── ${slugByKey[key] ?? key} ────\n${output.trimEnd()}`)
+      console.log(`${result.pass ? 'ok  ' : 'FAIL'} ${slugByKey[key] ?? key} ${result.secs}s (${results.length}/${total})`)
     }
-  } finally {
-    await net.destroy()
-  }
+  }))
+  results.sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key))
+  rememberDurations(results)
 
   // Aggregate summary — same shape as the unit/integration TAP tally, so a failed
   // scenario (and the exact step that failed) is visible at a glance.
@@ -163,8 +161,8 @@ const slugByKey = Object.fromEntries(SCENARIOS.map((s) => [s.key, s.slug]))
   }
   const passed = results.filter((r) => r.pass).length
   const failed = results.filter((r) => !r.pass).map((r) => r.key)
-  const total = Math.round(results.reduce((sum, r) => sum + r.secs, 0))
-  console.log(`\nscenarios = ${passed}/${results.length} passed in ${Math.floor(total / 60)}m${total % 60}s`)
+  const wall = Math.round((Date.now() - started) / 1000)
+  console.log(`\nscenarios = ${passed}/${results.length} passed in ${Math.floor(wall / 60)}m${wall % 60}s`)
   if (failed.length) console.log(`failed: ${failed.join(', ')}`)
   console.log(`\nevidence: ${runDir}`)
   process.exit(failed.length === 0 ? 0 : 1)

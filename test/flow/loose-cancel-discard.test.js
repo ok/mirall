@@ -7,7 +7,7 @@ import { launchPeer, connectInSpaceWithApproval } from '../helpers/peer.js'
 import { mkTmpDir, patternedBytes } from '../helpers/fixtures.js'
 import { scaled } from '../helpers/timing.js'
 
-// Loose CANCEL / DISCARD mechanics over two peers (FE s83/s84/s101). loose-pause-resume proves
+// Loose CANCEL / DISCARD mechanics over two peers (FE s83/s84). loose-pause-resume proves
 // pause-and-keep; here files:cancel-download clears the partial, from a live transfer and from a
 // paused one alike. A cancelled/discarded download returns the row to 'remote' with nothing left
 // on disk, and re-downloading afterwards completes byte-exact (no stale partial).

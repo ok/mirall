@@ -18,12 +18,12 @@ export default async function s156({ runDir, bootstrap }) {
     })
     await r.ok('the Free up row is offered', async () => {
       await A.waitText('can be freed', 20000)
-      assert(await A.has({ role: 'button', contains: 'Free up' }), 'the button is reachable by name')
+      assert(await A.shows({ role: 'button', contains: 'Free up' }), 'the button is reachable by name')
     })
     await r.ok('Free up runs to its result', async () => {
       await A.click({ role: 'button', contains: 'Free up' })
-      await A.waitText('Freed', 60000)
-      assert(await A.hasText('Mirall now uses'), 'the result names the new total')
+      // Not 'Freed', which the offer's "can be freed" already matches.
+      await A.waitText('Mirall now uses', 60000)
       assert(!(await A.has({ role: 'button', contains: 'Free up' })), 'the button is gone once it has run')
       await A.shot('s156-freed', runDir)
     })
