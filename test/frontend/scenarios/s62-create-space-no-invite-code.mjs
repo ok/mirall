@@ -22,8 +22,8 @@ export default async function s62({ runDir, bootstrap }) {
     })
 
     await r.ok('confirmation shows the space and the invite-from-inside copy', async () => {
-      if (!(await A.hasText('Aurora'))) throw new Error('created space name not shown')
-      if (!(await A.hasText('from inside the space'))) throw new Error('reworded confirmation copy not shown')
+      if (!(await A.shows('Aurora'))) throw new Error('created space name not shown')
+      if (!(await A.shows('from inside the space'))) throw new Error('reworded confirmation copy not shown')
       await A.shot('s62-space-created', runDir)
     })
 

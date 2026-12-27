@@ -49,18 +49,18 @@ export default async function s140({ runDir, bootstrap }) {
 
     await r.ok('the remove confirm carries a named close button and answers Escape', async () => {
       await openRemoveConfirm()
-      assert(await A.has({ role: 'button', name: 'Close' }), 'the confirm exposes a close button by name')
+      assert(await A.shows({ role: 'button', name: 'Close' }), 'the confirm exposes a close button by name')
       assert(!(await A.isDisabled({ role: 'button', name: 'Close' })), 'and it is live while nothing is running')
       await A.press('escape')
       await waitFor(async () => !(await A.hasText('Remove File')), 8000, 'the confirm to close on Escape')
-      assert(await A.hasText('draft.txt'), 'the file survived the dismissal')
+      assert(await A.shows('draft.txt'), 'the file survived the dismissal')
     })
 
     await r.ok('and the close button itself dismisses it', async () => {
       await openRemoveConfirm()
       await A.click({ role: 'button', name: 'Close' })
       await waitFor(async () => !(await A.hasText('Remove File')), 8000, 'the confirm to close on ✕')
-      assert(await A.hasText('draft.txt'), 'the file survived the dismissal')
+      assert(await A.shows('draft.txt'), 'the file survived the dismissal')
       await A.shot('s140-remove-dismissed', runDir)
     })
 
@@ -72,7 +72,7 @@ export default async function s140({ runDir, bootstrap }) {
 
     await r.ok('the leave confirm answers Escape before it is busy', async () => {
       await openLeaveConfirm()
-      assert(await A.has({ role: 'button', name: 'Close' }), 'the leave confirm exposes a close button by name')
+      assert(await A.shows({ role: 'button', name: 'Close' }), 'the leave confirm exposes a close button by name')
       await A.press('escape')
       await waitFor(async () => !(await A.hasText('stop syncing with members')), 8000, 'the leave confirm to close on Escape')
       assert(await A.hasText('Aurora'), 'still in the space')

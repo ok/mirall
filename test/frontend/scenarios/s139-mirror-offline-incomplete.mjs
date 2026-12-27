@@ -69,7 +69,7 @@ export default async function s139({ runDir, bootstrap }) {
     })
 
     await r.ok('the offline strip is still present — pill and strip agree', async () => {
-      assert(await B.hasText('showing last synced files'), 'the offline strip is on screen')
+      assert(await B.shows('showing last synced files'), 'the offline strip is on screen')
       await B.shot('s139-B-mirror-offline-incomplete', runDir)
     })
   } catch {}

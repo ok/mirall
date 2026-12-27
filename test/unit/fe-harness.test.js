@@ -1,7 +1,13 @@
 import test from 'brittle'
-import { agentArgs, isRetryable, ACTION_TIMEOUT_MS } from '../frontend/agent.mjs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { opensBehind, passedWindows, windowsInFront } from '../frontend/window-order.mjs'
+import { withClipboard } from '../frontend/clipboard.mjs'
+import { agentArgs, isRetryable, withRetry, ACTION_TIMEOUT_MS } from '../frontend/agent.mjs'
 import { agentDesktopTooOld, MIN_AGENT_DESKTOP } from '../frontend/preflight.mjs'
-import { findNode } from '../frontend/tree.mjs'
+import { allText, findNode } from '../frontend/tree.mjs'
+import { toWindowTree } from '../frontend/chromium-tree.mjs'
 import { PROBE_DESCRIPTION, PROBE_NAME, readsDescription } from '../frontend/description-probe.mjs'
 import { inspectorUrl, parseCombo, acceleratorMatches, keyEvents } from '../frontend/main-channel.mjs'
 
@@ -65,6 +71,56 @@ test('isRetryable leaves a timeout that may have delivered the action fatal', (t
   t.is(isRetryable(adError('TIMEOUT', { kind: 'resolution_identity_unknown' })), false)
   t.is(isRetryable(adError('INVALID_ARGS')), false)
   t.is(isRetryable(new Error('non-JSON')), false)
+})
+
+test('withRetry waits for a late target however fast each try is', async (t) => {
+  let tries = 0
+  const appearsOnTry = (n) => async () => {
+    if (++tries < n) throw adError('ELEMENT_NOT_FOUND')
+    return 'clicked'
+  }
+  t.is(await withRetry(appearsOnTry(6), 2000), 'clicked')
+  tries = 0
+  await t.exception(withRetry(appearsOnTry(6), 0), 'and gives up once the budget is spent')
+  t.is(tries, 3, 'after three tries at least')
+})
+
+test('a test window intrudes when it passes a window that was in front of it, not when one turns up behind', (t) => {
+  const ours = new Set(['test', 'other test'])
+  const opened = { own: 'test', ids: ['mail', 'editor', 'test', 'other test', 'desktop note'] }
+  t.ok(opensBehind(opened, ours))
+  t.absent(opensBehind({ own: 'test', ids: ['test', 'mail', 'editor'] }, ours))
+  const inFront = windowsInFront(opened)
+  t.alike(inFront, ['mail', 'editor'])
+  const passed = (ids, front = inFront) => passedWindows({ own: 'test', ids }, front, ours)
+  t.alike(passed(['mail', 'editor', 'test', 'new', 'unhidden', 'desktop note']), [])
+  t.alike(passed(['mail', 'test', 'editor']), ['editor'])
+  t.alike(passed(['mail', 'editor']), [], 'a window on another space passes nothing')
+  t.alike(passed(['mail', 'test', 'other test'], ['mail', 'other test']), [], 'nor does one test window passing another')
+})
+
+test('withClipboard lets one copy at a time through and frees the lock after a failure', async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'fe-clipboard-'))
+  t.teardown(() => rmSync(dir, { recursive: true, force: true }))
+  const lock = path.join(dir, 'lock')
+  const order = []
+  const copy = (name) => withClipboard(async () => {
+    order.push(`${name} starts`)
+    await new Promise((r) => setTimeout(r, 30))
+    order.push(`${name} ends`)
+  }, lock)
+  await Promise.all([copy('first'), copy('second')])
+  t.alike(order, ['first starts', 'first ends', 'second starts', 'second ends'])
+  await t.exception(withClipboard(async () => { throw new Error('copy failed') }, lock))
+  t.absent(existsSync(lock))
+})
+
+test('withClipboard takes over a lock whose holder is gone', async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'fe-clipboard-'))
+  t.teardown(() => rmSync(dir, { recursive: true, force: true }))
+  const lock = path.join(dir, 'lock')
+  writeFileSync(lock, '2147483646')
+  t.is(await withClipboard(async () => 'copied', lock), 'copied')
 })
 
 test('agentDesktopTooOld rejects everything below the floor', (t) => {
@@ -182,4 +238,67 @@ test('readsDescription tells an unread description from a button that is not the
   t.is(readsDescription(probeTree({ name: PROBE_NAME, description: PROBE_DESCRIPTION })), true)
   t.is(readsDescription(probeTree({ name: PROBE_NAME })), false)
   t.is(readsDescription(probeTree(null)), null)
+})
+
+// Chromium's tree as Accessibility.getFullAXTree reports it: a flat list, children by id, state in
+// `properties`. Each entry is [role, name, children, extra].
+function axNodes(root) {
+  const nodes = []
+  const add = ([role, name, children = [], { value, description, ignored = false, ...props } = {}]) => {
+    const node = {
+      nodeId: String(nodes.length + 1),
+      backendDOMNodeId: 100 + nodes.length,
+      ignored,
+      role: { value: role },
+      name: { value: name },
+      ...(value == null ? {} : { value: { value } }),
+      ...(description == null ? {} : { description: { value: description } }),
+      properties: Object.entries(props).map(([key, v]) => ({ name: key, value: { value: v } })),
+    }
+    nodes.push(node)
+    node.childIds = children.map(add)
+    return node.nodeId
+  }
+  add(root)
+  return nodes
+}
+
+const page = (...children) => toWindowTree(axNodes(['RootWebArea', 'Mirall', children]))
+
+test('toWindowTree reports the roles agent-desktop reports', (t) => {
+  const tree = page(
+    ['textbox', 'Name'],
+    ['button', 'More', [], { hasPopup: 'menu' }],
+    ['button', 'Network', [], { pressed: 'true' }],
+    ['menuitemradio', 'Downloads', [], { checked: 'false' }],
+    ['button', 'Save', [], { disabled: true }],
+    ['button', 'Hide details', [], { expanded: true }],
+    ['button', 'Show more', [], { expanded: false }],
+  )
+  t.ok(findNode(tree, { role: 'textfield', name: 'Name' }).ref)
+  t.ok(findNode(tree, { role: 'combobox', name: 'More' }), 'a menu trigger is a pop-up button')
+  t.is(findNode(tree, { role: 'checkbox', name: 'Network' }).value, '1', 'a pressed button is a set toggle')
+  t.is(findNode(tree, { role: 'menuitem', name: 'Downloads' }).value, '0')
+  t.alike(findNode(tree, { role: 'button', name: 'Save' }).states, ['disabled'])
+  t.alike(findNode(tree, { name: 'Hide details' }).states, ['expanded'])
+  t.alike(findNode(tree, { name: 'Show more' }).states, [])
+})
+
+test('toWindowTree hides a button\'s content but keeps its description, as VoiceOver hears it', (t) => {
+  const tree = page(['button', 'Connection', [['StaticText', 'only painted']], { description: 'Online' }])
+  t.is(findNode(tree, { role: 'button', name: 'Connection' }).description, 'Online')
+  t.absent(allText(tree).includes('only painted'))
+})
+
+test('toWindowTree lifts the content of an ignored node to its nearest exposed ancestor', (t) => {
+  const tree = page(['none', '', [['list', 'Files', [['none', '', [['StaticText', 'a.txt']], { ignored: true }]]]], { ignored: true }])
+  const list = tree.children[0].children[0]
+  t.is(list.role, 'list')
+  t.is(list.children[0].name, 'a.txt')
+})
+
+test('toWindowTree keeps only the nodes an action can target when interactive', (t) => {
+  const nodes = axNodes(['RootWebArea', 'Mirall', [['heading', 'Files'], ['group', '', [['link', 'Docs']]]]])
+  const tree = toWindowTree(nodes, { interactive: true })
+  t.alike(tree.children.map((n) => n.role), ['link'])
 })

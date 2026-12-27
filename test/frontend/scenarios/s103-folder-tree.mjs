@@ -33,10 +33,10 @@ export default async function s103({ runDir }) {
     await r.ok('top-level folders open by default; deeper leaves stay hidden', async () => {
       await A.waitText('Brand', 20000)
       await A.waitText('Logos', 10000) // Brand is top-level → open → its subfolder rows show
-      assert(await A.hasText('Briefs'), 'Briefs top-level folder listed')
-      assert(await A.hasText('Photos'), 'second subfolder under Brand listed')
-      assert(await A.hasText('README.txt'), 'loose top-level file listed by basename')
-      assert(await A.hasText('creative-brief.pdf'), 'file in an open top-level folder listed')
+      assert(await A.shows('Briefs'), 'Briefs top-level folder listed')
+      assert(await A.shows('Photos'), 'second subfolder under Brand listed')
+      assert(await A.shows('README.txt'), 'loose top-level file listed by basename')
+      assert(await A.shows('creative-brief.pdf'), 'file in an open top-level folder listed')
       assert(!(await A.hasText('logo-primary.svg')), 'leaf inside a collapsed subfolder is hidden')
       assert(!(await A.hasText('hero-01.jpg')), 'leaf inside a collapsed subfolder is hidden')
     })
@@ -50,13 +50,13 @@ export default async function s103({ runDir }) {
       await A.click({ role: 'button', name: 'Collapse all' })
       await waitFor(async () => !(await A.hasText('logo-primary.svg')), 10000, 'leaf hidden after collapse all')
       assert(!(await A.hasText('creative-brief.pdf')), 'top-level folder contents hidden after collapse all')
-      assert(await A.hasText('Brand'), 'top-level folder rows remain after collapse all')
+      assert(await A.shows('Brand'), 'top-level folder rows remain after collapse all')
     })
 
     await r.ok('Expand all reveals every nested leaf', async () => {
       await A.click({ role: 'button', name: 'Expand all' })
       await A.waitText('logo-primary.svg', 10000)
-      assert(await A.hasText('hero-01.jpg'), 'all nested leaves revealed after expand all')
+      assert(await A.shows('hero-01.jpg'), 'all nested leaves revealed after expand all')
       await A.shot('s103-expanded-all', runDir)
     })
   } catch {}

@@ -21,9 +21,9 @@ export default async function s114({ runDir, bootstrap }) {
 
       await B.focus()
       await B.waitText('Why am I waiting?', 15000)
-      assert(await B.hasText('never the key to it'), 'the card states the invite/key distinction')
-      assert(await B.has({ role: 'link', contains: 'How membership and approval work' }), 'explanation link present')
-      assert(await B.has({ role: 'link', contains: 'Fix a join that gets stuck' }), 'stuck-join link present')
+      assert(await B.shows('never the key to it'), 'the card states the invite/key distinction')
+      assert(await B.shows({ role: 'link', contains: 'How membership and approval work' }), 'explanation link present')
+      assert(await B.shows({ role: 'link', contains: 'Fix a join that gets stuck' }), 'stuck-join link present')
       await B.shot('s114-waiting-docs', runDir)
     })
 

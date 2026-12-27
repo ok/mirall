@@ -155,7 +155,7 @@ These changes can break things the integration test does not cover (the Bare wor
 module ABI, OTA, packaging, the UI):
 
 The agent runs the automated part in background mode without asking: on the bump applied to
-current `main`, `npm run test:fe s1 s2 s3 s4 s9 s20 s116 s133 s152` — the `fe-macos.yml` smoke set
+current `main`, `npm run test:fe s1 s3 s4 s9 s20 s116 s133 s152` — the `fe-macos.yml` smoke set
 plus two-peer transfer (s4) and worker restart (s152). Check `node_modules/electron/dist/version`
 first: npm 11 can leave the binary undownloaded (`node node_modules/electron/install.js`). The
 manual steps below remain for pear-runtime and packaging.
@@ -249,7 +249,7 @@ engine behind every owned-folder, mirror and loose-file watch (`src/worker/watch
 which runs it under Bare on `bare-fs`. The failure a watcher change produces — a folder that
 silently stops re-publishing — shows up only where the real watcher runs:
 `test/integration/file-watchers-real.test.js`, `test/flow/real-file-watchers.test.js` and the
-frontend suite. Bump it deliberately, alone, and run those plus the owner flows and `s26`/`s31`/`s90`
+frontend suite. Bump it deliberately, alone, and run those plus the owner flows and `s35`/`s31`/`s90`
 before merging.
 
 Its `bare-fs ^4.8.2` requirement is also the floor of mirall's own `bare-fs` range, so npm hoists

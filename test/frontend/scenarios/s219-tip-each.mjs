@@ -42,11 +42,11 @@ export default async function s219({ runDir, bootstrap }) {
       await r.ok(`${i + 1}. ${title}`, async () => {
         await A.waitText(title, 15000)
         const body = words(view.bodyKey, view.params)
-        if (!(await A.hasText(body.slice(0, 60)))) throw new Error(`the words are not "${body}"`)
+        if (!(await A.shows(body.slice(0, 60)))) throw new Error(`the words are not "${body}"`)
         if (await A.hasText('{{')) throw new Error('a placeholder was left unfilled')
         if (view.actionKey) {
           const action = words(view.actionKey, view.params)
-          if (!(await A.has({ role: 'button', name: action }))) throw new Error(`no "${action}" button`)
+          if (!(await A.shows({ role: 'button', name: action }))) throw new Error(`no "${action}" button`)
         }
         await A.shot(`s219-${String(i + 1).padStart(2, '0')}-${tip}`, runDir)
         await A.click({ role: 'button', name: 'Got it' })

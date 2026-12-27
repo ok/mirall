@@ -58,6 +58,8 @@ export default async function s177({ runDir, bootstrap }) {
       await B.waitText('Handover', 60000)
       await B.openFolder('Handover')
       await B.waitText('Floorplan-final.pdf', 30000)
+      await B.openSubfolders('Contracts', 'Photos')
+      await B.waitText('Agreement-2026.pdf', 20000)
       // The first Download button belongs to the first file row, Contracts/Agreement-2026.pdf.
       await B.modifierClick({ role: 'combobox', name: 'Download to…' }, ['meta'], ROW_BODY)
       await B.waitText('1 selected', 20000)

@@ -34,7 +34,7 @@ export default async function s203({ runDir, bootstrap }) {
     })
     await r.ok('the staged update goes back to waiting for the go-ahead', async () => {
       await A.waitText('Mirall v99.0.0 is available', 8000)
-      if (!(await A.has({ role: 'button', name: 'Later' }))) throw new Error('the banner offers no Later')
+      if (!(await A.shows({ role: 'button', name: 'Later' }))) throw new Error('the banner offers no Later')
       await A.openAccount()
       await A.click({ role: 'button', name: 'About Mirall' })
       await A.waitText('Update available: v99.0.0', 8000)

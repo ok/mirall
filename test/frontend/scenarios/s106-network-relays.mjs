@@ -82,7 +82,7 @@ export default async function s106({ runDir, bootstrap }) {
       await Relays.click({ name: 'Options for Test relay' })
       await settle()
       for (const item of ['Test', 'Replace', 'Remove']) {
-        if (!(await Relays.has({ name: item }))) throw new Error(`menu item not targetable: ${item}`)
+        if (!(await Relays.shows({ name: item }))) throw new Error(`menu item not targetable: ${item}`)
       }
       await Relays.shot('s106-menu', runDir)
       await Relays.press('Escape')
@@ -122,7 +122,7 @@ export default async function s106({ runDir, bootstrap }) {
       await Relays.click({ name: 'Use a relay' })
       await Relays.waitText('Disabled', 8000)
       if (await Relays.hasText('Unreachable')) throw new Error('a stale verdict outlived the switch')
-      if (!(await Relays.has({ name: 'Options for Test relay' }))) throw new Error('the slot lost its menu')
+      if (!(await Relays.shows({ name: 'Options for Test relay' }))) throw new Error('the slot lost its menu')
       await Relays.shot('s106-disabled', runDir)
 
       await Relays.click({ name: 'Use a relay' })

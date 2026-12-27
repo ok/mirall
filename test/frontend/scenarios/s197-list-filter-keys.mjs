@@ -65,7 +65,7 @@ export default async function s197({ runDir, bootstrap }) {
 
     await r.ok('the palette reaches Backup settings', async () => {
       await palette('backup settings')
-      assert(await A.hasText('Open Backup Settings'), 'the entry is listed')
+      assert(await A.shows('Open Backup Settings'), 'the entry is listed')
       await A.press('return')
       await A.waitText('Keeps your spaces safe if this computer is lost or replaced.', 8000)
       await A.shot('s197-backup', runDir)

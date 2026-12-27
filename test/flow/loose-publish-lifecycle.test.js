@@ -11,7 +11,7 @@ import { scaled } from '../helpers/timing.js'
 // (contentHash null), and re-sharing a file after it was unshared. Both were integration-only
 // (single peer) / uncovered — these prove the peer-visible outcome: a cancelled publish never
 // becomes a real share for the peer, and a re-added file re-appears and downloads cleanly (no
-// stuck tombstone). FE s85/s100.
+// stuck tombstone). FE s85.
 const kekHex = () => crypto.randomBytes(32).toString('hex')
 const idStore = (t) => path.join(mkTmpDir(t), 'app-storage')
 const v2flags = () => ({ identityKEK: kekHex() })

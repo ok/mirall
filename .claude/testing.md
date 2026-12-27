@@ -20,7 +20,7 @@ actually touches.
 | **Integration** | `test/integration/*.test.js` | `test/bare-runner.mjs` — one `brittle-bare` PROCESS per file (Bare) | Single-process data layer with real `bare-*`/corestore/hyperbee: owned-folder publish, mount validate, cleanup-orphans, witness-prune. |
 | **Flow (two-peer)** | `test/flow/*.test.js` | `test/flow-runner.mjs` (brittle) orchestrating real worker subprocesses over a hermetic `hyperdht/testnet` | End-to-end P2P between two peers: membership, transfers, owned folders, foreign mirror, leave/reconcile, download collision, mirror reclaim. |
 | **Command line** | `cli/src/**` (`#[test]`), `cli/examples/*.json`, `test/flow/command-line.test.js` | `cargo test` in `cli/`; the flow file under `test/flow-runner.mjs` with the built binary | The `mirall` command. `cargo test` plays one recorded example per command against a stand-in back end and holds every request to a command. The flow file runs the built binary against back ends started for it, which is the only test of its socket and pipe code against a real one; it skips where the binary is not built, and CI's `command-line` job builds it and runs both on Linux, macOS and Windows. |
-| **Frontend (UI)** | `test/frontend/scenarios/*.mjs` | `node test/frontend/run.mjs` driving the real Electron app via `agent-desktop` | User-facing flows through the rendered UI + re-verification of behavior fixes through the UI. **Runnable on any dev machine — including by the coding agent (verified).** Only *CI* can't (headless has no AX tree); that is never a reason to skip writing or running them. |
+| **Frontend (UI)** | `test/frontend/scenarios/*.mjs` | `node test/frontend/run.mjs` driving the real Electron app through its accessibility tree | User-facing flows through the rendered UI + re-verification of behavior fixes through the UI. **Runnable on any dev machine — including by the coding agent (verified).** Only *CI* can't (headless has no AX tree); that is never a reason to skip writing or running them. |
 
 Run: `npm test` (unit+integration), `npm run test:node`, `npm run test:bare`, `npm run test:fe` (UI,
 local), `npm run test:unit` (unit + invariants).
@@ -91,17 +91,17 @@ bare runner bounds it to the one file and names it. `test/unit` is for genuinely
 logic (runtime-config, handshake-guard).
 
 > **Frontend tests are runnable locally — there is no excuse to skip them.** `npm run test:fe`
-> launches the real app and drives it via `agent-desktop`; the coding agent runs it directly (proven
+> launches the real app and drives it through its accessibility tree; the coding agent runs it directly (proven
 > — the MIR-01 membership-approval scenarios were authored *and* executed this way, and caught a
 > real gate-bypass bug client-side invites). **Every new or changed user flow, for any feature or
 > enhancement, ships with a `test/frontend/scenarios/*.mjs` scenario that exercises it through the
 > UI — and you run it and confirm it passes before the change is "done."** Setup, if the harness
-> "won't start": `agent-desktop@>=0.9.0` on PATH (`run.mjs` enforces `MIN_AGENT_DESKTOP` via
-> `preflight.mjs`; 0.9 also needs the `MIRALL_FORCE_A11Y` hook the harness sets) with Accessibility
-> and Screen-Recording granted; `node_modules/electron` must contain its downloaded binary (`npm rebuild electron` if a prior `npm install --ignore-scripts` skipped it); and drop the
+> "won't start": Screen Recording granted; `node_modules/electron` must contain its downloaded binary (`npm rebuild electron` if a prior `npm install --ignore-scripts` skipped it); and drop the
 > new scenario into `test/frontend/scenarios/` as `sNN-<slug>.mjs` — the directory is the registry
 > (`scenarios/index.mjs`), there is no list to edit. Multi-peer flows (e.g. approval needs a
-> creator + joiners) launch N `Instance`s with `total: N`. Evidence screenshots land in
+> creator + joiners) launch N `Instance`s with `total: N`. A change to how a control exposes itself to
+> assistive tech is also run with `--driver=agent-desktop` (setup in `test/frontend/README.md`): the
+> default driver reads the page's tree before macOS translates it. Evidence screenshots land in
 > `test/frontend/evidence/`.
 
 ## 2. Accessibility (cross-cutting — every UI change)
@@ -253,18 +253,18 @@ mistake.
 - **AI-assisted work:** adding the appropriate-layer tests + a11y check is part of the change itself
   (see `CLAUDE.md` → Testing & Accessibility Discipline), not a follow-up.
 
-## 5. Frontend scenario authoring (agent-desktop)
+## 5. Frontend scenario authoring
 
 Hard-won rules for `test/frontend/scenarios/*.mjs` that otherwise silently pass:
 
-- **Size the file so the transfer OUTLASTS the multi-step UI action.** A small download (64–256 MB)
-  finishes over loopback before a menu→click→confirm sequence (≈3–6s) lands, so the "mid-transfer"
-  case never actually runs. Use 256 MB–1 GB, start the action as early as possible, and assert the
-  mid-download precondition explicitly (`assert(!hasText('On your device'))`) so a regression fails
-  loudly instead of as a confusing missing-toast. A *completed* transfer is a real, often-correct
-  outcome with a DIFFERENT/absent signal (e.g. no "removed by the owner" toast once
-  `isDownloadedFile`). When the deterministic guarantee is a state change (folder→"unavailable",
-  owner row gone), assert THAT and demote byte-checks to logged observations.
+- **Cap the speed so the transfer OUTLASTS the steps taken while it runs.** Over loopback even 256 MB can
+  land before a menu→click→confirm sequence does, and the "mid-transfer" case never runs. Call
+  `capDownloads(instance)` before the launch and share a file of `SLOW_FILE_BYTES` (`helpers.mjs`), then
+  assert the mid-download state outright. Never log a lost race and pass: a scenario that skips its own
+  point when it loses one hides the defect it was written for.
+- **Look for what should appear with `shows`, not `has`.** `has` and `hasText` look once, so right after a
+  step they race the render; `shows` waits for it. Keep the single look for what must be absent or must
+  not have changed.
 - **Owner offline→online resume needs a real EDGE, not just a restart.** Use `quit()` → wait for the
   peer to show "Owner offline" → `launch({onboard:false})`; a no-gap `relaunch()` returns before the
   downloader registers the outage, so auto-resume never triggers. `kill()` (SIGKILL) vs graceful
@@ -279,8 +279,8 @@ Hard-won rules for `test/frontend/scenarios/*.mjs` that otherwise silently pass:
   outright rather than gated off.
 - **Assert a field's `aria-describedby` in a layout harness, a button's in a scenario.** A field's link
   to its help, count or error text is read from the DOM (`fields`, `errorassoc`). A button's described
-  text is its `description` in the AX tree, but only with a patched agent-desktop: see "Button
-  descriptions" in `test/frontend/README.md`.
+  text is its `description` in the AX tree (the agent-desktop driver needs a patched build: see "Button
+  descriptions" in `test/frontend/README.md`).
 - **Split visible text breaks `waitText`** — expose the full string as one `sr-only` node (see §2).
   Run `test:fe` for any change to how user-visible text renders: typecheck/lint/unit all pass while
   the live AX behavior is broken.

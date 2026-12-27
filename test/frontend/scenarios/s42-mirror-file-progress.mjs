@@ -1,29 +1,23 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { Instance } from '../instance.mjs'
-import { connectInSpace } from '../helpers.mjs'
+import { capDownloads, connectInSpace, SLOW_FILE_BYTES } from '../helpers.mjs'
 import { makeReport, assert, waitFor, dirSize } from '../assert.mjs'
 import { workDir } from '../paths.mjs'
 
-// Folder mirroring must show the SAME per-file download bar an individual file
-// download shows — and, unlike an individual download, must NOT expose pause /
-// cancel controls (a mirror download is driven by the materialize loop, not a
-// cancellable transfer). The byte-level progress emission is hard-proven in
-// test/flow/foreign-mirror-progress; here we verify the user-facing outcome:
-// the bar surfaces in the folder view (best-effort — the local download can
-// finish faster than the AX poll), the file lands, and no pause/cancel control
-// is ever present on a mirror file row.
+// Mirroring a folder shows the same per-file download bar as a single download, and no pause or cancel
+// control: a mirror download belongs to the folder, not to the row. The progress events themselves are
+// test/flow/foreign-mirror-progress.
 export default async function s42({ runDir, bootstrap }) {
   mkdirSync(runDir, { recursive: true })
   const r = makeReport()
   const A = new Instance({ name: 'Alice', bootstrap, slot: 0, total: 2 })
   const B = new Instance({ name: 'Bob', bootstrap, slot: 1, total: 2 })
+  capDownloads(B)
 
   const ownDir = path.join(workDir('own-'), 'Media')
   mkdirSync(ownDir)
-  // Large enough that the blob streams in several blocks, giving the bar a
-  // chance to render before completion.
-  writeFileSync(path.join(ownDir, 'big.bin'), Buffer.alloc(16 * 1024 * 1024, 7))
+  writeFileSync(path.join(ownDir, 'big.bin'), Buffer.alloc(SLOW_FILE_BYTES, 7))
   const mirrorDir = workDir('mirror-')
 
   try {
@@ -37,40 +31,29 @@ export default async function s42({ runDir, bootstrap }) {
       await B.waitText('Media', 60000)
     })
 
-    let sawBar = false
-    await r.ok('B mirrors it; per-file download bar surfaces in the folder view', async () => {
+    await r.ok('B mirrors it; the row shows a download bar and no pause / cancel control', async () => {
       await B.mirrorShare(mirrorDir)
-      // Open the folder right away and poll briefly for the progress bar. Its
-      // aria-label ("Download progress") comes through as the AX node's
-      // description, so we can find it without knowing the platform role string.
       await B.openFolder('Media')
-      try {
-        await waitFor(async () => B.has({ name: 'Download progress' }), 8000, 'download progress bar')
-        sawBar = true
-        await B.shot('s42-B-progress-bar', runDir)
-      } catch {
-        // Local loopback can finish the 16 MB download before the 400ms AX poll
-        // catches the transient bar. The flow test is the hard guarantee; don't
-        // fail the scenario on a lost race.
-      }
+      await waitFor(() => B.has({ name: 'Download progress' }), 15000, 'download progress bar')
+      assert(!(await B.has({ name: 'Pause Download' })), 'no Pause Download control while mirroring')
+      assert(!(await B.has({ role: 'button', name: 'Cancel' })), 'no Cancel control while mirroring')
+      await B.shot('s42-B-progress-bar', runDir)
     })
 
     await r.ok('the mirrored file lands on disk and the row resolves to downloaded', async () => {
-      await waitFor(() => dirSize(mirrorDir) > 15 * 1024 * 1024, 90000, 'mirrored bytes on disk')
+      await waitFor(() => dirSize(mirrorDir) >= SLOW_FILE_BYTES, 90000, 'mirrored bytes on disk')
       await B.waitText('big.bin', 30000)
       // Reveal control (name = file.revealInFolder) appears once the file is local.
       await waitFor(async () => B.has({ name: 'Reveal in Folder' }), 30000, 'reveal control on synced row')
     })
 
-    await r.ok('mirror file rows expose NO pause / cancel control', async () => {
+    await r.ok('the mirrored row has no pause / cancel control either', async () => {
       // file.pause = "Pause Download", file.cancel = "Cancel" — neither belongs
-      // on a folder-mirror row, downloading or done.
+      // on a folder-mirror row.
       assert(!(await B.has({ name: 'Pause Download' })), 'no Pause Download control on mirror rows')
       assert(!(await B.has({ role: 'button', name: 'Cancel' })), 'no Cancel control on mirror rows')
       await B.shot('s42-B-no-pause-cancel', runDir)
     })
-
-    console.log(`s42: progress bar caught in UI: ${sawBar}`)
   } catch {}
   return { pass: r.summary(), instances: [A, B] }
 }

@@ -10,7 +10,7 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms))
 // C3 — the owner DELETES a single file from the source folder on disk while a peer is
 // downloading it. The real chokidar watcher (in the worker) publishes a tombstone; the
 // peer's row for that file clears and no full file lands, while a sibling file is
-// untouched. 256 MB keeps the peer mid-flight. (s27 is the at-rest twin.)
+// untouched. 256 MB keeps the peer mid-flight.
 export default async function s90({ runDir, bootstrap }) {
   mkdirSync(runDir, { recursive: true })
   const r = makeReport()
@@ -49,7 +49,7 @@ export default async function s90({ runDir, bootstrap }) {
       unlinkSync(target) // the real owned-folder chokidar watcher tombstones it
       await waitFor(async () => !(await B.hasText('big.bin')), 60000, 'big.bin row clears on the peer after source delete')
       assert(!existsSync(landed), 'no full file lands after the source file is deleted mid-download')
-      assert(await B.hasText('keep.txt'), 'the sibling file keep.txt is unaffected')
+      assert(await B.shows('keep.txt'), 'the sibling file keep.txt is unaffected')
       await B.shot('s90-B-file-removed', runDir)
     })
   } catch {}

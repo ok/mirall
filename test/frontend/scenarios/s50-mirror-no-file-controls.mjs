@@ -34,7 +34,7 @@ export default async function s50({ runDir, bootstrap }) {
     })
 
     await r.ok('a synced row offers Reveal but NO manual transfer controls', async () => {
-      assert(await B.has({ role: 'button', name: 'Reveal in Folder' }), 'synced file is revealable')
+      assert(await B.shows({ role: 'button', name: 'Reveal in Folder' }), 'synced file is revealable')
       assert(!(await B.has({ role: 'button', name: 'Pause Download' })), 'no Pause on a mirror row')
       assert(!(await B.has({ role: 'button', name: 'Cancel' })), 'no Cancel on a mirror row')
     })

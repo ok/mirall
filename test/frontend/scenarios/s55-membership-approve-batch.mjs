@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { Instance } from '../instance.mjs'
-import { createSpaceWithInvite, joinPending as joinWith } from '../helpers.mjs'
+import { createSpaceWithInvite, joinPending as joinWith, openJoinRequests } from '../helpers.mjs'
 import { makeReport, waitFor } from '../assert.mjs'
 
 const settle = (ms = 600) => new Promise((res) => setTimeout(res, ms))
@@ -40,10 +40,8 @@ export default async function s55({ runDir, bootstrap }) {
     await r.ok('A opens the space and reviews the batch of requests', async () => {
       await A.click({ role: 'button', contains: 'Aurora' })
       await A.waitText('to join', 30000)
-      await waitFor(async () => A.has({ role: 'button', contains: 'Review' }), 15000, 'Review targetable')
       await A.shot('s55-banner', runDir)
-      await A.click({ role: 'button', contains: 'Review' })
-      await A.waitText('Requests to Join', 10000)
+      await openJoinRequests(A, 3)
       await A.shot('s55-modal', runDir)
     })
 
@@ -56,9 +54,7 @@ export default async function s55({ runDir, bootstrap }) {
 
     await r.ok('Approve all lets the remaining members (Carol, Dan) in', async () => {
       await A.focus()
-      await A.waitText('to join', 15000)
-      await A.click({ role: 'button', contains: 'Review' })
-      await A.waitText('Requests to Join', 10000)
+      await openJoinRequests(A, 2)
       await A.click({ role: 'button', contains: 'Approve all' })
       await waitFor(async () => !(await C.hasText('Waiting to be let in')), 30000, 'Carol let in')
       await waitFor(async () => !(await D.hasText('Waiting to be let in')), 30000, 'Dan let in')

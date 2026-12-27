@@ -43,14 +43,14 @@ export default async function s213({ runDir, bootstrap }) {
     await r.ok('a re-signed configuration with the address adds the row, named for its audience and host', async () => {
       fixture.serve({ 'audit.enabled': true }, { consoleUrl: 'https://console.acme.example/mirall/' })
       await A.waitText('Administration', 20000)
-      assert(await A.hasText('For administrators of Acme Test GmbH · console.acme.example'), 'audience and host')
-      assert(await A.has({ role: 'link', contains: 'Mirall Console (opens in browser)' }), 'the row is a link that says it opens in the browser')
+      assert(await A.shows('For administrators of Acme Test GmbH · console.acme.example'), 'audience and host')
+      assert(await A.shows({ role: 'link', contains: 'Mirall Console (opens in browser)' }), 'the row is a link that says it opens in the browser')
       await A.shot('s213-administration', runDir)
     })
 
     await r.ok('the palette offers the same destination', async () => {
       await palette('console')
-      assert(await A.hasText('Open Mirall Console'), 'the command is listed')
+      assert(await A.shows('Open Mirall Console'), 'the command is listed')
       await A.shot('s213-palette', runDir)
       await A.press('escape')
     })

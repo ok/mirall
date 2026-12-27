@@ -1,6 +1,7 @@
 name: Frontend (macOS)
 
-# The agent-desktop UI suite on a GitHub macOS runner, in background mode. Opt-in: a manual run
+# The UI suite on a GitHub macOS runner, in background mode and through agent-desktop: the one place
+# the macOS accessibility API is exercised routinely, since a local run asks the page instead. Opt-in: a manual run
 # with a scenario list, and PRs that touch the harness itself, where a smoke set proves the harness
 # still drives a real window on a machine that is not the developer's.
 on:
@@ -20,7 +21,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 60
     env:
-      SMOKE: s1 s2 s3 s9 s20 s116 s133
+      SMOKE: s1 s3 s4 s9 s20 s116 s133
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
@@ -40,7 +41,7 @@ jobs:
       - name: Frontend scenarios (background mode)
         env:
           SCENARIOS: ${{ inputs.scenarios }}
-        run: node test/frontend/run.mjs ${SCENARIOS:-$SMOKE}
+        run: node test/frontend/run.mjs --driver=agent-desktop ${SCENARIOS:-$SMOKE}
       - name: Upload evidence and instance logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -48,5 +49,5 @@ jobs:
           name: fe-macos-evidence
           path: |
             test/frontend/evidence/
-            /tmp/mirall-fe-*.log
+            test/frontend/.work/*.log
           retention-days: 7

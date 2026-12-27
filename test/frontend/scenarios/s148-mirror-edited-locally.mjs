@@ -55,7 +55,7 @@ export default async function s148({ runDir, bootstrap }) {
       writeFileSync(mirrored, edited)
       await B.waitText('Edited locally', 20000)
       assert(!(await B.has({ contains: 'content hash matches' })), 'the verified check is gone')
-      assert(await B.hasText('conflicted copy'), 'the row says what the next sync does, as text a screen reader reaches in order')
+      assert(await B.shows('conflicted copy'), 'the row says what the next sync does, as text a screen reader reaches in order')
       assert(findNode(await B.snap(), { role: 'button', name: 'Reveal in Folder' }), 'the edited row offers Reveal')
       await B.shot('s148-B-edited-locally', runDir)
     })

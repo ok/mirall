@@ -54,7 +54,7 @@ export default async function s182({ runDir, bootstrap }) {
       await B.openDownloadMenu({ role: 'combobox', name: 'Download to…', last: true })
       const [first] = await B.downloadMenuItems()
       assert(first && first.name === gone() && first.states.includes('disabled'), `the folder is offered disabled (saw ${JSON.stringify(first)})`)
-      assert(await B.hasText('drive not connected'), 'its second line says why')
+      assert(await B.shows('drive not connected'), 'its second line says why')
       await B.shot('s182-menu', runDir)
       await B.press('Escape')
       await waitFor(async () => (await B.downloadMenuItems()).length === 0, 10000, 'the menu closed')
@@ -76,7 +76,7 @@ export default async function s182({ runDir, bootstrap }) {
     await r.ok('"Choose another folder" opens the space, which offers the folder change', async () => {
       await B.click({ role: 'button', name: 'Choose another folder' })
       await B.waitText('Folders Shared', 20000)
-      assert(await B.has({ name: 'Open Handover' }), 'the space view lists its folders')
+      assert(await B.shows({ name: 'Open Handover' }), 'the space view lists its folders')
       await waitFor(() => B.has({ name: offlineButton() }), 20000, 'the space\'s Downloads to button reads not connected')
     })
 
