@@ -4,7 +4,7 @@
     "protocolVersion": 5,
     "protocolMin": 5,
     "protocolMax": 5,
-    "client": { "kind": "cli", "name": "mirall", "version": "1.16.0" }
+    "client": { "kind": "cli", "name": "mirall", "version": "1.16.1" }
   },
   "helloAck": {
     "type": "hello-ack",
@@ -12,7 +12,7 @@
     "protocolVersion": 5,
     "protocolMin": 5,
     "protocolMax": 5,
-    "appVersion": "1.16.0",
+    "appVersion": "1.16.1",
     "channel": "production",
     "dataDir": "/data/mirall",
     "trust": "host",

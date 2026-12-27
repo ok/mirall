@@ -138,7 +138,7 @@ impl Runner for ScriptedRunner {
 }
 
 pub fn greeting(identity: Value) -> Greeting {
-    Greeting { actor: String::new(), app_version: "1.16.0".into(), channel: "production".into(), socket: "/data/run/daemon.sock".into(), identity }
+    Greeting { actor: String::new(), app_version: env!("MIRALL_VERSION").into(), channel: "production".into(), socket: "/data/run/daemon.sock".into(), identity }
 }
 
 pub fn open_identity() -> Value {

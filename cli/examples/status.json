@@ -8,8 +8,8 @@
     { "op": "backup:status", "answer": { "state": "idle", "verdict": "protected", "lastSuccessAt": 1797465600000 } }
   ],
   "result": {
-    "version": "1.16.0",
-    "commandVersion": "1.16.0",
+    "version": "1.16.1",
+    "commandVersion": "1.16.1",
     "channel": "production",
     "socket": "/data/run/daemon.sock",
     "dataDir": "/nonexistent/mirall",
@@ -22,5 +22,5 @@
     "transfers": { "downloads": 2, "serving": 1 },
     "backup": { "state": "idle", "verdict": "protected", "lastSuccessAt": 1797465600000 }
   },
-  "text": "Mirall:       1.16.0 (production), command 1.16.0\nData:         /nonexistent/mirall\nService:      not set up on this computer\nIdentity:     open\nOrganization: Studio North\nNetwork:      online, 3 peers\nSpaces:       2\nTransfers:    2 downloading, 1 being sent\nBackup:       idle, last backup 2026-12-17 00:00:00 UTC"
+  "text": "Mirall:       1.16.1 (production), command 1.16.1\nData:         /nonexistent/mirall\nService:      not set up on this computer\nIdentity:     open\nOrganization: Studio North\nNetwork:      online, 3 peers\nSpaces:       2\nTransfers:    2 downloading, 1 being sent\nBackup:       idle, last backup 2026-12-17 00:00:00 UTC"
 }

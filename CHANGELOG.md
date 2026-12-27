@@ -9,55 +9,46 @@ build-pipeline tweaks, and dependency bumps that don't change how the app
 behaves are intentionally omitted. Releases that contained only such
 changes do not appear here.
 
-## v1.17.0
+## v1.16.1
 
 ### Unreleased
 
-### Changed
-
-- **Mirroring a folder of many small files is much faster.** A mirror now
-  fetches several small files at once instead of one after the other, which
-  matters most when the owner is far away. Large files work as before.
-- **The member list fills much sooner after you join a space.** On a slow
-  connection, a space with 50 members who were offline could take half a
-  minute to show them.
-- **Large folders scroll and download smoothly.** With tens of thousands of
-  files in a folder, scrolling stuttered and running downloads kept the
-  processor busy for as long as the folder was open.
-- **Mirall starts faster when you mirror large folders.** Every start looked
-  at each mirrored file before showing your spaces. With tens of thousands of
-  files, or a slow or external drive, that was a noticeable wait.
-- **An open space costs less while its files change.** The storage card read
-  every folder in the space again after each change. In a large space that
-  kept a processor core busy while you added a folder or a mirror synced.
+Mirall copes better with large folders and slow connections, is back online
+soon after your computer wakes, and starts on Linux systems that lack
+desktop tools.
 
 ### Fixed
 
 - **A backup warning about lost spaces lasts a week, as intended.** If the
   last good backup was more than a week old, the warning went away minutes
   later, and Restore then suggested a backup without the lost spaces.
-- **People you share with see you online soon after your computer wakes.**
-  After more than about a minute of sleep you could stay offline to them for
-  up to about 11 minutes, and new files waited just as long.
 - **Mirall starts without an error on Linux systems missing desktop tools.**
   The AppImage failed on `update-desktop-database` or `xdg-mime` when they
   were not installed. It does not need them.
-- **Resume Downloads works through paused files a few at a time.** It started
-  every one at once, so on a slow connection nothing finished for a long
-  while and some downloads stopped again. The rest now wait their turn, and
-  a file you click still starts right away.
-- **Changing a copy of a shared file no longer blocks the original.** After
-  you edited or deleted a copy, nobody could download the untouched original
-  until you restarted Mirall or up to a day had passed.
-- **Connecting to an organization says it can receive your activity.** The
-  dialog listed what the organization sees, but not that it can also have
-  this computer's activity sent to it, now or later.
-- **Saved diagnostics hide folder names that contain a space.** Only the
-  part of a path before the first space was removed, so a surname or a
-  client's name could stay in the file.
 - **Mirall no longer freezes after a letter-case rename in a big shared
   folder.** Renaming `photos` to `Photos`, or many `.JPG` files to `.jpg`,
   could leave Mirall unresponsive for many seconds on macOS and Windows.
+- **Saved diagnostics hide folder names that contain a space.** Only the
+  part of a path before the first space was removed, so a surname or a
+  client's name could stay in the file.
+- **People you share with see you online soon after your computer wakes.**
+  After more than about a minute of sleep you could stay offline to them for
+  up to about 11 minutes, and new files waited just as long.
+- **Changing a copy of a shared file no longer blocks the original.** After
+  you edited or deleted a copy, nobody could download the untouched original
+  until you restarted Mirall or up to a day had passed.
+- **Undoing an edit makes a small file downloadable again.** If someone
+  asked for the file while it was edited, its original content stayed
+  unavailable for good, even after you put it back.
+- **`mirall share file download` asks whose file you mean.** When two
+  members shared files of the same name, it took the first one without
+  saying so. Name the member with `--from`.
+- **An invite link that lets people in does so on a slow connection too.** When
+  another member was slow to answer, someone joining through such a link could
+  be shown for approval instead of being let in.
+- **A declined join request is taken back even if the space's creator just went
+  offline.** When another member declined it, the person asking could keep
+  waiting until the creator was back. Both need this version.
 - **Leaving a space ends your presence on its network at once.** Your
   computer stayed findable there until you restarted Mirall. No files or
   profile details were sent.
@@ -65,15 +56,29 @@ changes do not appear here.
   open and running its own sharing, the key stayed in your system's key
   store. The command also no longer mentions a key when the service was
   already off, or reports one removed when your Linux keyring didn't answer.
-- **Undoing an edit makes a small file downloadable again.** If someone
-  asked for the file while it was edited, its original content stayed
-  unavailable for good, even after you put it back.
-- **A declined join request is taken back even if the space's creator just went
-  offline.** When another member declined it, the person asking could keep
-  waiting until the creator was back. Both need this version.
-- **`mirall share file download` asks whose file you mean.** When two
-  members shared files of the same name, it took the first one without
-  saying so. Name the member with `--from`.
+- **Connecting to an organization says it can receive your activity.** The
+  dialog listed what the organization sees, but not that it can also have
+  this computer's activity sent to it, now or later.
+- **Resume Downloads works through paused files a few at a time.** It started
+  every one at once, so on a slow connection nothing finished for a long
+  while and some downloads stopped again. The rest now wait their turn, and
+  a file you click still starts right away.
+- **Large folders no longer stutter while you scroll or download.** With
+  tens of thousands of files in a folder, scrolling was jerky and running
+  downloads kept the processor busy for as long as the folder was open.
+- **Mirroring a folder of many small files is no longer slow.** A mirror
+  fetched them one after the other, which took minutes when the owner was
+  far away. It now fetches several at once. Large files work as before.
+- **The member list no longer takes half a minute to fill after you join a
+  space.** That happened on a slow connection, in a space with 50 members
+  who were offline.
+- **Mirall no longer starts slowly when you mirror large folders.** Every
+  start looked at each mirrored file before showing your spaces. With tens
+  of thousands of files, or a slow or external drive, that was a noticeable
+  wait.
+- **An open space no longer keeps the processor busy while its files
+  change.** The storage card read every folder in the space again after each
+  change, for example while you added a folder or a mirror synced.
 - **Exporting a long activity log no longer locks up the window.** With tens of
   thousands of entries, Mirall stopped responding for seconds, or longer on a
   slow computer, before the file was saved.
@@ -82,9 +87,6 @@ changes do not appear here.
   it froze for a moment every 15 seconds, longest on slower computers.
 - **A failed change to the `mirall` command says so in plain words.** If you
   cancelled the password prompt on a Mac, the message was an internal name.
-- **An invite link that lets people in does so on a slow connection too.** When
-  another member was slow to answer, someone joining through such a link could
-  be shown for approval instead of being let in.
 
 ## v1.16.0
 
