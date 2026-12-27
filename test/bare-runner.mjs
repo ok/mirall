@@ -9,7 +9,7 @@
 // Usage: node test/bare-runner.mjs [--jobs N] [--retries N] [--report FILE] [--shard-label L]
 //        [--file-timeout MS] <file|dir/*.suffix> ...
 import { execFile, spawn } from 'child_process'
-import { mkdirSync, writeFileSync } from 'fs'
+import { accessSync, chmodSync, constants, mkdirSync, writeFileSync } from 'fs'
 import { createRequire } from 'module'
 import path from 'path'
 import { resolveFiles } from './helpers/test-files.mjs'
@@ -52,6 +52,8 @@ function fail(message) {
 // put a process in between, and a kill would reach only that one. The test would live on and hold
 // the output pipes open, and the run would wait for it.
 const BARE = createRequire(import.meta.url)('bare-runtime')('bare')
+// The package ships it without the executable bit; the launcher sets that on its first start.
+try { accessSync(BARE, constants.X_OK) } catch { chmodSync(BARE, 0o755) }
 const BRITTLE_ENTRY = path.join('node_modules', 'brittle', 'brittle-bare.js')
 
 // node_modules/.bin is on PATH for a script npm runs, but not for a direct
