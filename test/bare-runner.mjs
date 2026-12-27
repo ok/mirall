@@ -7,9 +7,10 @@
 // that file, and is what lets a failed file be retried on its own.
 //
 // Usage: node test/bare-runner.mjs [--jobs N] [--retries N] [--report FILE] [--shard-label L]
-//        <file|dir/*.suffix> ...
-import { spawn } from 'child_process'
-import { mkdirSync, writeFileSync } from 'fs'
+//        [--file-timeout MS] <file|dir/*.suffix> ...
+import { execFile, spawn } from 'child_process'
+import { accessSync, chmodSync, constants, mkdirSync, writeFileSync } from 'fs'
+import { createRequire } from 'module'
 import path from 'path'
 import { resolveFiles } from './helpers/test-files.mjs'
 import { openTestTemp } from './helpers/test-temp.mjs'
@@ -18,8 +19,9 @@ import { openTestTemp } from './helpers/test-temp.mjs'
 // timeout (30s by default, and never more than a few minutes where a test sets its own) has had
 // every chance to fire first.
 const FILE_TIMEOUT_MS = 15 * 60 * 1000
+const STACK_LINES = 150
 
-const flags = { jobs: 4, retries: 0, report: null, shardLabel: '1' }
+const flags = { jobs: 4, retries: 0, report: null, shardLabel: '1', fileTimeout: FILE_TIMEOUT_MS }
 const files = resolveFiles(readFlags(process.argv.slice(2)))
 
 function readFlags(argv) {
@@ -30,11 +32,13 @@ function readFlags(argv) {
     else if (arg === '--retries') flags.retries = Number(argv[++i])
     else if (arg === '--report') flags.report = argv[++i]
     else if (arg === '--shard-label') flags.shardLabel = argv[++i]
+    else if (arg === '--file-timeout') flags.fileTimeout = Number(argv[++i])
     else if (arg.startsWith('-')) fail(`unknown flag: ${arg}`)
     else rest.push(arg)
   }
   if (!Number.isInteger(flags.jobs) || flags.jobs < 1) fail('--jobs takes a positive integer')
   if (!Number.isInteger(flags.retries) || flags.retries < 0) fail('--retries takes a non-negative integer')
+  if (!Number.isInteger(flags.fileTimeout) || flags.fileTimeout < 1) fail('--file-timeout takes a positive integer')
   if (rest.length === 0) fail('usage: node test/bare-runner.mjs [--jobs N] <file|dir/*.suffix> ...')
   return rest
 }
@@ -44,11 +48,12 @@ function fail(message) {
   process.exit(1)
 }
 
-// Both are started as scripts handed to an interpreter, never through their node_modules/.bin
-// entries: those are shebang files on macOS and Linux and `.cmd` shims on Windows, and a spawn
-// without a shell can run neither kind on Windows. bare-runtime's launcher is a Node script that
-// starts the platform's bare binary on brittle's entry, which is the chain the shebangs resolve to.
-const BARE_LAUNCHER = path.join('node_modules', 'bare-runtime', 'bin', 'bare')
+// The platform's bare binary itself, not bare-runtime's launcher or a node_modules/.bin entry: those
+// put a process in between, and a kill would reach only that one. The test would live on and hold
+// the output pipes open, and the run would wait for it.
+const BARE = createRequire(import.meta.url)('bare-runtime')('bare')
+// The package ships it without the executable bit; the launcher sets that on its first start.
+try { accessSync(BARE, constants.X_OK) } catch { chmodSync(BARE, 0o755) }
 const BRITTLE_ENTRY = path.join('node_modules', 'brittle', 'brittle-bare.js')
 
 // node_modules/.bin is on PATH for a script npm runs, but not for a direct
@@ -64,7 +69,7 @@ function childEnv() {
 function runFile(file) {
   return new Promise((resolve) => {
     const startedAt = Date.now()
-    const child = spawn(process.execPath, [BARE_LAUNCHER, BRITTLE_ENTRY, file], {
+    const child = spawn(BARE, [BRITTLE_ENTRY, file], {
       env: childEnv(),
       stdio: ['ignore', 'pipe', 'pipe'],
     })
@@ -72,10 +77,15 @@ function runFile(file) {
     child.stdout.on('data', (chunk) => { output += chunk })
     child.stderr.on('data', (chunk) => { output += chunk })
 
-    const killer = setTimeout(() => {
-      output += `\n# bare runner: no exit after ${FILE_TIMEOUT_MS}ms — killed\n`
+    let wedged = null
+    const killer = setTimeout(async () => {
+      wedged = `no exit after ${flags.fileTimeout}ms`
+      // A process the test itself started can hold the pipes too, and must not keep the run waiting.
+      child.once('exit', () => { child.stdout.destroy(); child.stderr.destroy() })
+      const stack = await stackOf(child.pid)
+      output += `\n# bare runner: ${wedged} — killed\n${stack}`
       child.kill('SIGKILL')
-    }, FILE_TIMEOUT_MS)
+    }, flags.fileTimeout)
 
     child.on('error', (err) => {
       clearTimeout(killer)
@@ -83,7 +93,20 @@ function runFile(file) {
     })
     child.on('close', (code, signal) => {
       clearTimeout(killer)
-      resolve({ file, ...verdict(code, signal, output), ms: Date.now() - startedAt, output })
+      const result = verdict(code, signal, output)
+      if (wedged) Object.assign(result, { ok: false, why: wedged })
+      resolve({ file, ...result, ms: Date.now() - startedAt, output })
+    })
+  })
+}
+
+// Where a wedged process is stuck, which its own output cannot say. Only macOS ships a tool for it.
+function stackOf(pid) {
+  if (process.platform !== 'darwin') return Promise.resolve('')
+  return new Promise((resolve) => {
+    execFile('sample', [String(pid), '1', '-file', '/dev/stdout'], { timeout: 30_000 }, (err, stdout) => {
+      const graph = stdout.slice(Math.max(0, stdout.indexOf('Call graph:')))
+      resolve(graph ? graph.split('\n').slice(0, STACK_LINES).join('\n') + '\n' : `# no stack: ${err?.message}\n`)
     })
   })
 }
