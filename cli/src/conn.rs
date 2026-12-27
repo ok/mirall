@@ -277,7 +277,7 @@ mod tests {
     fn the_recorded_answers_read_as_an_acceptance_a_refusal_a_result_and_a_failure() {
         let frames = recorded();
         let ack = read_ack(&frames["helloAck"]).ok().expect("an acceptance");
-        assert_eq!((ack.app_version.as_str(), ack.channel.as_str(), ack.data_dir.as_deref(), ack.actor.as_str()), ("1.16.0", "production", Some("/data/mirall"), ""));
+        assert_eq!((ack.app_version.as_str(), ack.channel.as_str(), ack.data_dir.as_deref(), ack.actor.as_str()), (env!("MIRALL_VERSION"), "production", Some("/data/mirall"), ""));
         assert!(matches!(read_ack(&frames["helloRefused"]), Err(OpenError::OtherVersion { theirs: Some(5) })));
         assert_eq!(answer_of(frames["response"].clone()).ok(), Some(frames["response"]["data"].clone()));
         match answer_of(frames["failure"].clone()) {

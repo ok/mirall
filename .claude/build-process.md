@@ -59,6 +59,9 @@ the backport, so it reaches `main` with the release-prep forward-port.
 **Patch release** (e.g. `v1.11.2`): once its fixes are backported, a `release-prep/1.11.2` PR to
 `release/1.11` bumps `package.json#version`, dates the `## v1.11.2` heading in `CHANGELOG.md` and
 settles that section's wording.
+A bump of `package.json#version` also goes into the lock file and the two recordings the command's
+tests hold to it, `cli/contract/frames.json` and `cli/examples/status.json`; `cargo test` in `cli/`
+fails until it does.
 When it has merged and the Test run on the release-branch push is green, tag the branch. The build
 refuses a tag whose commit has no green Test run (*Pre-flight gates* below), so a tag pushed early
 fails in `resolve`; once Test has passed, re-run that job.
