@@ -57,7 +57,7 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "ajv": "^8.20.0",
+    "ajv": "^8.21.0",
     "app-builder-lib": "^26.18.0",
     "bare-buffer": "^3.7.4",
     "bare-runtime": "^1.40.2",
