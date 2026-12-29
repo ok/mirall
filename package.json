@@ -118,13 +118,14 @@
     "paparam": "^1.16.0",
     "pear-runtime": "1.5.0",
     "ready-resource": "^1.2.0",
-    "sodium-native": "^5.3.0",
+    "sodium-native": "5.2.2",
     "sodium-universal": "^5.0.1",
     "which-runtime": "^1.4.0",
     "z32": "^1.1.0"
   },
   "overrides": {
     "hyperdht": "~6.36.0",
+    "sodium-native": "5.2.2",
     "udx-native": "https://github.com/ok/udx-native/archive/85f636b4139db4fbed7bfe4c2b44fe54e519767c.tar.gz"
   }
 }

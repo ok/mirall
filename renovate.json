@@ -72,6 +72,11 @@
       "description": "react-i18next majors are released together with an i18next major and require it as a peer (react-i18next 18 needs i18next >= 27), so either PR alone fails npm ci. One group moves them together.",
       "matchPackageNames": ["i18next", "react-i18next"],
       "groupName": "i18next"
+    },
+    {
+      "description": "sodium-native 5.3.0 hands every crypto_generichash_batch input to native code unchecked, and under Bare a null there kills the process. hyperdht signs an announce over a null token when a DHT node answers the lookup without one, so a single such reply takes the back end down; 5.2.2 throws an error the swarm survives. The exact version in package.json is what holds lockFileMaintenance back. Raise both together once the hyperdht in use skips replies with no token (holepunchto/hyperdht#340) or sodium-native checks its inputs again; test/integration/announce-tokenless-reply.test.js must stay green.",
+      "matchPackageNames": ["sodium-native"],
+      "allowedVersions": "<5.3.0"
     }
   ],
   "lockFileMaintenance": {

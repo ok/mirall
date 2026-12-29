@@ -39,6 +39,13 @@ tree current. Read this before reviewing a Renovate PR or running a manual sweep
     about 13 seconds (issue #13, fixed in 6.35.1), and a lock refresh had pulled one of them in.
     The range keeps a new minor out of the lock refresh (see below), so it arrives in the
     `holepunch` group PR instead, where the Linux flow shards decide. Move both entries together.
+  - `sodium-native` — `allowedVersions: "<5.3.0"`, pinned to 5.2.2 in `package.json` and
+    `overrides`. 5.3.0 hands every `crypto_generichash_batch` input to native code unchecked, and
+    under Bare a null there kills the process. hyperdht signs an announce over a null token when a
+    DHT node answers the lookup without one, so one such reply takes the back end down; 5.2.2 throws
+    an error the swarm survives. Raise all three once the hyperdht in use skips replies with no
+    token (holepunchto/hyperdht#340) or sodium-native checks its inputs again.
+    `test/integration/announce-tokenless-reply.test.js` fails if the crash is back.
   - `udx-native` — not a Renovate rule but an `overrides` entry that points at a tarball of one
     commit of our fork (`ok/udx-native`, prebuilt for all six platforms). It is the registry's
     1.22.x with libudx main plus two changes to BBR: a window budget and a microsecond minimum
