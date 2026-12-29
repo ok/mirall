@@ -69,6 +69,11 @@
       "automerge": false
     },
     {
+      "description": "Lint and dead-code tooling. None of it ships, and the node job runs all of it, so one PR and one test run cover the lot.",
+      "matchPackageNames": ["eslint", "@eslint/js", "eslint-plugin-jsx-a11y", "typescript-eslint", "globals", "knip"],
+      "groupName": "lint tooling"
+    },
+    {
       "description": "react-i18next majors are released together with an i18next major and require it as a peer (react-i18next 18 needs i18next >= 27), so either PR alone fails npm ci. One group moves them together.",
       "matchPackageNames": ["i18next", "react-i18next"],
       "groupName": "i18next"

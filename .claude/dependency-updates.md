@@ -9,7 +9,7 @@ tree current. Read this before reviewing a Renovate PR or running a manual sweep
   (`main`) — `renovate.yml` runs `actions/checkout` with no `ref` — and, with no `baseBranchPatterns`,
   targets that branch too. Release branches get no Renovate PRs; a security bump is backported by
   hand (`build-process.md` → "Branches & releases").
-  Seven `packageRules`, in order:
+  The `packageRules`, in order:
   - routine `minor`/`patch`/`pin`/`digest` — flagged `automerge: true` (squash). **This has never
     actually fired** — see "Automerge is aspirational" below. The named groups after it override
     back to manual (`automerge: false`).
@@ -34,6 +34,9 @@ tree current. Read this before reviewing a Renovate PR or running a manual sweep
     matching Forge major. Nothing in `test.yml` starts Electron or runs `make`, so a break in the
     preload, a packager hook or a maker passes CI: run the smoke set below, a local `make`, and a
     dev-channel dispatch for the other platforms after any bump on this group.
+  - `lint tooling` — `eslint`, `@eslint/js`, `eslint-plugin-jsx-a11y`, `typescript-eslint`, `globals`
+    and `knip` in one PR. None of it ships and the `node` job runs all of it, so separate PRs only
+    queued separate full test runs. Majors still wait on the dashboard.
   - `hyperdht` — not a Renovate rule but a `~6.36.0` range in `package.json` and the matching
     `overrides` entry. 6.33.0 through 6.35.0 stalled connection setup between same-host peers for
     about 13 seconds (issue #13, fixed in 6.35.1), and a lock refresh had pulled one of them in.
