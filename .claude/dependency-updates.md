@@ -34,12 +34,11 @@ tree current. Read this before reviewing a Renovate PR or running a manual sweep
     matching Forge major. Nothing in `test.yml` starts Electron or runs `make`, so a break in the
     preload, a packager hook or a maker passes CI: run the smoke set below, a local `make`, and a
     dev-channel dispatch for the other platforms after any bump on this group.
-  - `hyperdht` — `allowedVersions: "<6.37.0"`. 6.33.0 through 6.35.0 stall connection setup
-    between same-host peers for about 13 seconds, which fails every flow shard on the loopback
-    testnet (issue #13). 6.35.1 fixes that upstream (holepunchto/hyperdht#283); a load-dependent
-    variant is still open there (#308), so it moves one minor at a time. Patches on the 6.36 line
-    still flow. Raise only after a Linux runner proves a newer version green. **This rule does not
-    cover `lockFileMaintenance`** — see below.
+  - `hyperdht` — not a Renovate rule but a `~6.36.0` range in `package.json` and the matching
+    `overrides` entry. 6.33.0 through 6.35.0 stalled connection setup between same-host peers for
+    about 13 seconds (issue #13, fixed in 6.35.1), and a lock refresh had pulled one of them in.
+    The range keeps a new minor out of the lock refresh (see below), so it arrives in the
+    `holepunch` group PR instead, where the Linux flow shards decide. Move both entries together.
   - `udx-native` — not a Renovate rule but an `overrides` entry that points at a tarball of one
     commit of our fork (`ok/udx-native`, prebuilt for all six platforms). It is the registry's
     1.22.x with libudx main plus two changes to BBR: a window budget and a microsecond minimum
