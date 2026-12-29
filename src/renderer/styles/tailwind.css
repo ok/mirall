@@ -392,6 +392,72 @@ input[type='search']::-webkit-search-decoration {
   animation: loading-dot-3 1.4s linear infinite;
 }
 
+/* The start screen (assets/index.html) shows for as long as the app has drawn nothing. */
+#root:not(:empty) + #boot {
+  display: none;
+}
+
+/* The dot as the dial of a combination lock: a click to the right, another, a long turn back to the
+   left, and it snaps in. Each turn runs a little past its mark and settles. It ends a quarter turn
+   from where it began, which looks the same, so the cycle has no seam. A turning corner reaches past
+   the logo's edge, so the logo's overflow is visible. The first second is still, so a quick start
+   shows no movement. */
+@keyframes boot-dot-lock {
+  0% {
+    transform: rotate(0deg);
+  }
+  6.3% {
+    transform: rotate(98deg);
+  }
+  9.5% {
+    transform: rotate(88deg);
+  }
+  12.1%,
+  18.9% {
+    transform: rotate(90deg);
+  }
+  25.3% {
+    transform: rotate(188deg);
+  }
+  28.4% {
+    transform: rotate(178deg);
+  }
+  31.1% {
+    transform: rotate(180deg);
+  }
+  38.9% {
+    transform: rotate(180deg);
+    animation-timing-function: cubic-bezier(0.47, 0, 0.53, 1);
+  }
+  55.3% {
+    transform: rotate(-99deg);
+  }
+  58.9% {
+    transform: rotate(-87.5deg);
+  }
+  62.1%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+
+.boot-dot {
+  transform-origin: 746.02px 503.83px;
+  animation: boot-dot-lock 1.9s 1s infinite cubic-bezier(0.33, 0, 0.67, 1);
+}
+
+/* Hidden, from screen readers and the keyboard too, until a start is out of the ordinary. The delay
+   counts from when the screen appears, so it starts again when the screen comes back. */
+@keyframes boot-late {
+  from {
+    visibility: hidden;
+  }
+}
+
+.boot-late {
+  animation: boot-late 1ms 10s backwards;
+}
+
 /* Window controls — <pear-ctrl> is a shadow-DOM custom element from Pear's runtime preload. Pear
  * Electron always passes frame: false, so the app renders its own chrome:
  *   - Mac: #mac() template is empty; the OS traffic lights come from titleBarOverlay.

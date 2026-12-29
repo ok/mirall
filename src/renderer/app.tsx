@@ -21,6 +21,7 @@ import { useSkipLinkFocusGuard } from './hooks/useSkipLinkFocusGuard.js'
 import { useNotificationClickRouter } from './notifications/click-router.js'
 import { checkChangelogOnBoot } from './platform/changelog.js'
 import * as whatsNew from './platform/whats-new.js'
+import BootScreen from './screens/BootScreen.js'
 import OnboardingScreen from './screens/OnboardingScreen.js'
 import WorkerFaultScreen from './screens/WorkerFaultScreen.js'
 import IdentityLockedScreen from './screens/IdentityLockedScreen.js'
@@ -47,17 +48,7 @@ import RelayRestartToastBridge from './components/toast/bridges/RelayRestartToas
 import { shortcutOrder } from './model/space-shortcut-order.js'
 import type { Profile } from './types/types.js'
 
-function BootScreen({ label }: { label: string }) {
-  return (
-    <main className="min-h-screen bg-surface flex items-center justify-center">
-      <h1 className="sr-only">{label}</h1>
-      <p role="status" className="text-on-surface text-lg">{label}</p>
-    </main>
-  )
-}
-
 export default function App() {
-  const { t } = useTranslation()
   const fault = useChannelFault()
   const identity = useIdentityStatus()
   const { profile, needsSetup, loading, saveProfile } = useProfile()
@@ -80,9 +71,9 @@ export default function App() {
   if (fault) return <WorkerFaultScreen kind={fault} />
   // Above the profile gates for the same reason: a locked worker serves no profile, which would
   // read as "no profile yet" and open onboarding over the identity it holds.
-  if (!identity.known) return <BootScreen label={t('boot.loading')} />
+  if (!identity.known) return <BootScreen />
   if (identity.locked) return <IdentityLockedScreen code={identity.code} />
-  if (loading) return <BootScreen label={t('boot.loading')} />
+  if (loading) return <BootScreen />
   // A restored profile reads as "no profile yet" until it has caught up, and onboarding would write it:
   // the app opens read-only instead.
   if (needsSetup && !identity.restore?.profile) return <OnboardingScreen onComplete={saveProfile} />
