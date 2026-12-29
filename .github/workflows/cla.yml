@@ -1,4 +1,4 @@
-name: CLA Assistant
+name: 'Repo: CLA signatures'
 
 # Signatures are stored in signatures/cla.json on the orphan `cla-signatures`
 # branch of this repo. That branch must exist and must NOT be protected — the

@@ -1,4 +1,4 @@
-name: Publish GitHub release
+name: 'Release: Attach to GitHub release'
 
 # Attaches a released version's installers to its GitHub release, with a SHA256SUMS file, so
 # package managers and release trackers that read GitHub releases can find them.

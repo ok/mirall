@@ -1,4 +1,4 @@
-name: Build Electron
+name: 'Release: Build installers'
 
 # Runs automatically on a v* tag push (the prod channel); can also be dispatched
 # manually from the Actions tab (or `gh workflow run build-electron.yml`) to build

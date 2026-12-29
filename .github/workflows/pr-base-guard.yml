@@ -1,4 +1,4 @@
-name: PR Base Guard
+name: 'Repo: Release branch guard'
 
 # Development happens on `main`; each `release/x.y` branch holds one shipped
 # release line and only takes fixes that already landed on `main`. A feature PR
