@@ -1,4 +1,4 @@
-name: Test (macOS, Windows)
+name: 'Test: macOS and Windows (nightly)'
 
 # The suites test.yml runs on Linux, on the two other systems the app ships for. These jobs gate
 # nothing: they run nightly and by hand, never on a push or a pull request, so a red here blocks no

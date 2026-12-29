@@ -1,4 +1,4 @@
-name: Frontend (macOS)
+name: 'Test: UI on macOS'
 
 # The UI suite on a GitHub macOS runner, in background mode and through agent-desktop: the one place
 # the macOS accessibility API is exercised routinely, since a local run asks the page instead. Opt-in: a manual run

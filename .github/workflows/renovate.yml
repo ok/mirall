@@ -6,7 +6,7 @@
 #
 # Can also be dispatched manually from the Actions tab.
 
-name: Renovate
+name: 'Repo: Dependency updates'
 
 on:
   schedule:

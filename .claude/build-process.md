@@ -148,6 +148,29 @@ same release, build, CI, dependencies and tests, and anything already in a shipp
 **Released sections are frozen.** Only the top `## Unreleased` section is edited. Where a
 backported fix's entry goes while a patch is pending is in *Branches & releases* above.
 
+## Workflows
+
+The Actions sidebar sorts by name, so every workflow's `name:` starts with its category: `Test:`
+(does the code work), `Release:` (gets a build to users) or `Repo:` (keeps the repository in order).
+
+| Name | File | Runs on |
+|---|---|---|
+| Test: Core (every PR) | `test.yml` | PRs, pushes to `main` and `release/**`, by hand |
+| Test: macOS and Windows (nightly) | `test-platforms.yml` | nightly, by hand |
+| Test: UI on macOS | `fe-macos.yml` | PRs touching the UI test harness, by hand |
+| Release: Build installers | `build-electron.yml` | `v*` tag (prod), by hand (dev, staging) |
+| Release: Attach to GitHub release | `publish-github-release.yml` | by hand, from the release tag |
+| Repo: Release branch guard | `pr-base-guard.yml` | PRs to `release/**` |
+| Repo: CLA signatures | `cla.yml` | PRs, PR comments |
+| Repo: Dependency updates | `renovate.yml` | Mondays, by hand |
+
+Rename the `name:`, not the file. The release gate finds `test.yml` by filename, a dispatch against
+an older tag or release branch needs the file to exist there, and a renamed file starts a new run
+history.
+
+A temporary probe workflow stays in the sidebar for as long as its runs exist, so delete its runs
+along with its branch.
+
 ## CI build — `.github/workflows/build-electron.yml`
 
 **Triggers**
