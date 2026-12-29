@@ -211,6 +211,8 @@ mistake.
   of a failed file), and **flake-ledger**, which grades each suite's pass-on-retry count against its
   own `test/<suite>-flake-budget.json` and fails when a shard's report is missing. The reports are
   kept for three days. Green CI is required to merge.
+  A new push to a PR cancels its outdated run; on `main` a burst of merges shares a run
+  (`build-process.md` → "Green tests").
 - **CI on macOS and Windows (nightly and manual, not a gate):**
   `.github/workflows/test-platforms.yml` runs `test:node:core`, the flow shards (socket and headless
   slices included) and the bare shards on `macos-15` and `windows-latest`. It has no push or

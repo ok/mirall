@@ -205,6 +205,9 @@ run, a run still going, and a failed or cancelled run each stop the build with t
 A re-run counts through its current result, so a flaked run is recovered with *Re-run failed jobs*
 on the Test run and then on `resolve`; a commit with no run gets one with
 `gh workflow run test.yml --ref <branch or tag>`. There is no input that skips the gate.
+On `main`, merges in quick succession share a run: `test.yml` keeps the run in progress and the
+newest one waiting, and cancels those between. A `staging` build of a commit whose run was cancelled
+needs `gh run rerun <run id>` first. Pushes to `release/**` and manual runs are never cancelled.
 `test/unit/require-green-tests.test.js` pins the decision and
 `test/invariants/release-workflow-hardening.test.js` the wiring. Like every check in the workflow
 file it guards against a mistake, not against whoever can push the ref (*Release integrity*).

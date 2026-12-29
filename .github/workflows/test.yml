@@ -7,6 +7,16 @@ on:
   # A release build needs a passing run on its commit; a commit that has none gets one here.
   workflow_dispatch:
 
+# A push to a pull request cancels the run it replaces. On main the run in progress finishes, and of
+# the runs waiting behind it only the newest is kept. A release branch push and a manual run get a
+# group of their own (the run id), so nothing cancels them: a release build needs their result.
+concurrency:
+  group: >-
+    test-${{ (github.event_name == 'pull_request' ||
+    (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Tier 1 pure units + raw holepunch mechanics. Fast; has never flaked.
   node:
@@ -132,7 +142,8 @@ jobs:
   flake-ledger:
     runs-on: ubuntu-latest
     needs: [flow, bare]
-    if: always()
+    # Runs after a failed shard, but not in a cancelled run, whose reports are missing by design.
+    if: ${{ !cancelled() }}
     steps:
       # flake-ledger only reads JSON reports; it needs no dependencies.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

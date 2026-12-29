@@ -2,6 +2,7 @@ import test from 'brittle'
 import { readFileSync, readdirSync, statSync } from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { runInNewContext } from 'vm'
 import { parse } from 'yaml'
 import { REQUIRED_WORKFLOWS } from '../../scripts/ci/require-green-tests.mjs'
 
@@ -85,7 +86,33 @@ test('every workflow a release requires runs on trunk and release pushes and can
     t.alike(required.on.push?.branches, ['main', 'release/**'], `${file} runs on pushes to main and release branches`)
     t.absent(required.on.push?.paths || required.on.push?.['paths-ignore'], `${file} skips no push by path`)
     t.ok('workflow_dispatch' in required.on, `${file} can be dispatched`)
-    t.absent(required.concurrency, `${file} never cancels a run for a newer one`)
+  }
+})
+
+// Evaluates the `${{ }}` parts of a workflow value. The operators used there mean the same in JS.
+const evaluate = (value, github) => String(value).replace(/\$\{\{([\s\S]+?)\}\}/g, (_, expression) =>
+  runInNewContext(expression, { github }))
+
+// The gate reads the result of the commit being built, so a newer run must never replace a release
+// branch's run or a manual one. On main a waiting run may be replaced, a running one may not.
+test('a newer run never cancels a release branch run or a manual run', (t) => {
+  const pull = { event_name: 'pull_request', ref: 'refs/pull/1/merge' }
+  const main = { event_name: 'push', ref: 'refs/heads/main' }
+  const release = { event_name: 'push', ref: 'refs/heads/release/1.16' }
+  const manual = { event_name: 'workflow_dispatch', ref: 'refs/heads/main' }
+  for (const file of REQUIRED_WORKFLOWS) {
+    const { concurrency } = parse(readFileSync(path.join(ROOT, '.github/workflows', file), 'utf8'))
+    const group = (run, id) => evaluate(concurrency.group, { ...run, run_id: id })
+    const cancels = (run) => evaluate(concurrency['cancel-in-progress'], run) === 'true'
+
+    t.not(group(release, 1), group(release, 2), `${file}: two release pushes never share a group`)
+    t.not(group(manual, 1), group(manual, 2), `${file}: two manual runs never share a group`)
+    t.not(group(manual, 1), group(main, 2), `${file}: a push to main leaves a manual run alone`)
+    t.is(group(main, 1), group(main, 2), `${file}: pushes to main share a group`)
+    t.is(group(pull, 1), group(pull, 2), `${file}: pushes to one pull request share a group`)
+    t.not(group(pull, 1), group({ ...pull, ref: 'refs/pull/2/merge' }, 1), `${file}: two pull requests do not`)
+    t.ok(cancels(pull), `${file}: a pull request cancels its outdated run`)
+    t.absent([main, release, manual].some(cancels), `${file}: nothing else cancels a run in progress`)
   }
 })
 
