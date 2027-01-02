@@ -1361,6 +1361,18 @@ truth: `resources/brand/mirall-logo.svg`.
 fade reads as a *colour* change on a wordmark painted in the surface's own text colour — white
 lettering at 80% over the dark bar is a grey logo. Pinned by `npm run test:layout:logohover`.
 
+### Start screen — `assets/index.html`, `screens/BootScreen.tsx`
+The wordmark in the exact middle of the window, 720px wide and never more than 70% of the window, so
+a small window keeps a margin; there is no text. Its orange dot is still for the first second, so a
+quick start shows no movement, then turns on the spot like the dial of a combination lock
+(`boot-dot-lock`, 1.9s): a click to the right, another, a long turn back to the left, and it snaps
+in, then rests. It never stretches, travels or changes colour. After ten seconds "Mirall is taking
+longer than usual to start." and a `DocsLink` to the support page appear 40px below the logo, which
+does not move. The page draws it outside `#root`, so it is there from the first paint and React
+never draws it again; it shows for as long as `#root` is empty, and the app adds only the texts. The
+ten seconds are a CSS delay (`.boot-late`), counted from when the screen appears. Its copy of the
+lettering is held to `Logo.tsx` by `test/invariants/boot-screen-markup.test.js`. No Santa hat here.
+
 ---
 
 ## 8. Motion & accessibility
@@ -1368,9 +1380,9 @@ lettering at 80% over the dark bar is a grey logo. Pinned by `npm run test:layou
 - Global `@media (prefers-reduced-motion: reduce)` neutralizes all animations/transitions
   (`tailwind.css`).
 - Universal visible focus ring (see §7).
-- Keyframes: `avatar-issue-pulse` (2.4s), `progress-indeterminate-sweep` (1.4s; the warmup sweep
-  on `DownloadProgressLane`, reduced to a static 40%-opacity fill under `prefers-reduced-motion`)
-  and `select-box-in` (200ms fade of the selection column's boxes).
+- Keyframes: `avatar-issue-pulse` (2.4s), `boot-dot-lock` (1.9s; the start screen's dot),
+  `progress-indeterminate-sweep` (1.4s; the warmup sweep on `DownloadProgressLane`, reduced to a
+  static 40%-opacity fill under `prefers-reduced-motion`) and `select-box-in` (200ms fade of the selection column's boxes).
 - Selection column: the rows slide 52 px right through a `padding-left` transition, 200ms
   `cubic-bezier(.2,0,0,1)`, and back when the column closes; the boxes fade in over 200ms. Both are
   off under reduced motion.

@@ -1,6 +1,8 @@
 {
   "boot": {
-    "loading": "Chargement…"
+    "starting": "Démarrage de Mirall",
+    "slow": "Mirall met plus de temps que d'habitude à démarrer.",
+    "getHelp": "Obtenir de l'aide"
   },
   "actions": {
     "cancel": "Annuler",

@@ -39,6 +39,7 @@ One row per file in `scenarios/`; the id is the `run.mjs` argument (`node test/f
 | s222 | `s222-transfers-many.mjs` | Two peers: a 70-file folder download is listed on the Transfers page up to its limit, with a line for the rest; Pause Downloads holds every file, those not started yet included; Resume Downloads starts one and the rest read Waiting. |
 | s133 | `s133-modal-keyboard.mjs` | The dialog keyboard contract: Escape dismisses, ⌘Enter submits from a text field once, Enter reaches the primary action of a fieldless dialog and never fires a destructive confirm. |
 | s136 | `s136-screen-header-parity.mjs` | Space and folder screens share one `EntityHeader`: back control, name and actions are present and going back restores the space header. |
+| s226 | `s226-slow-start.mjs` | The back end frozen at launch: the start screen shows the logo in the middle with no text, its dot still for a second and then turning; after ten seconds the text and the support link appear and the logo has not moved; once the back end answers, the app takes over. |
 
 ### B. Onboarding, profile, network & diagnostics
 | ID | File | Covers |

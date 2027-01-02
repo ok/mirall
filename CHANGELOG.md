@@ -9,6 +9,17 @@ build-pipeline tweaks, and dependency bumps that don't change how the app
 behaves are intentionally omitted. Releases that contained only such
 changes do not appear here.
 
+## v1.17.0
+
+### Unreleased
+
+### Changed
+
+- **Mirall opens with its logo instead of a line of text.** When a start
+  takes more than a second the logo's dot turns like a combination lock, so
+  it no longer looks like a hang. If it takes unusually long, Mirall links
+  to help.
+
 ## v1.16.1
 
 ### Unreleased

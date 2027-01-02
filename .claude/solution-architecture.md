@@ -375,7 +375,10 @@ An MSIX-packaged install has its AppData redirected by Windows; that path is not
   two release rollback levers and the AppImage runtime's variables are the listed exceptions
   (`test/invariants/main-env-reads.test.js`).
 - **Window.** It loads `app://-/index.html`, a privileged scheme, so origin and CSP `'self'` survive
-  a reload, with `sandbox` and `contextIsolation` on.
+  a reload, with `sandbox` and `contextIsolation` on. The page itself draws the start screen, beside
+  `#root` and shown while that is empty, so nothing waits for the bundle and no start is held up to
+  show it. Chromium remembers the zoom per profile, so the first paint already has the saved one;
+  `did-finish-load` sets it again from `config.json`, which is the source of truth.
 - **Config.** `config.json` holds the host's preferences only — window, appearance, general,
   notifications, `ui`. `src/main/config-store.js` is its only writer (debounced atomic writes,
   merge-over-defaults). The renderer reads a sync snapshot and adopts the sanitized snapshot main
