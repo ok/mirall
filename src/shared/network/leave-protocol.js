@@ -307,22 +307,32 @@ export function unregisterPendingLeave(spaceId) { pendingLeaves.delete(spaceId) 
 
 export function hasPendingLeave(spaceId) { return pendingLeaves.has(spaceId) }
 
+// spaceId → the discovery a replay joined. A rejoin of the space replaces the registration in
+// spaceDiscoveries, and only the one named here is a replay's to take down.
+const replayDiscoveries = new Map()
+
 // Join/leave the topic of a PURGED space (both leave-replay and cancel-replay need this — the
 // space record is gone, so joinSpaceTopic can't read it). Return whether they acted, for logging.
 function joinPurgedSpaceTopic(spaceId, topicHex) {
   const swarm = getSwarm()
   if (!swarm || spaceDiscoveries.has(spaceId)) return false
+  const discovery = swarm.join(b4a.from(topicHex, 'hex'), { server: true, client: true })
   spaceTopics.set(spaceId, topicHex)
-  spaceDiscoveries.set(spaceId, swarm.join(b4a.from(topicHex, 'hex'), { server: true, client: true }))
+  spaceDiscoveries.set(spaceId, discovery)
+  replayDiscoveries.set(spaceId, discovery)
   return true
 }
 
+// Unregistered before the network leave is awaited: it can take seconds, and a rejoin meanwhile
+// registers its own discovery, which must survive.
 async function leavePurgedSpaceTopic(spaceId) {
+  const discovery = replayDiscoveries.get(spaceId)
+  replayDiscoveries.delete(spaceId)
+  if (!discovery || spaceDiscoveries.get(spaceId) !== discovery) return false
   const topicHex = spaceTopics.get(spaceId)
-  if (!topicHex) return false
-  try { await getSwarm().leave(b4a.from(topicHex, 'hex')) } catch {}
   spaceTopics.delete(spaceId)
   spaceDiscoveries.delete(spaceId)
+  try { await getSwarm().leave(b4a.from(topicHex, 'hex')) } catch {}
   return true
 }
 
@@ -531,6 +541,7 @@ export function resetLeaveProtocol() {
   pendingLeaves.clear()
   lastLeaveAckedKeys.clear()
   pendingCancels.clear()
+  replayDiscoveries.clear()
   onPendingLeaveApplied = null
   onPendingCancelApplied = null
 }
